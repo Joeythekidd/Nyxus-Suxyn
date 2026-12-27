@@ -1,0 +1,19 @@
+# pacman removes the old files of a package before it unpacks the new ones. When the computer goes off in between, the
+# login screen can be gone, and the updater with it. This installs what was cut off, from the files that update had
+# already downloaded, and takes away the lock pacman left. When nothing was cut off it looks at a few files and ends.
+[Unit]
+Description=Finish a Nyxus update that the computer went off in
+ConditionPathExists=/usr/lib/nyxus/repair/nyxus-updater-helper
+Before=greetd.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nyxus/repair/nyxus-updater-helper finish
+# What could not be finished is said on the screen, too: there may be no other one to say it on.
+StandardError=journal+console
+# The login screen waits for this. It waits for no network, and ends by itself after 150 seconds at most (60 when a
+# download gets nowhere); the times here are for the case that it hangs. Only the helper is asked to stop, and lets
+# pacman finish the package it is at: a signal to pacman itself would be one more cut-off update.
+TimeoutStartSec=180
+TimeoutStopSec=30
+KillMode=mixed

@@ -1,0 +1,23 @@
+# The settings files this package keeps in backup=, as every released image put them there:
+#   nyxus-suxyn-2026.12.19 (commit 68625bd3) and nyxus-suxyn-2026.12.20 (commit 65741de1).
+# nyxus-settings-defaults.install uses it to tell a file an image left there from one an admin changed.
+# A path is one below /etc/skel, or a full one. After releasing an image, add its files (sha256sum), sorted by path.
+eb2df8f8b07c80f62692606417cf9b33c9dc204eb304633696943a3151287c2b  .config/nyxus/accent.json
+44ae5c9eeba63de4797bc096c8414b4df1e42aa12698ceb33bfd17ad40d6feb9  .config/nyxus/app-prefs.json
+4ecc26276d281af0fcc3975a94ef46b451cee95d38e3dd1681ee88da0ae8aff9  .config/nyxus/bar-cava.conf
+48baaa8d89a938c7e4aa2d6b70320dcdeb07e7bc892a4ad4e0998e772e9536ff  .config/nyxus/cava-beat.conf
+ef9f25fe5b1525b4faa975de0a2411eabc9c6df8c597c179e4e4cf57d0dc9a63  .config/nyxus/cava-beat.conf
+8d168d055072c4ade564cb64b2821ba378d5ee82c2c2e097dba2996a1f18a715  .config/nyxus/desktop.toml
+4e1163cfcb12361912db4d7d9312c90f1e8faed04cc7696ceafd4355a856dbca  .config/nyxus/hardware-profiles.json
+b9fe7c549937fecfeb27441deaf6c7eaae77727658a7cfb6da37b3a31282b05a  .config/nyxus/hotkeys.toml
+9b9a1c6b6a2dcb19f85ea32bd1846d789c25be1fe778dc8dd4f4cc19eb49bf94  .config/nyxus/nyxus-palette.css
+b8372b2538d9667f237453b94752ecce48ff035d859c8d0657e71a68444e8d91  .config/nyxus/nyxus-palette.css
+6f5e76c44a1cc2af9b8612c2942438a8e2436e44ea76deb0ea166d101316fbc7  .config/nyxus/nyxus_palette.py
+d204c6d16a25e6a4b49b1174bf4e3e09ff466031d8a8aec4d846a8220d935eb8  .config/nyxus/nyxus_palette.py
+399fcdbf2186e0ba37e4dc1496dc6b69a9259c2b51d504665040e90197a4aab7  .config/nyxus/pulse-cava.conf
+de0f41745dff2f148348fc75c205d6e1c1707e6a50f9d7d3a3a9708d7368fbca  .config/nyxus/pulse.conf
+9bf644a765c63018e9d615e37c02f22cadbbbc94052bf47eacc48da78ea6e71b  .config/nyxus/sound.conf
+15116b7750a70cfd17d20ca14689e588cdad2161d38c94c4637d6280162bfe1e  .config/nyxus/system_profiles.json
+00bf106a642acdd9b52f182b586b66966acdc17d5abbe1ce5c485f424924c161  .config/nyxus/voice.conf
+e22e1daa76af6bca2f26b47baa6e02a72258671d1cb710880991a43b922f6354  .config/nyxus/wallfx.conf
+3cd14748b1965b58140a9597600580c403058c344b0d98de47a52f26cef3670c  /etc/systemd/user-preset/80-nyxus.preset

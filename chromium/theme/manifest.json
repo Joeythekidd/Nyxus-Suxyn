@@ -1,0 +1,37 @@
+{
+  "manifest_version": 3,
+  "name": "Nyxus",
+  "version": "1.2",
+  "description": "The Nyxus look for Chromium: plain black, soft white text.",
+  "theme": {
+    "colors": {
+      "frame": [0, 0, 0],
+      "frame_inactive": [0, 0, 0],
+      "frame_incognito": [0, 0, 0],
+      "frame_incognito_inactive": [0, 0, 0],
+      "toolbar": [10, 9, 12],
+      "tab_text": [243, 238, 242],
+      "tab_background_text": [176, 170, 176],
+      "tab_background_text_inactive": [130, 125, 131],
+      "tab_background_text_incognito": [176, 170, 176],
+      "tab_background_text_incognito_inactive": [130, 125, 131],
+      "bookmark_text": [243, 238, 242],
+      "toolbar_text": [243, 238, 242],
+      "toolbar_button_icon": [233, 228, 232],
+      "ntp_background": [0, 0, 0],
+      "ntp_text": [243, 238, 242],
+      "ntp_link": [243, 238, 242],
+      "ntp_section": [10, 9, 12],
+      "ntp_section_text": [243, 238, 242],
+      "ntp_section_link": [243, 238, 242],
+      "button_background": [10, 9, 12],
+      "omnibox_background": [18, 16, 21],
+      "omnibox_text": [243, 238, 242],
+      "control_background": [10, 9, 12],
+      "background_tab": [0, 0, 0],
+      "background_tab_inactive": [0, 0, 0],
+      "background_tab_incognito": [0, 0, 0],
+      "background_tab_incognito_inactive": [0, 0, 0]
+    }
+  }
+}

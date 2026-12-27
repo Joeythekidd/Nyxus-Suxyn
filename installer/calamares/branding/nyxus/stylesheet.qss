@@ -1,0 +1,698 @@
+/*
+ * NYXUS · Calamares stylesheet — NYXUS GLASS, rev 3            rev 2026-08-17 r1
+ *
+ * Loaded automatically by Calamares when the "nyxus" branding component is
+ * active. THE INSTALLER IS THE FIRST SURFACE A NEW USER EVER SEES, and it is
+ * the surface a custom distro most reliably leaves unstyled.
+ *
+ * ── WHICH COPY THIS IS ─────────────────────────────────────────────────────
+ * THIS FILE SHIPS. `python3 scripts/ship-manifest.py --json` resolves:
+ *   /etc/calamares/branding/nyxus/stylesheet.qss
+ *     ← iso-builder/nyx-profile/airootfs/etc/calamares/branding/nyxus/…
+ *       build-iso.sh:134, cp -a, twin_exists: FALSE
+ * The `artifacts/api-server/nyxus-scripts/calamares/` copy is NOT a twin of
+ * this file and does not contend for this destination: the manifest resolves it
+ * to /opt/nyxus-cache/calamares/… (build-iso.sh:1345), the offline install
+ * payload. It still carries the pre-rose violet palette (#521e72, #e2c98a) and
+ * a dozen off-token greys. THE TWO-COPY RULE DOES NOT APPLY HERE — there is no
+ * winner and loser, there are two destinations, and only this one is read by
+ * the running installer. The cache copy is flagged for the owner, not deleted.
+ *
+ * ── WHAT QSS CAN AND CANNOT EXPRESS ────────────────────────────────────────
+ * Calamares is a Qt WIDGETS application styled by QSS. It is not GTK CSS and
+ * it is not QML. Verified against Qt 6.11.1 on this host, not assumed:
+ *   CAN   alpha in any colour — rgba(r,g,b,float) and #AARRGGBB composite
+ *         identically over the widget's own background;
+ *         `selection-background-color` honours alpha (rgba(215,101,162,0.35)
+ *         renders exactly #4e2a42, matching this file's arithmetic);
+ *         `::item:selected { border-left: … }` — the §4.9 left accent bar;
+ *         `placeholder-text-color`; per-state `margin` (the §4.7 thumb width
+ *         ladder); `qlineargradient`.
+ *   CANNOT `outline` / `outline-offset` — IGNORED by Qt QSS (probed: a teal
+ *         outline on :focus produced no teal pixel). §3's focus ring therefore
+ *         has to be carried by `border`, which is why :focus below is a 2px
+ *         border and not an additive ring.
+ *         No `transition`, no `animation` — HORIZON §3.1/§3.2 durations and
+ *         curves are UNREACHABLE from QSS. Every state below is a hard cut.
+ *         No `text-transform`, no `letter-spacing`, no `font-feature-settings`
+ *         — so §2's tracked-uppercase label style and `tnum` cannot be set
+ *         here; JetBrains Mono is monospaced, so figures are tabular by
+ *         construction rather than by feature flag.
+ *         No blur. a Qt window has no compositor behind it, so this
+ *         surface carries the PALETTE, not the glass.
+ *   NO GRADIENT IS USED IN THIS FILE, DELIBERATELY. The ADDENDUM §A4 gradient
+ *         rule is "exactly one per window"; its one home in this installer is
+ *         the slide title rule in show.qml. Do not add a second here.
+ *
+ * ── COLOUR · 2.0, BLACK, WHITE AND A LITTLE DARK WINE (T-0206) ───────────────
+ * The owner on the finished 2.0 image, about the ice blue and magma orange this
+ * file still had: "those shouldnt be that color thats old". What is left:
+ *   ground    #050407   the window, menus, tooltips, open lists
+ *   control   #0b090d   buttons, inputs, views, the progress track
+ *   ink       #f4f1f6   text, and the edge of whatever the keyboard is on
+ *   quiet     #d0cdd4 · #a8a4ac · #7e7a84   secondary, placeholder, disabled
+ *   seam      ink at 0.08 for a divider, at 0.22 for a control at rest
+ *   wine      #9d3a6f   Theme.qml wineGraph: the edge of a control under the
+ *                       pointer, pressed, chosen or default; bars and thumbs
+ *   deep wine 112,24,72 Theme.qml wineLine, as a fill in four steps:
+ *                       0.25 hover · 0.45 the default button · 0.60 chosen ·
+ *                       0.80 pressed
+ * The keyboard's place is white and the pointer's is wine: two different
+ * colours, so the one is not a brighter version of the other.
+ * tests/test_t0206_installer_colours.py holds the list and measures the pairs.
+ * OLDER NOTES FURTHER DOWN that quote another colour or a ratio tell how a rule
+ * came to be; they were measured on the August palette.
+ *
+ * ── RADII AND SPACING ARE HORIZON'S ────────────────────────────────────────
+ * Radius ladder r0 0 · r1 8 · r2 14 · r3 22 · rFull. HORIZON retires the
+ * freehand 4/8/12/17/18 by name, so the 3/4/5/6/7 in the previous revision are
+ * all off-ladder and are gone. Nesting rule (rev 3 §1.7): inner = outer −
+ * padding — a menu at r2 14 with padding 6 gives items exactly r1 8.
+ * Spacing grid 2·4·6·8·12·16·20·24·32·40. The previous 7px and 10px paddings
+ * are off-grid and are gone. The one exception is the 1px padding compensation
+ * on :focus, which exists so a 2px focus border does not move the label — the
+ * BOX stays on-grid, which is what the grid governs.
+ * MOTION: HORIZON owns durations and curves and QSS can express none of them.
+ */
+
+/* ── The window · glass-panel ───────────────────────────────────────────────
+ * A scoped #mainApp rule is not enough: the partition page and several module
+ * panes paint their own viewport, and a white QLabel colour over a white pane
+ * made the Erase-disk / Manual options invisible (seen live 2026-08-13).
+ * Styling QWidget wholesale is what the Arch-family themes do for this reason.
+ * font-family: rev 3 §2 requires ONE fallback chain across GTK, Qt, terminal
+ * and Quickshell or the same string renders at two widths in two apps. The
+ * build's chain is Inter — gtk-3.0/settings.ini `gtk-font-name=Inter 11` and
+ * shell/Theme.qml `fUi`. Rev 3 §2 asks for Rajdhani; RAJDHANI IS NOT PACKAGED
+ * (absent from packages.x86_64, and fc-match resolves it to Noto Sans), while
+ * `inter-font` ships both Inter and Inter Display. The repository is the
+ * authority, so the chain is Inter. No font-size is set: Qt's default point
+ * size keeps Calamares' own layout arithmetic intact. */
+QWidget {
+    background-color: #050407;
+    color:            #f4f1f6;
+    font-family:      "Inter";
+}
+
+QLabel {
+    background: transparent;
+    color:      #f4f1f6;
+}
+
+QLabel:disabled {
+    color: #7e7a84;
+}
+
+/* ── Buttons · all five states ──────────────────────────────────────────────
+ * r1 8, padding 8×16, min-height 32 (rev 3 §4.1). Rest is glass-control with a
+ * SEAM edge, because seams.idle._role says a resting interactive control's
+ * border is still a seam. Hover lifts the fill by the delta and takes the wine
+ * edge. Pressed goes to the 0.56 middle and the active stop. Focus is a
+ * 2px WHITE border — not the pointer's wine, since `outline` is ignored by Qt. */
+QPushButton {
+    background-color: #0b090d;
+    color:            #f4f1f6;
+    border:           1px solid rgba(244, 241, 246, 0.22);
+    border-radius:    8px;                   /* HORIZON r1                    */
+    padding:          8px 16px;
+    min-height:       32px;
+    font-weight:      500;                   /* rev 3 §2 control label        */
+}
+
+QPushButton:hover {
+    background-color: rgba(112, 24, 72, 0.25);
+    border-color:     #9d3a6f;
+}
+
+QPushButton:pressed {
+    background-color: rgba(112, 24, 72, 0.80);
+    border-color:     #9d3a6f;
+}
+
+/* :focus LAST of the live states so keyboard focus wins over pointer hover —
+ * rev 3 §7 requires focus be visibly distinct from hover. 2px at #f4f1f6 is
+ * 18.3:1 on the ground; padding is trimmed 1px so the label does not jump. */
+QPushButton:focus {
+    border:  2px solid #f4f1f6;
+    padding: 7px 15px;
+}
+
+QPushButton:disabled {
+    background-color: #050407;
+    color:            #7e7a84;
+    border:           1px solid rgba(244, 241, 246, 0.08);
+}
+
+/* The default action — Next / Install. It was a solid #891955 slab: the
+ * DULLEST RUNG IN THE RAMP (2.27:1) as the fill of the most-clicked control in
+ * the product, and a role its own token forbids ("NEVER a fill"). It is now the
+ * on-state of rev 3 §3 — accent TINT plus a 2px state.active edge at 6.11:1 —
+ * because §1.1 and ADDENDUM §A5 both refuse a solid opaque accent block ("they
+ * read as pasted in"). The identity lives in the fill and the weight, so the
+ * teal focus edge can still override the border without the button losing it. */
+QPushButton:default,
+QPushButton[default="true"] {
+    background-color: rgba(112, 24, 72, 0.45);
+    color:            #f4f1f6;
+    border:           2px solid #9d3a6f;
+    padding:          7px 15px;              /* 2px-border compensation       */
+    font-weight:      600;
+}
+
+QPushButton:default:hover {
+    background-color: rgba(112, 24, 72, 0.60);
+}
+
+QPushButton:default:pressed {
+    background-color: rgba(112, 24, 72, 0.80);
+}
+
+QPushButton:default:focus {
+    border:  2px solid #f4f1f6;
+    padding: 7px 15px;
+}
+
+QPushButton:default:disabled {
+    background-color: #050407;
+    color:            #7e7a84;
+    border:           1px solid rgba(244, 241, 246, 0.08);
+    padding:          8px 16px;
+}
+
+/* ── Inputs ─────────────────────────────────────────────────────────────────
+ * r1 8, min-height 32, padding 6×12 (rev 3 §4.8). §4.8 puts inputs at the
+ * STRUCTURAL seam at rest rather than idle — "inputs are quieter than buttons
+ * at idle" — and that is the one place this file distinguishes the two seam
+ * rungs by element class rather than by state.
+ * Text selection inside a field is `selection` (plum_glow @ 0.35): #edf1ff on
+ * the composited #4e2a42 is 10.74:1. */
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
+    background:    #0b090d;
+    color:         #f4f1f6;
+    border:        1px solid rgba(244, 241, 246, 0.08);
+    border-radius: 8px;                      /* HORIZON r1                    */
+    padding:       6px 12px;
+    min-height:    32px;
+    selection-background-color: rgba(112, 24, 72, 0.60);
+    selection-color:            #f4f1f6;
+    placeholder-text-color:     #a8a4ac;
+}
+
+QSpinBox {
+    font-family: "JetBrainsMono Nerd Font";  /* law 6 · numbers are mono      */
+}
+
+/* The two arrows of a number field ("Size" when a partition is made). Qt sizes
+ * them after the button they stand in and draws none at all in a narrow one,
+ * and a button at the very edge covers the field's right corners. So they get
+ * a width, and stand inside the frame. Nothing else: with a border or a
+ * background of its own a button loses Qt's arrow, and there is no picture
+ * here to put in its place.
+ * The number has to end before the arrows, or its field lies over them and
+ * takes the clicks meant for them: 36 = 24 for the button, 4 beside it, and
+ * 8 between it and the number. With the keyboard on it the frame is 1px
+ * thicker and the padding 1px less, as in every field. */
+QSpinBox       { padding-right: 36px; }
+QSpinBox::up-button {
+    width: 24px;
+    right: 4px;
+    top:   3px;
+}
+QSpinBox::down-button {
+    width:  24px;
+    right:  4px;
+    bottom: 3px;
+}
+
+QLineEdit:hover, QComboBox:hover, QSpinBox:hover,
+QPlainTextEdit:hover, QTextEdit:hover {
+    border-color: #9d3a6f;
+}
+
+/* A dropdown's "pressed" is its popup being OPEN, which Qt spells `:on`. There
+ * is no `:pressed` on a text input at all — Qt exposes none — so QLineEdit and
+ * friends have four meaningful states, not five, and that is a toolkit fact
+ * rather than an omission. Stated rather than quietly left out. */
+QComboBox:on {
+    border-color: #9d3a6f;
+}
+
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
+QPlainTextEdit:focus, QTextEdit:focus {
+    border:  2px solid #f4f1f6;
+    padding: 5px 11px;
+}
+
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled,
+QPlainTextEdit:disabled, QTextEdit:disabled {
+    background: #050407;
+    color:      #7e7a84;
+    border:     1px solid rgba(244, 241, 246, 0.08);
+}
+
+/* No room above and below in a drop-down field: Qt hands this padding on to the
+ * window of the open list as well, and the list does not paint it, so it showed
+ * as a white band over and under the list. The height comes from min-height.
+ * The three states are named because :focus above sets a padding of its own. */
+QComboBox {
+    padding:    0px 12px;
+    min-height: 44px;                        /* 32 + the 6 + 6 it had         */
+}
+QComboBox:focus, QComboBox:on {
+    padding:    0px 11px;
+    min-height: 42px;                        /* 2px border: the same height   */
+}
+
+QSpinBox:focus { padding-right: 35px; }
+
+/* The combo popup is a panel (rev 3 §1.1 lists popovers at panel level), so it
+ * takes the panel fill and a structural seam — NOT a state stop. Its corners are
+ * square (r0): the window behind an open list is not see-through, and a rounded
+ * list left that window's four white corners showing.
+ * NOTE: ::drop-down and ::down-arrow are deliberately UNSTYLED. Qt blanks the
+ * stock arrow as soon as the sub-control is given a box, and replacing it needs
+ * a chevron SVG this branding directory does not ship. Styling it without the
+ * asset would leave the installer's combo boxes with no visible arrow. Recorded
+ * as an asset gap, not fixed by inventing one. */
+QComboBox QAbstractItemView {
+    background:       #050407;
+    color:            #f4f1f6;
+    border:           1px solid rgba(244, 241, 246, 0.08);
+    border-radius:    0px;                   /* HORIZON r0                    */
+    padding:          6px;
+    selection-color:  #f4f1f6;               /* the FILL comes from ::item:selected
+                                              * below — the popup's view is a
+                                              * QListView, so one rule serves both
+                                              * and there is no second paint     */
+}
+
+/* The open list has the keyboard, so the :focus rule of the views below would
+ * put the white frame round it: a white rim on a panel. It keeps its seam. */
+QComboBox QAbstractItemView:focus {
+    border: 1px solid rgba(244, 241, 246, 0.08);
+}
+
+/* ── The partition module's custom views ────────────────────────────────────
+ * THIS RULE COMES BEFORE THE VIEW RULES BELOW, AND THE ORDER IS LOAD-BEARING.
+ * `QAbstractItemView` and `QListView` are both single type selectors, so they
+ * have EQUAL specificity and Qt's cascade gives it to the LAST one. In the
+ * previous revision this rule sat AFTER the QListView block, so the list
+ * background it declared (#07091a) was dead text and every list in the
+ * installer was actually painted the canvas colour. Measured on Qt 6.11.1 with
+ * the old ordering: the QListWidget viewport came back #020506, not the fill the
+ * file declared. Moving the base-class rule above the derived-class rules is
+ * what makes both land.
+ *
+ * AND THE PREVIOUS REVISION'S COMMENT HERE WAS WRONG. It claimed this
+ * rule fixed the legend text; it does not. PartitionLabelsView paints its
+ * legend with a pen pinned to #222222 IN C++, not from the palette, so QSS
+ * CANNOT REACH IT — verified live: QWidget, QAbstractItemView and type-selector
+ * rules all applied and the pen never moved. The rule is kept because the
+ * BACKGROUND half of it does land; the colour half is inert and is now labelled
+ * as inert rather than as a fix.
+ * The recorded QSS workaround is a light inset background on these two views
+ * with #c9d0e8. NOT TAKEN, and the reason is computed: #c9d0e8 has relative
+ * luminance 0.6336 against `_tokens.ambient.peak_luminance_max` 0.45 — 41% over
+ * the clamp — and _findings.peak_luminance_breach rules a value over that clamp
+ * "safe as a GLYPH, or a 1px core … UNSAFE AS ANY FILLED AREA". A near-white
+ * panel is also the single loudest thing §1.1 and ADDENDUM §A5 forbid. The
+ * legend's information is duplicated by the partition table beneath it, so the
+ * right answer is an upstream patch carried in the package, not a white box. */
+QAbstractItemView,
+PartitionBarsView, PartitionLabelsView {
+    background-color: #050407;
+    color:            #f4f1f6;
+}
+
+/* ── Views · the layout, keyboard, locale and package lists ─────────────────
+ * THIS IS THE ELEMENT THE 2026-08-15 AUDIT COULD NOT PHOTOGRAPH, because a
+ * diskless VM fails Calamares' requirements check before a list is ever drawn.
+ * The Qt selection highlight on this surface had never been seen by anyone.
+ * Rev 3 §4.9: rows are quiet — "Idle transparent. Hover glass-control-hover,
+ * NO BORDER, NO GLOW — only the fill moves. Selected: fill glass-control-active
+ * + a 2px left bar in accent-primary." The left bar is implementable in QSS and
+ * is verified rendering on this host: ::item:selected { border-left: 2px } put
+ * #ff7847 in the first two pixel columns with the row body at #4e2a42.
+ * `alternate-background-color` is set EQUAL to the view background on purpose:
+ * a stripe is a fourth fill level, which §1.1 calls a defect, but leaving it
+ * unset lets Qt fall back to a palette AlternateBase that can be light.
+ * NO `selection-background-color` ON THE VIEW, DELIBERATELY: ::item:selected is
+ * the only one of the two that can also draw the §4.9 left bar, so the row rule
+ * owns the fill and there is no second declaration to disagree with it.
+ * ONE MEASURED QT BEHAVIOUR, RECORDED RATHER THAN GLOSSED. A row that is both
+ * CURRENT and SELECTED — which is every row the user just clicked — has its
+ * background painted more than once by Qt, so an ALPHA fill composites 2× and 3×
+ * over the text rect while the row's padding stays at 1×. Isolated on Qt 6.11.1
+ * by putting `current` on one row and `selected` on another: the selected-only
+ * row is a uniform #4e2a42, so the banding is Qt's current-item rect and not
+ * these rules. It is NOT suppressible from QSS — `selection-background-color:
+ * transparent`, dropping border-left and dropping border-radius were each tried
+ * and none of them changes it. The bands measure #4e2a42 → #623b54 → #73405e,
+ * 1.20:1 apart, and EVERY FLOOR STILL PASSES AT THE WORST OF THEM:
+ *     #edf1ff on #73405e = 7.10:1   (text floor 4.5)
+ *     left bar #ff7847 vs #4e2a42 at the row edge = 3.62:1, and vs the view
+ *     bed #040b0e = 5.92:1          (component floor 3.0)
+ * So this is a cosmetic 1.2:1 mottle inside a selected row, disclosed, and not
+ * a legibility defect. A solid fill would remove it and cannot be used: the only
+ * solid stop bright enough to read as a selection is #ff7847, and #edf1ff on it
+ * is 2.97:1. */
+QListView, QTreeView, QListWidget, QTableView {
+    background:    #0b090d;
+    color:         #f4f1f6;
+    border:        1px solid rgba(244, 241, 246, 0.08);
+    border-radius: 14px;                     /* HORIZON r2                    */
+    padding:       6px;
+    alternate-background-color: #0b090d;
+}
+
+QListView:focus, QTreeView:focus, QListWidget:focus, QTableView:focus {
+    border:  2px solid #f4f1f6;
+    padding: 5px;
+}
+
+QListView::item, QTreeView::item, QListWidget::item, QTableView::item {
+    border-radius: 8px;                      /* r2 14 − padding 6 = r1 8      */
+    padding:       0px 12px;                 /* rev 3 §4.9 · height 32, pad 0×12 */
+    min-height:    32px;
+    border-left:   2px solid transparent;    /* reserved, so rows never shift */
+}
+
+QListView::item:hover, QTreeView::item:hover,
+QListWidget::item:hover, QTableView::item:hover {
+    background: rgba(112, 24, 72, 0.25);
+}
+
+QListView::item:selected, QTreeView::item:selected,
+QListWidget::item:selected, QTableView::item:selected {
+    background:  rgba(112, 24, 72, 0.60);
+    color:       #f4f1f6;
+    border-left: 2px solid #9d3a6f;
+}
+
+/* A TABLE HAS SEVERAL CELLS IN A ROW (the table of partitions: name, file
+ * system, mount point, size), and each cell is an ::item of its own. With the
+ * rules above alone a picked row is drawn as four pills, each with its own
+ * round corners and its own left bar. In a tree or table the row is one band:
+ * the corners and the bar belong to the row's first and last cell. Qt names
+ * them :first, :last and, in a view of one column, :only-one. */
+QTreeView::item, QTableView::item {
+    border-radius: 0px;
+}
+QTreeView::item:first, QTableView::item:first {
+    border-top-left-radius:    8px;
+    border-bottom-left-radius: 8px;
+}
+QTreeView::item:last, QTableView::item:last {
+    border-top-right-radius:    8px;
+    border-bottom-right-radius: 8px;
+}
+QTreeView::item:only-one, QTableView::item:only-one {
+    border-radius: 8px;
+}
+/* The bar is drawn once, in front. The cells behind it have no left edge at
+ * all (a transparent one leaves a hairline in the band where a round corner
+ * meets it) and take its 2px as padding, so the words stand where they stood. */
+QTreeView::item:middle, QTableView::item:middle,
+QTreeView::item:last,   QTableView::item:last {
+    border-left:  0px;
+    padding-left: 14px;
+}
+
+QCheckBox, QRadioButton {
+    color:   #f4f1f6;
+    spacing: 8px;                            /* rev 3 §4.1 icon+label gap     */
+}
+
+QCheckBox:disabled, QRadioButton:disabled {
+    color: #7e7a84;
+}
+
+/* ── Progress · the one moving part ─────────────────────────────────────────
+ * Rev 3 §4.6 wants the fill in accent-primary #ff7847. IT CANNOT BE, AND THE
+ * REASON IS MEASURED. QProgressBar draws its own centred text and
+ * `isTextVisible()` is TRUE by default (probed on Qt 6.11.1 — #edf1ff pixels
+ * confirmed inside the bar), so one text colour has to clear 4.5:1 on BOTH the
+ * track and the fill:
+ *     #edf1ff on #ff7847 = 2.97:1  ← would ship unreadable text on the only
+ *                                    screen that says how far the install got
+ *     #edf1ff on #ff7847 = 5.78:1  ← passes
+ *     #edf1ff on #040b0e = 17.58:1 (track, either way)
+ * So the fill is accent-pinned #ff7847, which `pinned._pinned_contrast_rule`
+ * blesses for exactly this use ("edge and fill sites keep it"). #ff7847 is also
+ * state.hover, and that is not a collision: a progress bar is not interactive,
+ * so it has no hover state to be confused with. Fill vs track is 3.04:1, which
+ * clears the 3:1 component floor. */
+QProgressBar {
+    background:    #0b090d;
+    color:         #f4f1f6;
+    border:        1px solid rgba(244, 241, 246, 0.08);
+    border-radius: 8px;                      /* HORIZON r1                    */
+    text-align:    center;
+    font-family:   "JetBrainsMono Nerd Font";               /* law 6           */
+}
+
+QProgressBar::chunk {
+    background-color: #9d3a6f;
+    border-radius:    8px;
+}
+
+/* ── Tooltip · rev 3 §4.11 · panel fill, structural seam, no glow ───────────
+ * The previous revision bordered the tooltip in #ff7847 — a ladder-B STATE stop
+ * on a surface that has no state and is not interactive. */
+QToolTip {
+    background:    #050407;
+    color:         #d0cdd4;
+    border:        1px solid rgba(244, 241, 246, 0.08);
+    border-radius: 8px;                      /* HORIZON r1                    */
+    padding:       6px 12px;
+}
+
+/* ══ Controls ported from skel/.config/qt6ct/qss/nyxus-galaxy.qss ═══════════
+ * So that an installer checkbox and a desktop Qt checkbox are the same object.
+ * The port is kept; the values move onto the two ladders. */
+
+/* checkbox + radio · rev 3 §4.4, 16px inside a 2px edge. RADIUS: HORIZON
+ * publishes r0 0 and r1 8 and nothing between, so the checkbox takes r0 (a true
+ * square) and the radio rFull (a true circle), which keeps them on the ladder
+ * AND makes the two unmistakable from each other.
+ *
+ * AN EMPTY BOX HAS TO BE SEEN. Until T-0170 it could not be, for two reasons:
+ *  1. Nine colours further up were written `rgba(r, g, b), a)`. Qt stops reading
+ *     a stylesheet at the first thing it cannot parse, so nothing from the first
+ *     of them down was ever applied, this block included, and the installer drew
+ *     the toolkit's own box: its light-theme edge on a black page, which is no
+ *     box at all. tests/test_t0170_installer_boxes.py now fails if Qt warns
+ *     about this file.
+ *  2. The block itself drew the edge at seams.idle, 22 % of a blue on black:
+ *     1.58:1. And a disabled ticked box was drawn exactly as a disabled empty one.
+ * The edge is now text_dim at 2px (9.05:1), the same in every state, so a line
+ * does not move when the keyboard reaches its box.
+ * NO TICK GLYPH: Qt draws ::indicator content from an `image:`, and a stylesheet
+ * handed to the application has no folder of its own to load one from. A ticked
+ * checkbox is a filled box, a chosen radio button a dot in its ring.
+ * The third name is a box inside a list: the partition flags ("boot"). */
+QCheckBox::indicator, QRadioButton::indicator, QAbstractItemView::indicator {
+    width:  16px;
+    height: 16px;
+    background-color: #0b090d;
+    border: 2px solid #a8a4ac;
+}
+QCheckBox::indicator, QAbstractItemView::indicator { border-radius: 0px; }  /* HORIZON r0 */
+QRadioButton::indicator { border-radius: 10px; }            /* rFull: 16 + 2×2 */
+
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {
+    border-color: #d0cdd4;           /* lighter than at rest: the wine would be dimmer */
+}
+
+QCheckBox::indicator:pressed, QRadioButton::indicator:pressed {
+    border-color: #9d3a6f;
+}
+
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {
+    background-color: #9d3a6f;
+    border-color:     #9d3a6f;       /* white is the keyboard's, below */
+}
+
+QRadioButton::indicator:checked {
+    border-color: #9d3a6f;
+    background:   qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                                  stop: 0 #9d3a6f, stop: 0.5 #9d3a6f,
+                                  stop: 0.62 #0b090d, stop: 1 #0b090d);
+}
+
+/* :focus after :checked, so the keyboard's place shows on a ticked box too.
+ * Only the colour of the edge changes: the width stays 2px. */
+QCheckBox::indicator:focus, QRadioButton::indicator:focus {
+    border-color: #f4f1f6;
+}
+
+/* Disabled is dimmer, not gone: the edge takes the colour of the disabled
+ * label beside it (4.67:1), and a ticked one keeps its filling in that colour. */
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled,
+QAbstractItemView::indicator:disabled {
+    background-color: #050407;
+    border-color:     #7e7a84;
+}
+
+QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled {
+    background-color: #7e7a84;
+}
+
+QRadioButton::indicator:checked:disabled {
+    background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                                stop: 0 #7e7a84, stop: 0.5 #7e7a84,
+                                stop: 0.62 #050407, stop: 1 #050407);
+}
+
+/* scrollbars · rev 3 §4.7, the one everyone forgets. Overlay, no gutter, no
+ * stepper arrows. §4.7's width ladder — 4px idle, 6px hover, 8px drag — is
+ * expressible in pure QSS as a per-state MARGIN inside a fixed 12px hit box,
+ * which is what the three margins below are. Radii are rFull at each width.
+ * The idle thumb was #891955, a retired rung used as a fill. It is teal at the
+ * seams.idle alpha: the palette publishes no separate "quiet fill" rung, and
+ * `_deleted_vocabulary._substitution` is the precedent that a quiet neutral
+ * here becomes teal at its existing alpha rather than a grey. Recorded as a
+ * token gap. Hover and drag take the state ladder, which is what makes the
+ * thumb legible exactly when it is being aimed at. */
+QScrollBar:vertical   { background: transparent; width:  12px; margin: 0px; }
+QScrollBar:horizontal { background: transparent; height: 12px; margin: 0px; }
+QScrollBar::groove:vertical,
+QScrollBar::groove:horizontal { background: transparent; border: none; }
+
+QScrollBar::handle:vertical {
+    background:    rgba(244, 241, 246, 0.22);
+    min-height:    32px;
+    border-radius: 2px;                      /* rFull at 4px                  */
+    margin:        4px;
+}
+QScrollBar::handle:horizontal {
+    background:    rgba(244, 241, 246, 0.22);
+    min-width:     32px;
+    border-radius: 2px;
+    margin:        4px;
+}
+QScrollBar::handle:hover {
+    background:    #9d3a6f;
+    border-radius: 3px;
+    margin:        3px;
+}
+QScrollBar::handle:pressed {
+    background:    #9d3a6f;
+    border-radius: 4px;
+    margin:        2px;
+}
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+/* sliders · rev 3 §4.5. Track 4px rFull, fill accent-primary, thumb 14px on
+ * glass-control with a state.active edge — a lit ring, not a solid dot, which
+ * is what lets the thumb carry hover, focus and disabled at all. */
+QSlider::groove:horizontal {
+    height:        4px;
+    background:    #0b090d;
+    border-radius: 2px;                      /* rFull at 4px                  */
+}
+QSlider::sub-page:horizontal {
+    background:    #9d3a6f;
+    border-radius: 2px;
+}
+QSlider::handle:horizontal {
+    background:    #0b090d;
+    border:        1px solid #9d3a6f;
+    width:         14px;                     /* rev 3 §4.5 · thumb 14px       */
+    height:        14px;
+    border-radius: 8px;                      /* rFull                         */
+    margin:        -5px 0;
+}
+QSlider::handle:horizontal:hover    { border-color: #9d3a6f; }
+QSlider::handle:horizontal:pressed  { background:   #9d3a6f; }
+QSlider::handle:horizontal:focus    { border: 2px solid #f4f1f6; }
+QSlider::handle:horizontal:disabled {
+    border-color: rgba(244, 241, 246, 0.08);
+    background:   #050407;
+}
+QSlider::sub-page:horizontal:disabled { background: rgba(244, 241, 246, 0.08); }
+
+/* tabs · rev 3 §4.15 is explicit: "Underline style, not boxed." The previous
+ * revision filled the selected tab with a solid #ff7847 block and put #ffffff
+ * on it. Inactive labels are text-secondary, active is text-primary with a 2px
+ * accent-primary underline. The pane is a non-interactive container, so its
+ * border is a structural seam and not the retired rung. */
+QTabWidget::pane {
+    border:        1px solid rgba(244, 241, 246, 0.08);
+    border-radius: 14px;                     /* HORIZON r2                    */
+    top:           -1px;
+}
+QTabBar::tab {
+    background:    transparent;
+    color:         #d0cdd4;
+    padding:       6px 16px;
+    margin-right:  4px;
+    border-bottom: 2px solid transparent;    /* reserved, so tabs never shift */
+}
+QTabBar::tab:hover {
+    color: #f4f1f6;
+}
+QTabBar::tab:selected {
+    color:         #f4f1f6;
+    border-bottom: 2px solid #9d3a6f;
+}
+QTabBar::tab:focus {
+    border-bottom: 2px solid #f4f1f6;
+}
+QTabBar::tab:disabled {
+    color: #7e7a84;
+}
+
+/* menus · rev 3 §4.10 — panel fill, structural seam, r2 14, padding 6, items
+ * at r1 8 by the nesting rule. Rows follow §4.9: only the fill moves. */
+QMenu {
+    background-color: #050407;
+    color:            #f4f1f6;
+    border:           1px solid rgba(244, 241, 246, 0.08);
+    border-radius:    14px;                  /* HORIZON r2                    */
+    padding:          6px;
+}
+QMenu::item {
+    padding:       0px 12px;                 /* rev 3 §4.9 · height 32, pad 0×12 */
+    min-height:    32px;
+    border-radius: 8px;                      /* 14 − 6 = r1 8                 */
+}
+QMenu::item:selected {
+    background-color: rgba(112, 24, 72, 0.60);
+    color:            #f4f1f6;
+}
+QMenu::item:disabled {
+    color: #7e7a84;
+}
+QMenu::separator {
+    height:     1px;
+    background: rgba(244, 241, 246, 0.08);
+    margin:     4px 8px;
+}
+
+/* table headers · seams.structural._role names "table and header rules"
+ * explicitly, so the header rule is ladder A by the ruling's own words. */
+QHeaderView::section {
+    background-color: #0b090d;
+    color:            #f4f1f6;
+    border:           none;
+    border-bottom:    1px solid rgba(244, 241, 246, 0.08);
+    padding:          6px 12px;
+}
+
+QGroupBox {
+    border:        1px solid rgba(244, 241, 246, 0.08);
+    border-radius: 14px;                     /* HORIZON r2                    */
+    margin-top:    12px;
+    padding-top:   8px;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left:    12px;
+    padding: 0 4px;
+    color:   #f4f1f6;
+    /* rev 3 §2 wants this uppercase and tracked. QSS has neither
+     * text-transform nor letter-spacing, so the label style cannot be built
+     * here — recorded as a QSS limit, not silently approximated. */
+}

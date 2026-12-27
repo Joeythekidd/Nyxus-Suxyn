@@ -1,0 +1,123 @@
+# NYXUS dunst configuration. dunst speaks for the safe-mode session only; on the desktop Quickshell does.
+#
+# Colours (2026-12-24, T-0208; the cyan frame and blue-white text of the summer are out):
+#   #050407 ground (0.97) · #f4f1f6 text · #a8a4ac a quiet notice's text (8.2:1) · #0b090d separator
+#   frame: white at 0.22 for a quiet notice, wine #9d3a6f for a normal one, red #ff5c7a when something is wrong
+#   highlight: the bar of a notice that shows progress. dunst's own is blue, so it is set for every level.
+#
+[global]
+    monitor = 0
+    follow = mouse
+
+    width = (320, 460)
+    height = (60, 220)
+    origin = top-right
+    offset = 18x80
+    scale = 0
+    notification_limit = 6
+
+    progress_bar = true
+    progress_bar_height = 10
+    progress_bar_frame_width = 1
+    progress_bar_min_width = 240
+    progress_bar_max_width = 420
+    progress_bar_corner_radius = 3
+
+    indicate_hidden = yes
+    transparency = 4
+    separator_height = 1
+    padding = 14
+    horizontal_padding = 16
+    text_icon_padding = 12
+    frame_width = 1
+    frame_color = "#f4f1f638"
+    gap_size = 6
+    separator_color = "#0b090d"
+    sort = yes
+
+    font = Inter 11
+    line_height = 3
+    markup = full
+    format = "<b>%a · %s</b>\n%b"
+    alignment = left
+    vertical_alignment = top
+    show_age_threshold = 60
+    ellipsize = middle
+    ignore_newline = no
+    stack_duplicates = true
+    hide_duplicate_count = false
+    show_indicators = yes
+
+    icon_position = left
+    min_icon_size = 52
+    max_icon_size = 96
+    icon_corner_radius = 3
+    icon_path = @NYXUS_HOME@/.local/share/nyxus/icons/:/usr/share/icons/Adwaita/32x32/status/:/usr/share/icons/Adwaita/32x32/devices/:/usr/share/icons/hicolor/32x32/apps/
+
+    sticky_history = yes
+    history_length = 50
+
+    dmenu = /usr/bin/rofi -dmenu -p dunst:
+    browser = /usr/bin/xdg-open
+    always_run_script = true
+    title = NYXUS Notifications
+    class = Dunst
+    corner_radius = 3
+    ignore_dbusclose = false
+
+    force_xwayland = false
+    force_xinerama = false
+    mouse_left_click = close_current
+    mouse_middle_click = do_action, close_current
+    mouse_right_click = close_all
+
+[experimental]
+    per_monitor_dpi = false
+
+[urgency_low]
+    background    = "#050407f7"
+    foreground    = "#a8a4ac"
+    highlight     = "#7e7a84"
+    frame_color   = "#f4f1f638"
+    timeout       = 5
+    default_icon  = nyxus-notif-ufo
+
+[urgency_normal]
+    background    = "#050407f7"
+    foreground    = "#f4f1f6"
+    highlight     = "#9d3a6f"
+    frame_color   = "#9d3a6f"
+    timeout       = 8
+    override_pause_level = 30
+    default_icon  = nyxus-notif-ufo
+
+[urgency_critical]
+    background    = "#050407f7"
+    foreground    = "#f4f1f6"
+    highlight     = "#ff5c7a"
+    frame_color   = "#ff5c7a"
+    timeout       = 0
+    override_pause_level = 60
+    default_icon  = nyxus-notif-ufo
+
+# REMOVED 2026-08-05 (ship audit). This rule read:
+#
+#     [nyxus-eww-popup]
+#         appname = "*"
+#         script = /usr/local/bin/nyxus-notif-to-eww
+#         skip_display = true
+#
+# It forwarded every notification to the NYXUS eww bridge and suppressed
+# dunst's own popup. eww was deleted from this build on 2026-08-03 (363 files)
+# and `nyxus-notif-to-eww` ships nowhere — not in /usr/local/bin, not in
+# nyxus-scripts. So the script hook could not run and `skip_display = true`
+# still applied: on a system where dunst is the daemon, every notification was
+# silently swallowed, which is also why no error toast ever surfaced for
+# anything else that was broken. Exactly the failure verify-profile gate 13aa
+# was written for, missed only because the path is /usr/local/bin rather than
+# ~/.local/bin.
+#
+# Nothing replaces it. On the daily image Quickshell is the notification daemon
+# (build-iso.sh removes the `exec-once = dunst` line, and shell/Sys.qml serves
+# org.freedesktop.Notifications), so dunst's own popups are the correct
+# behaviour for the one case dunst still runs in: the recovery session.

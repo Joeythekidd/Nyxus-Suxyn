@@ -1,0 +1,124 @@
+#!/usr/bin/python3 -I
+"""nyxus-first-scale: a readable size for a screen nobody has set up yet (T-0137, W1-30).
+
+A new account's ~/.config/hypr/nyxus-monitors.conf starts this at sign-in, on the live stick too, so the installer gets
+the same size. The file's last line gives every screen 100 %, which on a 4K laptop is millimetre-high text. Hyprland's
+own `auto` is not the answer: 0.56 gives 150 % above 140 dots per inch, which is every ordinary 15-inch 1080p laptop.
+
+For each screen that has no line of its own yet, still at 100 %, this works out the size from what the screen says it
+measures, and writes the line above the catch-all. The next sign-in starts with it. A screen that reports no size, or
+one that cannot be true (TVs, projectors, adapters, panels with a careless maker), stays at 100 %. And however dense a
+screen is, what is left of the desktop has room for the installer and Settings (NEED): on a handheld that comes first.
+
+When somebody presses Keep in Settings > Display, nyxus-monitor-save writes that file anew, without the line that starts
+this: from then on the person's choice is the only one. --dry-run shows the lines and changes nothing.
+"""
+import json
+import math
+import os
+import subprocess
+import sys
+
+START = "nyxus-first-scale"
+
+
+# The smallest desktop, in points. Settings does not go under 960x600 and the installer not under 800x520 (branding.desc
+# asks for more and is cut to the screen); the bar takes 52 of the height.
+NEED = (1024, 680)
+# What stands in the size field when somebody wrote the shape there: 16x9, 160x90, 1600x900 millimetres.
+SHAPES = {(a * n, b * n) for a, b in ((16, 9), (16, 10), (4, 3), (5, 4), (3, 2), (21, 9), (32, 9)) for n in (1, 10, 100)}
+
+
+def true_size(w, h, w_mm, h_mm, internal):
+    """Can a screen with these pixels measure this much?"""
+    if w <= 0 or h <= 0 or w_mm <= 0 or h_mm <= 0 or w_mm > 2500:
+        return False
+    if (w_mm, h_mm) in SHAPES or (h_mm, w_mm) in SHAPES:
+        return False
+    if not 0.85 < (w / h) / (w_mm / h_mm) < 1.18:
+        return False                                    # another shape than its own picture
+    inches = math.hypot(w_mm, h_mm) / 25.4
+    if inches < (5 if internal else 10):
+        return False                                    # centimetres, or nothing one could work on
+    return math.hypot(w, h) / inches <= 450             # denser than any computer's screen
+
+
+def pick_scale(w, h, w_mm, h_mm, internal):
+    if not true_size(w, h, w_mm, h_mm, internal):
+        return 1.0
+    target = w / (w_mm / 25.4) / (135.0 if internal else 110.0)      # a laptop is read from closer than a desk monitor
+    if target < 1.2:
+        return 1.0
+    # Hyprland takes a scale only when both sides come out whole; it counts in steps of 1/120.
+    steps = [k for k in range(120, 361) if w * 120 % k == 0 and h * 120 % k == 0
+             and (k == 120 or w * 120 // k >= NEED[0] and h * 120 // k >= NEED[1])]
+    best = min(steps, key=lambda k: abs(k / 120 - target) - (0.05 if k % 30 == 0 else 0.0))
+    return best / 120 if best >= 144 else 1.0           # 107 % would only make everything soft
+
+
+def is_rule(line):
+    return line.strip().startswith("monitor") and "=" in line
+
+
+def rule_name(line):
+    return line.split("=", 1)[1].split(",", 1)[0].strip().replace("##", "#")
+
+
+def new_lines(monitors, conf):
+    have = {rule_name(ln) for ln in conf.splitlines() if is_rule(ln)}
+    out = []
+    for m in monitors:
+        name = str(m.get("name") or "").strip()
+        desc = str(m.get("description") or "").strip()
+        # By make, model and serial, so the line does not catch the next screen plugged into the same socket.
+        key = "desc:" + desc if desc and "," not in desc and "\n" not in desc else name
+        if not name or m.get("disabled") or str(m.get("mirrorOf") or "none") != "none" or {name, key} & have:
+            continue
+        try:
+            if abs(float(m["scale"]) - 1.0) > 1e-6:
+                continue
+            scale = pick_scale(int(m["width"]), int(m["height"]), int(m.get("physicalWidth", 0)),
+                               int(m.get("physicalHeight", 0)), name.startswith(("eDP", "DSI", "LVDS")))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if scale > 1.0:
+            have.add(key)
+            out.append("%s, preferred, auto, %s" % (key, ("%.6f" % scale).rstrip("0").rstrip(".")))
+    return out
+
+
+def main(argv):
+    if argv not in ([], ["--dry-run"]):
+        print(__doc__, file=sys.stderr)
+        return 2
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    path = os.path.join(base, "hypr", "nyxus-monitors.conf")
+    with open(path, encoding="utf-8") as f:
+        conf = f.read()
+    if not any(ln.strip().startswith("exec-once") and START in ln for ln in conf.splitlines()):
+        return 0                                        # Settings has written this file since: the choice is made
+    got = subprocess.run(["hyprctl", "-j", "monitors", "all"], capture_output=True, text=True, timeout=15)
+    if got.returncode != 0:
+        print("nyxus-first-scale: hyprctl: " + (got.stderr or got.stdout).strip(), file=sys.stderr)
+        return 1
+    add = new_lines(json.loads(got.stdout), conf)
+    for spec in add:
+        print("monitor = " + spec)
+    if not add or argv:
+        return 0
+    lines = conf.splitlines()
+    at = next((i for i, ln in enumerate(lines) if is_rule(ln) and rule_name(ln) == ""), len(lines))
+    lines[at:at] = ["monitor = " + spec.replace("#", "##") for spec in add]
+    tmp = path + ".nyxus-new"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+    # Hyprland reads the file again by itself; this covers a session that has that switched off.
+    return subprocess.run(["hyprctl", "--batch", " ; ".join("keyword monitor " + s for s in add)],
+                          stdout=subprocess.DEVNULL, timeout=15).returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

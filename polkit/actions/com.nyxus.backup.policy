@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS Backup & Snapshots polkit policy   rev 2026-12-22 r2 -->
+<!-- M-13 HF5 (2026-12-11): allow_active auth_admin, not _keep. The helper's restore/snapper-rollback and
+     delete verbs roll back or delete system snapshots: one cached password must not allow that for five minutes. -->
+<!-- Audit D3 (2026-12-22): one action per verb (exec.argv1), so the prompt says what will happen. Before, one
+     action said "read or restore" for every verb, and the settings policy had an action for /usr/bin/snapper that
+     said "read" and covered every snapper command, one that runs a command of the caller's choosing included. -->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+  <icon_name>drive-harddisk</icon_name>
+  <action id="com.nyxus.backup.snapshots">
+    <description>Read this computer's snapshots</description>
+    <message>Reading this computer's snapshots needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">snapshots</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.backup.list">
+    <description>Read this computer's snapshots</description>
+    <message>Reading this computer's snapshots needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">list</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.backup.snapper-list">
+    <description>Read this computer's snapshots</description>
+    <message>Reading this computer's snapshots needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">snapper-list</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.backup.create">
+    <description>Take a snapshot</description>
+    <message>Taking a snapshot of this computer needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">create</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.backup.restore">
+    <description>Put a snapshot back</description>
+    <message>Putting this computer back to an earlier snapshot needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">restore</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.backup.snapper-rollback">
+    <description>Put a snapshot back</description>
+    <message>Putting this computer back to an earlier snapshot needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">snapper-rollback</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.backup.delete">
+    <description>Delete a snapshot</description>
+    <message>Deleting a snapshot needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">delete</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

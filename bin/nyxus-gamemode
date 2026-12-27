@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# nyxus-gamemode {on|off|toggle|status}
+#
+# Game Mode tunes the session for low-latency / high-FPS play:
+#   - Do Not Disturb, in the Nyxus shell itself (Quickshell IS the notification server; there is no
+#     dunst/mako to pause). Nothing pops up, notifications wait in the flyout, and the bar shows a gamepad
+#     while it is on. Turning Do Not Disturb off by hand ends Game mode.
+#   - Hyprland: animations + blur + shadow off, tearing allowed, VRR for fullscreen windows only
+#     (misc:vrr 2), and the game window rules in conf.d/nyxus-gamemode.conf.
+#   - Power: the "performance" profile of power-profiles-daemon.
+#
+# Switching off puts back what was there before, and nothing else (W2-34):
+#   - every option and the power profile are read BEFORE they are changed; one that cannot be read is
+#     left alone, because it could not be put back;
+#   - one that no longer holds the Game Mode value was changed by you (Settings, a config reload) while
+#     the game ran, and keeps your newer value;
+#   - `off` with nothing saved changes nothing. Blur is never switched on unless it was on before.
+#
+# The shell owns the state (`qs ipc call modes set game ...`); the state file is only the fallback when
+# the shell is not running (then notifications cannot be silenced, and this says so on stderr).
+# State file: ${XDG_RUNTIME_DIR:-/tmp}/nyxus/gamemode.state
+# Saved values: ${XDG_STATE_HOME:-~/.local/state}/nyxus/gamemode.restore (survives a reboot, because the
+# power profile does too).
+set -u
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+QS="${NYXUS_QS:-qs}"
+ACTION="${1:-toggle}"
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/nyxus"
+STATE="${STATE_DIR}/gamemode.state"
+SAVE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/nyxus"
+SAVE="${SAVE_DIR}/gamemode.restore"
+RULES="${CONFIG_HOME}/hypr/conf.d/nyxus-gamemode.conf"
+LOG="${CACHE_HOME}/nyxus/gamemode.log"
+INSTANCE="${HYPRLAND_INSTANCE_SIGNATURE:-none}"
+mkdir -p "${STATE_DIR}" "${SAVE_DIR}" "$(dirname "${LOG}")"
+
+# The compositor options Game Mode changes, and the value each one has while it is on.
+OPTIONS=(animations:enabled decoration:blur:enabled decoration:shadow:enabled general:allow_tearing misc:vrr)
+declare -A GAME=([animations:enabled]=0 [decoration:blur:enabled]=0 [decoration:shadow:enabled]=0
+                 [general:allow_tearing]=1 [misc:vrr]=2)
+# Read only: HyprApply changes it together with blur (the Frost switch in Settings).
+FROST=decoration:blur:ignore_opacity
+
+file_state() { [[ -f "${STATE}" ]] && cat "${STATE}" || echo "off"; }
+shell_say() {
+  local r
+  r="$("${QS}" ipc call modes set game "$1" 2>&1)" || r=""
+  case "${r}" in on|off) printf '%s' "${r}" ;; queued) case "$1" in on|off) printf '%s' "$1" ;; esac ;; *) printf '' ;; esac   # queued: the shell was still loading its settings and applies it right after
+}
+current() { local s; s="$(shell_say status)"; [[ -n "${s}" ]] && echo "${s}" || file_state; }
+
+# the option's value as a number (Hyprland 0.56 answers "int", newer ones may answer "bool"); empty if unreadable
+get_option() {
+  local out
+  out="$(hyprctl -j getoption "$1" 2>/dev/null)" || return 0
+  [[ "${out}" =~ \"(int|bool)\"[[:space:]]*:[[:space:]]*(-?[0-9]+|true|false) ]] || return 0
+  case "${BASH_REMATCH[2]}" in true) echo 1 ;; false) echo 0 ;; *) echo "${BASH_REMATCH[2]}" ;; esac
+}
+get_profile() { command -v powerprofilesctl >/dev/null 2>&1 && powerprofilesctl get 2>/dev/null; }
+
+declare -A SAVED=()
+load_saved() {
+  local k v
+  SAVED=()
+  [[ -f "${SAVE}" ]] || return 0
+  while read -r k v; do [[ -n "${k}" && -n "${v}" ]] && SAVED["${k}"]="${v}"; done < "${SAVE}"
+}
+write_saved() {   # key value pairs from SAVED; temp file first so a half-written save is never read
+  local k
+  for k in "${!SAVED[@]}"; do printf '%s %s\n' "${k}" "${SAVED[$k]}"; done > "${SAVE}.tmp" && mv -f "${SAVE}.tmp" "${SAVE}"
+}
+
+run_batch() {   # "keyword a b" ...
+  local IFS=';' out rc
+  out="$(hyprctl --batch "$*" 2>&1)"; rc=$?
+  printf '%s\n' "${out}" | sed '/^[[:space:]]*$/d; s/^/  hypr: /'
+  return "${rc}"
+}
+
+# Save what is there now, then change it. Switching on twice must not save the Game Mode values as yours.
+enter_game() {
+  local opt now profile batch=() same=0
+  load_saved
+  [[ "${SAVED[instance]:-}" == "${INSTANCE}" ]] && same=1
+  local -A old=()
+  for opt in "${!SAVED[@]}"; do old["${opt}"]="${SAVED[$opt]}"; done
+  SAVED=([instance]="${INSTANCE}")
+
+  if command -v hyprctl >/dev/null 2>&1; then
+    for opt in "${OPTIONS[@]}"; do
+      now="$(get_option "${opt}")"
+      # saved by this compositor and still at the game value: the earlier save is the real one
+      if (( same )) && [[ -n "${old[$opt]:-}" && ( -z "${now}" || "${now}" == "${GAME[$opt]}" ) ]]; then
+        SAVED["${opt}"]="${old[$opt]}"
+      elif [[ -n "${now}" ]]; then
+        SAVED["${opt}"]="${now}"
+      else
+        echo "  hypr: cannot read ${opt}, leaving it alone"; continue
+      fi
+      [[ "${now}" == "${GAME[$opt]}" ]] || batch+=("keyword ${opt} ${GAME[$opt]}")
+      # the Frost marker belongs to the blur value saved with it: kept or re-read together
+      if [[ "${opt}" == decoration:blur:enabled ]]; then
+        if (( same )) && [[ -n "${old[$FROST]:-}" && ( -z "${now}" || "${now}" == "${GAME[$opt]}" ) ]]; then
+          SAVED["${FROST}"]="${old[$FROST]}"
+        else
+          now="$(get_option "${FROST}")"
+          [[ -n "${now}" ]] && SAVED["${FROST}"]="${now}"
+        fi
+      fi
+    done
+  fi
+
+  profile="$(get_profile)"
+  # still "performance" from last time (also after a reboot): the earlier save is the real one
+  if [[ -n "${old[profile]:-}" && ( -z "${profile}" || "${profile}" == performance ) ]]; then
+    SAVED[profile]="${old[profile]}"
+  elif [[ -n "${profile}" ]]; then
+    SAVED[profile]="${profile}"
+  fi
+
+  write_saved || { echo "  cannot write ${SAVE}; nothing changed"; return 1; }
+
+  (( ${#batch[@]} )) && run_batch "${batch[@]}"
+  if command -v hyprctl >/dev/null 2>&1 && [[ -f "${RULES}" ]] \
+     && ! grep -qs '^[[:space:]]*source[[:space:]]*=.*nyxus-gamemode\.conf' "${CONFIG_HOME}/hypr/hyprland.conf"; then
+    run_batch "keyword source ${RULES}"
+  fi
+  if [[ -n "${profile}" ]]; then
+    powerprofilesctl set performance 2>&1 | sed 's/^/  power: /'
+  else
+    echo "  power: power-profiles-daemon not available, profile unchanged"
+  fi
+}
+
+# Put back what enter_game saved. The save is kept if something could not be put back, so `off` can retry.
+leave_game() {
+  local opt now batch=() failed=0
+  load_saved
+  if [[ ! -f "${SAVE}" ]]; then echo "  nothing saved, compositor and power profile left as they are"; return 0; fi
+
+  # run from outside the session (a TTY, ssh): the compositor cannot be reached from here, keep the save for it
+  [[ "${INSTANCE}" == none && "${SAVED[instance]:-none}" != none ]] && failed=1
+  # a save from another compositor (reboot, new login) says nothing about this one: it started from your config
+  if [[ "${SAVED[instance]:-}" == "${INSTANCE}" ]] && command -v hyprctl >/dev/null 2>&1; then
+    for opt in "${OPTIONS[@]}"; do
+      [[ -n "${SAVED[$opt]:-}" ]] || continue
+      now="$(get_option "${opt}")"
+      if [[ -z "${now}" ]]; then echo "  hypr: cannot read ${opt}, not restored yet"; failed=1; continue; fi
+      [[ "${now}" == "${GAME[$opt]}" && "${now}" != "${SAVED[$opt]}" ]] || continue
+      # blur goes back on only if Frost was not switched off while the game ran
+      if [[ "${opt}" == decoration:blur:enabled && "$(get_option "${FROST}")" != "${SAVED[$FROST]:-}" ]]; then continue; fi
+      batch+=("keyword ${opt} ${SAVED[$opt]}")
+    done
+    if (( ${#batch[@]} )); then run_batch "${batch[@]}" || failed=1; fi
+  fi
+
+  if [[ -n "${SAVED[profile]:-}" ]]; then
+    now="$(get_profile)"
+    if [[ -z "${now}" ]]; then
+      echo "  power: power-profiles-daemon not answering, profile not restored yet"; failed=1
+    elif [[ "${now}" == performance && "${SAVED[profile]}" != performance ]]; then
+      powerprofilesctl set "${SAVED[profile]}" 2>&1 | sed 's/^/  power: /'
+      (( PIPESTATUS[0] == 0 )) || failed=1
+    fi
+  fi
+
+  (( failed )) || rm -f "${SAVE}"
+}
+
+apply() {   # $1 = on|off
+  local want="$1" got
+  got="$(shell_say "${want}")"
+  {
+    echo "[$(date -Iseconds)] gamemode: ${want^^} (shell says: ${got:-unreachable})"
+    if [[ "${want}" == on ]]; then enter_game; else leave_game; fi
+  } >> "${LOG}" 2>&1
+  if [[ -z "${got}" ]]; then
+    echo "nyxus-gamemode: the Nyxus shell is not running, so notifications were not silenced" >&2
+  fi
+  echo "${got:-${want}}" > "${STATE}"
+}
+
+# one change at a time: a second key press waits instead of saving a half-applied state
+lock() { command -v flock >/dev/null 2>&1 && exec 9>"${STATE_DIR}/gamemode.lock" && flock -w 10 9; }
+
+case "${ACTION}" in
+  on)     lock; apply on ;;
+  off)    lock; apply off ;;
+  status) current ;;
+  toggle) lock; if [[ "$(current)" == "on" ]]; then apply off; else apply on; fi ;;
+  *) echo "usage: nyxus-gamemode {on|off|toggle|status}" >&2; exit 2 ;;
+esac

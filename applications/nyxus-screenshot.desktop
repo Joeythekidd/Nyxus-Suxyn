@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot
+GenericName=Screen Capture
+Comment=Capture region, window or screen — glass Screenshot
+Exec=nyxus-screenshot
+TryExec=nyxus-screenshot
+Icon=nyxus-screenshot
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=NYXUS;NYX;Screenshot;capture;screen;grab;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=screenshot

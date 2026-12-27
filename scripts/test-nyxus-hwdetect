@@ -1,0 +1,150 @@
+#!/usr/bin/env bash
+# test-nyxus-hwdetect — prove bin/nyxus-hwdetect's MODULES choice on fake
+# sysfs trees, one per hardware class the image has to boot on. Runs as any
+# user on any machine: module availability comes from NYXUS_HWDETECT_HAVE,
+# not modinfo, and nothing outside a scratch directory is written.
+#
+# Usage: scripts/test-nyxus-hwdetect        (exit 0 = every case passed)
+set -uo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HW="${REPO}/bin/nyxus-hwdetect"
+WORK="$(mktemp -d "${TMPDIR:-/var/tmp}/hwdetect-test.XXXXXX")"
+trap 'rm -rf "${WORK}"' EXIT
+ALL="i915 xe amdgpu ast virtio_gpu qxl vmwgfx vboxvideo bochs nouveau nvidia nvidia_modeset nvidia_uvm nvidia_drm"
+fail=0 n=0
+
+# mkdev <tree> <slot> <class> <vendor> <device> [driver]
+mkdev() {
+  local d="$1/$2"
+  mkdir -p "$d"
+  printf '%s\n' "$3" > "$d/class"; printf '%s\n' "$4" > "$d/vendor"; printf '%s\n' "$5" > "$d/device"
+  if [[ -n "${6:-}" ]]; then mkdir -p "$1/../drivers/$6"; ln -s "../../drivers/$6" "$d/driver"; fi
+}
+
+# case <name> <expected MODULES line> <have-list> -- <mkdev args...> ; ...
+check() {
+  local name="$1" want="$2" have="$3" tree="$4"
+  n=$((n+1))
+  local got
+  got="$(NYXUS_HWDETECT_HAVE="${have}" NYXUS_HWDETECT_SYSFS="${tree}" "${HW}" --print 2>&1)"
+  if [[ "${got}" == "${want}" ]]; then
+    printf 'ok   %-44s %s\n' "${name}" "${got}"
+  else
+    printf 'FAIL %-44s want [%s] got [%s]\n' "${name}" "${want}" "${got}"
+    fail=$((fail+1))
+  fi
+}
+
+newtree() { local t="${WORK}/$1/devices"; mkdir -p "$t"; printf '%s' "$t"; }
+
+t=$(newtree intel);      mkdev "$t" 0000:00:02.0 0x030000 0x8086 0x9a49 i915
+check "Intel iGPU only (i915)"              "MODULES=(i915)" "${ALL}" "$t"
+
+t=$(newtree intelxe);    mkdev "$t" 0000:00:02.0 0x030000 0x8086 0x64a0 xe
+check "Intel Lunar Lake bound to xe"        "MODULES=(xe)" "${ALL}" "$t"
+
+t=$(newtree amd);        mkdev "$t" 0000:05:00.0 0x030000 0x1002 0x1900 amdgpu
+check "AMD iGPU only"                       "MODULES=(amdgpu)" "${ALL}" "$t"
+
+t=$(newtree alienware);  mkdev "$t" 0000:01:00.0 0x030000 0x10de 0x2d98 nvidia
+                         mkdev "$t" 0000:05:00.0 0x030000 0x1002 0x1900 amdgpu
+check "AMD iGPU + RTX 50 hybrid (Alienware)" "MODULES=(amdgpu)" "${ALL}" "$t"
+
+t=$(newtree msi);        mkdev "$t" 0000:00:02.0 0x030000 0x8086 0x9a60 i915
+                         mkdev "$t" 0000:01:00.0 0x030200 0x10de 0x2520 nvidia
+check "Intel + RTX 30 hybrid (MSI GS77)"    "MODULES=(i915)" "${ALL}" "$t"
+
+t=$(newtree nvdesk);     mkdev "$t" 0000:01:00.0 0x030000 0x10de 0x2684 nvidia
+check "RTX 40 desktop, NVIDIA only"         "MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)" "${ALL}" "$t"
+
+t=$(newtree nvnomod);    mkdev "$t" 0000:01:00.0 0x030000 0x10de 0x2684
+check "RTX 40, nvidia.ko not built"         "MODULES=(nouveau)" "i915 amdgpu nouveau" "$t"
+
+t=$(newtree legacy);     mkdev "$t" 0000:01:00.0 0x030000 0x10de 0x1b80
+check "GTX 1080 (Pascal) desktop -> nouveau" "MODULES=(nouveau)" "${ALL}" "$t"
+
+t=$(newtree legacyhyb);  mkdev "$t" 0000:00:02.0 0x030000 0x8086 0x591b i915
+                         mkdev "$t" 0000:01:00.0 0x030200 0x10de 0x1c8d
+check "Intel + GTX 1050 laptop"             "MODULES=(i915 nouveau)" "${ALL}" "$t"
+
+t=$(newtree virtio);     mkdev "$t" 0000:00:01.0 0x030000 0x1af4 0x1050 virtio-pci
+check "QEMU virtio-vga"                     "MODULES=(virtio_gpu)" "${ALL}" "$t"
+
+t=$(newtree stdvga);     mkdev "$t" 0000:00:02.0 0x030000 0x1234 0x1111 bochs-drm
+check "QEMU std VGA"                        "MODULES=(bochs)" "${ALL}" "$t"
+
+t=$(newtree qxl);        mkdev "$t" 0000:00:02.0 0x030000 0x1b36 0x0100 qxl
+check "QEMU QXL"                            "MODULES=(qxl)" "${ALL}" "$t"
+
+t=$(newtree vbox);       mkdev "$t" 0000:00:02.0 0x030000 0x80ee 0xbeef
+check "VirtualBox VBoxVGA"                  "MODULES=(vboxvideo)" "${ALL}" "$t"
+
+t=$(newtree vmware);     mkdev "$t" 0000:00:0f.0 0x030000 0x15ad 0x0405
+check "VMware SVGA"                         "MODULES=(vmwgfx)" "${ALL}" "$t"
+
+t=$(newtree nodisplay);  mkdev "$t" 0000:00:1f.0 0x060100 0x8086 0x7a06
+n=$((n+1))
+if NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="$t" "${HW}" --print >/dev/null 2>&1; then
+  echo "FAIL no display device must refuse (exit 1)"; fail=$((fail+1))
+else
+  echo "ok   no display device refuses to write"
+fi
+
+# write-on-change contract: 10 on first write, 0 on the second.
+t=$(newtree contract);   mkdev "$t" 0000:00:02.0 0x030000 0x8086 0x9a49 i915
+drop="${WORK}/20-nyxus-hardware.conf"
+NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="$t" NYXUS_HWDETECT_DROPIN="${drop}" "${HW}" >/dev/null; r1=$?
+NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="$t" NYXUS_HWDETECT_DROPIN="${drop}" "${HW}" >/dev/null; r2=$?
+n=$((n+1))
+if [[ "${r1}" == 10 && "${r2}" == 0 ]] && grep -qx 'MODULES=(i915)' "${drop}"; then
+  echo "ok   exit contract 10 then 0, drop-in written"
+else
+  echo "FAIL exit contract: first=${r1} second=${r2}"; fail=$((fail+1))
+fi
+
+# ── nyxus-hwsetup on the same trees ─────────────────────────────────────────
+HS="${REPO}/bin/nyxus-hwsetup"
+mkdmi() { mkdir -p "$1"; printf '%s\n' "$2" > "$1/chassis_type"; }
+mkbl()  { mkdir -p "$1"; local b; for b in "${@:2}"; do mkdir -p "$1/$b"; done; }
+hs() {  # hs <name> <tree> <chassis> <backlights...> -- prints cmdline
+  local tree="$2" dmi="${WORK}/dmi-$1" bl="${WORK}/bl-$1"
+  mkdmi "${dmi}" "$3"; mkbl "${bl}" "${@:4}"
+  NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="${tree}" NYXUS_HWSETUP_DMI="${dmi}" \
+    NYXUS_HWSETUP_BACKLIGHT="${bl}" NYXUS_HWSETUP_PSU="${WORK}/nopsu" NYXUS_HWSETUP_HWDETECT="${HW}" "${HS}" --cmdline
+}
+hscheck() { n=$((n+1)); if [[ "$2" == "$3" ]]; then printf 'ok   %-44s [%s]\n' "$1" "$2"; else printf 'FAIL %-44s want [%s] got [%s]\n' "$1" "$3" "$2"; fail=$((fail+1)); fi; }
+hscheck "hwsetup: Alienware laptop cmdline"   "$(hs aw "${WORK}/alienware/devices" 10 amdgpu_bl1)" "acpi_backlight=native"
+hscheck "hwsetup: Intel laptop, one backlight" "$(hs il "${WORK}/intel/devices" 10 intel_backlight)" ""
+hscheck "hwsetup: laptop with acpi_video+raw"  "$(hs dbl "${WORK}/intel/devices" 9 intel_backlight acpi_video0)" "acpi_backlight=native"
+hscheck "hwsetup: hybrid DESKTOP (no token)"  "$(hs dk "${WORK}/msi/devices" 3)" ""
+hscheck "hwsetup: QEMU VM"                    "$(hs vm "${WORK}/virtio/devices" 1)" ""
+
+# legacy NVIDIA: apply into a fake root writes the modprobe override, exit 10.
+fr="${WORK}/root-legacy"; mkdir -p "${fr}"; mkdmi "${WORK}/dmi-leg" 3
+NYXUS_HWSETUP_ROOT="${fr}" NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="${WORK}/legacy/devices" \
+  NYXUS_HWSETUP_DMI="${WORK}/dmi-leg" NYXUS_HWSETUP_BACKLIGHT="${WORK}/none" NYXUS_HWSETUP_HWDETECT="${HW}" "${HS}" >/dev/null; r=$?
+n=$((n+1))
+if [[ "${r}" == 10 ]] && grep -qx 'blacklist nvidia' "${fr}/etc/modprobe.d/nvidia-utils.conf" \
+   && ! grep -q 'blacklist nouveau' "${fr}/etc/modprobe.d/nvidia-utils.conf" \
+   && grep -qx 'MODULES=(nouveau)' "${fr}/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf" \
+   && [[ -s "${fr}/var/lib/nyxus/hardware-setup.txt" ]]; then
+  echo "ok   hwsetup: GTX 1080 -> nouveau override + exit 10"
+else
+  echo "FAIL hwsetup: legacy NVIDIA apply (rc=${r})"; fail=$((fail+1))
+fi
+# same machine again: nothing changes, exit 0
+NYXUS_HWSETUP_ROOT="${fr}" NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="${WORK}/legacy/devices" \
+  NYXUS_HWSETUP_DMI="${WORK}/dmi-leg" NYXUS_HWSETUP_BACKLIGHT="${WORK}/none" NYXUS_HWSETUP_HWDETECT="${HW}" "${HS}" >/dev/null; r=$?
+hscheck "hwsetup: second run is a no-op (exit)" "${r}" "0"
+# card swapped for an RTX: override parked, never deleted
+NYXUS_HWSETUP_ROOT="${fr}" NYXUS_HWDETECT_HAVE="${ALL}" NYXUS_HWDETECT_SYSFS="${WORK}/nvdesk/devices" \
+  NYXUS_HWSETUP_DMI="${WORK}/dmi-leg" NYXUS_HWSETUP_BACKLIGHT="${WORK}/none" NYXUS_HWSETUP_HWDETECT="${HW}" "${HS}" >/dev/null; r=$?
+n=$((n+1))
+if [[ "${r}" == 10 && ! -e "${fr}/etc/modprobe.d/nvidia-utils.conf" && -e "${fr}/etc/modprobe.d/nvidia-utils.conf.parked-by-hwsetup" ]]; then
+  echo "ok   hwsetup: RTX swapped in -> override parked"
+else
+  echo "FAIL hwsetup: park on swap (rc=${r})"; fail=$((fail+1))
+fi
+
+echo "${n} cases, ${fail} failed"
+(( fail == 0 ))

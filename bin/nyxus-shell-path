@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# nyxus-shell-path — where the desktop shell's files are (audit H3). One rule for every tool, instead of each naming
+# ~/.config/quickshell, which only exists on an account that has its own copy of the shell:
+#   1. $NYXUS_QS_DIR, when it is a folder             (a preview tree, a test)
+#   2. ~/.config/quickshell, when it holds shell.qml  (the person's own copy; an empty or left-over folder is not one)
+#   3. /etc/xdg/quickshell                            (the packaged shell, where `qs` itself looks)
+#   4. /usr/share/nyxus/quickshell                    (the same files, should that link be missing)
+#
+#   nyxus-shell-path          prints the folder
+#   nyxus-shell-path FILE     prints the full path of FILE, from the first of these folders that has it
+#
+# Prints nothing and exits 1 when there is none. It only looks: nothing is started, written or changed.
+set -u
+file="${1:-shell.qml}"
+if [[ "$file" == -* || "$file" == /* || "/$file/" == */../* ]]; then
+  echo "usage: nyxus-shell-path [FILE]   (a name inside the shell's folder)" >&2
+  exit 2
+fi
+own="${XDG_CONFIG_HOME:-${HOME:-/nonexistent}/.config}/quickshell"
+[[ -f "$own/shell.qml" ]] || own=""
+for dir in "${NYXUS_QS_DIR:-}" "$own" /etc/xdg/quickshell /usr/share/nyxus/quickshell; do
+  [[ -n "$dir" && -f "$dir/$file" ]] || continue
+  if [[ $# -gt 0 ]]; then printf '%s\n' "$dir/$file"; else printf '%s\n' "$dir"; fi
+  exit 0
+done
+exit 1

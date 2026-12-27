@@ -1,0 +1,45 @@
+# Nyxus OS — interim Hyprland 0.56.2 pin (until branch feat/hypr-lua lands).
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+# Arch's hyprland 0.57+ reads only hyprland.lua, so the Nyxus hyprland.conf is
+# ignored. This carries the same 0.56.2 build the ISO ships (commit dcaba60):
+#   /opt/hyprland-0.56.2/{bin,lib}       checked against SHA256SUMS at build time
+#   /usr/local/bin/{Hyprland,hyprland,hyprctl,start-hyprland}
+#                                        wrappers that run the pin, falling back
+#                                        to /usr/bin when the pin is missing
+# No file conflicts with Arch's hyprland (that lives in /usr/bin). Per-user
+# ~/.local/bin wrappers (owner machines) still come first and keep working.
+# When the Lua branch merges: stop publishing this package and add
+# `replaces`/removal notes in MAINTAINING.md.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-hyprland056
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS interim pin: Hyprland 0.56.2 in /opt with /usr/local/bin wrappers'
+arch=(x86_64)
+url='https://hyprland.org/'
+license=(BSD-3-Clause)
+# libjxl 0.12 is bundled in lib/ (Arch moved to 0.13; libhyprgraphics.so.4
+# needs the 0.12 SONAME). Its own deps: libhwy.so.1 (highway), brotli.
+depends=(hyprland highway brotli)
+changelog=nyxus-hyprland056.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+package() {
+  local pin="${srcdir}/nyxus/opt/hyprland-0.56.2"
+  ( cd "${pin}" && sha256sum --quiet -c SHA256SUMS ) \
+    || { echo "opt/hyprland-0.56.2 does not match SHA256SUMS" >&2; return 1; }
+  install -d "${pkgdir}/opt/hyprland-0.56.2/bin" "${pkgdir}/opt/hyprland-0.56.2/lib" \
+             "${pkgdir}/usr/local/bin"
+  install -m755 "${pin}"/bin/* "${pkgdir}/opt/hyprland-0.56.2/bin/"
+  cp -a "${pin}"/lib/. "${pkgdir}/opt/hyprland-0.56.2/lib/"   # keeps the soname links
+  install -m644 "${pin}/README" "${pin}/SHA256SUMS" "${pkgdir}/opt/hyprland-0.56.2/"
+  local w
+  for w in Hyprland hyprctl start-hyprland; do
+    install -m755 "${pin}/wrappers/${w}" "${pkgdir}/usr/local/bin/${w}"
+  done
+  ln -s Hyprland "${pkgdir}/usr/local/bin/hyprland"
+}

@@ -1,0 +1,35 @@
+# Nyxus Suxyn - stops the removal of what this computer needs to start, sign
+# in, get online and be repaired (audit C3), named or pulled along. The same set
+# as HoldPkg in /etc/pacman.conf, the Store and the package helpers.
+# A package that is only REPLACED by another one in the same sync is let through.
+#
+# 00-: before snap-pac's 05-snap-pac-pre.hook, so a stopped removal leaves no
+# half snapshot pair behind. On purpose anyway: sudo NYXUS_GUARD_SKIP=1 pacman ...
+[Trigger]
+Operation = Remove
+Type = Package
+Target = base
+Target = linux
+Target = linux-*
+Target = mkinitcpio
+Target = grub
+Target = systemd
+Target = greetd
+Target = hyprland
+Target = quickshell
+Target = nyxus-*
+Target = networkmanager
+Target = pipewire
+Target = polkit
+Target = cryptsetup
+Target = btrfs-progs
+Target = snapper
+Target = pacman
+Target = glibc
+
+[Action]
+Description = Checking that nothing this computer needs is removed...
+When = PreTransaction
+Exec = /usr/bin/bash -c '[ -x /usr/local/libexec/nyxus-pacman-guard ] || exit 0; exec /usr/local/libexec/nyxus-pacman-guard remove'
+AbortOnFail
+NeedsTargets

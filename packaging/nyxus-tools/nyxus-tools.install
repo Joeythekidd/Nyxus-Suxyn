@@ -1,0 +1,65 @@
+# prime-run (run one program on the NVIDIA card). The package owns no path of that name (see the PKGBUILD), so the
+# command people type is a link made here. The 1.0 images put the plain file there: a copy that is byte for byte
+# one Nyxus shipped becomes the link, so it follows updates from now on. Anything else there is somebody's own
+# and is left alone.
+_nyxus_prime_run_known() { # every sha256 of bin/prime-run that an image or a package put in /usr/local/bin
+  echo bd6f6b35461442a88c040f856ba4277d87145a6fdc4868e83c93c1a4497e720a
+}
+_nyxus_prime_run() { # $1 = root folder ('' on a real system)
+  local root="${1:-}" own=/usr/local/libexec/nyxus-prime-run cmd s
+  cmd="${root}/usr/local/bin/prime-run"
+  [[ -x "${root}${own}" ]] || return 0
+  if [[ -L "${cmd}" ]]; then
+    return 0
+  elif [[ -e "${cmd}" ]]; then
+    s="$(sha256sum < "${cmd}")" || return 0
+    if ! _nyxus_prime_run_known | grep -qxF -- "${s%% *}"; then
+      echo ":: nyxus-tools: ${cmd} is not the one Nyxus shipped and is left as it is; ours is ${own}"
+      return 0
+    fi
+  fi
+  # A new link renamed into place: the command is never missing, and a cut-off run leaves the old one.
+  ln -sfn -- "${own}" "${cmd}.nyxus-new" && mv -fT -- "${cmd}.nyxus-new" "${cmd}" \
+    || echo ":: nyxus-tools: could not link ${cmd} to ${own}" >&2
+  return 0
+}
+
+# Restore points are whole old systems, setuid programs included, and the 1.0 installer left /.snapshots open to every
+# account (T-0235). The installer closes it since; here it is done once on every other computer. When it is done a mark
+# is written, and what somebody changes there afterwards is theirs. Without restore points, or when the volume is not
+# mounted now (then what is there is only the empty folder below it), there is no mark, and the next update looks again.
+_nyxus_restore_points() { # $1 = root folder ('' on a real system)
+  local root="${1:-}" mark tool said rc=0
+  mark="${root}/var/lib/nyxus/snapshots-private-done"
+  tool="${root}/usr/bin/nyxus-snapshots-private"
+  [[ ! -e "${mark}" && -x "${tool}" && -d "${root}/.snapshots" && ! -L "${root}/.snapshots" ]] || return 0
+  if [[ -r "${root}/etc/fstab" ]] && awk '$1 !~ /^#/ && $2 ~ /^\/\.snapshots\/*$/ { f = 1 } END { exit !f }' "${root}/etc/fstab" \
+     && ! mountpoint -q "${root}/.snapshots"; then
+    return 0
+  fi
+  said="$("${tool}" 2>&1)" || rc=$?
+  [[ -z "${said}" ]] || printf '%s\n' "${said}" | sed 's/^\[nyxus-snapshots-private\]/:: nyxus-tools:/'
+  if (( rc == 0 )); then
+    mkdir -p -- "${mark%/*}" && : > "${mark}"
+  else
+    echo ":: nyxus-tools: the restore points could not be closed completely; the next update tries again" >&2
+  fi
+  return 0
+}
+
+post_install() {
+  _nyxus_prime_run
+  _nyxus_restore_points
+}
+
+post_upgrade() {
+  _nyxus_prime_run
+  _nyxus_restore_points
+}
+
+post_remove() {
+  # Only our own link, which points at nothing now.
+  if [[ "$(readlink -- /usr/local/bin/prime-run)" == /usr/local/libexec/nyxus-prime-run ]]; then
+    rm -f -- /usr/local/bin/prime-run
+  fi
+}

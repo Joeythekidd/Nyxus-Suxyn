@@ -1,0 +1,1749 @@
+#!/usr/bin/python3 -I
+"""nyxus-shield -- the security posture of this computer, measured, scored and explained.
+
+    nyxus-shield status [--json]                  score 0-100, grade, 12 defense layers
+    nyxus-shield ports [--json]                   every listening socket, and who can reach it
+    nyxus-shield lockdown --status [--json]       which Travel / Lockdown measures are in place now
+    nyxus-shield lockdown --plan [--json] [--out FILE]
+                                                  the reversible lockdown script, to read first
+    nyxus-shield stage-hardening --out DIR        a hardening bundle to review and adopt
+
+IT ONLY READS. It runs as an ordinary user, never asks for a password and never becomes root: every program it
+may start is in ALLOWED below, and anything else raises. `lockdown` and `stage-hardening` WRITE A FILE you can
+read; nothing in it happens until somebody runs that file as root on purpose.
+
+IT NEVER GUESSES. A fact that cannot be read without root is reported as "could not be checked": the layer says
+so, shows WARN with verified=false, and gets half its points. It is never shown as fine, and never as broken.
+
+A layer is HARDENED (nothing to do), WARN (works, with a gap) or EXPOSED (the protection is not there). The
+score is the weighted sum of the twelve layers; the weights are in LAYERS and add up to 100.
+
+Exit codes: 0 the report was made (whatever it says), 1 it could not be made, 2 bad usage.
+(c) 2026 JOSEPH ANTHONY - NYX-J5W-2026-ANTHONY-LOCKED
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import glob
+import hashlib
+import ipaddress
+import json
+import os
+import pwd
+import re
+import shlex
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+SCHEMA = 1
+HARDENED, WARN, EXPOSED = "HARDENED", "WARN", "EXPOSED"
+LOOPBACK_SAFE, LAN_EXPOSED = "LOOPBACK_SAFE", "LAN_EXPOSED"
+TRUSTED_PATH = "/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin"
+
+# Every program this tool may start, and (where it has verbs that change things) the only verbs it may use.
+# firewall-cmd is absent on purpose: its queries go through polkit and can put a password box on the screen.
+ALLOWED: dict[str, tuple[str, ...] | None] = {
+    "ss": None,
+    "systemctl": ("is-active", "is-enabled"),
+    "resolvectl": ("status",),
+    "mokutil": ("--sb-state",),
+    "pw-dump": None,
+    "wpctl": ("get-volume",),
+    "nyxus-listeners-check": ("--json",),
+    "privacy-watch": ("--once",),
+}
+
+
+# ══ the computer, as this tool sees it ═══════════════════════════════════════════════════════════════════════════
+class System:
+    """Everything read from the machine goes through here, so the tests can hand in a made-up computer."""
+
+    def __init__(self, home: str | None = None) -> None:
+        self.home = home or os.environ.get("HOME") or pwd.getpwuid(os.getuid()).pw_dir
+        self.is_root = os.geteuid() == 0
+        self._units: dict[tuple[str, str], str] = {}
+        self.memo: dict[str, object] = {}      # one answer per run for a tool two layers ask
+
+    def read(self, path: str) -> str | None:
+        """The text of a file, or None when it is absent or may not be read (see `denied`)."""
+        try:
+            with open(path, "rb") as f:
+                return f.read(4_000_000).decode("utf-8", "replace")
+        except OSError:
+            return None
+
+    def read_bytes(self, path: str) -> bytes | None:
+        try:
+            with open(path, "rb") as f:
+                return f.read(65536)
+        except OSError:
+            return None
+
+    def denied(self, path: str) -> bool:
+        """True when the file is there but this user may not read it: "could not check", not "not there"."""
+        try:
+            with open(path, "rb"):
+                return False
+        except PermissionError:
+            return True
+        except OSError:
+            return False
+
+    def exists(self, path: str) -> bool:
+        return os.path.exists(path)
+
+    def listdir(self, path: str) -> list[str]:
+        try:
+            return sorted(os.listdir(path))
+        except OSError:
+            return []
+
+    def glob(self, pattern: str) -> list[str]:
+        return sorted(glob.glob(pattern))
+
+    def realpath(self, path: str) -> str:
+        return os.path.realpath(path)
+
+    def pause(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def now(self) -> dt.datetime:
+        return dt.datetime.now(dt.timezone.utc)
+
+    def run(self, cmd: list[str], timeout: float = 6.0) -> tuple[int, str]:
+        """(exit code, stdout) of an ALLOWED program. 127 = not installed, 124 = no answer in time."""
+        name = cmd[0]
+        if name not in ALLOWED:
+            raise PermissionError(f"nyxus-shield may not run {name}")
+        verbs = ALLOWED[name]
+        if verbs is not None and (len(cmd) < 2 or cmd[1] not in verbs):
+            raise PermissionError(f"nyxus-shield may not run {' '.join(cmd[:2])}")
+        argv = list(cmd)
+        if name == "privacy-watch":            # the shell's own camera watcher (quickshell/privacy-watch.py)
+            script = self.privacy_watch()
+            if not script:
+                return 127, ""
+            argv = ["/usr/bin/python3", "-I", script] + cmd[1:]
+        env = {k: v for k, v in os.environ.items() if k in ("HOME", "USER", "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME",
+                                                             "PIPEWIRE_REMOTE", "PIPEWIRE_RUNTIME_DIR")}
+        env.update(PATH=TRUSTED_PATH, LC_ALL="C")
+        try:
+            r = subprocess.run(argv, capture_output=True, text=True, errors="replace", timeout=timeout,
+                               stdin=subprocess.DEVNULL, env=env)
+        except FileNotFoundError:
+            return 127, ""
+        except subprocess.TimeoutExpired:
+            return 124, ""
+        except OSError:
+            return 126, ""
+        return r.returncode, r.stdout
+
+    def privacy_watch(self) -> str:
+        cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(self.home, ".config")
+        places = ["/usr/share/nyxus/quickshell/privacy-watch.py", "/etc/skel/.config/quickshell/privacy-watch.py"]
+        if not self.is_root:                   # root never runs a file out of somebody's home
+            places.insert(0, os.path.join(cfg, "quickshell", "privacy-watch.py"))
+        return next((p for p in places if os.path.isfile(p)), "")
+
+    # systemd, asked once per verb for every unit the layers want
+    UNITS = ("firewalld", "nftables", "ufw", "apparmor", "sshd", "sshd.socket", "usbguard", "systemd-resolved",
+             "bluetooth", "avahi-daemon", "avahi-daemon.socket", "nyxus-lockdown")
+
+    def unit(self, name: str, verb: str = "is-active") -> str:
+        """'active' / 'inactive' / 'failed' ..., 'enabled' / 'disabled' / 'not-found' ..., or 'unknown'."""
+        if (verb, name) not in self._units:
+            wanted = self.UNITS if name in self.UNITS else (name,)
+            _, out = self.run(["systemctl", verb, *wanted])
+            lines = out.split("\n")[:-1] if out.endswith("\n") else out.split("\n")
+            ok = len(lines) == len(wanted)     # one answer per unit, in order; anything else is not understood
+            for i, u in enumerate(wanted):
+                self._units[(verb, u)] = (lines[i].strip() or "unknown") if ok else "unknown"
+        return self._units[(verb, name)]
+
+
+def fact(label: str, value: str, ok: bool | None = None) -> dict:
+    """One measured line. ok: True good, False a gap, None only information (or could not be checked)."""
+    return {"label": label, "value": value, "ok": ok}
+
+
+def result(status: str, frac: float, summary: str, facts: list[dict], fix: list[str] | None = None,
+           verified: bool = True, action: str = "", **extra) -> dict:
+    return {"status": status, "frac": max(0.0, min(1.0, frac)), "summary": summary, "evidence": facts,
+            "fix": fix or [], "verified": verified, "action": action, **extra}
+
+
+def unchecked(summary: str, facts: list[dict], fix: list[str] | None = None, **extra) -> dict:
+    return result(WARN, 0.5, summary, facts, fix, verified=False, **extra)
+
+
+def count(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+# ══ 1 · firewall ═════════════════════════════════════════════════════════════════════════════════════════════════
+def listeners(sy: System) -> dict:
+    """What nyxus-listeners-check says (the Firewall page's own tool), or {} without it. Exit 1 only means it found something."""
+    if "listeners" not in sy.memo:
+        rc, out = sy.run(["nyxus-listeners-check", "--json"], timeout=10)
+        try:
+            got = json.loads(out) if rc in (0, 1) else {}
+        except ValueError:
+            got = {}
+        sy.memo["listeners"] = got if isinstance(got, dict) else {}
+    return sy.memo["listeners"]                                # type: ignore[return-value]
+
+
+def firewalld_zone(sy: System, zone: str) -> ET.Element | None:
+    """The zone as firewalld loads it: the edited file, else the shipped one. Both are world-readable."""
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", zone):
+        return None
+    for base in ("/etc/firewalld/zones", "/usr/lib/firewalld/zones"):
+        text = sy.read(f"{base}/{zone}.xml")
+        if text is not None:
+            try:
+                return ET.fromstring(text)
+            except ET.ParseError:
+                return None
+    return None
+
+
+def nft_input_policy(text: str) -> str:
+    """'drop' / 'accept' for the input hook of an nftables file, '' when it has no input chain."""
+    text = re.sub(r"#[^\n]*", "", text)
+    found = ""
+    for m in re.finditer(r"chain\s+\S+\s*\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}", text):
+        body = m.group(1)
+        if not re.search(r"\bhook\s+input\b", body):
+            continue
+        p = re.search(r"\bpolicy\s+(drop|accept)\b", body)
+        found = p.group(1) if p else "accept"          # nftables' own default is accept
+        if found == "drop":
+            return found
+    return found
+
+
+def check_firewall(sy: System) -> dict:
+    fix = ["Open Settings > Firewall, or press Turn on here: it starts firewalld, which refuses what nobody asked for.",
+           "In a terminal: sudo systemctl enable --now firewalld"]
+    if sy.unit("firewalld") == "active":
+        conf = sy.read("/etc/firewalld/firewalld.conf") or ""
+        m = re.search(r"^\s*DefaultZone\s*=\s*(\S+)", conf, re.M)
+        zone = m.group(1) if m else "public"
+        root = firewalld_zone(sy, zone)
+        facts = [fact("firewalld", "running", True)]
+        if root is None:
+            return unchecked("firewalld runs; its default zone could not be read",
+                             facts + [fact("Default zone", f"{zone} (not readable)")],
+                             [f"Check the zone: sudo firewall-cmd --zone={zone} --list-all"])
+        target = root.get("target", "default")
+        opened = [e.get("name", "") for e in root.findall("service")]
+        opened += [f"{e.get('port', '')}/{e.get('protocol', '')}" for e in root.findall("port")]
+        deny = target.upper() != "ACCEPT"
+        facts += [fact("Default zone", zone, deny),
+                  fact("Uninvited connections", "refused" if deny else "let in", deny),
+                  fact("Let in by name", ", ".join(opened) if opened else "nothing")]
+        # a network can be put in a zone of its own, and that zone is what counts there (a VPN's own zone may be open)
+        for dev, own in sorted((listeners(sy).get("interfaces") or {}).items()):
+            z = None if own == zone or re.match(r"(tailscale|wg|tun|tap|virbr|podman|docker|br-|veth)", dev) else firewalld_zone(sy, str(own))
+            if z is not None:
+                shut = z.get("target", "default").upper() != "ACCEPT"
+                facts.append(fact(f"Network {dev}", f"{own} zone, uninvited connections {'refused' if shut else 'let in'}", shut))
+                if not shut:
+                    deny, zone = False, str(own)
+        if not deny:
+            return result(EXPOSED, 0.15, f"firewalld runs, but its {zone} zone lets everything in", facts,
+                          ["Choose a zone that refuses by default in Settings > Firewall (public, home or nyxus).",
+                           "In a terminal: sudo firewall-cmd --set-default-zone=public"])
+        return result(HARDENED, 1.0, f"On, refusing what nobody asked for ({zone} zone)", facts)
+
+    ufw_conf = sy.read("/etc/ufw/ufw.conf") or ""
+    if sy.unit("ufw") == "active" and re.search(r"^\s*ENABLED\s*=\s*yes", ufw_conf, re.M | re.I):
+        d = sy.read("/etc/default/ufw") or ""
+        m = re.search(r'^\s*DEFAULT_INPUT_POLICY\s*=\s*"?(\w+)', d, re.M)
+        policy = (m.group(1) if m else "").upper()
+        facts = [fact("ufw", "running", True), fact("Inbound policy", policy or "could not be read",
+                                                    policy in ("DROP", "REJECT") if policy else None)]
+        if policy in ("DROP", "REJECT"):
+            return result(HARDENED, 1.0, "On (ufw), refusing inbound by default", facts)
+        if not policy:
+            return unchecked("ufw runs; its inbound policy could not be read", facts, ["Check it: sudo ufw status verbose"])
+        return result(EXPOSED, 0.15, "ufw runs, but lets inbound connections in by default", facts,
+                      ["In a terminal: sudo ufw default deny incoming"])
+
+    if sy.unit("nftables") == "active":
+        text = sy.read("/etc/nftables.conf")
+        facts = [fact("nftables", "loaded", True)]
+        if text is None:
+            return unchecked("nftables is loaded; its rules file could not be read", facts, ["Check it: sudo nft list ruleset"])
+        policy = nft_input_policy(text)
+        facts.append(fact("Inbound policy", policy or "no input chain", policy == "drop"))
+        if policy == "drop":
+            return result(HARDENED, 1.0, "On (nftables), dropping inbound by default", facts)
+        return result(EXPOSED, 0.15, "nftables is loaded, but does not refuse inbound by default", facts, fix, action="firewall=on")
+
+    states = [sy.unit(u) for u in ("firewalld", "ufw", "nftables")]
+    if all(s == "unknown" for s in states):
+        return unchecked("Could not ask whether a firewall runs", [fact("systemd", "gave no answer")],
+                         ["Check it: systemctl status firewalld"])
+    return result(EXPOSED, 0.0, "No firewall is running: anything on the network may connect",
+                  [fact("firewalld / ufw / nftables", "not running", False)], fix, action="firewall=on")
+
+
+# ══ 2 · mandatory access control ═════════════════════════════════════════════════════════════════════════════════
+def check_mac(sy: System) -> dict:
+    enabled = (sy.read("/sys/module/apparmor/parameters/enabled") or "").strip() == "Y"
+    lsm = (sy.read("/sys/kernel/security/lsm") or "").strip()
+    fix = ["Press Turn on here, then restart: AppArmor joins the kernel at the next start.",
+           "In a terminal: sudo nyxus-secure enable apparmor"]
+    if not enabled:
+        return result(EXPOSED, 0.0, "Off: a program that is broken into can reach everything you can",
+                      [fact("AppArmor in the kernel", "off", False), fact("Active kernel modules", lsm or "could not be read")],
+                      fix, action="apparmor=on")
+    facts = [fact("AppArmor in the kernel", "on", True)]
+    loaded = sy.read("/sys/kernel/security/apparmor/profiles")
+    if loaded is not None:                                  # root sees the kernel's own list
+        enforce = len(re.findall(r"\(enforce\)", loaded))
+        complain = len(re.findall(r"\(complain\)", loaded))
+        facts += [fact("Profiles enforced", str(enforce), enforce > 0), fact("Profiles that only log", str(complain))]
+    else:
+        enforce = 0
+        for name in sy.listdir("/etc/apparmor.d"):
+            text = sy.read(f"/etc/apparmor.d/{name}")       # a folder reads as None
+            if text is None or sy.exists(f"/etc/apparmor.d/disable/{name}"):
+                continue
+            body = re.sub(r"(?m)^\s*#.*$", "", text)
+            heads = re.findall(r"(?m)^(?:profile\s|/|\"|@\{)[^\n]*\{[ \t]*$", body)      # a path may hold braces of its own
+            enforce += sum(1 for h in heads if not re.search(r"flags\s*=\s*\([^)]*\b(complain|unconfined)\b", h))
+        facts.append(fact("Profiles set to enforce", f"{enforce} (from their files; the kernel's own list needs root)", enforce > 0))
+    running = sum(1 for p in sy.glob("/proc/[0-9]*/attr/current") if "(enforce)" in (sy.read(p) or ""))
+    facts.append(fact("Confined programs running now", str(running)))
+    if enforce == 0:
+        return result(WARN, 0.4, "On, but no profile is enforced, so nothing is confined", facts,
+                      ["Load the shipped profiles: sudo systemctl enable --now apparmor", "Look at them: sudo aa-status"],
+                      action="apparmor=on", enforced=0)
+    if sy.unit("apparmor") not in ("active", "unknown"):
+        return result(WARN, 0.6, "On in the kernel, but the service that loads the profiles is not running",
+                      facts + [fact("apparmor.service", sy.unit("apparmor"), False)], fix, action="apparmor=on", enforced=enforce)
+    return result(HARDENED, 1.0, f"On, {count(enforce, 'profile', 'profiles')} enforced", facts, enforced=enforce)
+
+
+# ══ 3 · full-disk encryption ═════════════════════════════════════════════════════════════════════════════════════
+def luks_under(sy: System, dev: str, depth: int = 0) -> str:
+    """'LUKS2' / 'LUKS1' / 'LUKS' when `dev` (a kernel block name) sits on a LUKS mapping, else ''. The dm uuid in
+    sysfs is world-readable, so this needs no root (cryptsetup does)."""
+    if depth > 8 or not dev:
+        return ""
+    uuid = (sy.read(f"/sys/class/block/{dev}/dm/uuid") or "").strip()
+    m = re.match(r"CRYPT-(LUKS[12]?)-", uuid)
+    if m:
+        return m.group(1)
+    below = [luks_under(sy, s, depth + 1) for s in sy.listdir(f"/sys/class/block/{dev}/slaves")]
+    return below[0] if below and all(below) else ""          # a volume over two disks needs both encrypted
+
+
+def root_source(sy: System) -> tuple[str, str]:
+    """(source, filesystem) of what is mounted on /."""
+    src = fs = ""
+    for ln in (sy.read("/proc/self/mountinfo") or "").splitlines():
+        left, sep, right = ln.partition(" - ")
+        f, r = left.split(), right.split()
+        if sep and len(f) > 4 and f[4] == "/" and len(r) > 1:
+            fs, src = r[0], r[1]
+    return src, fs
+
+
+def check_fde(sy: System) -> dict:
+    fix = ["Encryption is chosen when the system is installed: tick Encrypt system in the installer. It cannot be added in place.",
+           "Until then keep private files in an encrypted folder or on an encrypted drive, and use a firmware password."]
+    src, fs = root_source(sy)
+    if not src.startswith("/dev/"):
+        return unchecked("Could not tell what the system disk is", [fact("System disk", f"{src or 'not found'} ({fs or '?'})")], fix,
+                         root_encrypted=None)
+    dev = os.path.basename(sy.realpath(src))
+    kind = luks_under(sy, dev)
+    facts = [fact("System disk", f"{fs}, {'encrypted (' + kind + ')' if kind else 'not encrypted'}", bool(kind))]
+    if not kind:
+        return result(EXPOSED, 0.0, "The system disk is not encrypted: anyone holding it can read it", facts, fix, root_encrypted=False)
+    leaks = []
+    for ln in (sy.read("/proc/swaps") or "").splitlines()[1:]:
+        f = ln.split()
+        if len(f) < 2 or f[1] != "partition" or "zram" in f[0]:
+            continue                                         # a swap FILE lives on a file system; zram is memory
+        if not luks_under(sy, os.path.basename(sy.realpath(f[0]))):
+            leaks.append(f[0])
+    facts.append(fact("Swap", "not encrypted" if leaks else "encrypted, in memory, or on the system disk", not leaks))
+    if leaks:
+        return result(WARN, 0.6, "The system disk is encrypted, but swap is not", facts,
+                      ["Memory can be written to that swap in the clear. Use zram, or a swap file on the encrypted disk."], root_encrypted=True)
+    if kind == "LUKS1":
+        return result(WARN, 0.8, "Encrypted with the older LUKS1 format", facts,
+                      ["LUKS2 resists password guessing far better. Back up first, then: sudo cryptsetup convert --type luks2 DEVICE"],
+                      root_encrypted=True)
+    return result(HARDENED, 1.0, f"The system disk is encrypted ({kind})", facts, root_encrypted=True)
+
+
+# ══ 4 · secure boot and firmware ═════════════════════════════════════════════════════════════════════════════════
+def efivar(sy: System, name: str) -> int | None:
+    """The one-byte value of an EFI variable (four attribute bytes come first)."""
+    for p in sy.glob(f"/sys/firmware/efi/efivars/{name}-*"):
+        raw = sy.read_bytes(p)
+        if raw is not None and len(raw) >= 5:
+            return raw[4]
+    return None
+
+
+def check_secureboot(sy: System) -> dict:
+    fix = ["Set it up with keys of your own: nyxus-secureboot shows where you are and every step (docs/SECURE-BOOT.md).",
+           "Then switch Secure Boot on in the firmware's setup screen: systemctl reboot --firmware-setup"]
+    lock = re.search(r"\[(\w+)\]", sy.read("/sys/kernel/security/lockdown") or "")
+    extra = [fact("Kernel lockdown", lock.group(1))] if lock else []
+    if not sy.exists("/sys/firmware/efi"):
+        return result(EXPOSED, 0.0, "Started in the old BIOS way: there is no Secure Boot to check the start",
+                      [fact("Firmware", "BIOS / legacy", False)] + extra,
+                      ["If the firmware offers UEFI, switch to it before the next installation; it cannot be changed afterwards."])
+    sb, setup = efivar(sy, "SecureBoot"), efivar(sy, "SetupMode")
+    if sb is None:
+        rc, out = sy.run(["mokutil", "--sb-state"])
+        if rc == 0 and "SecureBoot" in out:
+            sb = 1 if "SecureBoot enabled" in out else 0
+    facts = [fact("Firmware", "UEFI", True)]
+    if sb is None:
+        return unchecked("UEFI, but the Secure Boot state could not be read", facts + [fact("Secure Boot", "not reported")] + extra, fix)
+    facts.append(fact("Secure Boot", "on" if sb == 1 else "off", sb == 1))
+    if setup is not None:
+        facts.append(fact("Firmware keys", "in Setup Mode: anyone may add a key" if setup == 1 else "locked", setup != 1))
+    facts += extra
+    if sb != 1:
+        return result(WARN, 0.3, "Off: any system may start this computer", facts, fix)
+    if setup == 1:
+        return result(WARN, 0.5, "On, but the firmware is still in Setup Mode", facts, fix)
+    return result(HARDENED, 1.0, "On: only signed systems may start this computer", facts)
+
+
+# ══ 5 · kernel hardening ═════════════════════════════════════════════════════════════════════════════════════════
+# (key, what is accepted, the value the bundle writes, what it does)
+SYSCTLS: tuple[tuple[str, tuple[int, ...], int, str], ...] = (
+    ("kernel.kptr_restrict", (1, 2), 1, "hides kernel addresses from ordinary programs"),
+    ("kernel.dmesg_restrict", (1,), 1, "keeps the kernel log for administrators"),
+    ("kernel.yama.ptrace_scope", (1, 2, 3), 1, "stops one program reading another program's memory"),
+    ("kernel.unprivileged_bpf_disabled", (1, 2), 2, "ordinary programs cannot load code into the kernel"),
+    ("net.ipv4.conf.all.rp_filter", (1, 2), 2, "drops packets with a forged sender address (2 also works with a VPN)"),
+    ("net.ipv4.tcp_syncookies", (1, 2), 1, "keeps answering during a connection flood"),
+    ("fs.protected_symlinks", (1,), 1, "blocks a classic trick with links in shared folders"),
+    ("fs.protected_hardlinks", (1,), 1, "blocks the same trick with hard links"),
+    ("kernel.kexec_load_disabled", (1,), 1, "the running kernel cannot be swapped for another"),
+)
+
+
+def sysctl_int(sy: System, key: str) -> int | None:
+    # an interface name may hold a dot, so only the keys above and per-interface paths built by hand come here
+    raw = sy.read("/proc/sys/" + key.replace(".", "/"))
+    try:
+        return int((raw or "").split()[0])
+    except (IndexError, ValueError):
+        return None
+
+
+def rp_filter(sy: System) -> tuple[int | None, bool]:
+    """(what `all` says, whether every network interface filters). The kernel uses the higher of `all` and the
+    interface's own value, and systemd sets the interfaces and leaves `all` at 0, so `all` alone would be a false alarm."""
+    every = sysctl_int(sy, "net.ipv4.conf.all.rp_filter")
+    if every is None:
+        return None, False
+    own = []
+    for ifc in sy.listdir("/proc/sys/net/ipv4/conf"):
+        if ifc in ("all", "default", "lo"):
+            continue
+        try:
+            own.append(int((sy.read(f"/proc/sys/net/ipv4/conf/{ifc}/rp_filter") or "").strip()))
+        except ValueError:
+            own.append(0)
+    return every, every > 0 or (bool(own) and min(own) > 0)
+
+
+def check_sysctl(sy: System) -> dict:
+    facts, good, weak, unread = [], 0, [], 0
+    for key, accept, _, what in SYSCTLS:
+        if key.endswith("all.rp_filter"):
+            val, ok = rp_filter(sy)
+            shown = f"{val} (each network filters by itself)" if ok and val == 0 else str(val)
+        else:
+            val = sysctl_int(sy, key)
+            ok, shown = val in accept, str(val)
+        if val is None:
+            unread += 1
+            facts.append(fact(key, "not on this kernel"))
+            continue
+        good += ok
+        if not ok:
+            weak.append(key)
+        facts.append(fact(key, f"{shown} - {what}", ok))
+    n = len(SYSCTLS)
+    if unread == n:
+        return unchecked("The kernel settings could not be read", facts)
+    fix = ["Write the bundle and read it: nyxus-shield stage-hardening --out ~/nyxus-hardening",
+           "It sets: " + ", ".join(weak)] if weak else []
+    extra = {"weak": weak}
+    if good == n:
+        return result(HARDENED, 1.0, f"All {n} kernel protections are on", facts, **extra)
+    status = WARN if good * 3 >= n * 2 else EXPOSED            # two thirds: the kernel's defaults alone do not reach it
+    if not weak:                                              # some are not on this kernel, the rest are on
+        return result(WARN, good / n, f"{good} of {n} kernel protections are on; this kernel lacks {unread}", facts, **extra)
+    return result(status, good / n, f"{good} of {n} kernel protections are on", facts, fix, **extra)
+
+
+# ══ 6 · listening ports ══════════════════════════════════════════════════════════════════════════════════════════
+# What an ordinary Nyxus desktop listens on. The full list, with the owner's own, is nyxus-listeners-check's.
+EXPECTED = {("udp", 5353): "mdns", ("udp", 546): "dhcpv6-client", ("udp", 68): "dhcp-client", ("udp", 41641): "tailscale"}
+# Tailscale's two address ranges (the shared carrier range, a /10, and its IPv6 prefix): only your own signed-in devices
+TAILNET = (ipaddress.ip_network((0x64400000, 10)), ipaddress.ip_network("fd7a:115c:a1e0::/48"))
+
+
+def scope_of(addr: str, iface: str = "") -> str:
+    """loopback / all / tailnet / multicast / link / interface: how far away somebody can be and still connect."""
+    if iface == "lo":
+        return "loopback"
+    if addr in ("*", ""):
+        return "all"
+    try:
+        ip = ipaddress.ip_address(addr)
+    except ValueError:
+        return "all"                                          # not understood: assume the worst
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if ip.is_loopback:
+        return "loopback"
+    if ip.is_unspecified:
+        return "all"
+    if ip.is_multicast:
+        return "multicast"
+    if any(ip.version == net.version and ip in net for net in TAILNET):
+        return "tailnet"
+    return "link" if ip.is_link_local else "interface"
+
+
+def classify(addr: str, iface: str = "") -> str:
+    return LOOPBACK_SAFE if scope_of(addr, iface) == "loopback" else LAN_EXPOSED
+
+
+def split_local(local: str) -> tuple[str, str, int | None]:
+    """'0.0.0.0:22' / '[::1]:631' / '127.0.0.53%lo:53' / '[fe80::1]%wlan0:546' / '*:1716' -> (address, interface, port)"""
+    addr, sep, port = local.rpartition(":")
+    if not sep or not port.isdigit():
+        return local, "", None
+    iface = ""
+    if "%" in addr:
+        addr, iface = addr.split("%", 1)
+        iface = iface.strip("[]")
+    return addr.strip("[]"), iface, int(port)
+
+
+def unit_from_cgroup(path: str) -> str:
+    """The service a socket belongs to, from its cgroup: readable for other users' programs, whose names are not."""
+    names = [p for p in path.split("/") if p.endswith((".service", ".scope"))]
+    if not names or not names[-1].endswith(".service") or names[-1].startswith("user@"):
+        return ""
+    return names[-1][: -len(".service")]
+
+
+def parse_ss(text: str) -> list[dict]:
+    rows = []
+    for ln in text.splitlines():
+        f = ln.split()
+        if len(f) < 5 or f[0] not in ("tcp", "udp") or (f[0] == "tcp" and f[1] != "LISTEN"):
+            continue
+        addr, iface, port = split_local(f[4])
+        if port is None:
+            continue
+        m = re.search(r'users:\(\("([^"]+)",pid=(\d+)', ln)
+        cg = re.search(r"\bcgroup:(\S+)", ln)
+        rows.append({"proto": f[0], "addr": addr or "*", "iface": iface, "port": port, "process": m.group(1) if m else "",
+                     "pid": int(m.group(2)) if m else 0, "unit": unit_from_cgroup(cg.group(1)) if cg else ""})
+    return rows
+
+
+def hex_addr(h: str) -> str:
+    raw = bytes.fromhex(h)
+    raw = b"".join(raw[i:i + 4][::-1] for i in range(0, len(raw), 4))      # each 32-bit word is in host order
+    return str(ipaddress.ip_address(raw))
+
+
+def parse_proc_net(sy: System) -> list[dict] | None:
+    """The same list from /proc/net when `ss` is not installed (no process names). None when that is unreadable too."""
+    rows, seen = [], False
+    for name in ("tcp", "tcp6", "udp", "udp6"):
+        text = sy.read(f"/proc/net/{name}")
+        if text is None:
+            continue
+        seen = True
+        proto = name[:3]
+        for ln in text.splitlines()[1:]:
+            f = ln.split()
+            if len(f) < 4 or f[3] != ("0A" if proto == "tcp" else "07"):          # LISTEN / unconnected
+                continue
+            try:
+                h, p = f[1].split(":")
+                rows.append({"proto": proto, "addr": hex_addr(h), "iface": "", "port": int(p, 16), "process": "", "pid": 0, "unit": ""})
+            except ValueError:
+                continue
+    return rows if seen else None
+
+
+# A web page or a call opens UDP sockets on ports the kernel hands out, for as long as it lasts. They come and go with
+# the page, so they are named for what they are and not reported as a service somebody left open.
+BROWSERS = {"chromium", "chrome", "brave", "firefox", "librewolf", "vivaldi-bin", "msedge", "zen", "zen-bin"}
+
+
+def ports(sy: System) -> dict:
+    """{"ok", "source", "sockets": [...]}: one row per protocol, port and address, the exposed ones first."""
+    rc, out = sy.run(["ss", "-Htulnpe"])
+    if rc == 0:
+        rows, source = parse_ss(out), "ss"
+    else:
+        rows, source = parse_proc_net(sy), "/proc/net"
+        if rows is None:
+            return {"ok": False, "source": "", "sockets": [], "error": "the list of listening sockets could not be read"}
+    # who the firewall lets in is worked out by the Firewall page's own tool; without it that column says "unknown"
+    verdicts: dict[tuple[str, int, str], dict] = {}
+    for v in listeners(sy).get("listeners") or []:
+        if isinstance(v, dict) and str(v.get("port", "")).isdigit():
+            verdicts[(str(v.get("proto")), int(v["port"]), str(v.get("addr") or "*"))] = v
+    by_port: dict[tuple[str, int], list[dict]] = {}
+    for (proto, port, _), r in verdicts.items():
+        by_port.setdefault((proto, port), []).append(r)
+
+    merged: dict[tuple, dict] = {}
+    for r in rows:
+        key = (r["proto"], r["port"], r["addr"], r["iface"])
+        if key in merged:
+            if not merged[key]["process"] and r["process"]:
+                merged[key].update(process=r["process"], pid=r["pid"])
+            continue
+        merged[key] = r
+    try:
+        first_port = int((sy.read("/proc/sys/net/ipv4/ip_local_port_range") or "").split()[0])
+    except (IndexError, ValueError):
+        first_port = 32768          # the kernel's own default
+    out_rows = []
+    for r in merged.values():
+        scope = scope_of(r["addr"], r["iface"])
+        r["scope"], r["class"] = scope, classify(r["addr"], r["iface"])
+        r["owner"] = r["process"] or r["unit"] or "a system program"
+        r["firewall"], r["expected"], r["name"] = "unknown", False, ""
+        if scope == "loopback":
+            r["firewall"], r["expected"] = "not needed", True
+        else:
+            # that tool lists one row for the IPv4 and IPv6 twins of a service, so its other row stands in
+            same = [v for v in by_port.get((r["proto"], r["port"]), []) if v.get("verdict") != "local"]
+            v = verdicts.get((r["proto"], r["port"], r["addr"])) or (same[0] if same else None)
+            if v:
+                states = {str(x.get("state")) for x in v.get("reach", []) if isinstance(x, dict)}
+                r["firewall"] = "lets it in" if states & {"open", "restricted"} else "blocks it" if states else "unknown"
+                r["expected"] = v.get("verdict") in ("expected", "tailnet-only")
+                r["name"] = str(v.get("name") or "")
+            known = EXPECTED.get((r["proto"], r["port"]))
+            if known and (not v or v.get("verdict") not in ("too-open",)):
+                r["expected"], r["name"] = True, r["name"] or known
+            if scope == "tailnet":
+                r["expected"] = True
+            if not r["expected"] and r["proto"] == "udp" and r["port"] >= first_port and r["process"] in BROWSERS:
+                r["expected"], r["name"] = True, r["name"] or "a page or call that is open"
+        r["risk"] = r["class"] == LAN_EXPOSED and not r["expected"]
+        out_rows.append(r)
+    # A program asking the network one question (a name, the time) holds a UDP port for a moment and looks just like a
+    # service. A service is still there half a second later, so an unexpected one is reported only if it stays.
+    passing = {(r["proto"], r["port"], r["addr"]) for r in out_rows if r["risk"] and r["proto"] == "udp" and r["port"] >= first_port}
+    if passing:
+        sy.pause(0.5)
+        rc, out = sy.run(["ss", "-Htulnpe"])
+        if rc == 0:
+            still = {(r["proto"], r["port"], r["addr"]) for r in parse_ss(out)}
+            out_rows = [r for r in out_rows if (r["proto"], r["port"], r["addr"]) not in passing - still]
+    out_rows.sort(key=lambda r: (not r["risk"], r["class"] == LOOPBACK_SAFE, r["port"], r["proto"], r["addr"]))
+    return {"ok": True, "source": source, "sockets": out_rows}
+
+
+def ports_report(sy: System) -> dict:
+    p = ports(sy)
+    s = p["sockets"]
+    exposed = [r for r in s if r["class"] == LAN_EXPOSED]
+    risk = [r for r in s if r["risk"]]
+    if not p["ok"]:
+        head = "The list of listening programs could not be read"
+    elif not exposed:
+        head = "Nothing can be reached from the network"
+    elif not risk:
+        head = f"{count(len(exposed), 'socket', 'sockets')} beyond this computer, all expected"
+    else:
+        head = f"{count(len(risk), 'unexpected socket listens', 'unexpected sockets listen')} beyond this computer"
+    return {"schema": SCHEMA, **p, "headline": head,
+            "counts": {"total": len(s), "loopback": len(s) - len(exposed), "exposed": len(exposed), "unexpected": len(risk)}}
+
+
+def check_ports(sy: System) -> dict:
+    rep = ports_report(sy)
+    if not rep["ok"]:
+        return unchecked(rep["headline"], [fact("Listening sockets", "could not be read")], ["Check it: ss -tulnp"])
+    c = rep["counts"]
+    facts = [fact("This computer only", count(c["loopback"], "socket", "sockets"), True),
+             fact("Reachable from outside", f"{c['exposed']}, {c['exposed'] - c['unexpected']} expected")]
+    risk = [r for r in rep["sockets"] if r["risk"]]
+    for r in risk[:8]:
+        facts.append(fact(f"{r['proto']} {r['port']}", f"{r['owner']}; the firewall: {r['firewall']}", False))
+    if len(risk) > 8:
+        facts.append(fact("And", f"{len(risk) - 8} more: nyxus-shield ports", False))
+    if not risk:
+        return result(HARDENED, 1.0, rep["headline"], facts)
+    fix = ["Look at each one in the list of open ports. Close the program, or make it listen on 127.0.0.1.",
+           "If it is meant to be there, add it to ~/.config/nyxus/listeners.allow (nyxus-listeners-check --help shows how)."]
+    if all(r["firewall"] == "blocks it" for r in risk):
+        return result(WARN, 0.7, f"{count(len(risk), 'unexpected program listens', 'unexpected programs listen')}; the firewall blocks it here",
+                      facts, fix)
+    return result(EXPOSED, max(0.0, 0.3 - 0.05 * (len(risk) - 1)), rep["headline"], facts, fix)
+
+
+# ══ 7 · ssh ══════════════════════════════════════════════════════════════════════════════════════════════════════
+def sshd_settings(sy: System) -> tuple[dict[str, str], list[str], bool]:
+    """(effective global settings, Match blocks that allow passwords, all files readable). sshd takes the FIRST value it
+    meets, and an Include is read where it stands, so the order of reading is the order that counts."""
+    got: dict[str, str] = {}
+    loose: list[str] = []
+    state = {"ok": True}
+
+    def walk(path: str, match: str, depth: int) -> str:
+        text = sy.read(path)
+        if text is None:
+            if depth == 0 or sy.denied(path):
+                state["ok"] = False
+            return match
+        for ln in text.splitlines():
+            m = re.match(r"\s*([A-Za-z][A-Za-z0-9]*)(?:\s*=\s*|\s+)(.+?)\s*$", ln.split("#", 1)[0])
+            if not m:
+                continue
+            key, val = m.group(1).lower(), m.group(2).strip().strip('"')
+            if key == "match":
+                match = "" if val.lower() == "all" else val
+            elif key == "include" and depth < 8:
+                for pat in val.split():
+                    pat = pat.strip('"')
+                    for p in sy.glob(pat if pat.startswith("/") else "/etc/ssh/" + pat):
+                        walk(p, match, depth + 1)              # a Match inside an included file ends with that file
+            elif match:
+                if key in ("passwordauthentication", "kbdinteractiveauthentication") and val.lower() == "yes":
+                    loose.append(match)
+            else:
+                got.setdefault(key, val)
+        return match
+
+    walk("/etc/ssh/sshd_config", "", 0)
+    return got, loose, state["ok"]
+
+
+def check_ssh(sy: System) -> dict:
+    active = [u for u in ("sshd", "sshd.socket") if sy.unit(u) == "active"]
+    if not active:
+        if sy.unit("sshd") == "unknown":
+            return unchecked("Could not ask whether remote login is on", [fact("systemd", "gave no answer")], ["Check it: systemctl status sshd"])
+        waiting = sy.unit("sshd", "is-enabled") == "enabled"
+        facts = [fact("Remote login (sshd)", "off now, starts with the computer" if waiting else "off", not waiting)]
+        if waiting:
+            return result(WARN, 0.8, "Off now, but set to start with the computer", facts, ["If you do not use it: sudo systemctl disable sshd"])
+        return result(HARDENED, 1.0, "Remote login is off", facts)
+    cfg, loose, readable = sshd_settings(sy)
+    pw = cfg.get("passwordauthentication", "yes").lower() != "no"
+    kbd = cfg.get("kbdinteractiveauthentication", cfg.get("challengeresponseauthentication", "yes")).lower() != "no"
+    root = cfg.get("permitrootlogin", "prohibit-password").lower()
+    empty = cfg.get("permitemptypasswords", "no").lower() == "yes"
+    facts = [fact("Remote login (sshd)", "on"),
+             fact("Password sign-in", "allowed" if pw or kbd else "off, keys only", not (pw or kbd)),
+             fact("Sign-in as root", {"no": "refused", "yes": "allowed"}.get(root, "keys only"), root == "no")]
+    if loose:
+        facts.append(fact("Passwords allowed for", "; ".join(loose), False))
+    if empty:
+        facts.append(fact("Empty passwords", "allowed", False))
+    fix = ["Put these lines in /etc/ssh/sshd_config.d/10-nyxus-keyonly.conf: PasswordAuthentication no, KbdInteractiveAuthentication no, PermitRootLogin no",
+           "Make sure your key works first, then: sudo systemctl reload sshd",
+           "If you do not use remote login: sudo systemctl disable --now sshd"]
+    if not readable:
+        return unchecked("Remote login is on; part of its settings could not be read", facts, ["Check it: sudo sshd -T"])
+    if empty or root == "yes" or ((pw or kbd) and not loose):
+        why = "with empty passwords" if empty else "as root" if root == "yes" else "with only a password"
+        return result(EXPOSED, 0.1, f"Remote login is on, and lets people in {why}", facts, fix)
+    if pw or kbd or loose:
+        return result(EXPOSED, 0.2, "Remote login is on, and some sign-ins need only a password", facts, fix)
+    if root != "no":
+        return result(WARN, 0.85, "Remote login needs a key, but root may sign in with one", facts, fix[:2])
+    return result(HARDENED, 1.0, "Remote login is on: keys only, never as root", facts)
+
+
+# ══ 8 · dns privacy ══════════════════════════════════════════════════════════════════════════════════════════════
+def resolved_global(text: str) -> tuple[str, str]:
+    """(dns-over-tls: yes / opportunistic / no / '', dnssec: yes / allow-downgrade / no / '') of the Global section."""
+    head = re.split(r"(?m)^Link \d+", text, maxsplit=1)[0]
+    m = re.search(r"([+-])DNSOverTLS\b|DNSOverTLS=(\w+)", head)
+    dot = "" if not m else m.group(2) or ("yes" if m.group(1) == "+" else "no")
+    s = re.search(r"DNSSEC=([\w-]+)", head)
+    return dot, s.group(1) if s else ""
+
+
+def check_dns(sy: System) -> dict:
+    fix = ["Press Turn on here, or switch on Encrypted DNS below: it uses Quad9 over TLS.", "In a terminal: nyxus-doh --set quad9"]
+    if sy.unit("systemd-resolved") != "active":
+        if sy.unit("systemd-resolved") == "unknown":
+            return unchecked("Could not ask the name service", [fact("systemd", "gave no answer")], ["Check it: resolvectl status"])
+        return result(EXPOSED, 0.0, "Lookups go out unencrypted: the network can read which sites you visit",
+                      [fact("systemd-resolved", "not running", False)], ["Start it: sudo systemctl enable --now systemd-resolved"] + fix)
+    rc, out = sy.run(["resolvectl", "status"])
+    dot, sec = resolved_global(out) if rc == 0 else ("", "")
+    if not dot:
+        return unchecked("The name service runs; its settings could not be read", [fact("DNS over TLS", "not reported")], ["Check it: resolvectl status"])
+    facts = [fact("DNS over TLS", {"yes": "always", "opportunistic": "when the server offers it", "no": "off"}.get(dot, dot), dot == "yes"),
+             fact("Signed answers (DNSSEC)", {"yes": "required", "allow-downgrade": "checked when offered", "no": "left to the server"}.get(sec, sec or "not reported"),
+                  True if sec in ("yes", "allow-downgrade") else None)]
+    if dot == "yes":
+        return result(HARDENED, 1.0, "Lookups are encrypted", facts)
+    if dot == "opportunistic":
+        return result(WARN, 0.6, "Lookups are encrypted only when the network's server offers it", facts, fix, action="dns=on")
+    return result(EXPOSED, 0.0, "Lookups go out unencrypted: the network can read which sites you visit", facts, fix, action="dns=on")
+
+
+# ══ 9 · usb and thunderbolt ══════════════════════════════════════════════════════════════════════════════════════
+def check_usb(sy: System) -> dict:
+    guard = sy.unit("usbguard") == "active"
+    installed = guard or sy.exists("/usr/bin/usbguard")
+    conf = sy.read("/etc/usbguard/usbguard-daemon.conf") if guard else None
+    implicit = re.search(r"^\s*ImplicitPolicyTarget\s*=\s*(\w+)", conf or "", re.M)
+    lets_in = bool(implicit) and implicit.group(1).lower() == "allow"
+    iommu = bool(sy.listdir("/sys/class/iommu"))
+    facts = [fact("USBGuard", "running" if guard else "installed, not running" if installed else "not installed", guard)]
+    if implicit:
+        facts.append(fact("A new USB device", "is let in" if lets_in else "waits for your answer", not lets_in))
+    elif guard:
+        facts.append(fact("A new USB device", "the rule could not be read"))
+    facts.append(fact("Memory guard for devices (IOMMU)", "on" if iommu else "off", iommu))
+    open_tb = False
+    for d in sy.glob("/sys/bus/thunderbolt/devices/domain*"):
+        level = (sy.read(d + "/security") or "").strip()
+        dma = (sy.read(d + "/iommu_dma_protection") or "").strip() == "1"
+        safe = dma or level in ("user", "secure", "dponly", "usbonly", "nopcie")
+        open_tb = open_tb or not safe
+        facts.append(fact("Thunderbolt", f"{'memory protected' if dma else 'level ' + (level or 'not reported')}", safe))
+    fix = ["Start USBGuard in the mode that only watches: nyxus-usbguard-helper --enable, then nyxus-usbguard-helper --mode audit",
+           "Plug in what you use, then nyxus-usbguard-helper --mode lockdown. Keep your keyboard plugged in while you do it."]
+    if open_tb:
+        return result(EXPOSED, 0.1, "A Thunderbolt device could read this computer's memory", facts,
+                      ["In the firmware's setup screen set Thunderbolt security to User or Secure, and switch on VT-d / AMD-Vi (IOMMU)."] + fix)
+    if guard and iommu and not lets_in:
+        if not implicit:
+            return unchecked("USBGuard runs; how it treats a new device could not be read", facts, ["Check it: nyxus-usbguard-helper status"])
+        return result(HARDENED, 1.0, "New USB devices wait for your answer, and memory is guarded", facts)
+    if guard or iommu:
+        s = ("USBGuard runs, but lets new devices in" if guard and lets_in else "New USB devices are checked, but memory is not guarded (IOMMU off)"
+             if guard else "Memory is guarded, but any USB device is accepted")
+        if guard and not iommu:
+            fix = ["Switch on VT-d / AMD-Vi (IOMMU) in the firmware's setup screen."]
+        return result(WARN, 0.6 if iommu else 0.5, s, facts, fix)
+    return result(EXPOSED, 0.0, "Any USB device is accepted, and device memory access is not guarded", facts,
+                  fix + ["Switch on VT-d / AMD-Vi (IOMMU) in the firmware's setup screen."])
+
+
+# ══ 10 · signed packages ═════════════════════════════════════════════════════════════════════════════════════════
+def sig_effect(value: str, kind: str, base: tuple[str, bool]) -> tuple[str, bool]:
+    """Apply a SigLevel line on top of `base` = (Required | Optional | Never, trusts unknown keys). kind: Package | Database."""
+    when, trust_all = base
+    for tok in value.split():
+        for prefix in ("Package", "Database"):
+            if tok.startswith(prefix):
+                if prefix != kind:
+                    tok = ""
+                tok = tok[len(prefix):]
+                break
+        if tok in ("Never", "Optional", "Required"):
+            when = tok
+        elif tok == "TrustAll":
+            trust_all = True
+        elif tok == "TrustedOnly":
+            trust_all = False
+    return when, trust_all
+
+
+def pacman_sections(sy: System) -> dict[str, dict[str, list[str]]] | None:
+    """{section: {key: [values]}} of pacman.conf, with Include files read where they stand."""
+    out: dict[str, dict[str, list[str]]] = {}
+
+    def walk(path: str, sect: str, depth: int) -> str:
+        for ln in (sy.read(path) or "").splitlines():
+            ln = ln.split("#", 1)[0].strip()
+            m = re.fullmatch(r"\[(.+)\]", ln)
+            if m:
+                sect = m.group(1)
+                out.setdefault(sect, {})
+            elif "=" in ln:
+                k, v = (x.strip() for x in ln.split("=", 1))
+                if k == "Include" and depth < 5:
+                    for p in sy.glob(v):
+                        sect = walk(p, sect, depth + 1)
+                else:
+                    out.setdefault(sect, {}).setdefault(k, []).append(v)
+        return sect
+
+    if sy.read("/etc/pacman.conf") is None:
+        return None
+    walk("/etc/pacman.conf", "options", 0)
+    return out
+
+
+def check_packages(sy: System) -> dict:
+    conf = pacman_sections(sy)
+    if conf is None:
+        return unchecked("pacman.conf could not be read", [fact("Package signatures", "could not be read")], ["Check it: pacman-conf SigLevel"])
+    opts = conf.get("options", {})
+    base = ("Optional", False)                                # pacman's built-in default is Optional TrustedOnly
+    for v in opts.get("SigLevel", []):
+        base = sig_effect(v, "Package", base)
+    local = base
+    for v in opts.get("LocalFileSigLevel", []):
+        local = sig_effect(v, "Package", local)
+    facts = [fact("Packages from the servers", {"Required": "must be signed", "Optional": "checked only if signed", "Never": "never checked"}[base[0]]
+                  + (", by anyone" if base[1] else ""), base == ("Required", False)),
+             fact("Package files you install yourself", {"Required": "must be signed", "Optional": "checked only if signed", "Never": "never checked"}[local[0]],
+                  local[0] != "Never" and not local[1])]
+    weak = []
+    for name, sect in conf.items():
+        if name == "options":
+            continue
+        lvl = base
+        for v in sect.get("SigLevel", []):
+            lvl = sig_effect(v, "Package", lvl)
+        if lvl != ("Required", False):
+            weak.append((name, lvl))
+    own = [n for n, _ in weak if "SigLevel" in conf[n]]
+    if own:
+        facts.append(fact("Sources that skip the check", ", ".join(own), False))
+    fix = ["In /etc/pacman.conf, under [options]: SigLevel = Required DatabaseOptional and LocalFileSigLevel = Required",
+           "Remove any SigLevel line with Never, Optional or TrustAll from a single source, or sign that source (nyxus-pkgsign)."]
+    if base[0] == "Never" or base[1] or any(lvl[0] == "Never" or lvl[1] for _, lvl in weak):
+        return result(EXPOSED, 0.0, "Some packages are installed without checking who made them", facts, fix)
+    if weak or base[0] != "Required":
+        return result(WARN, 0.4, "An unsigned package would be accepted", facts, fix)
+    if local[0] == "Never" or local[1]:
+        return result(WARN, 0.8, "Packages from the servers are checked; files you install yourself are not", facts, fix[:1])
+    return result(HARDENED, 1.0, "Every package from the servers must be signed", facts)
+
+
+# ══ 11 · camera, microphone, screen ══════════════════════════════════════════════════════════════════════════════
+def pipewire_users(text: str) -> dict[str, list[str]] | None:
+    """{"microphone": [apps], "camera": [apps], "screen": [apps]} from pw-dump. The rules are PrivacyWatch.qml's: a stream
+    that records a SPEAKER (the bar's visualiser) is not the microphone, and the share portal's node is the screen."""
+    try:
+        objs = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(objs, list):
+        return None
+    nodes, links = {}, []
+    for o in objs:
+        info = (o.get("info") or {}) if isinstance(o, dict) else {}
+        kind = str(o.get("type", "")) if isinstance(o, dict) else ""
+        if kind.endswith(":Node"):
+            nodes[o.get("id")] = (info.get("props") or {}, str(info.get("state", "")))
+        elif kind.endswith(":Link"):
+            links.append((info.get("output-node-id"), info.get("input-node-id")))
+    out: dict[str, list[str]] = {"microphone": [], "camera": [], "screen": []}
+    for nid, (p, state) in nodes.items():
+        cls, name = str(p.get("media.class", "")), str(p.get("node.name", ""))
+        app = str(p.get("application.name") or p.get("application.process.binary") or p.get("node.description") or name or "An app")
+        if name.startswith(("xdph-streaming", "xdpw-stream")):
+            out["screen"].append("Through the share picker")
+        elif cls == "Stream/Input/Video":
+            out["camera"].append(app)
+        elif cls == "Stream/Input/Audio" and state == "running":
+            feeds = [str(nodes.get(a, ({}, ""))[0].get("media.class", "")) for a, b in links if b == nid]
+            if str(p.get("stream.capture.sink", "")).lower() == "true" or (feeds and all(c == "Audio/Sink" for c in feeds)):
+                continue
+            out["microphone"].append(app)
+    return {k: sorted(set(v)) for k, v in out.items()}
+
+
+def radios(sy: System) -> dict[str, dict]:
+    """{"bluetooth": {"soft": bool, "hard": bool}, "wlan": ...}. hard = a real switch or key on the computer."""
+    out: dict[str, dict] = {}
+    for d in sy.glob("/sys/class/rfkill/*"):
+        kind = (sy.read(d + "/type") or "").strip()
+        if kind:
+            r = out.setdefault(kind, {"soft": True, "hard": True})      # blocked only when every radio of the kind is
+            r["soft"] = r["soft"] and (sy.read(d + "/soft") or "").strip() == "1"
+            r["hard"] = r["hard"] and (sy.read(d + "/hard") or "").strip() == "1"
+    for r in out.values():
+        r["line"] = "Cut off by a switch on the computer" if r["hard"] else "Off" if r["soft"] else "On"
+    return out
+
+
+def sensors(sy: System) -> dict:
+    cam: dict = {"known": False, "present": False, "in_use": [], "hidden": 0}
+    rc, out = sy.run(["privacy-watch", "--once"])
+    if rc == 0:
+        try:
+            st = json.loads(out)
+            held = [h for h in st.get("camera", []) if isinstance(h, dict)]
+            names = [str(h.get("app") or "") for h in held]
+            cam.update(known=True, present=bool(st.get("devices")), hidden=sum(1 for n in names if not n),
+                       in_use=sorted({n for n in names if n and n not in ("pipewire", "wireplumber")}))
+            if held and not cam["in_use"] and not cam["hidden"]:
+                cam["in_use"] = ["An app through PipeWire"]
+        except (ValueError, AttributeError, TypeError):
+            pass
+    if not cam["known"]:
+        cam["present"] = any(re.fullmatch(r"video\d+", n) for n in sy.listdir("/dev"))
+    rc, out = sy.run(["pw-dump"])
+    pw = pipewire_users(out) if rc == 0 else None
+    mic: dict = {"known": pw is not None, "in_use": pw["microphone"] if pw else [], "muted": None}
+    rc, out = sy.run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"])
+    if rc == 0:
+        mic["muted"] = "[MUTED]" in out
+    if pw and pw["camera"]:
+        cam["in_use"] = sorted((set(cam["in_use"]) - {"An app through PipeWire"}) | set(pw["camera"]))
+    return {"camera": cam, "microphone": mic, "screen": {"known": pw is not None, "in_use": pw["screen"] if pw else []}, "radios": radios(sy)}
+
+
+def check_privacy(sy: System) -> dict:
+    s = sensors(sy)
+    cam, mic, scr = s["camera"], s["microphone"], s["screen"]
+    hearing = bool(mic["in_use"]) and mic["muted"] is not True
+    facts = [fact("Camera", "in use by " + ", ".join(cam["in_use"]) if cam["in_use"] else "in use by a program that cannot be named" if cam["hidden"]
+                  else "could not be checked" if not cam["known"] else "not in use" if cam["present"] else "no camera, or switched off",
+                  None if not cam["known"] and not cam["in_use"] else not (cam["in_use"] or cam["hidden"])),
+             fact("Microphone", ("in use by " + ", ".join(mic["in_use"]) if mic["in_use"] else "not in use" if mic["known"] else "could not be checked")
+                  + (", muted" if mic["muted"] else ""), None if not mic["known"] else not hearing),
+             fact("Screen sharing", ", ".join(scr["in_use"]) if scr["in_use"] else "off" if scr["known"] else "could not be checked",
+                  None if not scr["known"] else not scr["in_use"])]
+    live = [n for n, on in (("camera", cam["in_use"]), ("microphone", hearing), ("screen", scr["in_use"])) if on]
+    fix = ["Close the app that is named, or take its permission away in Settings > App permissions."]
+    if cam["hidden"]:
+        return result(EXPOSED, 0.0, "The camera is open in a program that belongs to somebody else", facts,
+                      ["Find it: sudo fuser -v /dev/video*", "If you do not know it, unplug or cover the camera and look closer."], sensors=s)
+    if live:
+        return result(WARN, 0.5, "In use now: " + ", ".join(live), facts, fix, sensors=s)
+    if not (cam["known"] and mic["known"]):
+        return unchecked("Nothing seen in use, but not everything could be checked", facts, ["Look at the privacy pill at the top right of the screen."], sensors=s)
+    return result(HARDENED, 1.0, "No app is using the camera, the microphone or the screen", facts, sensors=s)
+
+
+# ══ 12 · auto-lock and rollback ══════════════════════════════════════════════════════════════════════════════════
+def lid_action(sy: System) -> str:
+    """What closing the lid does (logind). Drop-ins are read by file name across the three folders, the last value wins."""
+    files: dict[str, str] = {}
+    for base in ("/usr/lib/systemd/logind.conf.d", "/run/systemd/logind.conf.d", "/etc/systemd/logind.conf.d"):
+        for p in sy.glob(base + "/*.conf"):
+            files[os.path.basename(p)] = p                    # /etc replaces /run replaces /usr for the same name
+    val = "suspend"
+    for p in ["/etc/systemd/logind.conf"] + [files[n] for n in sorted(files)]:
+        for m in re.finditer(r"(?m)^\s*HandleLidSwitch\s*=\s*(\S+)", sy.read(p) or ""):
+            val = m.group(1)
+    return val
+
+
+def sleep_lock(sy: System) -> bool | None:
+    """Does the idle daemon lock before sleep? None when its settings were not found."""
+    for p in (sy.home + "/.config/hypr/hypridle.conf", "/etc/xdg/hypr/hypridle.conf"):
+        text = sy.read(p)
+        if text is not None:
+            m = re.search(r"(?m)^\s*before_sleep_cmd\s*=\s*(.+)$", text)
+            return bool(m and re.search(r"nyxus-lock-guard|hyprlock|lock-session", m.group(1)))
+    return None
+
+
+def running(sy: System, *names: str) -> bool:
+    return any((sy.read(p) or "").strip() in names for p in sy.glob("/proc/[0-9]*/comm"))
+
+
+def newest_snapshot(sy: System) -> dt.datetime | None:
+    nums = sorted((int(n) for n in sy.listdir("/.snapshots") if n.isdigit()), reverse=True)
+    for n in nums[:5]:
+        m = re.search(r"<date>(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)</date>", sy.read(f"/.snapshots/{n}/info.xml") or "")
+        if m:
+            return dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=dt.timezone.utc)      # snapper writes UTC
+    return None
+
+
+def check_lock(sy: System) -> dict:
+    raw = sy.read(sy.home + "/.config/nyxus/settings.json")
+    secs = 600                                                # Prefs.qml's own default when nothing was saved
+    try:
+        power = json.loads(raw).get("power", {}) if raw else {}
+        secs = int(power.get("lock_secs", 600))
+    except (ValueError, AttributeError, TypeError):
+        pass
+    asleep = sleep_lock(sy) is True and running(sy, "hypridle")
+    lid = lid_action(sy)
+    lid_ok = lid in ("suspend", "hibernate", "hybrid-sleep", "suspend-then-hibernate", "sleep", "lock") and (lid == "lock" or asleep)
+    snap = newest_snapshot(sy)
+    age = (sy.now() - snap).days if snap else None
+    hidden = snap is None and (sy.denied("/.snapshots") or (sy.exists("/.snapshots") and not sy.listdir("/.snapshots")))
+    auto = 0 < secs <= 3600
+    facts = [fact("Locks by itself", f"after {count(max(1, round(secs / 60)), 'minute', 'minutes')}" if secs > 0 else "never", auto),
+             fact("Locks before sleep", "yes" if asleep else "no", asleep),
+             fact("Closing the lid", lid + (", locked" if lid_ok else ", not locked"), lid_ok),
+             fact("Newest restore point", "could not be read" if hidden else "none" if age is None else "today" if age <= 0 else f"{count(age, 'day', 'days')} ago",
+                  None if hidden else age is not None and age <= 7)]
+    fix = []
+    if not auto:
+        fix.append("Set a lock delay of an hour or less in Settings > Keep awake.")
+    if not asleep:
+        fix.append("Start the idle daemon, which locks before sleep: hypridle (it starts with the session; look at ~/.config/hypr/hypridle.conf).")
+    if not lid_ok and asleep:
+        fix.append("Closing the lid should sleep: set HandleLidSwitch=suspend in /etc/systemd/logind.conf.d/.")
+    if not hidden and (age is None or age > 7):
+        fix.append("Make a restore point in Settings > Backup, and check that the snapper timers run.")
+    frac = 0.3 * auto + 0.3 * asleep + 0.1 * lid_ok + (0.15 if hidden else 0.3 if age is not None and age <= 7 else 0.1 if age is not None else 0)
+    extra = {"lock_secs": secs, "locks_before_sleep": asleep, "lid": lid, "lid_locks": lid_ok}
+    if not auto and not asleep:
+        return result(EXPOSED, frac, "The screen does not lock by itself", facts, fix, **extra)
+    if auto and asleep and lid_ok:
+        if hidden:
+            return unchecked("The screen locks itself; restore points could not be read", facts, ["Check them: sudo snapper list"], **extra)
+        if age is not None and age <= 7:
+            return result(HARDENED, 1.0, "The screen locks itself, and there is a recent way back", facts, **extra)
+        return result(WARN, frac, "The screen locks itself, but there is no recent restore point", facts, fix, **extra)
+    return result(WARN, frac, "The screen lock has a gap", facts, fix, verified=not hidden, **extra)
+
+
+# ══ the twelve, and the score ════════════════════════════════════════════════════════════════════════════════════
+# id, title, glyph (a NyxIcons name), Settings page that changes it, weight, check, why it matters
+LAYERS = (
+    ("firewall", "Firewall", "shield", "firewall", 14, check_firewall,
+     "Other computers on a network can try to connect to yours. The firewall refuses the ones nobody asked for, at home and on any Wi-Fi you join."),
+    ("mac", "App confinement", "lock", "", 10, check_mac,
+     "AppArmor keeps a program inside what it needs. If one is broken into, it cannot reach your files or the rest of the system."),
+    ("fde", "Disk encryption", "key", "storage", 14, check_fde,
+     "A stolen or lost computer gives up its files to anyone with a screwdriver, unless the disk needs your passphrase first."),
+    ("secureboot", "Secure Boot", "shieldok", "secboot", 8, check_secureboot,
+     "It checks the boot loader and the kernel before they start, so nobody can swap them for ones that spy on you."),
+    ("sysctl", "Kernel hardening", "chip", "", 10, check_sysctl,
+     "Small switches in the kernel that close well-known tricks for turning a harmless program into an administrator."),
+    ("ports", "Open ports", "globe", "firewall", 10, check_ports,
+     "Every program that listens beyond this computer is a door. A door you did not know about is the one that gets tried."),
+    ("ssh", "Remote login", "key", "", 8, check_ssh,
+     "Robots try passwords on every open SSH port, all day. With keys only, guessing does not work."),
+    ("dns", "Private lookups", "eye", "network", 6, check_dns,
+     "Before a site opens, your computer asks where it lives. Unencrypted, that tells the network every site you visit."),
+    ("usb", "USB and Thunderbolt", "usb", "usb", 5, check_usb,
+     "A USB stick can pretend to be a keyboard and type. A Thunderbolt device can read memory directly, if nothing guards it."),
+    ("packages", "Signed packages", "box", "updates", 6, check_packages,
+     "A signature proves an update came from the people who make it. Without the check, a bad mirror can install anything."),
+    ("privacy", "Camera, mic and screen", "cam", "privacy", 3, check_privacy,
+     "What is watching or listening right now, named, so an app cannot do it without you knowing."),
+    ("lock", "Auto-lock and rollback", "moon", "idle", 6, check_lock,
+     "A locked screen stops the person who walks up to your keyboard. A restore point undoes the update that went wrong."),
+)
+GRADES = ((97, "A+"), (90, "A"), (80, "B"), (70, "C"), (60, "D"), (0, "F"))
+
+
+def grade_for(score: int, exposed: int = 0) -> str:
+    """The letter. A+ is kept for a computer with no EXPOSED layer at all."""
+    g = next(letter for floor, letter in GRADES if score >= floor)
+    return "A" if g == "A+" and exposed else g
+
+
+def score_of(layers: list[dict]) -> int:
+    """0-100: each layer's share, times its weight. Rounded down, so 100 means every layer is complete."""
+    total = sum(x["weight"] for x in layers)
+    return int(sum(x["frac"] * x["weight"] for x in layers) * 100 / total + 1e-9) if total else 0
+
+
+def headline(layers: list[dict]) -> str:
+    bad = [x["title"] for x in layers if x["status"] == EXPOSED]
+    gaps = [x["title"] for x in layers if x["status"] == WARN]
+    if bad:
+        return "Exposed: " + ", ".join(bad[:3]) + (f" and {len(bad) - 3} more" if len(bad) > 3 else "")
+    if gaps:
+        return "Look at: " + ", ".join(gaps[:3]) + (f" and {len(gaps) - 3} more" if len(gaps) > 3 else "")
+    return "All twelve layers are in place"
+
+
+def status(sy: System) -> dict:
+    layers = []
+    for n, (lid, title, glyph, page, weight, check, why) in enumerate(LAYERS, 1):
+        try:
+            r = check(sy)
+        except PermissionError:
+            raise                                             # a program outside ALLOWED: a bug, never hidden
+        except Exception as e:                                # one layer that trips must not take the report with it
+            r = unchecked("This layer could not be checked", [fact("Error", type(e).__name__)])
+        layers.append({"n": n, "id": lid, "title": title, "glyph": glyph, "settings": page, "weight": weight, "why": why, **r})
+    counts = {s: sum(1 for x in layers if x["status"] == s) for s in (HARDENED, WARN, EXPOSED)}
+    score = score_of(layers)
+    counts["unverified"] = sum(1 for x in layers if not x["verified"])
+    return {"schema": SCHEMA, "checked": sy.now().strftime("%Y-%m-%dT%H:%M:%SZ"), "score": score,
+            "grade": grade_for(score, counts[EXPOSED]), "headline": headline(layers), "counts": counts, "layers": layers}
+
+
+# ══ travel / lockdown ════════════════════════════════════════════════════════════════════════════════════════════
+LOCKDOWN_DNS = "/etc/systemd/resolved.conf.d/99-zzz-nyxus-lockdown.conf"
+
+
+def lockdown_steps(sy: System) -> list[dict]:
+    """The measures, and which are in place now (True / False / None = could not be checked)."""
+    net = sy.unit("nyxus-lockdown") == "active"
+    bt = radios(sy).get("bluetooth")
+    bt_off = sy.unit("bluetooth") not in ("active", "unknown") or bt is None or bt["soft"] or bt["hard"]
+    mdns = [u for u in ("avahi-daemon", "avahi-daemon.socket") if sy.unit(u) == "active"]
+    rc, out = sy.run(["resolvectl", "status"])
+    dot = resolved_global(out)[0] if rc == 0 else ""
+    lock = check_lock(sy)
+    return [
+        {"id": "inbound", "glyph": "shield", "title": "Refuse every incoming connection", "done": net,
+         "why": "Nothing on the hotel, airport or cafe network can open a connection to you: not even what the firewall allows at home."},
+        {"id": "bluetooth", "glyph": "bt", "title": "Bluetooth off", "done": bt_off,
+         "why": "No pairing requests and no tracking by its radio. Bluetooth keyboards, mice and headphones stop working."},
+        {"id": "discovery", "glyph": "eye", "title": "Discovery and casting off", "done": not mdns if sy.unit("avahi-daemon") != "unknown" else None,
+         "why": "This computer stops announcing its name, and stops looking for printers, speakers and TVs around it."},
+        {"id": "dns", "glyph": "globe", "title": "Encrypted lookups only", "done": None if not dot else dot == "yes",
+         "why": "Lookups go to Quad9 over TLS or not at all. A sign-in page on public Wi-Fi may not open until you undo this."},
+        {"id": "lid", "glyph": "lock", "title": "Closing the lid locks", "done": bool(lock.get("lid_locks")),
+         "why": "Close the computer and it sleeps, locked. The script checks this and sets the lid to sleep; the lock itself is your session's."},
+    ]
+
+
+def lockdown_status(sy: System) -> dict:
+    steps = [{**s, "state": {True: "IN PLACE", False: "NOT YET"}.get(s["done"], "NOT CHECKED")} for s in lockdown_steps(sy)]
+    on = sum(1 for s in steps if s["done"] is True)
+    active = sy.unit("nyxus-lockdown") == "active"
+    return {"schema": SCHEMA, "title": "Travel / Lockdown Mode", "active": active, "in_place": on, "total": len(steps),
+            "headline": "Lockdown is on" if active else f"{on} of {len(steps)} measures are in place", "steps": steps}
+
+
+# Both scripts share this frame: --dry-run (the default) says what would happen, --apply does it and remembers what
+# was there before, --undo puts exactly that back. NYXUS_SHIELD_ROOT is for the tests and is refused as root.
+SCRIPT_FRAME = r'''set -euo pipefail
+MODE="${1:---dry-run}"
+R="${NYXUS_SHIELD_ROOT:-}"
+if [[ $EUID -eq 0 ]]; then
+  [[ -z "$R" ]] || { echo "NYXUS_SHIELD_ROOT is for the tests and is not accepted as root" >&2; exit 2; }
+  export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin
+fi
+STATE="$R/var/lib/nyxus/@STATE@"
+say()  { printf '%s\n' "$*"; }
+run()  { say "  + $*"; "$@"; }
+try()  { say "  + $*"; "$@" || say "    (did not work: carrying on)"; }
+need_root() {
+  [[ $EUID -eq 0 || -n "$R" ]] && return 0
+  say "This changes the system, so it has to be run as root. Read it first, then run it yourself:"
+  say "    sudo bash $0 $MODE"
+  exit 1
+}
+# keep FILE        remember a file as it is now (or that it is not there), once
+keep() {
+  local key="${1//\//_}"
+  [[ -e "$STATE/files/$key" || -e "$STATE/files/$key.absent" ]] && return 0
+  if [[ -e "$R$1" ]]; then cp -a -- "$R$1" "$STATE/files/$key"; else : > "$STATE/files/$key.absent"; fi
+  printf '%s\n' "$1" >> "$STATE/files.list"
+}
+# put FILE         write stdin to FILE, after remembering what was there
+put() {
+  keep "$1"; install -d -m 0755 -- "$(dirname -- "$R$1")"
+  local tmp; tmp="$(mktemp -- "$R$1.XXXXXX")"
+  cat > "$tmp"; chmod 0644 -- "$tmp"; mv -f -- "$tmp" "$R$1"; say "  + wrote $1"
+}
+# put_back         every remembered file, exactly as it was
+put_back() {
+  [[ -f "$STATE/files.list" ]] || return 0
+  local f key
+  while IFS= read -r f; do
+    key="${f//\//_}"
+    if [[ -e "$STATE/files/$key" ]]; then cp -a -- "$STATE/files/$key" "$R$f"; say "  + put back $f"
+    else rm -f -- "$R$f"; say "  + removed $f (it was not there before)"; fi
+  done < "$STATE/files.list"
+}
+unit_was() { systemctl "$1" "$2" 2>/dev/null || true; }      # is-active / is-enabled answer in words and a non-zero exit
+finish_undo() { mv -- "$STATE" "$STATE.undone-$(date +%Y%m%d-%H%M%S)-$$"; }
+'''
+
+LOCKDOWN_NFT = """# Nyxus Lockdown: refuse every new incoming connection, whatever the firewall allows.
+# It is a table of its own. In nftables a drop is final and an accept is not, so this wins over firewalld, ufw or your
+# own rules without touching them, and taking it away leaves them exactly as they were.
+table inet nyxus_lockdown
+delete table inet nyxus_lockdown
+table inet nyxus_lockdown {
+  chain input {
+    type filter hook input priority filter - 10; policy drop;
+    ct state established,related accept comment "answers to what you asked for"
+    ct state invalid drop
+    iif "lo" accept comment "this computer talking to itself"
+    icmpv6 type { nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, packet-too-big, time-exceeded, parameter-problem } accept comment "IPv6 does not work without these"
+    icmp type { destination-unreachable, time-exceeded, parameter-problem } accept
+    udp sport 67 udp dport 68 accept comment "getting an address"
+    udp sport 547 udp dport 546 accept comment "getting an address (IPv6)"
+  }
+  chain forward {
+    type filter hook forward priority filter - 10; policy drop;
+  }
+}
+"""
+
+LOCKDOWN_UNIT = """[Unit]
+Description=Nyxus Lockdown: refuse every incoming connection
+Documentation=file:/etc/nyxus/lockdown.nft
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /etc/nyxus/lockdown.nft
+ExecStop=/usr/bin/nft delete table inet nyxus_lockdown
+
+[Install]
+WantedBy=multi-user.target
+"""
+
+RESOLVED_STRICT = """[Resolve]
+# The empty DNS= first clears every server set before this file.
+DNS=
+DNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net
+FallbackDNS=
+Domains=~.
+DNSOverTLS=yes
+LLMNR=no
+MulticastDNS=no
+"""
+
+LOCKDOWN_BODY = r'''
+UNITS=(avahi-daemon.socket avahi-daemon.service cups-browsed.service bluetooth.service)
+
+plan() {
+  say "TRAVEL / LOCKDOWN MODE. What --apply does:"
+  say "  1. refuses every new incoming connection (its own nftables table; your firewall is not touched)"
+  say "     This includes SSH, Phone link and file sharing. A session that is already open stays open."
+  say "  2. switches Bluetooth off. Bluetooth keyboards, mice and headphones stop working"
+  say "  3. stops discovery and casting: avahi (mDNS), cups-browsed"
+  say "  4. sends every lookup to Quad9 over TLS, or not at all"
+  say "     A Wi-Fi sign-in page may not open. Undo, sign in, then apply again"
+  say "  5. makes closing the lid sleep, and checks that your session locks before sleep"
+  say "It stays on after a restart, until --undo. Before anything changes, the state is kept in ${STATE#"$R"}"
+}
+
+check_lid() {
+  local who conf
+  who="${SUDO_USER:-${USER:-}}"
+  conf="$(getent passwd "$who" | cut -d: -f6)/.config/hypr/hypridle.conf"
+  [[ -r "$conf" ]] || conf=/etc/xdg/hypr/hypridle.conf
+  if grep -Eq '^[[:space:]]*before_sleep_cmd[[:space:]]*=.*(nyxus-lock-guard|hyprlock|lock-session)' "$conf"; then
+    say "  ok: the session locks before sleep ($conf)"
+  else
+    say "  WARNING: $conf does not lock before sleep. Closing the lid would sleep UNLOCKED."
+    say "           Add to its general { } block:  before_sleep_cmd = nyxus-lock-guard"
+  fi
+}
+
+apply() {
+  need_root
+  [[ ! -e "$STATE" ]] || { say "Lockdown is already applied. To take it back: bash $0 --undo"; exit 1; }
+  install -d -m 0700 -- "$STATE/files"
+  trap 'say "STOPPED before the end. To take back what was done: bash $0 --undo" >&2' ERR
+  local u
+  for u in "${UNITS[@]}"; do
+    printf '%s %s %s\n' "$u" "$(unit_was is-active "$u" | head -n1)" "$(unit_was is-enabled "$u" | head -n1)" >> "$STATE/units"
+  done
+  rfkill --noheadings --output TYPE,SOFT 2>/dev/null | awk '$1 == "bluetooth" { print $2; exit }' > "$STATE/bluetooth" || true
+
+  say "1. Incoming connections"
+  put /etc/nyxus/lockdown.nft <<'NFT'
+@NFT@NFT
+  put /etc/systemd/system/nyxus-lockdown.service <<'UNIT'
+@UNIT@UNIT
+  run nft -c -f "$R/etc/nyxus/lockdown.nft"          # the rules are checked before they are loaded
+  run systemctl daemon-reload
+  run systemctl enable --now nyxus-lockdown.service
+  say "2. Bluetooth, 3. discovery and casting"
+  try rfkill block bluetooth
+  for u in "${UNITS[@]}"; do
+    if systemctl cat "$u" >/dev/null 2>&1; then try systemctl disable --now "$u"; fi
+  done
+  say "4. Lookups"
+  put @DNS@ <<'DNS'
+@RESOLVED@DNS
+  run systemctl restart systemd-resolved
+  say "5. The lid"
+  put /etc/systemd/logind.conf.d/99-zzz-nyxus-lockdown.conf <<'LID'
+[Login]
+HandleLidSwitch=suspend
+HandleLidSwitchExternalPower=suspend
+LID
+  try systemctl reload systemd-logind
+  check_lid
+  trap - ERR
+  say "Lockdown is ON. To take it back: sudo bash $0 --undo"
+}
+
+undo() {
+  need_root
+  [[ -d "$STATE" ]] || { say "Lockdown is not applied: there is nothing to undo."; exit 1; }
+  try systemctl disable --now nyxus-lockdown.service
+  put_back
+  run systemctl daemon-reload
+  try systemctl restart systemd-resolved
+  try systemctl reload systemd-logind
+  if [[ "$(cat -- "$STATE/bluetooth" 2>/dev/null)" == unblocked ]]; then try rfkill unblock bluetooth; fi
+  local u act ena
+  if [[ -f "$STATE/units" ]]; then
+    while read -r u act ena; do
+      if [[ "$ena" == enabled ]]; then try systemctl enable "$u"; fi
+      if [[ "$act" == active ]]; then try systemctl start "$u"; fi
+    done < "$STATE/units"
+  fi
+  finish_undo
+  say "Lockdown is OFF, and everything is as it was before."
+}
+
+case "$MODE" in
+  --dry-run) plan; say ""; check_lid; say ""; say "Nothing was changed. To do it: sudo bash $0 --apply" ;;
+  --apply) apply ;;
+  --undo) undo ;;
+  *) say "usage: bash $0 [--dry-run | --apply | --undo]"; exit 2 ;;
+esac
+'''
+
+
+def lockdown_script() -> str:
+    head = """#!/usr/bin/env bash
+# Nyxus Travel / Lockdown Mode, written by nyxus-shield. READ IT BEFORE YOU RUN IT.
+#
+#   bash FILE               says what it would do and changes nothing (same as --dry-run)
+#   sudo bash FILE --apply  does it, after keeping a copy of everything it changes
+#   sudo bash FILE --undo   puts everything back exactly as it was
+#
+# It never asks for more rights by itself: without root it explains and stops.
+"""
+    body = (LOCKDOWN_BODY.replace("@NFT@", LOCKDOWN_NFT).replace("@UNIT@", LOCKDOWN_UNIT)
+            .replace("@DNS@", LOCKDOWN_DNS).replace("@RESOLVED@", RESOLVED_STRICT))
+    return head + SCRIPT_FRAME.replace("@STATE@", "shield-lockdown") + body
+
+
+# ══ the hardening bundle ═════════════════════════════════════════════════════════════════════════════════════════
+def bundle_files() -> dict[str, str]:
+    """{name in the bundle: text}. What each installs to is in HARDEN_MAP."""
+    sysctl = ["# Nyxus kernel hardening. Each line says what it does and what it can break.",
+              "# Two of these only loosen again at a restart (the kernel keeps them): kexec_load_disabled, and",
+              "# unprivileged_bpf_disabled if somebody sets it to 1. That is why 2 is used here for the second.", ""]
+    breaks = {"kernel.kexec_load_disabled": "Breaks: kexec and kdump. Hibernation still works.",
+              "kernel.unprivileged_bpf_disabled": "Breaks: nothing in the desktop. Root tools (bpftrace) still work.",
+              "kernel.yama.ptrace_scope": "Breaks: attaching a debugger to a program it did not start (gdb -p) without root.",
+              "kernel.dmesg_restrict": "Breaks: dmesg without root.",
+              "net.ipv4.conf.all.rp_filter": "1 (strict) would break a VPN or two networks at once, so 2 (loose) is used."}
+    for key, _, val, what in SYSCTLS:
+        sysctl += [f"# {what[0].upper()}{what[1:]}." + (f" {breaks[key]}" if key in breaks else ""), f"{key} = {val}", ""]
+    return {
+        "sysctl/90-nyxus-hardening.conf": "\n".join(sysctl),
+        "nftables/nyxus-strict.nft": """#!/usr/bin/nft -f
+# Nyxus strict firewall for a computer that does NOT run firewalld or ufw. apply.sh leaves it out when one of them
+# runs: two firewalls at once only confuse the person who has to find out why something does not connect.
+table inet nyxus_strict
+delete table inet nyxus_strict
+table inet nyxus_strict {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iif "lo" accept
+    meta l4proto { icmp, ipv6-icmp } limit rate 20/second accept
+    udp sport 67 udp dport 68 accept comment "DHCP"
+    udp sport 547 udp dport 546 accept comment "DHCPv6"
+    # To let something in, add a line here. SSH at home, for example:
+    #   ip saddr YOUR-HOME-NETWORK tcp dport 22 accept
+    limit rate 5/minute log prefix "nyxus_strict drop: "
+  }
+  chain forward { type filter hook forward priority filter; policy drop; }
+}
+""",
+        "nftables/nyxus-strict.service": """[Unit]
+Description=Nyxus strict firewall (nftables)
+Before=network-pre.target
+Wants=network-pre.target
+Conflicts=firewalld.service ufw.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nft -f /etc/nyxus/nyxus-strict.nft
+ExecStop=/usr/bin/nft delete table inet nyxus_strict
+
+[Install]
+WantedBy=multi-user.target
+""",
+        "apparmor/enforce.list": """# AppArmor profiles that apply.sh sets to enforce, one file name in /etc/apparmor.d per line.
+# Only programs that talk to the network or open files from strangers. A profile that is not installed is skipped.
+avahi-daemon
+usr.sbin.avahi-daemon
+usr.sbin.dnsmasq
+fusermount3
+bin.ping
+""",
+        "systemd/resolved-90-nyxus-dot.conf": "# Encrypted lookups (DNS over TLS) for everybody, to Quad9. nyxus-doh's own file sorts later and wins.\n" + RESOLVED_STRICT,
+        "systemd/logind-90-nyxus-lid.conf": """# Closing the lid sleeps, on battery and on the charger. The session locks before sleep (hypridle).
+[Login]
+HandleLidSwitch=suspend
+HandleLidSwitchExternalPower=suspend
+""",
+        "systemd/sshd-10-nyxus-keyonly.conf": """# Remote login with keys only, never as root. This does not switch sshd on.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin no
+""",
+        "systemd/avahi-50-nyxus-sandbox.conf": """# avahi answers strangers on the local network, so it gets a smaller world to live in.
+[Service]
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+""",
+    }
+
+
+HARDEN_MAP = (
+    ("sysctl/90-nyxus-hardening.conf", "/etc/sysctl.d/90-nyxus-hardening.conf"),
+    ("nftables/nyxus-strict.nft", "/etc/nyxus/nyxus-strict.nft"),
+    ("nftables/nyxus-strict.service", "/etc/systemd/system/nyxus-strict.service"),
+    ("systemd/resolved-90-nyxus-dot.conf", "/etc/systemd/resolved.conf.d/90-nyxus-dot.conf"),
+    ("systemd/logind-90-nyxus-lid.conf", "/etc/systemd/logind.conf.d/90-nyxus-lid.conf"),
+    ("systemd/sshd-10-nyxus-keyonly.conf", "/etc/ssh/sshd_config.d/10-nyxus-keyonly.conf"),
+    ("systemd/avahi-50-nyxus-sandbox.conf", "/etc/systemd/system/avahi-daemon.service.d/50-nyxus-sandbox.conf"),
+)
+
+HARDEN_BODY = r'''
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+MAP=(
+@MAP@
+)
+KEYS=(@KEYS@)
+
+verify() { ( cd -- "$HERE" && sha256sum --quiet --strict -c SHA256SUMS ) || { say "A file is not the one that was written. Nothing was changed."; exit 1; }; }
+other_firewall() { local u; for u in firewalld ufw; do [[ "$(unit_was is-active "$u" | head -n1)" == active ]] && { say "$u"; return 0; }; done; return 1; }
+
+plan() {
+  local e fw
+  say "NYXUS HARDENING. What --apply installs:"
+  for e in "${MAP[@]}"; do say "  ${e%%|*}  ->  ${e##*|}"; done
+  if fw="$(other_firewall)"; then say "  ($fw runs here, so the two nftables files are left out and $fw stays the firewall)"; fi
+  say "  and sets the AppArmor profiles in apparmor/enforce.list to enforce"
+  say "It does not switch sshd on or off, and it does not restart your session."
+}
+
+apply() {
+  need_root; verify
+  [[ ! -e "$STATE" ]] || { say "The bundle is already applied. To take it back: bash $0 --undo"; exit 1; }
+  install -d -m 0700 -- "$STATE/files"
+  trap 'say "STOPPED before the end. To take back what was done: bash $0 --undo" >&2' ERR
+  local e src dst fw k p
+  fw="$(other_firewall || true)"
+  for k in "${KEYS[@]}"; do printf '%s=%s\n' "$k" "$(sysctl -n "$k" 2>/dev/null || true)" >> "$STATE/sysctl"; done
+  for e in "${MAP[@]}"; do
+    src="${e%%|*}"; dst="${e##*|}"
+    if [[ -n "$fw" && "$src" == nftables/* ]]; then say "  - left out $dst ($fw is the firewall)"; continue; fi
+    put "$dst" < "$HERE/$src"
+  done
+  try sysctl -q -p "$R/etc/sysctl.d/90-nyxus-hardening.conf"
+  run systemctl daemon-reload
+  if [[ -z "$fw" ]]; then
+    run nft -c -f "$R/etc/nyxus/nyxus-strict.nft"
+    run systemctl enable --now nyxus-strict.service
+  fi
+  try systemctl restart systemd-resolved
+  try systemctl reload systemd-logind
+  if [[ "$(unit_was is-active sshd | head -n1)" == active ]]; then
+    if sshd -t; then try systemctl reload sshd; else say "  WARNING: sshd does not accept its settings; it was not reloaded"; fi
+  fi
+  try systemctl try-restart avahi-daemon.service
+  if command -v aa-enforce >/dev/null 2>&1; then
+    while IFS= read -r p; do
+      [[ -n "$p" && "$p" != \#* && -f "$R/etc/apparmor.d/$p" ]] || continue
+      keep "/etc/apparmor.d/$p"; printf '%s\n' "$p" >> "$STATE/apparmor"; try aa-enforce "$R/etc/apparmor.d/$p"
+    done < "$HERE/apparmor/enforce.list"
+  fi
+  trap - ERR
+  say "Done. Restart when it suits you, then look at: nyxus-shield status"
+}
+
+undo() {
+  need_root
+  [[ -d "$STATE" ]] || { say "The bundle is not applied: there is nothing to undo."; exit 1; }
+  if [[ -e "$R/etc/systemd/system/nyxus-strict.service" ]]; then try systemctl disable --now nyxus-strict.service; fi
+  put_back
+  local ln p
+  if [[ -f "$STATE/sysctl" ]]; then
+    while IFS= read -r ln; do [[ "$ln" == *= ]] || try sysctl -q -w "$ln"; done < "$STATE/sysctl"
+  fi
+  if [[ -f "$STATE/apparmor" ]]; then
+    while IFS= read -r p; do try apparmor_parser -r "$R/etc/apparmor.d/$p"; done < "$STATE/apparmor"
+  fi
+  run systemctl daemon-reload
+  try systemctl restart systemd-resolved
+  try systemctl reload systemd-logind
+  try systemctl try-reload-or-restart sshd
+  try systemctl try-restart avahi-daemon.service
+  finish_undo
+  say "Everything is as it was before. kernel.kexec_load_disabled only opens again after a restart."
+}
+
+case "$MODE" in
+  --dry-run) verify; plan; say ""; say "Nothing was changed. To do it: sudo bash $0 --apply" ;;
+  --apply) apply ;;
+  --undo) undo ;;
+  *) say "usage: bash $0 [--dry-run | --apply | --undo]"; exit 2 ;;
+esac
+'''
+
+
+def bundle() -> dict[str, str]:
+    files = bundle_files()
+    head = """#!/usr/bin/env bash
+# Nyxus hardening bundle, written by nyxus-shield. READ THE FILES BEFORE YOU RUN IT.
+#
+#   bash apply.sh               says what it would do and changes nothing (same as --dry-run)
+#   sudo bash apply.sh --apply  checks SHA256SUMS, keeps a copy of what is there, installs
+#   sudo bash apply.sh --undo   puts everything back exactly as it was
+#
+"""
+    body = (HARDEN_BODY.replace("@MAP@", "\n".join(f'  "{a}|{b}"' for a, b in HARDEN_MAP))
+            .replace("@KEYS@", " ".join(k for k, _, _, _ in SYSCTLS)))
+    files["apply.sh"] = head + SCRIPT_FRAME.replace("@STATE@", "shield-hardening") + body
+    files["README.md"] = """# Nyxus hardening bundle
+
+Written by `nyxus-shield stage-hardening`. Nothing here is active until somebody runs `apply.sh --apply` as root.
+
+| File | Installs to |
+|---|---|
+""" + "\n".join(f"| `{a}` | `{b}` |" for a, b in HARDEN_MAP) + """
+| `apparmor/enforce.list` | (read by `apply.sh`: profiles set to enforce) |
+
+1. Read the files. Each line that can break something says what.
+2. `bash apply.sh` shows what would happen on this computer.
+3. `sudo bash apply.sh --apply`. It keeps a copy of everything it replaces in `/var/lib/nyxus/shield-hardening`.
+4. `sudo bash apply.sh --undo` puts all of it back.
+
+For the image: these files belong in the `[LOCK: SYSTEM]` tree. `docs/SECURITY-V2.md` says where each one goes and what
+has to be tested first.
+"""
+    files["SHA256SUMS"] = "".join(f"{hashlib.sha256(files[n].encode()).hexdigest()}  {n}\n" for n in sorted(files) if n != "apply.sh")
+    return files
+
+
+def write_new(path: Path, text: str, mode: int = 0o644) -> None:
+    """Create a file; an existing one (or a link) is refused, never written over."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), mode)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+# ══ the command line ═════════════════════════════════════════════════════════════════════════════════════════════
+def show_status(rep: dict) -> None:
+    c = rep["counts"]
+    print(f"Security score  {rep['score']}/100   grade {rep['grade']}\n{rep['headline']}\n")
+    for x in rep["layers"]:
+        print(f"{x['n']:>2}  {x['status']:<9} {x['title']:<24} {x['summary']}" + ("" if x["verified"] else "   (not fully checked)"))
+        for step in x["fix"]:
+            print(f"      -> {step}")
+    print(f"\n{c[HARDENED]} hardened, {c[WARN]} to look at, {c[EXPOSED]} exposed" + (f", {c['unverified']} not fully checked" if c["unverified"] else ""))
+
+
+def show_ports(rep: dict) -> None:
+    print(rep["headline"])
+    if not rep["ok"]:
+        return
+    print(f"\n{'PROTO':<6}{'PORT':<7}{'ADDRESS':<40}{'CLASS':<15}{'FIREWALL':<12}PROGRAM")
+    for r in rep["sockets"]:
+        addr = r["addr"] + (f"%{r['iface']}" if r["iface"] else "")
+        print(f"{r['proto']:<6}{r['port']:<7}{addr:<40}{r['class']:<15}{r['firewall']:<12}{r['owner']}" + ("   <- unexpected" if r["risk"] else ""))
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="nyxus-shield", description="The security posture of this computer. It only reads.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, text in (("status", "score, grade and the twelve defense layers"), ("ports", "every listening socket")):
+        sub.add_parser(name, help=text).add_argument("--json", action="store_true")
+    ld = sub.add_parser("lockdown", help="Travel / Lockdown Mode: what is in place, or the script that does the rest")
+    which = ld.add_mutually_exclusive_group(required=True)
+    which.add_argument("--status", action="store_true")
+    which.add_argument("--plan", action="store_true")
+    ld.add_argument("--json", action="store_true")
+    ld.add_argument("--out", metavar="FILE", help="with --plan: write the script to a new file")
+    sh = sub.add_parser("stage-hardening", help="write the hardening bundle to a new folder")
+    sh.add_argument("--out", metavar="DIR", required=True)
+    a = ap.parse_args(argv)
+    sy = System()
+
+    if a.cmd in ("status", "ports"):
+        rep = status(sy) if a.cmd == "status" else ports_report(sy)
+        if a.json:
+            print(json.dumps(rep, ensure_ascii=False))
+        else:
+            (show_status if a.cmd == "status" else show_ports)(rep)
+        return 0 if rep.get("ok", True) else 1
+
+    if a.cmd == "lockdown":
+        if a.status:
+            if a.out:
+                ap.error("--out goes with --plan")
+            rep = lockdown_status(sy)
+            if a.json:
+                print(json.dumps(rep, ensure_ascii=False))
+                return 0
+            print(rep["headline"])
+            for s in rep["steps"]:
+                print(f"  [{'x' if s['done'] else '?' if s['done'] is None else ' '}] {s['title']}")
+            return 0
+        script = lockdown_script()
+        digest = hashlib.sha256(script.encode()).hexdigest()
+        if a.out:
+            out = Path(a.out).expanduser()
+            try:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                write_new(out, script, 0o700)
+            except FileExistsError:
+                # the same plan saved twice is not an error; anything else in that place is left alone
+                if out.is_symlink() or not out.is_file() or out.read_bytes() != script.encode():
+                    print(f"nyxus-shield: {out} is already there and is something else; choose another name", file=sys.stderr)
+                    return 1
+            except OSError as e:
+                print(f"nyxus-shield: {out}: {e.strerror}", file=sys.stderr)
+                return 1
+        if a.json:
+            print(json.dumps({**lockdown_status(sy), "script": script, "sha256": digest, "saved": str(out) if a.out else "",
+                              "run": [f"bash {shlex.quote(str(out))} --dry-run", f"sudo bash {shlex.quote(str(out))} --apply", f"sudo bash {shlex.quote(str(out))} --undo"] if a.out else []}, ensure_ascii=False))
+        elif a.out:
+            print(f"{out}\nsha256 {digest}\nRead it, then: bash {out}   (changes nothing until --apply)")
+        else:
+            sys.stdout.write(script)
+        return 0
+
+    out = Path(a.out).expanduser()
+    if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
+        print(f"nyxus-shield: {out} is already there and is not an empty folder; choose another name", file=sys.stderr)
+        return 1
+    files = bundle()
+    try:
+        for name, text in files.items():
+            p = out / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            write_new(p, text, 0o755 if name == "apply.sh" else 0o644)
+    except OSError as e:
+        print(f"nyxus-shield: {e.filename}: {e.strerror}", file=sys.stderr)
+        return 1
+    print(f"{out}: {len(files)} files\nsha256 {hashlib.sha256(files['apply.sh'].encode()).hexdigest()}  apply.sh")
+    print(f"Read them, then: bash {out / 'apply.sh'}   (changes nothing until --apply)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+        sys.exit(0)

@@ -1,0 +1,5 @@
+# Pinned SHA-256 of libwidevinecdm.so builds nyxus-widevine-helper may install.
+# Installed root-owned at /usr/local/share/nyxus/widevine-pinned.sha256 (0644).
+# One hash per line, optional label after it. Empty = installs are refused.
+# Add a hash only for a build you fetched from Google yourself, e.g.
+#   e3b0...64  widevine 4.10.2710.0 linux x64

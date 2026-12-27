@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# nyxus-hardware-checklist — first-login hardware truth pass.
+#
+# Release item 53, 2026-09-16: the welcome path said nothing about the things
+# that strand a new install in the first hour — audio, network, Bluetooth,
+# displays and backup. This probe is read-only and writes only its own state
+# file when asked to run as the first-login pass; every row says measured,
+# unavailable or what to fix, never "OK" because a command happened to be absent.
+set -euo pipefail
+
+exec python3 - "$@" <<'PY'
+from __future__ import annotations
+import argparse, json, os, shutil, subprocess, sys
+from datetime import datetime
+from pathlib import Path
+
+HOME = Path.home()
+STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "nyxus" / "hardware-checklist.json"
+
+
+def sh(cmd, timeout=6):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: not found")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]}: timed out")
+
+
+def have(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def row(name: str, level: str, detail: str, fix: str = "") -> dict:
+    return {"name": name, "level": level, "detail": detail, "fix": fix}
+
+
+def check_audio() -> dict:
+    if have("wpctl"):
+        r = sh(["wpctl", "status"], timeout=5)
+        txt = r.stdout + r.stderr
+        if r.returncode == 0 and ("Sinks:" in txt or "Audio" in txt):
+            return row("Audio", "ok", "PipeWire answers through wpctl.")
+        return row("Audio", "fail", "wpctl is present but PipeWire did not answer.",
+                   "Open Settings → Sound or restart the PipeWire user units.")
+    if have("pactl"):
+        r = sh(["pactl", "info"], timeout=5)
+        if r.returncode == 0:
+            return row("Audio", "ok", "Pulse/PipeWire compatibility answers through pactl.")
+        return row("Audio", "fail", "pactl is present but no sound server answered.",
+                   "Check pipewire, pipewire-pulse and wireplumber.")
+    return row("Audio", "warn", "No wpctl or pactl command is installed, so audio could not be checked.",
+               "Ship wireplumber/pipewire tools or test sound manually.")
+
+
+def check_network() -> dict:
+    if not have("nmcli"):
+        return row("Network", "warn", "NetworkManager CLI is absent, so connectivity could not be checked.")
+    conn = sh(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device", "status"], timeout=6)
+    connected = []
+    if conn.returncode == 0:
+        for line in conn.stdout.splitlines():
+            parts = line.split(":")
+            if len(parts) >= 3 and parts[2] == "connected":
+                connected.append(parts[1])
+    net = sh(["nmcli", "-t", "-f", "CONNECTIVITY", "networking", "connectivity"], timeout=6)
+    state = net.stdout.strip().splitlines()[-1] if net.stdout.strip() else "unknown"
+    if state == "full":
+        return row("Network", "ok", "NetworkManager reports full connectivity"
+                   + (f" over {', '.join(sorted(set(connected)))}." if connected else "."))
+    if connected:
+        return row("Network", "warn", "A network device is connected, but internet connectivity is "
+                   + state + ".", "Open Settings → Network if captive portal or DNS is expected.")
+    return row("Network", "fail", "No network device is connected.",
+               "Join Wi-Fi, plug Ethernet, or check the radio switch.")
+
+
+def check_bluetooth() -> dict:
+    if not have("bluetoothctl"):
+        return row("Bluetooth", "warn", "bluetoothctl is absent, so Bluetooth could not be checked.")
+    r = sh(["bluetoothctl", "show"], timeout=6)
+    txt = r.stdout + r.stderr
+    if r.returncode != 0 or "No default controller" in txt:
+        return row("Bluetooth", "warn", "No Bluetooth controller is available.")
+    powered = "Powered: yes" in txt
+    return row("Bluetooth", "ok" if powered else "warn",
+               "Bluetooth controller is " + ("powered." if powered else "present but powered off."),
+               "" if powered else "Turn Bluetooth on from quick settings or Settings → Bluetooth.")
+
+
+def check_displays() -> dict:
+    if have("hyprctl"):
+        r = sh(["hyprctl", "monitors", "-j"], timeout=5)
+        if r.returncode == 0:
+            try:
+                mons = json.loads(r.stdout or "[]")
+                if mons:
+                    names = [str(m.get("name") or "display") for m in mons]
+                    return row("Displays", "ok", f"{len(mons)} display(s) active: " + ", ".join(names))
+                return row("Displays", "fail", "Hyprland answered but reported no active displays.",
+                           "Open Settings → Display from a working output.")
+            except Exception:
+                pass
+    # Login/early-session fallback: DRM connectors are enough to say a panel exists.
+    connectors = []
+    for p in Path("/sys/class/drm").glob("card*-*"):
+        try:
+            if (p / "status").read_text().strip() == "connected":
+                connectors.append(p.name)
+        except OSError:
+            pass
+    if connectors:
+        return row("Displays", "ok", "Connected DRM output(s): " + ", ".join(connectors))
+    return row("Displays", "warn", "No active Hyprland monitor or connected DRM output was detected.")
+
+
+def check_backup() -> dict:
+    if not have("nyxus-backup"):
+        return row("Backup", "warn", "nyxus-backup is absent, so off-disk backup could not be checked.")
+    r = sh(["nyxus-backup", "status", "--json"], timeout=8)
+    if r.returncode != 0 or not r.stdout.strip():
+        return row("Backup", "warn", "nyxus-backup did not return status.",
+                   "Open Settings → Backup and choose a destination.")
+    try:
+        d = json.loads(r.stdout)
+    except Exception:
+        return row("Backup", "warn", "Backup status was not valid JSON.",
+                   "Open Settings → Backup and re-read the status.")
+    targets = d.get("targets") or {}
+    last = d.get("last_run") or None
+    summary = str(d.get("summary") or "")
+    if last and last.get("ok"):
+        return row("Backup", "ok", summary or "Last backup completed successfully.")
+    if targets:
+        return row("Backup", "warn", summary or "A destination is configured, but no successful backup has run.",
+                   "Run a backup before trusting this install.")
+    return row("Backup", "warn", summary or "No backup destination is configured.",
+               "Open Settings → Backup and add a USB drive, disk or network target.")
+
+
+def collect() -> dict:
+    checks = [check_audio(), check_network(), check_bluetooth(), check_displays(), check_backup()]
+    counts = {"ok": 0, "warn": 0, "fail": 0}
+    for c in checks:
+        counts[c["level"]] += 1
+    return {"generated": datetime.now().isoformat(timespec="seconds"),
+            "summary": counts, "checks": checks}
+
+
+def notify(report: dict) -> None:
+    if not have("notify-send"):
+        return
+    s = report["summary"]
+    title = "Hardware checklist"
+    body = f"{s['ok']} OK · {s['warn']} WARN · {s['fail']} FAIL. Open Settings → Health for details."
+    sh(["notify-send", "-a", "Nyxus", title, body], timeout=4)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--first-login", action="store_true")
+    ap.add_argument("--state", action="store_true")
+    args = ap.parse_args()
+
+    if args.state and STATE.exists():
+        print(STATE.read_text())
+        return 0
+
+    if args.first_login and STATE.exists():
+        return 0
+
+    report = collect()
+    if args.first_login:
+        STATE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = STATE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        tmp.replace(STATE)
+        notify(report)
+
+    if args.json or not args.first_login:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
+raise SystemExit(main())
+PY

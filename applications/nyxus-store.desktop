@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Store
+GenericName=Software Store
+Comment=Install apps — glass Store, same look as the widgets
+Exec=nyxus-store
+TryExec=nyxus-store
+Icon=nyxus-store
+Terminal=false
+Categories=System;PackageManager;
+Keywords=NYXUS;NYX;Store;software;install;apps;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=store

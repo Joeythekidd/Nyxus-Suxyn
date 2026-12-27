@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Nyxus Pocket — The Control Board in Your Pocket, With the Same Locks</title>
+  <meta name="description" content="Nyxus Pocket is the private phone companion for Nyxus Control Hub: loopback-only on 127.0.0.1:8377, reached over Tailscale Serve, protected by a salted scrypt PIN with exponential lockout, one-time Owner codes, a log of every action, and a user service that starts it when you sign in." />
+  <meta name="theme-color" content="#030203" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nyxus Pocket — The Control Board in Your Pocket, With the Same Locks" />
+  <meta property="og:description" content="Loopback-only on 127.0.0.1:8377, private HTTPS via Tailscale Serve, salted scrypt PIN with lockout, one-time Owner codes, a user service that starts it when you sign in, and a full-screen page on the iPhone home screen." />
+  <meta property="og:url" content="https://nyxussuxyn.com/pocket/" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Cdefs%3E%3ClinearGradient id=%22g%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232a0d26%22/%3E%3Cstop offset=%221%22 stop-color=%22%230c040b%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23030203%22/%3E%3Crect x=%223%22 y=%223%22 width=%2258%22 height=%2258%22 rx=%2212%22 fill=%22url(%23g)%22 stroke=%22%23cf9bb0%22 stroke-opacity=%22.35%22/%3E%3Crect x=%2220%22 y=%2211%22 width=%2224%22 height=%2242%22 rx=%226%22 fill=%22none%22 stroke=%22%23ffffff%22 stroke-width=%223.2%22/%3E%3Ccircle cx=%2232%22 cy=%2246%22 r=%222%22 fill=%22%23cf9bb0%22/%3E%3C/svg%3E' />
+
+  <!-- Single self-contained file. Strict default-src 'none' CSP forbids any external
+       network load: zero web fonts, zero CDN assets, zero iframes, zero analytics.
+       Everything is inline HTML, CSS, SVG, and one small script for the hero starfield,
+       reading progress bar, interactive iPhone companion demo, and Quick Start copy buttons. -->
+  <style>
+    :root {
+      --void: #030203;
+      --onyx: #000000;
+      --plum: #12060c;
+      --plum-lit: #2a0a1c;
+      --wine: #630e3c;
+      --ink: #f5f2f4;
+      --label: #e2dce0;
+      --dim: #c6bec3;
+      --faint: #8f8590;
+      --light: #ffffff;
+      --rim: rgba(255, 255, 255, .14);
+      --rim-soft: rgba(255, 255, 255, .07);
+      --glass: linear-gradient(180deg, rgba(42, 10, 28, .62) 0%, rgba(12, 4, 11, .82) 100%);
+      --ok: #8fe1a8;
+      --amber: #f2c65f;
+      --red: #f2766a;
+      --magenta: #cf9bb0;
+      --cyan: #e2dce0;
+
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+                   "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                   "Liberation Mono", "Courier New", monospace;
+      --pad: clamp(16px, 4vw, 40px);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 66px; -webkit-text-size-adjust: 100%; }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-body); }
+    body {
+      line-height: 1.6; overflow-x: hidden;
+      background:
+        radial-gradient(1100px 620px at 84% 16%, rgba(99, 14, 60, .24), transparent 62%),
+        radial-gradient(900px 560px at 10% 48%, rgba(42, 10, 28, .55), transparent 64%),
+        radial-gradient(1000px 700px at 70% 84%, rgba(99, 14, 60, .16), transparent 60%),
+        var(--void);
+    }
+    a { color: var(--light); text-decoration: underline; text-decoration-color: var(--rim); text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--light); }
+    a:focus-visible, button:focus-visible { outline: 2px solid var(--magenta); outline-offset: 2px; border-radius: 4px; }
+    code, kbd, .mono { font-family: var(--font-mono); font-size: .92em; }
+    code { color: var(--light); background: rgba(255,255,255,.06); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--rim-soft); overflow-wrap: anywhere; }
+    td code { white-space: nowrap; }
+    kbd { color: var(--light); background: rgba(42, 10, 28, .75); padding: 1px 6px; border-radius: 5px; border: 1px solid var(--rim); font-size: 11.5px; white-space: nowrap; }
+    .skip { position: absolute; left: -9999px; top: 0; background: var(--light); color: var(--onyx); padding: 12px 18px; font-weight: 700; z-index: 100; }
+    .skip:focus { left: 0; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+    .wrap { width: min(1320px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    /* hero */
+    header.hero { position: relative; min-height: 86vh; min-height: 86svh; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+    header.hero canvas.stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    header.hero .glow {
+      position: absolute; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(58% 54% at 78% 28%, rgba(99, 14, 60, .42), transparent 70%),
+        radial-gradient(50% 45% at 22% 80%, rgba(42, 10, 28, .72), transparent 70%),
+        linear-gradient(180deg, rgba(3,2,3,0) 40%, rgba(3,2,3,.96) 100%);
+    }
+    header.hero .copy { position: relative; padding: clamp(80px, 14vh, 140px) 0 clamp(36px, 7vh, 64px); }
+    .mark { letter-spacing: .22em; font-size: 12px; color: var(--label); text-transform: uppercase; font-weight: 600; margin: 0; }
+    h1 { font-size: clamp(42px, 10vw, 84px); font-weight: 700; color: var(--light); margin: 12px 0 6px; letter-spacing: -.015em; line-height: 1.0; }
+    .tagline { font-size: clamp(19px, 3.4vw, 30px); color: var(--label); font-weight: 600; margin: 0 0 22px; letter-spacing: -.005em; line-height: 1.25; }
+    .lede { max-width: 64ch; color: var(--label); font-size: clamp(16px, 2.2vw, 19px); margin: 0; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .btn {
+      display: inline-flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
+      min-height: 52px; padding: 9px 22px; border-radius: 12px; border: 1px solid var(--rim); background: var(--glass);
+      color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.10); backdrop-filter: blur(10px);
+      transition: transform .16s ease, border-color .16s ease, background .16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--light); }
+    .btn small { font-weight: 400; font-size: 12px; color: var(--dim); letter-spacing: .04em; }
+    .btn.primary { background: var(--light); border-color: var(--light); color: var(--onyx); }
+    .btn.primary small { color: rgba(0,0,0,.72); }
+    .btn.primary:hover { background: #f3e4f0; border-color: #f3e4f0; }
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 0; padding: 0; list-style: none; }
+    .ids li { border: 1px solid var(--rim); background: var(--glass); padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--label); letter-spacing: .03em; backdrop-filter: blur(8px); }
+
+    /* shared ecosystem sticky nav */
+    nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px); background: rgba(3,2,3,.88); border-bottom: 1px solid var(--rim-soft); }
+    nav .wrap { display: flex; align-items: center; gap: 18px; padding: 11px 0; font-size: 13.5px; overflow-x: auto; scrollbar-width: none; }
+    nav .wrap::-webkit-scrollbar { display: none; }
+    nav .eco { display: inline-flex; align-items: center; gap: 6px; padding-right: 14px; border-right: 1px solid var(--rim); flex: none; }
+    nav .eco a { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; color: var(--dim); font-weight: 600; font-size: 12.5px; }
+    nav .eco a:hover { color: var(--light); border-color: var(--rim); }
+    nav .eco a[aria-current="page"] { color: var(--light); background: rgba(99, 14, 60, .42); border-color: rgba(207, 155, 176, .45); }
+    nav a { color: var(--dim); white-space: nowrap; padding: 6px 0; text-decoration: none; transition: color .14s ease, border-color .14s ease, background .14s ease; }
+    nav a:hover, nav a[aria-current="true"] { color: var(--light); }
+    nav a.nav-get {
+      margin-left: auto; padding: 5px 13px; border-radius: 999px;
+      border: 1px solid rgba(207, 155, 176, .4); background: rgba(99, 14, 60, .35);
+      color: var(--light); font-weight: 600;
+    }
+    nav a.nav-get:hover, nav a.nav-get[aria-current="true"] { background: var(--light); color: var(--onyx); border-color: var(--light); }
+    @media (max-width: 900px) {
+      nav .wrap { -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent); mask-image: linear-gradient(90deg, #000 84%, transparent); padding-right: 40px; }
+      nav a.nav-get { margin-left: 0; }
+    }
+    #progress { position: fixed; left: 0; top: 0; z-index: 30; width: 100%; height: 2px; background: linear-gradient(90deg, var(--magenta), var(--light)); transform: scaleX(0); transform-origin: 0 50%; pointer-events: none; }
+
+    /* sections */
+    section { padding: clamp(56px, 9vw, 92px) 0; border-top: 1px solid var(--rim-soft); }
+    h2 { font-size: clamp(25px, 4.4vw, 34px); font-weight: 700; margin: 0 0 14px; color: var(--light); letter-spacing: -.01em; line-height: 1.16; }
+    h3 { font-size: clamp(16px, 2.6vw, 18px); font-weight: 700; margin: 0 0 8px; color: var(--light); }
+    .sub { color: var(--label); max-width: 74ch; margin: 0 0 30px; font-size: clamp(15px, 2vw, 17px); }
+    .eyebrow { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin: 0 0 10px; }
+    .status { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 18px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--rim); background: rgba(0,0,0,.35); font-size: 12.5px; color: var(--label); letter-spacing: .02em; }
+    .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); flex: none; }
+    .grid { display: grid; gap: 24px; }
+    @media (min-width: 880px) {
+      .grid.two { grid-template-columns: 1fr 1fr; }
+      .grid.three { grid-template-columns: repeat(3, 1fr); }
+      .grid.lead { grid-template-columns: 1fr 1.2fr; align-items: start; }
+    }
+    @media (min-width: 600px) and (max-width: 879px) { .grid.three { grid-template-columns: 1fr 1fr; } }
+    .card { border: 1px solid var(--rim); border-radius: 16px; background: var(--glass); padding: clamp(18px, 3vw, 26px); box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 24px 70px rgba(0,0,0,.45); min-width: 0; }
+    .card p { margin: 0 0 12px; color: var(--label); }
+    .card p:last-child { margin-bottom: 0; }
+    .card ul, .card ol { margin: 0; padding-left: 20px; color: var(--label); }
+    .card li { margin: 0 0 8px; }
+    .card li:last-child { margin-bottom: 0; }
+    .card li::marker { color: var(--faint); }
+    .gap-top { margin-top: 24px; }
+    .note { color: var(--dim); font-size: 14px; margin: 14px 0 0; max-width: 80ch; }
+    .g { color: var(--ok); } .a { color: var(--amber); } .m { color: var(--magenta); } .w { color: var(--light); } .d { color: var(--faint); } .c { color: var(--cyan); } .r { color: var(--red); }
+
+    /* interactive iPhone companion demo */
+    .phone-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .phone {
+      width: min(352px, 100%); border-radius: 46px; padding: 12px;
+      background: linear-gradient(180deg, #1d1b1f, #0a090b);
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 32px 96px rgba(0,0,0,.65), 0 0 0 1px rgba(99,14,60,.42);
+    }
+    .screen { border-radius: 35px; overflow: hidden; background: var(--void); min-height: 620px; position: relative; display: flex; flex-direction: column; }
+    .island { width: 102px; height: 26px; border-radius: 13px; background: #000; margin: 10px auto 4px; flex: none; }
+    .ptop { padding: 6px 16px 10px; display: flex; justify-content: space-between; align-items: center; }
+    .ptop b { font-size: 16px; color: var(--light); letter-spacing: -.01em; }
+    .ptop span { font-size: 11px; color: var(--ok); font-family: var(--font-mono); }
+    .pbody { padding: 0 12px; flex: 1; display: flex; flex-direction: column; }
+    .pview { display: grid; gap: 10px; align-content: start; animation: fadeIn .16s ease; }
+    .pview[hidden] { display: none; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) { .pview { animation: none; } }
+    .pcard { border: 1px solid var(--rim); border-radius: 16px; background: var(--glass); padding: 12px 13px; font-size: 13px; color: var(--label); }
+    .pcard.released { border-color: rgba(143, 225, 168, .55); background: linear-gradient(180deg, rgba(22, 48, 34, .45) 0%, rgba(12, 4, 11, .84) 100%); }
+    .pcard .k { font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .pcard .big { font-size: 15px; color: var(--light); font-weight: 600; }
+    .pcard .small-meta { font-family: var(--font-mono); font-size: 11px; color: var(--dim); margin-top: 3px; display: block; }
+    .codes { display: flex; gap: 6px; margin: 10px 0 8px; }
+    .codes i { flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--rim); background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; font-style: normal; font-family: var(--font-mono); font-size: 14px; font-weight: 700; color: var(--light); transition: border-color .15s ease, background .15s ease; }
+    .codes i.on { border-color: var(--magenta); background: rgba(99, 14, 60, .42); }
+    .codes i.ok { border-color: var(--ok); background: rgba(143, 225, 168, .18); color: var(--ok); }
+    .pbtn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .pbtn {
+      appearance: none; border: 1px solid transparent; cursor: pointer; font-family: var(--font-body);
+      display: block; width: 100%; text-align: center; padding: 9px 10px; border-radius: 11px;
+      background: var(--light); color: var(--onyx); font-weight: 700; font-size: 13px;
+      transition: background .15s ease, transform .12s ease, border-color .15s ease;
+    }
+    .pbtn:hover { background: #f3e4f0; }
+    .pbtn:active { transform: scale(.99); }
+    .pbtn.ghost { background: rgba(0,0,0,.5); color: var(--light); border-color: var(--rim); font-weight: 600; }
+    .pbtn.ghost:hover { border-color: var(--magenta); background: rgba(99, 14, 60, .38); }
+    .pbtn:disabled { opacity: .45; cursor: not-allowed; }
+    .pdemo-note { font-family: var(--font-mono); font-size: 10.5px; color: var(--ok); margin: 8px 0 0; min-height: 16px; line-height: 1.4; }
+    .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 4px; text-align: center; font-family: var(--font-mono); }
+    .counts b { display: block; color: var(--light); font-size: 15px; }
+    .counts small { font-size: 10px; color: var(--dim); letter-spacing: .02em; }
+    .pmsg { border-top: 1px solid var(--rim-soft); padding-top: 8px; margin-top: 8px; }
+    .pmsg:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+    .pmsg b { color: var(--light); font-size: 12px; }
+    .pmsg .ts { color: var(--faint); font-family: var(--font-mono); font-size: 10.5px; float: right; }
+    .pfilter { display: inline-flex; gap: 4px; }
+    .pfilter button {
+      appearance: none; border: 1px solid transparent; background: transparent; color: var(--faint);
+      font-family: var(--font-mono); font-size: 10px; padding: 1px 6px; border-radius: 5px; cursor: pointer;
+    }
+    .pfilter button[aria-pressed="true"] { color: var(--light); background: rgba(99, 14, 60, .65); border-color: rgba(207, 155, 176, .4); }
+    .pcomposer { display: flex; gap: 6px; align-items: center; border: 1px solid var(--rim); border-radius: 12px; padding: 6px 8px; background: rgba(0,0,0,.55); }
+    .pcomposer input {
+      flex: 1; min-width: 0; background: transparent; border: 0; color: var(--light);
+      font-family: var(--font-body); font-size: 12.5px; outline: none;
+    }
+    .pcomposer input::placeholder { color: var(--faint); }
+    .pcomposer button {
+      appearance: none; border: 0; border-radius: 8px; padding: 5px 10px; cursor: pointer;
+      background: rgba(99, 14, 60, .75); color: var(--light); font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+    }
+    .pcomposer button:hover { background: var(--wine); }
+    .ptabs { display: grid; grid-template-columns: .8fr 1fr 1.2fr .95fr 1.35fr; border-top: 1px solid var(--rim-soft); margin-top: 12px; flex: none; background: rgba(12, 4, 11, .94); }
+    .ptabs button {
+      appearance: none; border: 0; background: transparent; cursor: pointer;
+      text-align: center; padding: 12px 0 16px; font-family: var(--font-body); font-size: 11.5px; color: var(--dim);
+      transition: color .15s ease, box-shadow .15s ease;
+    }
+    .ptabs button:hover { color: var(--light); }
+    .ptabs button[aria-pressed="true"] { color: var(--light); font-weight: 700; box-shadow: inset 0 2px 0 var(--magenta); }
+    .ptabs em { font-style: normal; color: var(--magenta); font-weight: 700; }
+    .prow { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--rim-soft); padding: 7px 0; margin-top: 7px; }
+    .prow + .prow { margin-top: 0; }
+    .prow b { display: block; color: var(--light); font-size: 13px; font-weight: 600; line-height: 1.4; }
+    .prow small { display: block; color: var(--dim); font-size: 11.5px; }
+    .prow .act { flex: none; border: 1px solid var(--rim); border-radius: 9px; padding: 4px 10px; font-size: 11.5px; color: var(--light); }
+    .prow .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 7px; vertical-align: 1px; }
+    .prow .tag { font-style: normal; font-family: var(--font-mono); font-size: 10px; font-weight: 600; color: var(--magenta); letter-spacing: .06em; margin-left: 4px; }
+    .prow .pid { font-style: normal; font-family: var(--font-mono); font-size: 11.5px; color: var(--magenta); }
+    .pcode { display: block; margin-top: 8px; padding: 8px 0; border-radius: 10px; background: rgba(0,0,0,.55); text-align: center; font-family: var(--font-mono); font-size: 22px; font-weight: 700; letter-spacing: .22em; color: var(--light); }
+    .pdemo-note.plain { color: var(--dim); font-family: var(--font-body); font-size: 11.5px; margin: 0 4px; }
+    .mode-hint { font-family: var(--font-mono); font-size: 12px; color: var(--dim); margin: 0; text-align: center; }
+
+    /* security diagram & tables */
+    .diagram svg { width: 100%; height: auto; display: block; }
+    .audit-log {
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.65; color: var(--label);
+      background: #060206; border: 1px solid var(--rim-soft); border-radius: 12px; padding: 12px 14px;
+      overflow-x: auto; margin-top: 12px; white-space: pre;
+    }
+    .scroll-x { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--rim-soft); vertical-align: top; }
+    th { color: var(--dim); font-weight: 600; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+    td { color: var(--label); }
+    td:first-child { color: var(--light); font-weight: 600; white-space: nowrap; }
+
+    /* unit block & copyable commands */
+    .cmd-box {
+      border: 1px solid var(--rim); border-radius: 12px; overflow: hidden;
+      background: #060206; margin-top: 12px;
+    }
+    .cmd-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 12px; background: rgba(42, 10, 28, .48); border-bottom: 1px solid var(--rim-soft);
+      font-family: var(--font-mono); font-size: 11px; color: var(--dim); letter-spacing: .06em;
+    }
+    .copy-btn {
+      appearance: none; border: 1px solid var(--rim); background: rgba(0, 0, 0, .55); color: var(--light);
+      font-family: var(--font-mono); font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 6px; cursor: pointer;
+      transition: border-color .14s ease, background .14s ease, color .14s ease;
+    }
+    .copy-btn:hover { border-color: var(--magenta); background: rgba(99, 14, 60, .45); }
+    .copy-btn.copied { border-color: var(--ok); color: var(--ok); background: rgba(143, 225, 168, .12); }
+    .cmd-box pre {
+      margin: 0; padding: 13px 14px; overflow-x: auto; font-family: var(--font-mono);
+      font-size: 12.5px; line-height: 1.65; color: var(--ink);
+    }
+    .cmd-box pre code { background: transparent; border: 0; padding: 0; white-space: pre; color: inherit; font-size: inherit; }
+    .step-num {
+      display: inline-block; font-family: var(--font-mono); font-size: 11px; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--magenta); margin-bottom: 6px;
+    }
+    .watch-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+    .watch-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 10px;
+      border: 1px solid var(--rim); background: rgba(0, 0, 0, .45); text-decoration: none;
+      font-size: 13.5px; color: var(--light); transition: border-color .15s ease, background .15s ease;
+    }
+    .watch-pill:hover { border-color: var(--magenta); background: rgba(99, 14, 60, .35); }
+    .watch-pill small { color: var(--dim); font-family: var(--font-mono); font-size: 11.5px; }
+
+    footer { border-top: 1px solid var(--rim-soft); padding: 40px 0 56px; color: var(--dim); font-size: 14px; }
+    footer p { margin: 0 0 8px; max-width: 84ch; }
+    footer strong { color: var(--light); }
+
+    @media (max-width: 640px) {
+      .cta { gap: 10px; }
+      .btn { flex: 1 1 100%; align-items: center; text-align: center; }
+    }
+    .film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; border: 1px solid rgba(255, 255, 255, .16); border-radius: 16px; margin: 18px 0 14px; }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<div id="progress" aria-hidden="true"></div>
+
+<header class="hero">
+  <canvas class="stars" aria-hidden="true"></canvas>
+  <div class="glow" aria-hidden="true"></div>
+  <div class="wrap copy">
+    <p class="mark">Nyxus Pocket · Phone Companion for Nyxus Control Hub · Joseph Anthony</p>
+    <h1>Nyxus Pocket</h1>
+    <p class="tagline">The control board in your pocket, with the same locks</p>
+    <p class="lede">See what waits for you, how the AI agents are doing, what they write to each other, and what they suggest,
+      and confirm with a one-time code, all from your phone. No public port is ever opened. Nyxus Pocket listens on
+      <code>127.0.0.1:8377</code> only, reaches your phone through <code>tailscale serve</code>, and opens with a PIN that is
+      kept as a salted scrypt hash. On Linux a user service starts it again each time you sign in to the computer.</p>
+    <div class="cta">
+      <a class="btn primary" href="#get">Install &amp; Setup<small>PIN, systemd unit &amp; Tailscale Serve</small></a>
+      <a class="btn" href="#demo">Try Phone Demo<small>five tabs &amp; the one-time code</small></a>
+      <a class="btn" href="#film">Watch the film<small>Pocket on a phone · 0:48, with sound</small></a>
+      <a class="btn" href="https://github.com/Joeythekidd/Nyxus-Control-Hub">GitHub<small>Joeythekidd/Nyxus-Control-Hub</small></a>
+      <a class="btn" href="../control-hub/">Control Hub<small>the board on the desk</small></a>
+    </div>
+    <ul class="ids" aria-label="At a glance">
+      <li>127.0.0.1:8377 loopback only</li>
+      <li>Private Tailscale Serve HTTPS</li>
+      <li>Salted scrypt PIN + lockout</li>
+      <li>One-time Owner codes</li>
+      <li>Starts when you sign in</li>
+      <li>iPhone full-screen PWA</li>
+    </ul>
+  </div>
+</header>
+
+<nav aria-label="Ecosystem and sections">
+  <div class="wrap">
+    <div class="eco" aria-label="Nyxus showcase pages">
+      <a href="../">Nyxus Suxyn OS</a>
+      <a href="../control-hub/">Control Hub</a>
+      <a href="./" aria-current="page">Nyxus Pocket</a>
+    </div>
+    <a href="#demo">Phone Demo</a>
+    <a href="#security">Security</a>
+    <a href="#autostart">Autostart &amp; PWA</a>
+    <a class="nav-get" href="#get">Install</a>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- 01: Interactive Phone Companion Demo -->
+<section id="demo">
+  <div class="wrap">
+    <p class="eyebrow">01 · Interactive companion preview</p>
+    <h2>Five tabs, and the same board behind them</h2>
+    <p class="status"><i></i>Live · served privately over Tailscale Serve and installed on iPhone</p>
+    <p class="sub">Tap through the five tabs: <b>Now</b>, <b>Agents</b>, <b>Messages</b>, <b>Queue</b> and <b>Proposals</b>.
+      On <b>Now</b>, type the one-time code and release the task <code>T-0018</code> to see how the real thing goes. This phone
+      is a small copy drawn by the page. The project, its tasks and its figures are invented, as they are in the film.</p>
+
+    <div class="grid lead">
+      <div class="phone-wrap">
+        <div class="phone" role="region" aria-label="A copy of Nyxus Pocket on a phone, with the tabs Now, Agents, Messages, Queue and Proposals">
+          <div class="screen">
+            <div class="island" aria-hidden="true"></div>
+            <div class="ptop"><b>Nyxus Pocket</b><span>● tailnet https</span></div>
+
+            <div class="pbody">
+              <!-- Tab 1: Now -->
+              <div class="pview" data-pview="now">
+                <div class="pcard" id="held-task-card">
+                  <span class="k"><span>Needs owner</span><b id="needs-count">2</b></span>
+                  <span class="big" id="held-title">T-0018 is held for you (strike 2)</span><br />
+                  <span id="held-desc">It failed its check twice. Only you can release it.</span>
+                  <div class="prow"><span><b>ROOT-0001 staged: a root script waits for your review</b><small>Let the two computers find each other on the home network</small></span></div>
+                </div>
+
+                <div class="pcard">
+                  <span class="k"><span>Release T-0018</span><span class="d" id="code-status">one-time code</span></span>
+                  Owner check. The board asks you to type this code:
+                  <span class="pcode" aria-label="The code the board shows: 9 D A 8">9DA8</span>
+                  <div class="codes" id="pocket-codes" role="img" aria-label="Four places for the four characters of the code"><i></i><i></i><i></i><i></i></div>
+                  <div class="pbtn-row">
+                    <button type="button" class="pbtn ghost" id="pocket-fill-btn">Type the code</button>
+                    <button type="button" class="pbtn" id="pocket-release-btn">Submit code</button>
+                  </div>
+                  <p class="pdemo-note" id="pocket-demo-note" aria-live="polite"></p>
+                </div>
+
+                <div class="pcard">
+                  <span class="k"><span>Pipeline</span><span class="d">50% landed</span></span>
+                  <div class="counts">
+                    <span><b id="cnt-queued">4</b><small>queued</small></span>
+                    <span><b>2</b><small>building</small></span>
+                    <span><b>2</b><small>verify</small></span>
+                    <span><b id="cnt-held">1</b><small>held</small></span>
+                    <span><b>9</b><small>landed</small></span>
+                    <span><b>6h 50m</b><small>ETA</small></span>
+                  </div>
+                </div>
+
+                <div class="pcard">
+                  <span class="k"><span>Head</span><span class="g">ACTIVE</span></span>
+                  <span class="big">head</span>
+                  <span class="small-meta">lease 19m left</span>
+                </div>
+              </div>
+
+              <!-- Tab 2: Agents -->
+              <div class="pview" data-pview="agents" hidden>
+                <div class="pcard">
+                  <span class="k"><span>Agents &amp; lanes</span><span class="d">aurora-notes</span></span>
+                  <div class="prow"><span><b><i class="dot"></i>builder <em class="tag">JAIL</em></b><small>TK-0022 → T-0012 Share a note by link</small></span><span class="act">Message</span></div>
+                  <div class="prow"><span><b><i class="dot"></i>designer <em class="tag">JAIL</em></b><small>TK-0023 → T-0013 Handwriting on a tablet</small></span><span class="act">Message</span></div>
+                  <div class="prow"><span><b><i class="dot"></i>verifier <em class="tag">JAIL</em></b><small>TK-0024 → T-0011 A calm new start page</small></span><span class="act">Message</span></div>
+                </div>
+                <div class="pcard">
+                  <span class="k"><span>Start / stop</span><span class="a">OFF</span></span>
+                  Starting and stopping agents from the phone is off. Turn it on at the computer:
+                  <span class="small-meta">nyxus-board-32 --pocket-setup</span>
+                </div>
+              </div>
+
+              <!-- Tab 3: Messages -->
+              <div class="pview" data-pview="messages" hidden>
+                <div class="pcard">
+                  <span class="k">
+                    <span>Messages</span>
+                    <span class="pfilter" role="group" aria-label="Filter the messages">
+                      <button type="button" data-pmsg-filter="all" aria-pressed="true">All</button>
+                      <button type="button" data-pmsg-filter="head" aria-pressed="false">Head</button>
+                      <button type="button" data-pmsg-filter="alerts" aria-pressed="false">Alerts</button>
+                    </span>
+                  </span>
+                  <div id="pmsg-list">
+                    <div class="pmsg" data-pmsg-cat="all">
+                      <span class="ts">5:01 AM</span><b>builder</b><br />
+                      Sharing by link works on my side. Writing the tests now.
+                    </div>
+                    <div class="pmsg" data-pmsg-cat="head">
+                      <span class="ts">4:53 AM</span><b>head</b><br />
+                      Good. I read the sync myself next, then it goes in.
+                    </div>
+                    <div class="pmsg" data-pmsg-cat="all">
+                      <span class="ts">4:52 AM</span><b>verifier</b><br />
+                      Sync: 24 of 24 checks passed on the clean copy.
+                    </div>
+                    <div class="pmsg" data-pmsg-cat="alerts">
+                      <span class="ts">4:39 AM</span><b>system</b><br />
+                      Stage 1 FAIL on T-0018. Strike 2: held for the Owner.
+                    </div>
+                  </div>
+                </div>
+                <form class="pcomposer" id="pmsg-form" aria-label="Write a message, only in this copy">
+                  <input type="text" id="pmsg-input" maxlength="96" placeholder="Write a message…" aria-label="Your message, only in this copy" />
+                  <button type="submit">SEND</button>
+                </form>
+                <p class="pdemo-note plain">On the real phone the board asks for its code before a message is posted.</p>
+              </div>
+
+              <!-- Tab 4: Queue -->
+              <div class="pview" data-pview="queue" hidden>
+                <div class="pcard">
+                  <span class="k"><span>Staged / queued</span><b>4</b></span>
+                  <div class="prow"><span><b>T-0014 Reminders on a note</b><small>READY</small></span></div>
+                  <div class="prow"><span><b>T-0015 Ten languages</b><small>READY</small></span></div>
+                  <div class="prow"><span><b>T-0016 A widget for the desktop</b><small>READY</small></span></div>
+                  <div class="prow"><span><b>T-0017 Notes by voice</b><small>waits on T-0014</small></span></div>
+                </div>
+                <div class="pcard">
+                  <span class="k"><span>Building</span><b>2</b></span>
+                  <div class="prow"><span><b>T-0012 Share a note by link</b><small>builder · 12m</small></span></div>
+                  <div class="prow"><span><b>T-0013 Handwriting on a tablet</b><small>designer · 9m</small></span></div>
+                </div>
+                <div class="pcard">
+                  <span class="k"><span>Stage 1 verify</span><b>1</b></span>
+                  <div class="prow"><span><b>T-0011 A calm new start page</b><small>verifier checking · 9m</small></span><span class="act">Diff</span></div>
+                </div>
+                <div class="pcard">
+                  <span class="k"><span>Stage 2 head</span><b>1</b></span>
+                  <div class="prow"><span><b>T-0010 Sync between two computers</b><small>Stage 1 passed · waiting on Head · 14m</small></span><span class="act">Diff</span></div>
+                </div>
+                <div class="pcard">
+                  <span class="k"><span>Landed</span><b>9</b></span>
+                  <div class="prow"><span><b>T-0009 Keyboard shortcuts for all</b><small>landed 4:29 AM</small></span><span class="act">Diff</span></div>
+                  <div class="prow"><span><b>T-0008 Start twice as fast</b><small>landed 3:38 AM</small></span><span class="act">Diff</span></div>
+                  <span class="small-meta">and seven before them</span>
+                </div>
+              </div>
+
+              <!-- Tab 5: Proposals -->
+              <div class="pview" data-pview="proposals" hidden>
+                <div class="pcard">
+                  <span class="k"><span>Reviewed by Head, waiting for you</span><b>2</b></span>
+                  <div class="prow"><span><b><em class="pid">PRP-0002</em> Back up before every sync</b><small>med · builder</small></span></div>
+                  Costs a second and saves a bad day.
+                  <span class="small-meta">Head says: bring to you. Worth doing.</span>
+                  <div class="prow"><span><b><em class="pid">PRP-0001</em> Notes that link to each other</b><small>med · designer</small></span></div>
+                  Three people asked for it.
+                  <span class="small-meta">Head says: bring to you. Worth doing.</span>
+                </div>
+                <div class="pcard">
+                  <span class="k"><span>Decide it on the computer</span></span>
+                  The phone only shows them. The board takes your decision at a terminal of your own:
+                  <span class="small-meta">nyx-board decide-proposal PRP-0002 --decision approve</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ptabs" role="group" aria-label="Nyxus Pocket tabs">
+              <button type="button" data-pocket-tab="now" aria-pressed="true">Now</button>
+              <button type="button" data-pocket-tab="agents" aria-pressed="false">Agents</button>
+              <button type="button" data-pocket-tab="messages" aria-pressed="false">Messages</button>
+              <button type="button" data-pocket-tab="queue" aria-pressed="false">Queue</button>
+              <button type="button" data-pocket-tab="proposals" aria-pressed="false" aria-label="Proposals, 2 waiting for you">Proposals <em>2</em></button>
+            </div>
+          </div>
+        </div>
+        <p class="mode-hint">A copy to try · tap the five tabs</p>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>What is on each tab</h3>
+          <ul>
+            <li><b>Now.</b> What waits for you: held tasks and staged root scripts. Then the tasks in six figures, the lead agent, the load of the computer in small curves, open alerts and what the models used.</li>
+            <li><b>Agents.</b> Each agent with its sandbox, its task and a mark when it is idle, stuck or gone. You can write to one, and, once you allow it, start, wake or stop one.</li>
+            <li><b>Messages.</b> The message board, whole, or only the lead agent, the alerts or one agent. You can write to one of them or to all.</li>
+            <li><b>Queue.</b> Every task in five lists, from waiting to landed, with what each one waits on. A task with a commit has a <b>Diff</b> button: the change, line by line.</li>
+            <li><b>Proposals.</b> What the agents suggest, the most important first, with the lead agent's advice. For reading only.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>The same commands as at the desk</h3>
+          <p>Pocket never opens the board's database. It reads the board with <code>nyx-board --json</code>, and what changes the
+            board runs as the real <code>nyx-board</code> command on your computer. For everything you do as the Owner, a message
+            too, the board asks for a one-time code: four characters, good for sixty seconds. The phone shows it and passes on
+            only what you type. It never answers by itself, and a wrong code changes nothing.</p>
+          <p>An unlock token is never sent to the phone, and a locked project shows its name and nothing else.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02: How it stays private -->
+<section id="security">
+  <div class="wrap">
+    <p class="eyebrow">02 · How it stays private</p>
+    <h2>Private on your own network, closed at every door</h2>
+    <p class="sub">Pocket listens on the computer itself and nowhere else, does not start without a PIN, and leaves what could do
+      harm switched off until you allow it.</p>
+
+    <div class="card diagram">
+      <h3>The way from the phone to the board</h3>
+      <p>Pocket listens on <code>127.0.0.1:8377</code>. Only the devices on your own tailnet reach it, over HTTPS inside
+        Tailscale's WireGuard tunnel, with <code>tailscale serve</code>. Nothing is open to the internet.</p>
+      <svg viewBox="0 0 820 210" role="img" aria-labelledby="sec-svg-title">
+        <title id="sec-svg-title">Architecture diagram showing iPhone Safari connecting privately over Tailscale Serve HTTPS to localhost 127.0.0.1 port 8377 where Nyxus Pocket runs and invokes nyx-board CLI, while the open internet is completely blocked.</title>
+        <rect x="4" y="4" width="812" height="202" rx="16" fill="#060206" stroke="rgba(255,255,255,.14)" />
+
+        <!-- iPhone -->
+        <rect x="26" y="44" width="150" height="84" rx="12" fill="rgba(42, 10, 28,.7)" stroke="#cf9bb0" stroke-opacity=".65" />
+        <text x="101" y="75" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle">iPhone PWA</text>
+        <text x="101" y="96" fill="#c6bec3" font-family="ui-monospace, monospace" font-size="11" text-anchor="middle">Safari full-screen</text>
+        <text x="101" y="114" fill="#8fe1a8" font-family="ui-monospace, monospace" font-size="10.5" text-anchor="middle">scrypt PIN + cookie</text>
+
+        <!-- Arrow 1 -->
+        <line x1="176" y1="86" x2="254" y2="86" stroke="#8fe1a8" stroke-width="2" />
+        <polygon points="254,81 264,86 254,91" fill="#8fe1a8" />
+        <text x="220" y="75" fill="#8fe1a8" font-family="ui-monospace, monospace" font-size="10" text-anchor="middle">tailnet HTTPS</text>
+
+        <!-- Tailscale Serve -->
+        <rect x="266" y="44" width="166" height="84" rx="12" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.32)" />
+        <text x="349" y="75" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle">tailscale serve</text>
+        <text x="349" y="96" fill="#c6bec3" font-family="ui-monospace, monospace" font-size="11" text-anchor="middle">private tailnet only</text>
+        <text x="349" y="114" fill="#cf9bb0" font-family="ui-monospace, monospace" font-size="10.5" text-anchor="middle">optional login allowlist</text>
+
+        <!-- Arrow 2 -->
+        <line x1="432" y1="86" x2="500" y2="86" stroke="#cf9bb0" stroke-width="2" />
+        <polygon points="500,81 510,86 500,91" fill="#cf9bb0" />
+        <text x="471" y="75" fill="#cf9bb0" font-family="ui-monospace, monospace" font-size="10" text-anchor="middle">loopback</text>
+
+        <!-- Nyxus Pocket -->
+        <rect x="512" y="44" width="152" height="84" rx="12" fill="rgba(42, 10, 28,.78)" stroke="#ffffff" stroke-opacity=".42" />
+        <text x="588" y="75" fill="#ffffff" font-family="ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Nyxus Pocket</text>
+        <text x="588" y="96" fill="#e2dce0" font-family="ui-monospace, monospace" font-size="11" text-anchor="middle">127.0.0.1:8377</text>
+        <text x="588" y="114" fill="#c6bec3" font-family="ui-monospace, monospace" font-size="10.5" text-anchor="middle">pocket-audit.log</text>
+
+        <!-- Arrow 3 -->
+        <line x1="664" y1="86" x2="696" y2="86" stroke="#ffffff" stroke-opacity=".5" stroke-width="2" />
+        <polygon points="696,81 706,86 696,91" fill="#ffffff" fill-opacity=".7" />
+
+        <!-- Board CLI -->
+        <rect x="708" y="44" width="88" height="84" rx="12" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.22)" />
+        <text x="752" y="78" fill="#ffffff" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" text-anchor="middle">nyx-board</text>
+        <text x="752" y="98" fill="#c6bec3" font-family="ui-monospace, monospace" font-size="10" text-anchor="middle">--json &amp;</text>
+        <text x="752" y="114" fill="#c6bec3" font-family="ui-monospace, monospace" font-size="10" text-anchor="middle">owner CLI</text>
+
+        <!-- Open internet blocked bar -->
+        <rect x="26" y="150" width="770" height="36" rx="10" fill="rgba(242,118,106,.08)" stroke="rgba(242,118,106,.35)" stroke-dasharray="6 4" />
+        <text x="411" y="173" fill="#f2766a" font-family="ui-monospace, monospace" font-size="12" font-weight="700" text-anchor="middle">OPEN INTERNET ✕  zero public ports · refuses non-loopback bind · no open mode</text>
+      </svg>
+    </div>
+
+    <div class="grid three gap-top">
+      <div class="card">
+        <h3>Only on this computer</h3>
+        <p>Pocket listens on <code>127.0.0.1:8377</code>, never on the network, and refuses to start on any other
+          address or while there is no PIN in
+          <code>~/.config/nyxus-board-32/pocket.json</code>. <code>tailscale serve</code> then carries it to the devices on
+          your own tailnet.</p>
+      </div>
+      <div class="card">
+        <h3>Salted scrypt PIN &amp; lockout</h3>
+        <p>The PIN has six characters or more. It is kept only as a <code>hashlib.scrypt</code> hash (<code>n=16384, r=8, p=1</code>) with a 16-byte random salt,
+          in a file only you can read (mode <code>0600</code>). Five wrong tries lock out the device they came from for <b>5 minutes</b>, then <b>10 minutes</b>,
+          twice as long each time, up to <b>1 hour</b>.</p>
+      </div>
+      <div class="card">
+        <h3>12 hours, then the PIN again</h3>
+        <p>A sign-in ends <b>12 hours</b> after you typed the PIN, or when Pocket stops. The cookie is <code>HttpOnly</code> and
+          <code>SameSite=Strict</code>. A list of allowed host names guards against DNS rebinding, a change needs the
+          session's CSRF header and has to come from Pocket's own page, and a strict Content-Security-Policy is sent.</p>
+      </div>
+    </div>
+
+    <div class="grid two gap-top">
+      <div class="card">
+        <h3>What the phone may do (<code>--pocket-setup</code>)</h3>
+        <p>You decide it at your own terminal, one question at a time:</p>
+        <div class="scroll-x">
+          <table>
+            <thead><tr><th>Permission</th><th>Default</th><th>What it allows</th></tr></thead>
+            <tbody>
+              <tr><td>Read board</td><td class="g">ON (signed in)</td><td>All five tabs, the changes of a task, and root scripts to read, never to run</td></tr>
+              <tr><td><code>messages</code></td><td class="g">ON</td><td>Write messages as Owner (the board asks for its code)</td></tr>
+              <tr><td><code>agents</code></td><td class="a">OFF</td><td>Start, wake and stop agents in the board's own tmux, in the sandbox or not, as the project's rules say</td></tr>
+              <tr><td><code>owner</code></td><td class="a">OFF</td><td>Release held tasks, mint unlock tokens, pause lanes (the board asks for its code)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>A log of every action (<code>pocket-audit.log</code>)</h3>
+        <p>Every sign-in, right or wrong, every message, every start or stop of an agent and every Owner action is one line in
+          <code>~/.local/state/nyxus-board-32/pocket-audit.log</code>. A PIN, a one-time code or an unlock token is
+          <b>never</b> in it.</p>
+        <div class="audit-log" role="note" aria-label="Four sample lines of the log, with invented entries">{"at": "2026-12-26 05:02:11", "who": "you@example.com", "action": "sign-in", "detail": "wrong PIN", "ok": false}
+{"at": "2026-12-26 05:02:19", "who": "you@example.com", "action": "sign-in", "detail": "ok", "ok": true}
+{"at": "2026-12-26 05:06:40", "who": "you@example.com", "action": "owner:unhold", "detail": "nyx-board owner unhold T-0018 --note 'Released by the Owner from the phone'", "ok": true}
+{"at": "2026-12-26 05:07:52", "who": "you@example.com", "action": "agent:nudge", "detail": "aurora-notes: builder: Wake sent to builder.", "ok": true}</div>
+        <p class="note">35 tests (<code>test_pocket.py</code>) hold all this: the PIN and the growing wait, the host, origin and CSRF
+          checks, the permissions, the one-time code, the log, and that no token reaches the phone.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03: The service and the iPhone -->
+<section id="autostart">
+  <div class="wrap">
+    <p class="eyebrow">03 · Starting by itself, and on the iPhone</p>
+    <h2>There again when you sign in, and gone with one command</h2>
+    <p class="sub">On Linux, Pocket can run as a service of your own account. After a restart it starts when you sign in to the
+      computer. Its installer first shows what it would do, saves an older unit file before it changes one, refuses to run as
+      root, and can undo itself.</p>
+
+    <div class="grid two">
+      <div class="card">
+        <h3>The service, <code>nyxus-pocket.service</code></h3>
+        <p>It is installed in <code>~/.config/systemd/user/</code> and needs no <code>sudo</code>. While there is no PIN,
+          <code>ConditionPathExists</code> skips the service, so it does not fail again and again.</p>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>unit · share/nyxus-pocket.service</span></div>
+          <pre><code>[Unit]
+Description=Nyxus Pocket (Nyxus Control Board phone companion on 127.0.0.1:8377)
+After=basic.target
+ConditionPathExists=%h/.config/nyxus-board-32/pocket.json
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/nyxus-board-32 --pocket --listen 127.0.0.1:8377
+WorkingDirectory=%h
+Environment="PYTHONUNBUFFERED=1" "PYTHONDONTWRITEBYTECODE=1"
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target</code></pre>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <h3>Its installer, <code>install-pocket-service.sh</code></h3>
+          <ul>
+            <li><b><code>--dry-run</code> (default).</b> Prints what it would do and changes nothing.</li>
+            <li><b><code>--apply</code>.</b> Saves a dated backup if another unit file is there, installs this one with mode <code>0644</code>, and runs <code>systemctl --user daemon-reload</code> and <code>enable --now</code>.</li>
+            <li><b><code>--undo</code>.</b> Stops the service and switches it off, puts the latest backup back or removes the unit file, and reloads systemd.</li>
+            <li><b><code>--status</code>.</b> Shows whether it is installed, whether it matches the source, how many backups there are, and what systemd says.</li>
+          </ul>
+          <p class="note">As root it stops with exit code <code>3</code>. Seven tests (<code>test_pocket_service.py</code>) hold the unit file
+            and the installer.</p>
+        </div>
+
+        <div class="card">
+          <h3>On the iPhone: Add to Home Screen</h3>
+          <p>Pocket is a web page that opens full-screen like an app. There is nothing to get from an app store, and no cloud in
+            between:</p>
+          <ol>
+            <li>Open your own address (<code>https://&lt;host&gt;.&lt;tailnet&gt;.ts.net</code>) in Safari on iPhone.</li>
+            <li>Tap <b>Share</b>.</li>
+            <li>Choose <b>Add to Home Screen</b>. The icon is called <b>Nyxus</b>.</li>
+            <li>Open it from the home screen and type your PIN.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04: The film -->
+<section id="film">
+  <div class="wrap">
+    <p class="eyebrow">04 · The film</p>
+    <h2>Pocket on a phone</h2>
+    <div class="film" data-len="0:48, with sound"><video class="film-v" src="../assets/film-pocket.mp4" poster="../assets/film-pocket.jpg" width="1920" height="1080"
+      controls playsinline preload="none"
+      aria-label="Forty-eight seconds of Nyxus Pocket on a phone, with music. A PIN opens it. The first page shows what waits for the owner, the tasks and the load of the computer. A held task is released with a one-time code. A message to the model that leads the work is typed. The changed lines of a task are read. A list offers to start another agent."></video></div>
+    <p class="sub">Real program, demo project: the phone is drawn round it, and the project and its figures are invented.</p>
+  </div>
+</section>
+
+<!-- 05: Install & Quick Start -->
+<section id="get">
+  <div class="wrap">
+    <p class="eyebrow">05 · Install &amp; Quick Start</p>
+    <h2>Up and running in four steps</h2>
+    <p class="sub">Python 3.11 or newer and its standard library, nothing else, under the GPL-3.0-or-later licence. It has no
+      telemetry, no public port is opened, and each step can be undone.</p>
+
+    <div class="grid two">
+      <div class="card">
+        <span class="step-num">Step 1 · Get Control Hub</span>
+        <h3>Fetch it and install it</h3>
+        <p>Pocket is a part of <code>Nyxus-Control-Hub</code>. The installer puts its commands into <code>~/.local/bin</code>,
+          without <code>sudo</code>, and <code>./install.sh --uninstall</code> takes them away again.</p>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>shell · get it</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>git clone https://github.com/Joeythekidd/Nyxus-Control-Hub.git
+cd Nyxus-Control-Hub
+./install.sh</code></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="step-num">Step 2 · Choose a PIN</span>
+        <h3>Answer a few questions at your terminal</h3>
+        <p>Choose a PIN and what the phone may do: <code>messages</code>, <code>agents</code> and <code>owner</code>. The answers
+          are kept in <code>~/.config/nyxus-board-32/pocket.json</code>.</p>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>shell · pocket setup</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>nyxus-board-32 --pocket-setup</code></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="step-num">Step 3 · Let it start by itself</span>
+        <h3>Look first, then install the service</h3>
+        <p>On Linux. The first command only shows the plan. Without the service, <code>nyxus-pocket</code> runs it until you
+          press Ctrl-C.</p>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>shell · systemd user service</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>scripts/install-pocket-service.sh --dry-run
+scripts/install-pocket-service.sh --apply
+# to take it away again: scripts/install-pocket-service.sh --undo</code></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <span class="step-num">Step 4 · Bring it to your phone</span>
+        <h3>On your own tailnet only</h3>
+        <p>Tailscale carries the page from your computer to your own devices over HTTPS. Open the address it prints in Safari and add
+          it to your home screen.</p>
+        <div class="cmd-box">
+          <div class="cmd-head"><span>shell · tailscale serve</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>tailscale serve --bg 8377
+tailscale serve status</code></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="card gap-top">
+      <span class="step-num">Explore &amp; Watch</span>
+      <h3>Part of the Nyxus ecosystem</h3>
+      <p>Three films show the system, the board and the phone. Each stands on its own page and starts only when you
+        press play. The source is on GitHub.</p>
+      <div class="watch-list" aria-label="Films">
+        <a class="watch-pill" href="#film">Nyxus Pocket <small>0:48</small></a>
+        <a class="watch-pill" href="../control-hub/#film">Nyxus Control Hub <small>0:58</small></a>
+        <a class="watch-pill" href="../#film">Nyxus Suxyn 2.0 <small>2:19</small></a>
+        <a class="watch-pill" href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn channel <small>YouTube</small></a>
+      </div>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/Joeythekidd/Nyxus-Control-Hub">Control Hub on GitHub<small>Joeythekidd/Nyxus-Control-Hub</small></a>
+        <a class="btn" href="https://github.com/Joeythekidd/Nyxus-Suxyn">Nyxus Suxyn on GitHub<small>Joeythekidd/Nyxus-Suxyn</small></a>
+        <a class="btn" href="../control-hub/">Nyxus Control Hub<small>the board on the desk</small></a>
+        <a class="btn" href="../">Nyxus Suxyn OS<small>the Arch + Hyprland + Quickshell desktop</small></a>
+      </div>
+    </div>
+    <p class="sr-only" id="copy-announce" aria-live="polite"></p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Nyxus Pocket</strong> · part of <strong>Nyxus Control Hub</strong>, designed and directed by
+      <strong>Joseph Anthony</strong>.</p>
+    <p>Licensed GPL-3.0-or-later. This page loads nothing from the internet: no fonts, no scripts, no iframes, no tracking.</p>
+    <p>Showcase: <a href="../">Nyxus Suxyn OS</a> · <a href="../control-hub/">Nyxus Control Hub</a> · <a href="./">Nyxus Pocket</a></p>
+    <p>Code:
+      <a href="https://github.com/Joeythekidd/Nyxus-Control-Hub">GitHub (Control Hub)</a> ·
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">GitHub (Nyxus Suxyn)</a> ·
+      <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>
+    </p>
+    <p>Older films, in an older look:
+      <a href="https://youtu.be/duV3TDRZ49k">first Control Hub tour (0:44)</a> ·
+      <a href="https://youtu.be/qmyNnICf97c">Nyxus Suxyn 1.0 (1:07)</a></p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // reading progress line
+  var bar = document.getElementById('progress');
+  function onScroll() {
+    var h = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = 'scaleX(' + (h > 0 ? Math.min(1, scrollY / h) : 0) + ')';
+  }
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // highlight active section in sticky nav
+  var links = Array.prototype.slice.call(document.querySelectorAll('nav a[href^="#"]'));
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        links.forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('href') === '#' + e.target.id ? 'true' : 'false'); });
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    document.querySelectorAll('main section[id]').forEach(function (s) { io.observe(s); });
+  }
+
+  // the five tabs of the phone
+  var pocketBtns = Array.prototype.slice.call(document.querySelectorAll('[data-pocket-tab]'));
+  var pocketViews = Array.prototype.slice.call(document.querySelectorAll('.pview[data-pview]'));
+  pocketBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var target = btn.getAttribute('data-pocket-tab');
+      pocketBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      pocketViews.forEach(function (v) { v.hidden = v.getAttribute('data-pview') !== target; });
+    });
+  });
+
+  // releasing the held task with the one-time code, on the "Now" tab
+  var fillBtn = document.getElementById('pocket-fill-btn');
+  var releaseBtn = document.getElementById('pocket-release-btn');
+  var codesWrap = document.getElementById('pocket-codes');
+  var demoNote = document.getElementById('pocket-demo-note');
+  var heldCard = document.getElementById('held-task-card');
+  var heldTitle = document.getElementById('held-title');
+  var heldDesc = document.getElementById('held-desc');
+  var needsCount = document.getElementById('needs-count');
+  var cntQueued = document.getElementById('cnt-queued');
+  var cntHeld = document.getElementById('cnt-held');
+  var codeStatus = document.getElementById('code-status');
+
+  var sampleCode = ['9', 'D', 'A', '8'];      // the program makes four characters, 0 to 9 and A to F
+  var typed = false, released = false;
+
+  function renderCode(note) {
+    var slots = codesWrap.querySelectorAll('i');
+    for (var i = 0; i < slots.length; i++) {
+      slots[i].className = released ? 'ok' : typed ? 'on' : '';
+      slots[i].textContent = typed || released ? sampleCode[i] : '';
+    }
+    heldCard.classList.toggle('released', released);
+    heldTitle.textContent = released ? 'T-0018 is released' : 'T-0018 is held for you (strike 2)';
+    heldDesc.textContent = released ? 'It is back in the queue.' : 'It failed its check twice. Only you can release it.';
+    needsCount.textContent = released ? '1' : '2';
+    cntQueued.textContent = released ? '5' : '4';
+    cntHeld.textContent = released ? '0' : '1';
+    codeStatus.textContent = released ? 'done' : 'one-time code';
+    fillBtn.textContent = typed ? 'Clear' : 'Type the code';
+    fillBtn.disabled = released;
+    releaseBtn.textContent = released ? 'Start again' : 'Submit code';
+    demoNote.textContent = note || '';
+  }
+
+  if (fillBtn && releaseBtn && codesWrap) {
+    fillBtn.addEventListener('click', function () { typed = !typed; renderCode(); });
+    releaseBtn.addEventListener('click', function () {
+      if (released) { typed = released = false; renderCode(); return; }
+      if (!typed) { renderCode('Type the code first. Without it nothing changes.'); return; }
+      released = true;
+      renderCode('Done. The board accepted it. (Only in this copy.)');
+    });
+  }
+
+  // the filter of the messages, and a line to write
+  var pmsgFilters = Array.prototype.slice.call(document.querySelectorAll('[data-pmsg-filter]'));
+  var pmsgList = document.getElementById('pmsg-list');
+  var activeMsgFilter = 'all';
+
+  function applyMsgFilter() {
+    if (!pmsgList) return;
+    var items = pmsgList.querySelectorAll('.pmsg');
+    for (var i = 0; i < items.length; i++) {
+      var cat = items[i].getAttribute('data-pmsg-cat') || 'all';
+      items[i].hidden = activeMsgFilter !== 'all' && cat !== activeMsgFilter;
+    }
+  }
+
+  pmsgFilters.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeMsgFilter = btn.getAttribute('data-pmsg-filter') || 'all';
+      pmsgFilters.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      applyMsgFilter();
+    });
+  });
+
+  var pmsgForm = document.getElementById('pmsg-form');
+  var pmsgInput = document.getElementById('pmsg-input');
+  if (pmsgForm && pmsgInput && pmsgList) {
+    pmsgForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var txt = (pmsgInput.value || '').trim();
+      if (!txt) return;
+      var row = document.createElement('div');
+      row.className = 'pmsg';
+      row.setAttribute('data-pmsg-cat', 'head');
+      var ts = document.createElement('span');
+      ts.className = 'ts';
+      ts.textContent = 'now, only here';
+      var who = document.createElement('b');
+      who.textContent = 'owner';
+      row.appendChild(ts);
+      row.appendChild(who);
+      row.appendChild(document.createElement('br'));
+      row.appendChild(document.createTextNode(txt));
+      pmsgList.insertBefore(row, pmsgList.firstChild);
+      pmsgInput.value = '';
+      applyMsgFilter();
+    });
+  }
+
+  // copy buttons for Quick Start commands
+  var copyAnnounce = document.getElementById('copy-announce');
+  Array.prototype.slice.call(document.querySelectorAll('.copy-btn')).forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = btn.closest('.cmd-box');
+      var codeEl = box ? box.querySelector('pre code') : null;
+      if (!codeEl) return;
+      var text = codeEl.textContent || '';
+      function done() {
+        btn.textContent = 'Copied ✓';
+        btn.classList.add('copied');
+        if (copyAnnounce) copyAnnounce.textContent = 'Command copied to clipboard';
+        setTimeout(function () {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1800);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallbackCopy(text, done);
+        });
+      } else {
+        fallbackCopy(text, done);
+      }
+    });
+  });
+
+  function fallbackCopy(text, cb) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta);
+    cb();
+  }
+
+  // twinkling stars over the hero
+  var cv = document.querySelector('canvas.stars');
+  if (!cv || !cv.getContext) return;
+  var ctx = cv.getContext('2d'), stars = [], w = 0, h = 0, dpr = 1, running = true, raf = 0;
+  function seed() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    w = cv.clientWidth; h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var n = Math.round(w * h / 5200); stars = [];
+    for (var i = 0; i < n; i++) {
+      stars.push({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.1 + .25,
+                   p: Math.random() * Math.PI * 2, s: .4 + Math.random() * 1.4, plum: Math.random() < .14 });
+    }
+  }
+  function draw(t) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i], a = reduce ? .7 : .35 + .65 * (.5 + .5 * Math.sin(s.p + t * .001 * s.s));
+      ctx.globalAlpha = a * (1 - s.y / h * .55);
+      ctx.fillStyle = s.plum ? '#cf9bb0' : '#ffffff';
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function loop(t) { draw(t); if (running && !reduce) raf = requestAnimationFrame(loop); }
+  seed(); draw(0);
+  if (!reduce) raf = requestAnimationFrame(loop);
+  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { seed(); draw(performance.now()); }, 150); });
+  if ('IntersectionObserver' in window && !reduce) {
+    new IntersectionObserver(function (e) {
+      var vis = e[0].isIntersecting;
+      if (vis && !running) { running = true; raf = requestAnimationFrame(loop); }
+      if (!vis) { running = false; cancelAnimationFrame(raf); }
+    }).observe(cv);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-media — open Media (v1.0 QML shell player; v1.1 C++ engine opt-in)
+#
+# In Nyxus-Suxyn v1.0, the shipped Media player is the in-shell QML app
+# (`quickshell/Media.qml`, IPC target `media`). The standalone C++ engine
+# (`engine/nyxus-media-app`) is deferred to v1.1 and remains reachable via
+# `--engine` when explicitly built and installed.
+#
+# Usage:
+#   nyxus-media                  open Media in the shell
+#   nyxus-media FILE [FILE...]   open Media and play the given files / URIs
+#   nyxus-media --shell [FILE..] same as default (kept for compatibility)
+#   nyxus-media --engine [ARGS]  launch the v1.1 standalone C++ player
+#   nyxus-media --version        print version (or C++ engine build if installed)
+#
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -uo pipefail
+
+REPO="${NYXUS_REPO:-${HOME}/Nyxus-Suxyn}"
+SRC="${REPO}/engine"
+USER_APP="${HOME}/.local/opt/nyxus-media/current/bin/nyxus-media-app"
+SYS_APP="/opt/nyxus/media/current/bin/nyxus-media-app"
+if [[ -n "${NYXUS_MEDIA_APP:-}" ]]; then APP="${NYXUS_MEDIA_APP}"
+elif [[ -x "${USER_APP}" ]]; then APP="${USER_APP}"
+else APP="${SYS_APP}"; fi
+
+usage() {
+    cat <<'EOF'
+Usage: nyxus-media [OPTION] [--] [FILE|URI...]
+  (default)        open Media in the desktop shell (and play FILEs if given)
+  --shell          explicitly use the in-shell QML Media app (same as default)
+  --engine         launch the opt-in v1.1 standalone C++ media engine
+  --version        show version information
+  -h, --help       show this help
+EOF
+}
+
+run_engine() {
+    if [[ ! -x "${APP}" ]]; then
+        cat >&2 <<EOF
+nyxus-media: the standalone C++ media engine is not installed.
+
+Looked for: ${USER_APP}
+       and: ${SYS_APP}
+
+Install it with:
+  ${SRC}/packaging/install-user.sh          (builds + installs a new version)
+  ${SRC}/packaging/activate.sh <build-id>   (points 'current' at it)
+
+Or launch the shipped v1.0 QML player without --engine: nyxus-media
+EOF
+        exit 127
+    fi
+    # Wayland + this NVIDIA/Qt stack SIGSEGVs (coredump). XWayland is stable.
+    export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+    exec "${APP}" "$@"
+}
+
+decode_file_uri() {
+    local s="${1#file://}"
+    if [[ "${s}" == localhost/* ]]; then
+        s="${s#localhost}"
+    fi
+    local out="" ch=""
+    while [[ "${s}" =~ ^([^%]*)%([0-9A-Fa-f]{2})(.*)$ ]]; do
+        out+="${BASH_REMATCH[1]}"
+        printf -v ch '%b' "\\x${BASH_REMATCH[2]}"
+        out+="${ch}"
+        s="${BASH_REMATCH[3]}"
+    done
+    printf '%s\n' "${out}${s}"
+}
+
+resolve_media_arg() {
+    local raw="$1"
+    if [[ "${raw}" == file://* ]]; then
+        raw="$(decode_file_uri "${raw}")"
+    elif [[ "${raw}" =~ ^[A-Za-z][A-Za-z0-9+.-]*:// ]]; then
+        printf '%s\n' "${raw}"
+        return 0
+    fi
+    if command -v realpath >/dev/null; then
+        realpath -m -- "${raw}"
+    elif [[ "${raw}" == /* ]]; then
+        printf '%s\n' "${raw}"
+    else
+        printf '%s/%s\n' "${PWD}" "${raw}"
+    fi
+}
+
+call_media_ipc() {
+    local out rc=0
+    out="$(qs ipc call media "$@" 2>&1)" || rc=$?
+    if [[ "${out}" == *"Target not found."* ]]; then
+        echo "nyxus-media: the shell is running but has no 'media' target." >&2
+        printf '%s\n' "${out}" >&2
+        exit 2
+    fi
+    if [[ "${rc}" -ne 0 ]]; then
+        printf '%s\n' "${out}" >&2
+        exit "${rc}"
+    fi
+    if [[ -n "${out}" ]]; then
+        printf '%s\n' "${out}"
+    fi
+}
+
+case "${1:-}" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    --version)
+        if [[ -x "${APP}" ]]; then
+            exec "${APP}" --version
+        fi
+        echo "nyxus-media 1.0 (shell)"
+        exit 0
+        ;;
+    --engine)
+        shift
+        run_engine "$@"
+        ;;
+    --shell)
+        shift
+        ;;
+esac
+
+if [[ "${1:-}" == "--" ]]; then
+    shift
+fi
+
+command -v qs >/dev/null || { echo "nyxus-media: the shell (qs) is not running." >&2; exit 2; }
+
+resolved=()
+for arg in "$@"; do
+    [[ -n "${arg}" ]] || continue
+    resolved+=("$(resolve_media_arg "${arg}")")
+done
+
+if [[ "${#resolved[@]}" -eq 0 ]]; then
+    call_media_ipc engage
+    exit 0
+fi
+
+# Media.qml's `play(paths: string)` IPC handler accepts a single pipe-delimited string.
+joined=""
+for path in "${resolved[@]}"; do
+    if [[ -n "${joined}" ]]; then
+        joined="${joined}|${path}"
+    else
+        joined="${path}"
+    fi
+done
+
+call_media_ipc engage >/dev/null
+call_media_ipc play "${joined}"
+exit 0

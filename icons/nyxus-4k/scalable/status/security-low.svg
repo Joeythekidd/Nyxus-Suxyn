@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>security-low</title>
+<defs>
+<linearGradient id="R" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FF5793"/><stop offset="1" stop-color="#FF5793"/></linearGradient>
+</defs>
+<path d="M32 5l22 8v17c0 14-9 24-22 29-13-5-22-15-22-29V13zM32 10.6l16.8 6.1V30c0 11.2-6.9 19.4-16.8 23.6C22.1 49.4 15.2 41.2 15.2 30V16.7z" fill="url(#R)" fill-rule="evenodd"/>
+<path d="M29 19.5L29 33A3 3 0 0 0 35 33L35 19.5A3 3 0 0 0 29 19.5ZM28.6 42a3.4 3.4 0 1 0 6.8 0a3.4 3.4 0 1 0 -6.8 0Z" fill="url(#R)"/>
+</svg>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>application-x-executable</title>
+<defs>
+<radialGradient id="sh"><stop offset="0" stop-color="#000000" stop-opacity="0.6"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="v" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.5"/></linearGradient>
+</defs>
+<ellipse cx="128" cy="238" rx="72" ry="9" fill="url(#sh)"/>
+<path d="M74 22h82v28a16 16 0 0 0 16 16h28v150a18 18 0 0 1-18 18H74a18 18 0 0 1-18-18V40a18 18 0 0 1 18-18z" fill="url(#p)"/>
+<path d="M156 22l44 44h-28a16 16 0 0 1-16-16z" fill="url(#v)"/>
+<rect x="80" y="206" width="96" height="10" rx="5" fill="#08070A"/>
+<path d="M158.91 127.72L170.53 129.64A43 43 0 0 1 170.53 142.36L158.91 144.28A32 32 0 0 1 155.71 152L155.71 152L162.57 161.58A43 43 0 0 1 153.58 170.57L144 163.71A32 32 0 0 1 136.28 166.91L136.28 166.91L134.36 178.53A43 43 0 0 1 121.64 178.53L119.72 166.91A32 32 0 0 1 112 163.71L112 163.71L102.42 170.57A43 43 0 0 1 93.43 161.58L100.29 152A32 32 0 0 1 97.09 144.28L97.09 144.28L85.47 142.36A43 43 0 0 1 85.47 129.64L97.09 127.72A32 32 0 0 1 100.29 120L100.29 120L93.43 110.42A43 43 0 0 1 102.42 101.43L112 108.29A32 32 0 0 1 119.72 105.09L119.72 105.09L121.64 93.47A43 43 0 0 1 134.36 93.47L136.28 105.09A32 32 0 0 1 144 108.29L144 108.29L153.58 101.43A43 43 0 0 1 162.57 110.42L155.71 120A32 32 0 0 1 158.91 127.72ZM113 136a15 15 0 1 0 30 0a15 15 0 1 0 -30 0Z" fill="#08070A" fill-rule="evenodd"/>
+<circle cx="128" cy="136" r="7" fill="#08070A"/>
+</svg>

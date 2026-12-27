@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>battery-level-30-charging</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="E" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#03F287"/><stop offset="1" stop-color="#03F287"/></linearGradient>
+</defs>
+<path d="M11 17A8 8 0 0 0 3 25V39A8 8 0 0 0 11 47H46A8 8 0 0 0 54 39V25A8 8 0 0 0 46 17ZM11 22H46A3 3 0 0 1 49 25V39A3 3 0 0 1 46 42H11A3 3 0 0 1 8 39V25A3 3 0 0 1 11 22ZM58.5 26A2.5 2.5 0 0 0 56 28.5V35.5A2.5 2.5 0 0 0 58.5 38H58.5A2.5 2.5 0 0 0 61 35.5V28.5A2.5 2.5 0 0 0 58.5 26Z" fill="url(#P)"/>
+<path d="M14 25A3 3 0 0 0 11 28V36A3 3 0 0 0 14 39H18.5A3 3 0 0 0 21.5 36V28A3 3 0 0 0 18.5 25Z M36.35 22.4L28.15 33.4L32.95 33.4L30.75 41.6L39.35 30.6L34.55 30.6Z" fill="url(#E)" fill-rule="evenodd"/>
+</svg>

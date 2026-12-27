@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""nyxus-phone-link -- the Phone link switch (Settings > Devices > Phone / Privacy / first-run Welcome).
+
+KDE Connect (kdeconnectd + its tray indicator) listens on *:1716 tcp+udp and announces this computer to the
+local network. It must run only when the person said so: settings.json `phone_link_enabled` is true.
+
+    nyxus-phone-link start    at login (Hyprland exec-once): start both only if the switch is on
+    nyxus-phone-link on       start both now (idempotent)
+    nyxus-phone-link off      stop both now
+    nyxus-phone-link status   JSON: {"enabled": bool, "daemon": bool, "indicator": bool}
+
+Never touches the network itself; never needs root or polkit.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path(os.environ.get("HOME") or str(Path.home()))
+SETTINGS = HOME / ".config/nyxus/settings.json"
+DAEMON, INDICATOR = "kdeconnectd", "kdeconnect-indicator"
+
+
+def enabled() -> bool:
+    try:
+        v = json.loads(SETTINGS.read_text()).get("phone_link_enabled")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return v is True or v == "true"
+
+
+def running(name: str) -> bool:
+    for p in Path("/proc").iterdir():
+        if p.name.isdigit():
+            try:
+                if (p / "comm").read_text().strip() == name[:15]:
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def launch(name: str) -> None:
+    if not running(name):
+        subprocess.Popen([name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+
+
+def stop(name: str) -> None:
+    subprocess.run(["pkill", "-x", name[:15]], check=False)
+
+
+def settle(want: bool, names, secs: float = 4.0) -> None:
+    """Wait (briefly) until the processes really are up / gone, so the status printed next is the truth."""
+    import time
+    end = time.time() + secs
+    while time.time() < end and any(running(n) != want for n in names):
+        time.sleep(0.15)
+
+
+def main(argv) -> int:
+    verb = argv[0] if argv else "status"
+    if verb == "start":
+        if enabled():
+            launch(DAEMON)
+            launch(INDICATOR)
+    elif verb == "on":
+        launch(DAEMON)
+        launch(INDICATOR)
+        settle(True, (DAEMON,))
+    elif verb == "off":
+        stop(INDICATOR)
+        stop(DAEMON)
+        settle(False, (DAEMON, INDICATOR))
+    elif verb != "status":
+        sys.stderr.write(__doc__)
+        return 2
+    # on / off report what was just asked: settings.json is saved a moment after the switch is flipped
+    en = True if verb == "on" else False if verb == "off" else enabled()
+    print(json.dumps({"enabled": en, "daemon": running(DAEMON), "indicator": running(INDICATOR)}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

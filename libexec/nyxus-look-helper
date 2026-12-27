@@ -1,0 +1,91 @@
+#!/usr/bin/python3 -I
+"""nyxus-look-helper -- the ONLY writer of /var/lib/nyxus/look (audit m-21, 12-11).
+
+Install as root:  /usr/local/libexec/nyxus-look-helper   (root:root 0755)
+Run by:           nyxus-look@.service, one instance per connection to /run/nyxus-look.sock
+                  (nyxus-look.socket, Accept=yes). No polkit, no password: the helper
+                  trusts nothing it is sent. stdin is the connected socket.
+
+Why: the look file used to be root:users 0664 so any account could rewrite what the login
+screen reads. It is now root:root 0644. A session asks this helper to change it; the request
+is ONE line, either `ice` or `magma`, nothing else is accepted (anything longer than 16 bytes,
+any other word, an empty line = refused, file untouched). The write is atomic (temp file in
+the same folder, fsync, rename), never follows a symlink, mode 0644, owner root.
+
+Reply on the socket: `ok` or `refused <reason>`. Exit 0 ok, 2 refused, 4 write failed.
+
+TEST MODE (unit tests only): NYXUS_LOOK_TEST_FILE=<path> replaces the target. REFUSED when the
+process is real root, so it can never redirect a privileged run.
+"""
+import os
+import select
+import struct
+import sys
+import time
+
+TARGET = "/var/lib/nyxus/look"
+ALLOWED = ("ice", "magma")
+MAXLEN = 16
+READ_TIMEOUT = 3.0   # seconds to wait for the request; an idle client is dropped (HF1)
+
+def reply(msg):
+    try:
+        os.write(1, (msg + "\n").encode())
+    except OSError:
+        pass
+
+def main():
+    target = TARGET
+    t = os.environ.get("NYXUS_LOOK_TEST_FILE")
+    if t:
+        if os.geteuid() == 0:
+            reply("refused test mode as root"); return 2
+        target = t
+    data = b""
+    deadline = time.monotonic() + READ_TIMEOUT
+    try:
+        while len(data) <= MAXLEN and b"\n" not in data:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([0], [], [], left)[0]:
+                reply("refused timeout"); return 2
+            chunk = os.read(0, MAXLEN + 1 - len(data))
+            if not chunk:
+                break
+            data += chunk
+    except OSError:
+        pass
+    try:  # who asked, for the journal (stderr); never trusted for anything
+        import socket
+        pc = socket.socket(fileno=os.dup(0)).getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        print("nyxus-look-helper: request from uid %d" % struct.unpack("3i", pc)[1], file=sys.stderr)
+    except Exception:
+        pass
+    if len(data) > MAXLEN:
+        reply("refused too long"); return 2
+    word = data.decode("utf-8", "replace").strip()
+    if word not in ALLOWED or ("\n" in data.decode("utf-8", "replace").strip()):
+        reply("refused not a look"); return 2
+    d = os.path.dirname(target)
+    tmp = os.path.join(d, ".look.%d.tmp" % os.getpid())
+    try:
+        if os.path.islink(target):
+            os.unlink(target)   # never write through a link; replace it with a regular file
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        try:
+            os.write(fd, (word + "\n").encode())
+            os.fchmod(fd, 0o644)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.rename(tmp, target)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        reply("refused write failed: %s" % e.strerror); return 4
+    reply("ok")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

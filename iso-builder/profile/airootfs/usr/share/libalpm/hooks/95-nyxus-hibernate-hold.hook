@@ -1,0 +1,17 @@
+# Nyxus Suxyn - no hibernating between a kernel update and the restart (PRP-0233).
+# A session the old kernel saved cannot be taken back by the new one, so everything open would be lost.
+# What it does and how it undoes itself: /usr/local/bin/nyxus-hibernate-hold.
+# After 90-mkinitcpio-install.hook, which puts the new kernel into /boot. PostTransaction, exits 0 always.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+Target = usr/lib/modules/*/pkgbase
+
+[Action]
+Description = Hibernate waits for a restart after a kernel change...
+When = PostTransaction
+Depends = bash
+Exec = /usr/local/bin/nyxus-hibernate-hold --hook

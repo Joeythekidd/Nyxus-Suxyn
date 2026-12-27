@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS USBGuard polkit policy   rev 2026-12-18 (P1-8)
+
+     Every action here names ONE program, the fixed-verb root helper
+     /usr/local/libexec/nyxus-usbguard-root, and ONE mode of it
+     (org.freedesktop.policykit.exec.argv1). Each is auth_admin: one password is
+     good for one change, never kept for five minutes.
+
+     Before P1-8, nyxus-usbguard-helper piped a rules body into pkexec /usr/bin/sh,
+     so one password ran a root shell script with rules written by the calling user
+     process. The helper now generates the lockdown rules ITSELF, as root, without
+     port pinning. Do not go back to a generic program here; add a mode instead.
+
+     Element order is the DTD's: description, message, icon_name, defaults,
+     annotate. (No double hyphen anywhere in this comment: XML forbids it.)
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="com.nyxus.usbguard.permissive">
+    <description>Let every USB device connect</description>
+    <message>Authentication is required to let every USB device connect</message>
+    <icon_name>drive-removable-media</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-usbguard-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">permissive</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.usbguard.audit">
+    <description>Let USB devices connect and log them</description>
+    <message>Authentication is required to change the USB device policy</message>
+    <icon_name>drive-removable-media</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-usbguard-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">audit</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.usbguard.lockdown">
+    <description>Allow only the USB devices attached now</description>
+    <message>Authentication is required to allow only the USB devices attached now</message>
+    <icon_name>drive-removable-media</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-usbguard-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">lockdown</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

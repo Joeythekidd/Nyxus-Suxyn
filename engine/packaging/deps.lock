@@ -1,0 +1,29 @@
+# Nyxus Media engine -- build dependency lock (M-16).
+#
+# The exact Arch package versions the engine was built and tested against.
+# packaging/nyxus-media/PKGBUILD reads this file in prepare():
+#   * a locked dependency that is MISSING or OLDER than listed stops the build
+#     (the binary would link a Qt/libmpv/TagLib older than the one it was
+#     proved on, and pacman's >= runtime bounds below would be a lie);
+#   * a NEWER one is allowed but printed, and every build writes the versions
+#     it really used to <prefix>/share/nyxus-media/BUILD-DEPS in the package.
+# Byte-exact rebuild of a release: build in a chroot synced to the Arch Linux
+# Archive snapshot below (https://archive.archlinux.org/repos/<date>/).
+#
+# Update this file (and the depends=() bounds in the PKGBUILD) in the same
+# commit as any change that needs newer libraries.
+archive-snapshot 2026/12/11
+# package               version
+qt6-base                6.12.1-1
+qt6-declarative         6.12.1-1
+qt6-multimedia          6.12.1-1
+qt6-multimedia-ffmpeg   6.12.1-1
+qt6-shadertools         6.12.1-1
+taglib                  2.3.2-1
+mpv                     1:0.42.0-3
+sqlite                  3.55.0-1
+ffmpeg                  2:9.1-2
+cmake                   4.5.1-1
+ninja                   1.13.2-3
+gcc                     16.2.1+r23+gd564253eb6c8-1
+pkgconf                 3.0.11-1

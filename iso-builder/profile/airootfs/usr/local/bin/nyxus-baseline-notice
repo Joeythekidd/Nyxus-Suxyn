@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# nyxus-baseline-notice: say it when the installer could not switch the protection on (T-0137, PRP-0105).
+#
+# The installer turns on the firewall and AppArmor. When that fails it does not stop the install; it writes
+# /var/lib/nyxus/security-baseline-failed, and until now nothing read that file: the person used a computer without the
+# protection the release notes promise and was not told.
+#
+# Started at every sign-in (/etc/xdg/autostart). Quiet when there is no such file, and quiet as soon as both are on, so
+# it stops by itself once the person has switched them on in Settings > Security.
+set -u
+MARK="${NYXUS_BASELINE_MARK:-/var/lib/nyxus/security-baseline-failed}"
+[[ -e "${MARK}" && ! -d /run/archiso ]] || exit 0
+
+# firewalld and AppArmor start with the system; give a slow start a moment before calling them off
+off=()
+for wait in 0 "${NYXUS_BASELINE_WAIT:-20}"; do
+  sleep "${wait}"
+  status="$(nyxus-secure status)" || status=""
+  off=()
+  grep -qx 'firewall=on' <<<"${status}" || off+=("the firewall")
+  grep -qx 'apparmor=on' <<<"${status}" || off+=("AppArmor")
+  (( ${#off[@]} )) || exit 0
+done
+
+what="${off[0]}"; (( ${#off[@]} == 2 )) && what="${off[0]} and ${off[1]}"
+answer="$(notify-send --app-name="Nyxus Security" --icon=security-low --urgency=critical --action=open="Open Security" \
+  "This computer is not fully protected" \
+  "The installer could not switch on ${what}. Switch it on in Settings > Security.")" || exit 1
+[[ "${answer}" == open ]] && exec nyxus-settings security
+exit 0

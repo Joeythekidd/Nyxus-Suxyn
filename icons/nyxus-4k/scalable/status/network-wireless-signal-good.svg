@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>network-wireless-signal-good</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<path d="M44.02 39.98A17 17 0 0 0 19.98 39.98A3.5 3.5 0 0 0 24.93 44.93A10 10 0 0 1 39.07 44.93A3.5 3.5 0 0 0 44.02 39.98Z" fill="url(#P)"/>
+<path d="M52.15 31.85A28.5 28.5 0 0 0 11.85 31.85A3.5 3.5 0 0 0 16.8 36.8A21.5 21.5 0 0 1 47.2 36.8A3.5 3.5 0 0 0 52.15 31.85Z" fill="url(#P)"/>
+<path d="M60.28 23.72A40 40 0 0 0 3.72 23.72A3.5 3.5 0 0 0 8.67 28.67A33 33 0 0 1 55.33 28.67A3.5 3.5 0 0 0 60.28 23.72Z" fill="url(#P)" opacity="0.4"/>
+<path d="M26.6 52a5.4 5.4 0 1 0 10.8 0a5.4 5.4 0 1 0 -10.8 0Z" fill="url(#P)"/>
+</svg>

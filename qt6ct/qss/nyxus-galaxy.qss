@@ -1,0 +1,276 @@
+/* ══════════════════════════════════════════════════════════════════════════
+ *  NYXUS Suxyn — Qt widget GEOMETRY, to match Quickshell and GTK
+ *  Loaded by qt5ct/qt6ct via their `stylesheets=` key.
+ *
+ *  WHY THIS FILE EXISTS. The colour half of the toolkit problem was solved by
+ *  the qt5ct/qt6ct colour scheme — Qt and GTK now agree on the
+ *  window ground, window text, the selection fill and the ink on it. But a
+ *  palette carries no SHAPE. Qt took its geometry from Fusion, so a Qt
+ *  scrollbar was the right colour in the wrong form: square, 16px wide, with
+ *  stepper arrows at both ends, sitting beside a GTK scrollbar and a
+ *  Quickshell ScrollRail that are 3px hairlines swelling to 8.
+ *
+ *  ⚠ WHY THIS IS A STYLESHEET AND NOT KVANTUM. The owner's brief names
+ *  Kvantum, and `kvantum` IS in packages.x86_64 (R added it for WIP-343).
+ *  Kvantum is the better long-term answer because it is a STYLE, so one config
+ *  reaches Qt5 and Qt6 without the QT_QPA_PLATFORMTHEME problem — that
+ *  variable can name only one plugin and currently names qt6ct, so Qt5 apps
+ *  have no platform theme at all. But a Kvantum theme is an SVG with dozens of
+ *  named 9-patch elements, and nothing in this repo can launch a Qt app to
+ *  look at one. Writing it blind risks shipping something worse than Fusion,
+ *  which is the failure this whole session has been unpicking. A stylesheet
+ *  reaches the same widgets, applies to Qt5 and Qt6 alike, and is text a gate
+ *  can read. Kvantum stays owed and is honest about being owed.
+ *
+ *  ⛔ EVERY NUMBER HERE IS shell/ScrollRail.qml's, AND ITS OWN COMMENT SAYS SO:
+ *     "These are the numbers gtk.css and qt5ct mirror — change them here and
+ *      change them there in the same commit, or the toolkit check in the QA
+ *      list fails by construction."
+ *
+ *      trackW    3   the resting hairline      Theme.s1 + 1
+ *      railW     8   swollen, on hover         Theme.s4
+ *      thumbMin  32  a thumb is never a dot    Theme.s9
+ *      inset     2   held off the edge         Theme.s1
+ *
+ *  THE COLOURS (2026-12-24, T-0208). Black glass, white text and a little dark
+ *  wine; the ice blue is out. Grounds and text are in the rules, everything that
+ *  marks a state is in the last block:
+ *      ground         #050407   the window, and the bed of an input
+ *      control        #0b090d   buttons, menus, headers, tracks
+ *      hover          #16131a   a row or a tool button under the pointer
+ *      ink            #f4f1f6   text, and the edge of what the keyboard is on
+ *      quiet          #a8a4ac   secondary text · #7e7a84 disabled, and resting edges
+ *      wine           #9d3a6f   on, default, progress (Theme.qml wineGraph)
+ *      deep wine      #701848   the selection (wineLine) · #340e28 pressed, or the
+ *                               selection of a window that is not in front (poolGlass)
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── scrollbars · the rail, in Qt ─────────────────────────────────────────── */
+QScrollBar:vertical {
+    background: transparent;
+    width: 12px;               /* hit target; the visible rail is narrower */
+    margin: 0px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 12px;
+    margin: 0px;
+}
+
+/* THE VISIBLE WIDTH IS 8px — what gtk.css renders (`min-width: 12px` with a
+ * transparent border and `background-clip: padding-box`) and, since TRK-3685,
+ * what ScrollRail.qml renders too.
+ *
+ * ⚠ WHAT THIS COMMENT USED TO SAY, AND WHY IT WAS REMOVED. It read: "ScrollRail
+ * has two widths: it rests as a 3px hairline (`trackW`) and swells to 8px on
+ * hover … State is carried by COLOUR in both, through the same three tokens in
+ * the same order." The first half was true and the second half was FALSE for a
+ * third of what it described: this file and gtk.css did walk
+ * three rungs, and the QML thumb was ONE colour in
+ * every state. Prose beside a check, asserting a fact about a file it cannot
+ * read — the exact class AGENTS.md names. TRK-3685 made the QML end true rather
+ * than editing the sentence again: the rail is 8px always, the grip walks the
+ * three rungs, and there is no `trackW` any more.
+ *
+ * The groove is a cut slot: a dark well, a quiet 1px edge, and a grip inset
+ * inside it. */
+QScrollBar::groove:vertical,
+QScrollBar::groove:horizontal {
+    background: rgba(5, 4, 7, 0.62);           /* the well */
+    border: 1px solid rgba(244, 241, 246, 0.12);
+    border-radius: 3px;                        /* slab family, not a capsule */
+    margin: 2px;                               /* inset 2, as ScrollRail */
+}
+
+QScrollBar::handle:vertical {
+    min-height: 32px;                    /* thumbMin — never a dot */
+    /* r4 was "half of 8, fully rounded" — a capsule. The grip is a
+     * SLAB now (ScrollRail `slotRadius - thumbInset`), and the 3px margin is
+     * `thumbInset` scaled to the 12px box, leaving the 6px grip. */
+    border-radius: 2px;
+    margin: 3px;
+}
+QScrollBar::handle:horizontal {
+    min-width: 32px;
+    border-radius: 2px;
+    margin: 3px;
+}
+
+/* Fusion draws stepper arrows at both ends. Nothing else in this build has
+ * them, and they are the single loudest difference between a Qt scrollbar and
+ * the rail beside it. */
+QScrollBar::add-line, QScrollBar::sub-line { height: 0; width: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+/* ── the surfaces ─────────────────────────────────────────────────────────── */
+QWidget       { color: #f4f1f6; }
+QMenu, QToolTip, QComboBox QAbstractItemView {
+    background-color: #0b090d;           /* control */
+    color: #f4f1f6;
+    border-radius: 14px;                 /* Theme.r2 */
+    padding: 4px;
+}
+QToolTip { border-radius: 8px; padding: 6px 10px; }   /* Theme.r1 */
+
+QMenu::item { padding: 6px 20px; border-radius: 8px; }
+QMenu::separator { height: 1px; margin: 4px 8px; }
+
+/* ── buttons · radius from Theme.r1, and wine glass when default ─────── */
+QPushButton {
+    background-color: #0b090d;
+    border-radius: 8px;                  /* Theme.r1 */
+    padding: 6px 16px;
+    min-height: 20px;
+}
+QPushButton:disabled { color: #7e7a84; border-color: rgba(244, 241, 246, 0.10); }
+
+/* ── text entry ───────────────────────────────────────────────────────────── */
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background-color: #050407;           /* an input sits deeper */
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+
+/* ── checkbox + radio · square r1 and a circle, both filled when on ──────── */
+QCheckBox::indicator, QRadioButton::indicator {
+    width: 16px; height: 16px;
+    background-color: #050407;
+}
+QCheckBox::indicator  { border-radius: 4px; }
+QRadioButton::indicator { border-radius: 8px; }
+
+/* ── sliders · a 3px rail and a round grip, the same rail as the scrollbar ── */
+QSlider::groove:horizontal {
+    height: 3px; background: #3a383c; border-radius: 1px;
+}
+QSlider::sub-page:horizontal { border-radius: 1px; }
+QSlider::handle:horizontal {
+    width: 14px; height: 14px;
+    border-radius: 7px; margin: -6px 0;
+}
+QSlider::groove:vertical { width: 3px; background: #3a383c; border-radius: 1px; }
+QSlider::add-page:vertical { border-radius: 1px; }
+QSlider::handle:vertical {
+    width: 14px; height: 14px;
+    border-radius: 7px; margin: 0 -6px;
+}
+
+/* ── progress · a filled rail, no chunking ───────────────────────────────── */
+QProgressBar {
+    background-color: #0b090d;
+    border: none; border-radius: 4px;
+    height: 8px; text-align: center; color: #f4f1f6;
+}
+QProgressBar::chunk { border-radius: 4px; }
+
+/* ── tabs · the active tab is the solid one ──────────────────────────────── */
+QTabWidget::pane { border-radius: 14px; top: -1px; }
+QTabBar::tab {
+    background: transparent; color: #a8a4ac;
+    padding: 6px 16px; margin-right: 2px;
+    border-top-left-radius: 8px; border-top-right-radius: 8px;
+}
+QTabBar::tab:hover    { color: #f4f1f6; }
+
+/* ── headers, lists, tables ──────────────────────────────────────────────── */
+QHeaderView::section {
+    background-color: #0b090d; color: #f4f1f6;
+    padding: 6px 10px;
+}
+QAbstractItemView {
+    background-color: #050407;
+    alternate-background-color: #0b090d;
+    border-radius: 8px;
+    outline: none;
+}
+QAbstractItemView::item { padding: 4px 6px; border-radius: 6px; }
+QAbstractItemView::item:hover { background-color: #16131a; }
+
+/* ── group boxes and splitters ───────────────────────────────────────────── */
+QGroupBox {
+    border-radius: 14px;
+    margin-top: 12px; padding-top: 8px;
+}
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 4px; color: #f4f1f6; }
+
+/* ── toolbars, status bars, menu bar ─────────────────────────────────────── */
+QToolBar, QStatusBar, QMenuBar { background: transparent; border: none; }
+QMenuBar::item { padding: 4px 10px; border-radius: 8px; background: transparent; }
+QToolButton { border-radius: 8px; padding: 4px; }
+QToolButton:hover { background: #16131a; }
+
+/* ══ NYXUS-THEME-GENERATED-BEGIN ══ (written by hand; the marks are kept for the tools that look for them) */
+
+/* edges at rest */
+QMenu, QToolTip, QComboBox QAbstractItemView,
+QPushButton,
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox
+                                { border: 1px solid rgba(244, 241, 246, 0.22); }
+QTabWidget::pane, QGroupBox     { border: 1px solid rgba(244, 241, 246, 0.12); }
+QCheckBox::indicator, QRadioButton::indicator, QAbstractItemView::indicator
+                                { border: 1px solid #a8a4ac; }
+QHeaderView::section            { border: none; border-bottom: 1px solid rgba(244, 241, 246, 0.12); }
+QMenu::separator                { background: rgba(244, 241, 246, 0.12); }
+QSplitter::handle               { background: rgba(244, 241, 246, 0.12); }
+
+/* scrollbar · grey at rest, lighter under the pointer, white while held */
+QScrollBar::handle:vertical,
+QScrollBar::handle:horizontal   { background: #7e7a84; }
+QScrollBar::handle:hover        { background: #d0cdd4; }
+QScrollBar::handle:pressed      { background: #ffffff; }
+
+/* buttons · a wine edge under the pointer, wine glass for the default one */
+QPushButton:hover               { border-color: #9d3a6f; }
+QPushButton:default             { background-color: #340e28; border-color: #9d3a6f; color: #ffffff; }
+QPushButton:pressed             { background-color: #340e28; border-color: #9d3a6f; }
+
+/* on · filled with wine. The tick is the icon set's own, by its full path: a style
+ * sheet handed to a program has no folder to look in. If the icon set is not there,
+ * the filled box alone still says it is on. */
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked
+                                { background-color: #9d3a6f; border-color: #9d3a6f;
+                                  image: url(/usr/share/icons/NYXUS-Dark/scalable/actions/object-select-symbolic.svg); }
+QCheckBox::indicator:indeterminate, QAbstractItemView::indicator:indeterminate
+                                { border-color: #9d3a6f;
+                                  background: qlineargradient(x1: 0, y1: 0, x2: 0, y2: 1,
+                                      stop: 0 #050407, stop: 0.38 #050407, stop: 0.40 #f4f1f6,
+                                      stop: 0.60 #f4f1f6, stop: 0.62 #050407, stop: 1 #050407); }
+QRadioButton::indicator:checked { border-color: #9d3a6f;
+                                  background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                                      stop: 0 #f4f1f6, stop: 0.42 #f4f1f6,
+                                      stop: 0.52 #9d3a6f, stop: 1 #9d3a6f); }
+QCheckBox::indicator:hover, QRadioButton::indicator:hover
+                                { border-color: #ffffff; }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled
+                                { border-color: #5a565f; }
+QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled
+                                { background-color: #5a565f; }
+QRadioButton::indicator:checked:disabled
+                                { background: qradialgradient(cx: 0.5, cy: 0.5, radius: 0.5, fx: 0.5, fy: 0.5,
+                                      stop: 0 #a8a4ac, stop: 0.42 #a8a4ac,
+                                      stop: 0.52 #2a262e, stop: 1 #2a262e); }
+
+/* the keyboard is here · a white edge, after hover, default and on, so it always shows */
+QPushButton:focus,
+QLineEdit:focus, QTextEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus,
+QCheckBox::indicator:focus, QRadioButton::indicator:focus
+                                { border-color: #ffffff; }
+
+/* chosen */
+QMenu::item:selected            { background-color: #701848; color: #ffffff; }
+QMenuBar::item:selected         { background: #701848; color: #ffffff; }
+QTabBar::tab:selected           { background: #340e28; color: #ffffff; }
+QAbstractItemView               { selection-background-color: #701848; selection-color: #ffffff; }
+QLineEdit, QTextEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox, QComboBox
+                                { selection-background-color: #701848; selection-color: #ffffff; }
+QAbstractItemView::item:selected:!active
+                                { background-color: #340e28; color: #f4f1f6; }
+
+/* how far · the white text over a progress bar reads on the wine (5.7:1) and on the track */
+QSlider::sub-page:horizontal    { background: #9d3a6f; }
+QSlider::add-page:vertical      { background: #9d3a6f; }
+QProgressBar::chunk             { background-color: #9d3a6f; }
+QSlider::handle:horizontal,
+QSlider::handle:vertical        { background: #f4f1f6; }
+QSlider::handle:focus           { background: #ffffff; border: 1px solid #9d3a6f; }
+/* ══ NYXUS-THEME-GENERATED-END ══ */

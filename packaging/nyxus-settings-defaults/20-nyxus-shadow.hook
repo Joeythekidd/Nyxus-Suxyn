@@ -1,0 +1,12 @@
+# systemd's 21-systemd-tmpfiles.hook applies the nyxus-shadow.conf rule after every package that brings a tmpfiles
+# rule. It closes open password files without leaving a record, so the repair, which leaves one, goes first.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/lib/tmpfiles.d/*.conf
+
+[Action]
+Description = Checking that the stored passwords are limited to root...
+When = PostTransaction
+Exec = /usr/lib/nyxus/repair/nyxus-shadow-repair

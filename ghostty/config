@@ -1,0 +1,71 @@
+# NYXUS · Ghostty · the terminal of a new account: pitch black, white text, white cursor, a thin wine.
+#
+# Settings > Apps > Terminal never writes into this file. It writes ~/.config/nyxus/terminal/user.conf, the last file
+# read (see the end), so what a person chooses there wins over everything here.
+# The same colours stand in nyxus-ghostty-theme beside this file: it writes them again when the look is set back.
+# tests/test_t0210_terminal.py holds the two together. Ghostty takes no comment behind a value.
+# If there is a config.ghostty in this folder too, Ghostty reads that one first and this one after it.
+
+font-family = JetBrains Mono Nerd Font
+font-size = 12
+freetype-load-flags = hinting,no-force-autohint,no-monochrome,no-autohint
+window-padding-x = 16
+window-padding-y = 12
+window-decoration = false
+cursor-style = block
+confirm-close-surface = false
+
+# The material: a trace of plum in the corners of a black sheet, 2560x1440. A picture, because Ghostty draws no gradients.
+background-image           = ~/.config/ghostty/nyxus-material-black.png
+background-image-fit       = cover
+background-image-position  = center
+background-image-repeat    = false
+background-image-opacity   = 1
+
+# A little of what is behind the window shows through, 12 parts in 100, and nothing over a dark desktop. A bright picture
+# or window behind it is still seen as a faint tint: over pure white the black becomes #212122, and there the text has a
+# contrast of 14:1, folder names 4.7:1 and comments 3:1. Settings > Apps > Terminal > Opacity at 100 % makes it solid.
+background-opacity         = 0.88
+
+background = #000000
+foreground = #f3eef2
+cursor-color = #f3eef2
+cursor-text = #000000
+selection-background = #2c182a
+selection-foreground = #ffffff
+
+# black, and the grey of comments
+palette = 0=#050407
+palette = 8=#6e6870
+# red
+palette = 1=#ff2d55
+palette = 9=#ff5c7a
+# green
+palette = 2=#6fd08c
+palette = 10=#9fe0b0
+# yellow
+palette = 3=#e6923f
+palette = 11=#d8a464
+# blue: `ls` writes folders in the first of the two
+palette = 4=#8a7fd8
+palette = 12=#a49af0
+# magenta
+palette = 5=#b06cff
+palette = 13=#ed9bf7
+# cyan
+palette = 6=#b07aa8
+palette = 14=#d8b4d2
+# white
+palette = 7=#edf1ff
+palette = 15=#ffffff
+
+# The look's own colours, written by nyxus-ghostty-theme when the look is changed. Not there until then.
+config-file = ?nyxus-look.conf
+
+# The tab bar in the same black.
+gtk-custom-css = ?nyxus-terminal.css
+
+# Settings > Apps > Terminal writes this (font, size, opacity, cursor, tabs, scrollback, the default
+# profile). It is the LAST include, so what you set there wins over everything above, look included.
+# Absent until Settings has been used. Named profiles are loaded per launch by `nyxus-terminal`.
+config-file = ?~/.config/nyxus/terminal/user.conf

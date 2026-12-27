@@ -1,0 +1,1402 @@
+#!/usr/bin/python3 -I
+"""nyxus-updater-helper -- the ONLY part of the system updater that runs pacman as root.
+
+Install as root:  /usr/local/libexec/nyxus-updater-helper   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-updater-helper <verb> [args]
+                  (bin/nyxus-update, Settings > Updates, Settings > Storage, the Updater app)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.updater.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one
+                  password is good for ONE run of ONE verb, never for five minutes.
+
+Why it exists (ship audit M-13, 2026-12-11): com.nyxus.updater.helper annotated
+exec.path=/usr/bin/pacman with auth_admin_keep. pacman takes --config, --hookdir,
+--root, --dbpath and -U <any file>; each of them runs code of the caller's choosing as
+root, so one password let the same process run ANY root command for five minutes.
+This file is the whole privileged surface instead, and it does exactly four things:
+
+    upgrade [--noconfirm] [--ignore PKG[,PKG...]] [--adopt PKG]... [--refresh-keyrings] [--ignore-pin]
+        pacman -Syu --needed [--noconfirm] [--ignore LIST]
+        --ignore-pin: 00-nyxus-guard-upgrade.hook leaves out its Hyprland pin check (never its Qt check).
+        Keyrings (T-0008, an install from an OLD ISO): its archlinux-keyring predates the keys
+        that sign today's packages, so -Syu stops with "unknown trust" / "invalid or corrupted
+        package (PGP signature)". With --refresh-keyrings, or by itself when -Syu fails with
+        such a message, this runs pacman-key --populate archlinux (and nyxus), then
+        pacman -Sy --needed archlinux-keyring (and nyxus-keyring when it is installed), and
+        then ALWAYS the same full -Syu again in this one call: a sync is never left standing
+        without the upgrade (gate 13q49, the partial-upgrade trap). Once per call.
+        With --adopt (first install from the [nyxus] channel over the files an ISO
+        install copied): pacman-key --populate nyxus first, then the same upgrade plus
+        --overwrite for the FIXED Nyxus globs below and the adopted package names.
+        An adopted name must be one of ADOPTABLE; the globs are never an argument.
+        The LOOK packages (wallpapers, themes, settings for new accounts) never hold up the
+        rest (T-0138): the -Syu leaves them alone, and a pacman -S of their own follows it.
+        Before that every path they bring is looked at. A package that would replace a
+        person's link by a folder, or take a file of another package, is left out and named;
+        the exit code stays that of the -Syu, and the next update tries again.
+        When something is in the way of an adopted package of the other kind, the same -Syu
+        runs again without that one, so that everything else arrives. The exit code then is
+        that of the first try: something is still missing.
+        A folder of an INSTALLED Nyxus package that is a link here (somebody moved /opt/nyxus into their home and
+        linked it back) is looked for before the -Syu, in pacman's own list of that package's folders: pacman would
+        empty the folder behind the link and say nothing. That package is held back and named, and so is every
+        Nyxus package that needs it (NEEDS), because a new one on top of an old one is a pair nobody has tried.
+        The other way round is fine: tools may be newer than the desktop that uses them. The same is done when
+        pacman stops because something is in the way of an installed one. Then the exit code is that of the
+        upgrade of the rest: nothing is missing, and the next update shows the package as waiting.
+        A Nyxus package that a hard stop (power cut) left half unpacked is adopted again:
+        pacman lists it as installed, but has neither its files nor a way to replace it. First
+        everything is downloaded, with a copy of pacman's list that lacks the half written
+        entry. Only then is the entry moved to /var/lib/nyxus/half-installed. When the upgrade
+        fails it is put back; when this program is stopped as well, what lies there says which
+        package is still to be installed (bin/nyxus-update reads it, too).
+        When that package is the Hyprland pin, `nyxus-pin-check --package` judges the downloaded one before anything
+        is touched (exit 3: an update would take a library from it). What lies in /opt then is half of a pin and says
+        nothing, so the check in 00-nyxus-guard-upgrade.hook is left out for that one run.
+    install-bundle [--noconfirm] FILE...
+        pacman -U [--noconfirm] on root-owned PRIVATE COPIES of the offline bundle the
+        person picked (nyxus-update --from DIR). Each FILE: absolute, a package name
+        (*.pkg.tar[.zst|.xz|.gz|.bz2]), no "." / ".." / "//" part, opened ONCE as the
+        caller (PKEXEC_UID) with no link anywhere in its path, a plain file whose first
+        bytes are a package archive; a detached binary FILE.sig beside it is REQUIRED (an
+        unsigned or armored one is refused) and is copied too. Before pacman -U runs, every
+        copy is checked HERE with gpg against pacman's own keyring (/etc/pacman.d/gnupg),
+        reading gpg's --status-fd output: it must contain VALIDSIG (a good signature) AND
+        TRUST_FULLY or TRUST_ULTIMATE (the signing key is trusted in that keyring, i.e. a
+        key pacman itself would accept). A key merely sitting in the keyring, untrusted,
+        is refused (note `pacman-key --verify` does NOT enforce that: its trust test reads
+        a PIPESTATUS the shell has already reset). This runs whatever LocalFileSigLevel
+        says (it is Optional on this machine). Any failure stops the whole run with nothing
+        installed. Swapping a file after the check changes nothing: pacman only ever sees
+        the copy.
+    remove-orphans PKG...
+        pacman -Rns --noconfirm -- PKG...  (Settings > Storage > Unused packages)
+        Every PKG must be in `pacman -Qdtq` RIGHT NOW (installed as a dependency and
+        needed by nothing), so this verb cannot remove anything that is in use.
+    finish
+        For nyxus-tools-repair.service only, before the login screen starts. pacman takes the
+        old files away before it unpacks the new ones, so a power cut in an update can leave a
+        computer without its login screen. This installs what was cut off from the list and the
+        files that update had downloaded, nothing newer: first nyxus-tools (the login screen) by
+        itself, then the rest. Only nyxus-tools is downloaded when its file is missing or damaged,
+        and the login screen never waits long for that (STALL, FETCH, WHOLE). What cannot be
+        finished stays for the next start or the next update. Nothing cut off = it ends at once.
+
+pacman's lock (/var/lib/pacman/db.lck) stays behind when the computer goes off while pacman works, and
+every later pacman then refuses to start. upgrade, install-bundle and finish remove a lock from before
+this start of the computer when no program that installs software is running; see free_lock().
+
+A transaction is not cut short (audit B6 / C4). Every pacman that changes something runs
+under `systemd-inhibit` (shutdown, sleep, idle and the lid, mode block) when this computer
+has it and a lock can be taken; without one it runs all the same. SIGPIPE is ignored in
+pacman itself, so a shell that restarts or a closed pipe is a failed write and never a
+killed transaction. systemd-inhibit gives its child the DEFAULT signals back, so the ignore
+is set again behind it (env --ignore-signal=PIPE).
+
+Protected packages (audit C3): remove-orphans refuses what the computer needs to start,
+sign in, get online and be repaired (PROTECTED below), whatever pacman calls unused.
+
+Package names follow the Arch grammar (^[a-z0-9][a-z0-9@._+-]*$, at most 128 chars):
+no option, path, space or shell character can get through. There is no option pass-
+through: every argv below is built here. Nothing reaches a shell; every program is run
+by absolute path with a fixed, minimal environment. -I = no user site, no PYTHON*
+variables, no script-directory imports.
+
+Exit: 0 ok · 2 refused / bad arguments (nothing ran) · 3 a tool is missing · 75 another
+program is installing software (nothing ran) · anything else = pacman's own exit code,
+passed through unchanged.
+
+There is deliberately NO root "check" verb: a password-free root `pacman -Sy` would
+refresh the sync database under the running system (the partial-upgrade trap), and
+an authenticated one is not needed: checkupdates / nyxus-update --check list pending
+packages as the user, from a private copy of the database.
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path (files
+AND the programs run) with <dir>, so the tests drive this file as an ordinary user
+against a scratch tree whose "pacman" only records its argv. It is REFUSED when the
+process is real root (uid 0 in the initial user namespace), so it can never redirect a
+pkexec/sudo run; pkexec also clears the environment before this runs.
+"""
+import ctypes
+import errno
+import fnmatch
+import os
+import select
+import re
+import shutil
+import signal
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+PACMAN = "/usr/bin/pacman"
+PACMAN_KEY = "/usr/bin/pacman-key"
+GPG = "/usr/bin/gpg"
+INHIBIT = "/usr/bin/systemd-inhibit"
+ENV = "/usr/bin/env"
+TRUE = "/usr/bin/true"
+PACMAN_GNUPG = "/etc/pacman.d/gnupg"
+NYXUS_KEYRING = "/usr/share/pacman/keyrings/nyxus.gpg"
+TMPBASE = "/var/tmp"
+LOG = "/var/log/nyxus/updater-helper.log"
+VERBS = ("upgrade", "install-bundle", "remove-orphans", "finish")
+
+PKG_RE = re.compile(r"[a-z0-9][a-z0-9@._+-]{0,127}")
+FILE_RE = re.compile(r"/[A-Za-z0-9._@+/ :-]{1,4000}\.pkg\.tar(\.(zst|xz|gz|bz2))?")
+MAX_NAMES = 500
+# Never removed (audit C3). The same set as quickshell/store-io.py, nyxus-pkg-helper and
+# nyxus-pacman-guard; tests/test_wave6d_system_guards.py keeps the four in step.
+PROTECTED = frozenset(("base", "linux", "linux-firmware", "mkinitcpio", "grub", "systemd", "greetd", "hyprland",
+                       "quickshell", "networkmanager", "pipewire", "polkit", "cryptsetup", "btrfs-progs", "snapper",
+                       "pacman", "glibc"))
+PROTECTED_PREFIX = ("linux-", "nyxus-")
+MAX_IGNORE = 64
+MAX_FILES = 300
+MAX_PKG_BYTES = 4 << 30          # one package file: 4 GiB is far above any real one
+MAX_SIG_BYTES = 64 << 10
+
+# The Nyxus packages an ISO install may adopt (bin/nyxus-update NYXUS_PKGS + the pin + the player).
+# bin/nyxus-update READS this list from the installed file, to ask an older helper only for names it
+# takes: keep the form  ADOPTABLE = ( "name", ... )  at the start of a line.
+ADOPTABLE = (
+    "nyxus-keyring",
+    "nyxus-tools",
+    "nyxus-settings-defaults",
+    "nyxus-apps",
+    "nyxus-shell",
+    "nyxus-hyprland056",
+    "nyxus-media",
+    "nyxus-wallpapers",
+    "nyxus-look",
+    "nyxus-desktop-defaults",
+)
+# How the computer looks. Nothing needs these to start, sign in or stay safe, so nothing waits for them.
+LOOK = (
+    "nyxus-wallpapers",
+    "nyxus-look",
+    "nyxus-desktop-defaults",
+)
+# Which of them needs which, as in packaging/*/PKGBUILD (tests/test_t0235_update_safety.py compares the two).
+NEEDS = {
+    "nyxus-settings-defaults": ("nyxus-tools", "nyxus-keyring"),
+    "nyxus-apps": ("nyxus-tools",),
+    "nyxus-shell": ("nyxus-tools",),
+    "nyxus-desktop-defaults": ("nyxus-tools",),
+}
+PIN = "nyxus-hyprland056"
+PIN_CHECK = ("/usr/local/bin/nyxus-pin-check", "/usr/bin/nyxus-pin-check")
+# --overwrite globs for adoption: ONLY the paths build-iso.sh copies in and the packages
+# now own (kept in step with bin/nyxus-update ADOPT_GLOBS). Never an argument. The second
+# half is what only a package brings: it is in the way when an install was cut off.
+ADOPT_GLOBS = (
+    "/opt/nyxus/*",
+    "/usr/local/bin/nyxus", "/usr/local/bin/nyxus-*", "/usr/local/bin/nyxus_*",
+    "/usr/local/bin/compose-boot-art.py",
+    "/usr/local/libexec/nyxus-*",
+    "/usr/share/polkit-1/actions/com.nyxus.*", "/usr/share/polkit-1/actions/dev.nyxus.*",
+    "/etc/skel/.config/nyxus/*",
+    "/etc/systemd/user/nyxus-*", "/etc/systemd/user/swaync.service",
+    "/etc/systemd/user-preset/80-nyxus.preset",
+    "/etc/polkit-1/rules.d/50-nyxus-udisks.rules",
+    "/usr/share/pacman/keyrings/nyxus*", "/usr/share/nyxus/*",
+    "/opt/hyprland-0.56.2/*",
+    "/usr/local/bin/Hyprland", "/usr/local/bin/hyprland", "/usr/local/bin/hyprctl",
+    "/usr/local/bin/start-hyprland",
+    "/usr/bin/nyxus", "/usr/bin/nyxus-*", "/usr/bin/nyxus_*", "/usr/bin/compose-boot-art.py",
+    "/usr/share/licenses/nyxus-*/*",
+    "/usr/share/polkit-1/rules.d/??-nyxus-*.rules",
+    "/usr/share/libalpm/hooks/??-nyxus-*.hook",
+    "/usr/lib/nyxus/*", "/usr/lib/tmpfiles.d/nyxus-*",
+    "/usr/lib/systemd/system/nyxus-*", "/usr/lib/systemd/system/*.wants/nyxus-*",
+    "/etc/xdg/autostart/nyxus-*.desktop",
+    "/etc/xdg/quickshell",
+)
+# The same for the LOOK packages, used only in their own step. No pattern may match one of the
+# folders itself: pacman would then replace a person's link of that name by a folder.
+LOOK_GLOBS = (
+    "/usr/share/backgrounds/nyxus/*",
+    "/usr/share/icons/nyxus-4k/*",
+    "/usr/share/icons/NYXUS-*/*",
+    "/usr/share/sounds/nyxus/*",
+    "/usr/share/fonts/nyxus/*",
+    "/etc/skel/.config/hypr/*",
+    "/etc/skel/.config/gtk-3.0/*",
+    "/etc/skel/.config/gtk-4.0/*",
+    "/etc/skel/.config/qt5ct/*",
+    "/etc/skel/.config/qt6ct/*",
+    "/etc/skel/.config/ghostty/*",
+    "/etc/skel/.config/rofi/*",
+    "/etc/skel/.config/wlogout/*",
+    "/etc/skel/.config/dunst/*",
+    "/etc/skel/.config/swaync/*",
+    "/etc/skel/.config/alacritty/*",
+    "/etc/skel/.config/kitty/*",
+    "/etc/skel/.config/cava/*",
+    "/etc/skel/.config/btop/*",
+    "/etc/skel/.config/autostart/*",
+    "/etc/skel/.config/user-dirs.*",
+    "/etc/skel/.local/share/dbus-1/services/*",
+    "/etc/skel/.local/state/nyxus/*",
+    "/usr/share/applications/nyxus-*.desktop",
+    "/usr/share/xdg-desktop-portal/portals/nyxus.portal",
+    "/etc/xdg-desktop-portal/portals.conf", "/etc/xdg-desktop-portal/hyprland-portals.conf",
+    "/etc/xdg/mimeapps.list",
+    "/etc/environment.d/90-nyxus-theme.conf", "/etc/environment.d/95-nyxus-input.conf",
+    "/usr/share/nyxus/desktop-defaults/*",
+    "/usr/share/licenses/nyxus-*/*",
+)
+# The folders of ADOPT_GLOBS in which a person may have put a link to a folder of their own.
+ADOPT_FOLDERS = ("/opt/nyxus", "/opt/hyprland-0.56.2", "/usr/share/nyxus", "/etc/skel/.config/nyxus", "/etc/systemd/user")
+# A link nyxus-shell brings, at a place where somebody may have a desktop of their own.
+SHELL_LINK = ("/etc/xdg/quickshell", "/usr/share/nyxus/quickshell")
+LOCAL_DB = "/var/lib/pacman/local"
+SYNC_DB = "/var/lib/pacman/sync"
+DB_LOCK = "/var/lib/pacman/db.lck"
+HALF = "/var/lib/nyxus/half-installed"
+UNFINISHED = "/var/lib/nyxus/unfinished"        # there while `finish` has something to do, also when it is cut off itself
+BUSY = 75                               # exit code: another program is installing software
+# Look packages left out because of something at a path: "name<TAB>link|folder|file<TAB>path" a line. bin/nyxus-update
+# does not count them as waiting for as long as it is there.
+LEFT_OUT = "/var/lib/nyxus/left-out"
+# Without these nobody signs in, or updates.
+NEEDED = ("/usr/local/bin/nyxus-greeter", "/usr/local/bin/nyxus-update", "/usr/local/libexec/nyxus-updater-helper")
+
+
+def _real_root():
+    """uid 0 in the INITIAL user namespace (not `unshare -r` fake root)."""
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True                     # cannot tell: treat it as real root
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write("nyxus-updater-helper: NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write("nyxus-updater-helper: NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+# `finish` holds up the login screen, so it has limits, in seconds: a download that gets nowhere, all downloading, and
+# all of it. PROGRESS = what has to arrive in STALL seconds to count as getting somewhere.
+STALL, FETCH, WHOLE = map(float, ((os.environ.get("NYXUS_HELPER_TEST_LIMITS") if ROOT else "") or "60 100 150").split())
+PROGRESS = 64 << 10
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError:
+        pass                            # a log that cannot be written never blocks the job
+
+
+def say(msg):
+    sys.stderr.write("nyxus-updater-helper: " + msg + "\n")
+
+
+def die(msg, code=2):
+    say(msg)
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def need(prog):
+    if not os.access(P(prog), os.X_OK):
+        die("missing: " + prog, 3)
+    return P(prog)
+
+
+GUARD_SKIP = ""                         # "pin" after upgrade --ignore-pin, and while a pin goes in that pin_going_in() let through
+
+
+def _env():
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    lang = os.environ.get("LANG", "")
+    if re.fullmatch(r"[A-Za-z_]{2,16}(\.[A-Za-z0-9-]{1,16})?(@[A-Za-z]{1,16})?", lang):
+        env["LANG"] = lang
+        env.pop("LC_ALL")
+    if GUARD_SKIP:
+        env["NYXUS_GUARD_SKIP"] = GUARD_SKIP
+    term = os.environ.get("TERM", "")
+    if re.fullmatch(r"[A-Za-z0-9._+-]{1,32}", term):
+        env["TERM"] = term
+    return env
+
+
+def run(argv, capture=False):
+    """fixed argv, no shell, minimal environment; stdin/stdout/stderr are the caller's
+    (Settings streams pacman's own lines) unless capture is asked: then it is English, to be read here."""
+    log("RUN: " + " ".join(repr(a) if (" " in a or not a) else a for a in argv))
+    try:
+        if capture:
+            p = subprocess.run(argv, env=dict(_env(), LC_ALL="C.UTF-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, errors="replace", timeout=300)
+            return p.returncode, p.stdout, p.stderr
+        # restore_signals=False: Python ignores SIGPIPE and would hand its child the deadly default back
+        return subprocess.run(argv, env=_env(), restore_signals=False).returncode, "", ""
+    except subprocess.TimeoutExpired:
+        return 124, "", "timed out"
+    except OSError as e:
+        return 127, "", str(e)
+
+
+_inhibit = None                         # the wrapper argv, found once per run
+
+
+def inhibited(argv):
+    """argv, behind a shutdown/sleep/idle/lid lock when one can be had. The lock is tried first with a program
+    that does nothing: systemd-inhibit does not start its command when it is refused a lock (no logind, a
+    container), and an update must still run there."""
+    global _inhibit
+    if _inhibit is None:
+        _inhibit = []
+        # handle-lid-switch as well: logind lets the lid ignore a plain "sleep" lock (LidSwitchIgnoreInhibited=yes)
+        lock = [P(INHIBIT), "--what=shutdown:sleep:idle:handle-lid-switch", "--who=nyxus-update",
+                "--why=System update in progress", "--mode=block"]
+        if all(os.access(P(p), os.X_OK) for p in (INHIBIT, ENV, TRUE)):
+            rc, _, err = run(lock + [P(TRUE)], capture=True)
+            if rc == 0:
+                _inhibit = lock + [P(ENV), "--ignore-signal=PIPE"]
+            else:
+                log("no shutdown/sleep lock (exit %d: %s): running without one" % (rc, err.strip()[-160:]))
+        else:
+            log("no shutdown/sleep lock (systemd-inhibit is not here): running without one")
+    return _inhibit + argv
+
+
+# The keyring PACKAGES (names for pacman, not programs): Arch's, and the [nyxus] channel's when it is installed.
+ARCH_KEYRING_PKG, NYXUS_KEYRING_PKG = ("archlinux-keyring", "nyxus-keyring")
+
+# What pacman says when a package's signature cannot be trusted with the keyrings it has (an old install's).
+KEYRING_TROUBLE = re.compile(r"unknown trust|marginal trust|invalid or corrupted package \(PGP signature\)"
+                             r"|required key missing from keyring|key \S+ could not be looked up|signature from .* is invalid")
+
+
+def written(group):
+    """Bytes the programs of this process group have written so far, wherever to."""
+    total = 0
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            if os.getpgid(int(pid)) == group:
+                with open("/proc/%s/io" % pid) as f:
+                    total += int(re.search(r"wchar: (\d+)", f.read()).group(1))
+        except (OSError, AttributeError):
+            pass                        # it ended meanwhile
+    return total
+
+
+class Limit:
+    """Ends a pacman that takes too long, the way Ctrl-C does: while it downloads it stops at once and takes its lock
+    away, while it installs it still finishes the package it is at. SIGTERM would cut it off in the middle of one."""
+    stop = False                        # systemd wants `finish` to end
+
+    def __init__(self, end, download):
+        self.end, self.download = end, download
+        self.seen, self.since, self.asked = 0, time.monotonic(), None
+
+    def check(self, p):
+        now, why = time.monotonic(), ""
+        if self.download and not self.asked:
+            got = written(p.pid)
+            if got < self.seen or got - self.seen >= PROGRESS:
+                self.seen, self.since = got, now
+            elif now - self.since > STALL:
+                why = "nothing has arrived for %d seconds: the download is stopped" % STALL
+        if now > self.end or Limit.stop:
+            why = "this takes too long: it is stopped, so that the computer can go on starting"
+        if why and not self.asked and p.poll() is None:
+            say(why)
+            log(why)
+            self.asked = now
+            p.send_signal(signal.SIGINT)
+        elif self.asked and self.download and now - self.asked > 5 and p.poll() is None:
+            os.killpg(p.pid, signal.SIGKILL)
+
+
+def run_watch(argv, limit=None):
+    """run() for the upgrade: stdout and stdin stay the caller's, and pacman's stderr is passed on to the
+    caller AS IT COMES (raw chunks, not lines: an interactive pacman asks its questions on stderr without
+    a newline), while the last 64 KiB are kept to look for a known trouble. -> (exit code, that text)"""
+    alone = {"stdin": subprocess.DEVNULL, "start_new_session": True} if limit else {}
+    log("RUN: " + " ".join(repr(a) if (" " in a or not a) else a for a in argv))
+    try:
+        p = subprocess.Popen(argv, env=_env(), stderr=subprocess.PIPE, restore_signals=False, **alone)     # see run()
+    except OSError as e:
+        say(str(e))
+        return 127, ""
+    tail, fd = b"", p.stderr.fileno()
+    while True:
+        ready = select.select([fd], [], [], 0.5 if limit else None)[0]
+        if limit:
+            limit.check(p)
+            if not ready:
+                if p.poll() is None:
+                    continue
+                break
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        try:
+            sys.stderr.buffer.write(chunk)
+            sys.stderr.buffer.flush()
+        except OSError:
+            pass                        # the caller went away; pacman runs to its end regardless
+        tail = (tail + chunk)[-65536:]
+    rc = p.wait()
+    if limit and limit.asked:
+        rc = rc or 130                  # it ended well, but maybe not with all it was asked for
+    return rc, tail.decode("utf-8", "replace")
+
+
+# pacman ends its line about a file another package owns with that package in brackets, in every language.
+OWNED_BY_LOOK = re.compile(r"\([^()\n]*\b(%s)\)" % "|".join(LOOK))
+
+
+def refresh_keyrings(pacman, noconfirm, held=()):
+    """pacman-key --populate, then the newest keyring package(s). The caller runs the full -Syu right after."""
+    key = P(PACMAN_KEY)
+    if os.access(key, os.X_OK):
+        run([key, "--populate", "archlinux"], capture=True)
+        if os.access(P(NYXUS_KEYRING), os.R_OK):
+            run([key, "--populate", "nyxus"], capture=True)
+    rings = [ARCH_KEYRING_PKG]
+    if NYXUS_KEYRING_PKG not in held and run([pacman, "-Q", NYXUS_KEYRING_PKG], capture=True)[0] == 0 and NYXUS_KEYRING_PKG not in map(name_of, half_installed()):
+        rings.append(NYXUS_KEYRING_PKG)
+    argv = [pacman, "-Sy", "--needed"] + (["--noconfirm"] if noconfirm else []) + rings
+    rc = run(inhibited(argv))[0]
+    log("keyrings %s exit %d" % (",".join(rings), rc))
+    return rc
+
+
+def valid_pkg(name):
+    return isinstance(name, str) and PKG_RE.fullmatch(name) is not None
+
+
+def pkg_list(names, what):
+    if not names:
+        die(what + " needs at least one package")
+    if len(names) > MAX_NAMES:
+        die("too many packages (%d, at most %d)" % (len(names), MAX_NAMES))
+    for n in names:
+        if not valid_pkg(n):
+            die("not a package name: %r" % n[:80])
+    seen = []
+    for n in names:
+        if n not in seen:
+            seen.append(n)
+    return seen
+
+
+# ── the lock a hard stop left behind ─────────────────────────────────────────────────
+def pacman_users():
+    """Names of the running programs that work with pacman's list: pacman, and all that have its library loaded."""
+    found = set()
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            with open("/proc/%s/comm" % pid) as f:
+                name = f.read().strip()
+            with open("/proc/%s/maps" % pid) as f:
+                if name.startswith("pacman") or "/libalpm.so" in f.read():
+                    found.add(name)
+        except PermissionError:         # not for root on a real system
+            if name.startswith("pacman"):
+                found.add(name)
+        except (OSError, UnicodeDecodeError):
+            pass                        # it ended meanwhile
+    return sorted(found)
+
+
+def swap(a, b):
+    """Two files change names in one step."""
+    if ctypes.CDLL(None, use_errno=True).renameat2(-100, os.fsencode(a), -100, os.fsencode(b), 2) != 0:
+        raise OSError(ctypes.get_errno(), os.strerror(ctypes.get_errno()))
+
+
+def free_lock():
+    """True when pacman can start: there is no lock, or it was left from before this start of the computer and is gone
+    now. Otherwise nothing was touched, and the person is told.
+    A pacman that starts meanwhile is never harmed. As long as any lock is there it does not begin, so the old one is
+    not removed but swapped for one of our own: what comes out is looked at again, and if it is not the old one after
+    all (somebody removed that, and a pacman began) it is swapped back. There is no moment without a lock."""
+    lock = P(DB_LOCK)
+    try:
+        old = os.lstat(lock)
+    except FileNotFoundError:
+        return True
+    now, users = time.time(), pacman_users()
+    if users:
+        say("another program is installing software or looking at what is installed (%s). Nothing was changed: update again when it has finished." % ", ".join(users))
+        return False
+    # A time that has not come yet is from before this start as well, from when the clock was wrong.
+    if now - time.clock_gettime(time.CLOCK_BOOTTIME) <= old.st_mtime <= now or not stat.S_ISREG(old.st_mode):
+        say("another program is installing software, or was stopped while it did. Nothing was changed: update again when it has "
+            "finished. If nothing is being installed, restart the computer; the lock it left is then removed.")
+        return False
+    own, same = "%s.nyxus-%d" % (lock, os.getpid()), lambda s: (s.st_dev, s.st_ino, s.st_mtime_ns)
+    try:
+        fd = os.open(own, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_CLOEXEC, 0)
+    except OSError as e:
+        say("the lock that an interrupted installation left (%s) could not be removed: %s" % (DB_LOCK, e.strerror))
+        return False
+    try:                                # our own stays open, which is how others see that it is in use
+        swap(own, lock)
+        if same(os.lstat(own)) == same(old):
+            os.unlink(lock)
+            say("the computer went off while software was being installed; the lock that was left behind is removed.")
+            log("removed an old %s" % DB_LOCK)
+            return True
+        swap(own, lock)
+        say("another program is installing software. Nothing was changed: update again when it has finished.")
+        return False
+    except FileNotFoundError:
+        return not os.path.lexists(lock)         # it went away by itself
+    except OSError as e:
+        say("the lock that an interrupted installation left (%s) could not be removed: %s" % (DB_LOCK, e.strerror))
+        return False
+    finally:
+        os.unlink(own)
+        os.close(fd)
+
+
+# ── a package that a hard stop left half unpacked ────────────────────────────────────
+def name_of(folder):
+    return folder.rsplit("-", 2)[0]     # nyxus-tools-1.2-1
+
+
+def half_installed():
+    """Folder names in pacman's database that hold a Nyxus package without its description or its file list.
+    pacman writes those last, so they are missing when the computer went off while it unpacked."""
+    def has(d, name):
+        try:
+            return os.path.getsize(os.path.join(P(LOCAL_DB), d, name)) > 0
+        except OSError:
+            return False
+    try:
+        dirs = [d for d in os.listdir(P(LOCAL_DB)) if name_of(d) in ADOPTABLE]
+    except OSError:
+        return []
+    return sorted(d for d in dirs if not (has(d, "desc") and has(d, "files")))
+
+
+def aside():
+    """[(package, folder name, path)] of the entries in HALF."""
+    try:
+        found = [(e.rsplit(".", 1)[0], os.path.join(P(HALF), e)) for e in sorted(os.listdir(P(HALF)))]
+    except OSError:
+        return []
+    return [(name_of(d), d, path) for d, path in found if name_of(d) in ADOPTABLE]
+
+
+def set_aside(folder):
+    name = name_of(folder)
+    try:
+        os.makedirs(P(HALF), mode=0o755, exist_ok=True)
+        shutil.move(os.path.join(P(LOCAL_DB), folder), os.path.join(P(HALF), "%s.%d" % (folder, time.time_ns())))
+    except OSError as e:
+        say("%s was cut off while it was being installed, and its entry could not be moved away (%s)" % (name, e.strerror or e))
+        return
+    say("%s was cut off while it was being installed: installing it again" % name)
+    log("half installed: %s moved to %s" % (folder, HALF))
+
+
+def settle():
+    """pacman is done. What it has a new entry for needs the old one no more; any other entry goes back, so that
+    the package still counts as cut off."""
+    for name, folder, path in aside():
+        if installed(name):
+            shutil.rmtree(path, ignore_errors=True)
+            continue
+        try:
+            shutil.move(path, os.path.join(P(LOCAL_DB), folder))
+            log("half installed: %s put back" % folder)
+        except OSError as e:
+            say("the entry of %s could not be put back (%s)" % (name, e.strerror or e))
+
+
+def link_or_copy(src, dst):
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
+def mend(pacman, half, names, options):
+    """Download all that `pacman -Syu names` will want, then set the half written entries aside. pacman cannot work
+    with such an entry in its list, so it gets a copy of the list without them. -> (exit code, what pacman said);
+    when that is not 0, nothing was touched."""
+    top = os.path.dirname(P(HALF))
+    os.makedirs(top, mode=0o755, exist_ok=True)
+    for old in os.listdir(top):         # left when the computer went off in here; a day old, so nobody works with it
+        if old.startswith("update-list-") and time.time() - os.lstat(os.path.join(top, old)).st_mtime > 86400:
+            shutil.rmtree(os.path.join(top, old), ignore_errors=True)
+    copy = tempfile.mkdtemp(prefix="update-list-", dir=top)
+    try:
+        os.chmod(copy, 0o755)           # pacman downloads as an account of its own
+        shutil.copytree(P(LOCAL_DB), os.path.join(copy, "local"), copy_function=link_or_copy, ignore=lambda _, found: [f for f in found if f in half])
+        if os.path.isdir(P(SYNC_DB)):
+            shutil.copytree(P(SYNC_DB), os.path.join(copy, "sync"), ignore=shutil.ignore_patterns("*.files*", "download-*"))
+        listed = [pacman, "--dbpath", copy]
+        rc, said = run_watch(listed + ["-Sy"])
+        if rc != 0:
+            return rc, said
+        offered = run(listed + ["-Slq"], capture=True)[1].split()
+        rc, said = run_watch(inhibited(listed + ["-Suw", "--needed"] + options + [n for n in names if n not in map(name_of, half) or n in offered]))
+        if rc != 0:
+            return rc, said
+        if PIN in names and pin_was_cut(half) and not pin_going_in(listed):
+            return 3, ""
+        for d in half:
+            n = name_of(d)
+            if n not in offered:
+                say("%s was cut off while it was being installed, and the update channel does not have it now" % n)
+            elif n not in LOOK or run(listed + ["-Swdd", "--noconfirm", n])[0] == 0:      # a look package holds up nothing
+                set_aside(d)
+        return 0, ""
+    except (OSError, shutil.Error) as e:
+        say("the packages that were cut off cannot be repaired now (%s)" % e)
+        return 1, ""
+    finally:
+        shutil.rmtree(copy, ignore_errors=True)
+
+
+PIN_LET_THROUGH = []                    # the package file that pin_going_in() looked at and let through
+
+
+def pin_was_cut(half):
+    return PIN in [name_of(d) for d in half] + [n for n, _, _ in aside()]
+
+
+def pin_going_in(listed):
+    """The Hyprland pin was cut off and goes in again: does this update leave it all its libraries? False = no, and the
+    person was told. What cannot be checked is a warning and never a stop, as in nyxus-pacman-guard."""
+    tool = next((P(t) for t in PIN_CHECK if os.access(P(t), os.X_OK) and (ROOT or os.stat(P(t)).st_uid == 0)), None)
+    f = in_cache(listed, PIN)
+    if GUARD_SKIP or not tool or not f:
+        return True
+    rc, out, err = run([tool, "--quiet", "--package", f], capture=True)
+    if rc == 1 and re.search(r"^WILL DISAPPEAR", out + err, re.M):
+        sys.stderr.write(out + err)
+        say("this update would take a library from the Hyprland pin, and nobody could sign in. Nothing was changed.")
+        return False
+    if rc in (0, 1):                    # 1: a library that is missing now; what this update brings may have it
+        PIN_LET_THROUGH.append(f)
+    if rc != 0:
+        say("the Hyprland pin check did not pass or could not run (exit %d); going on:\n%s" % (rc, (out + err).strip()))
+    return True
+
+
+# ── what is in a package's way ───────────────────────────────────────────────────────
+def installed(name):
+    """Asked of the folder names, so that a plain upgrade runs one pacman and nothing else."""
+    try:
+        return any(d.rsplit("-", 2)[0] == name for d in os.listdir(P(LOCAL_DB)))
+    except OSError:
+        return False
+
+
+def file_lists(names=None):
+    """(package, its paths) for every installed package, or for these. A folder ends with "/"."""
+    try:
+        entries = os.listdir(P(LOCAL_DB))
+    except OSError:
+        return
+    for d in entries:
+        if names is not None and name_of(d) not in names:
+            continue
+        try:
+            with open(os.path.join(P(LOCAL_DB), d, "files"), encoding="utf-8", errors="surrogateescape") as f:
+                lines = f.read().split("\n")
+        except OSError:
+            continue
+        inside, paths = False, []
+        for line in lines:
+            if line.startswith("%"):
+                inside = line == "%FILES%"
+            elif inside and line:
+                paths.append("/" + line)
+        yield name_of(d), paths
+
+
+def owned_files():
+    """{path: package} of every file (no folders) an installed package owns."""
+    return {path: name for name, paths in file_lists() for path in paths if not path.endswith("/")}
+
+
+def linked(names):
+    """{package: sentences} for each of these installed packages that has a folder which is a link here. pacman would
+    go through the link and delete what lies behind it."""
+    found = {}
+    for name, paths in file_lists(names):
+        under = None
+        for path in sorted(p for p in paths if p.endswith("/")):
+            real = path.rstrip("/")
+            if not (under and path.startswith(under)) and os.path.islink(P(real)):
+                under = path
+                found.setdefault(name, []).append("%s is a link to %s here, and the package needs a real folder there"
+                                                  % (real, os.readlink(P(real))))
+    return found
+
+
+def needing(names):
+    """The Nyxus packages that need one of these."""
+    return [n for n in ADOPTABLE if n not in names and set(NEEDS.get(n, ())) & set(names)]
+
+
+def waiting(pacman):
+    """The installed packages that have a newer version, as pacman knows after the last sync."""
+    return [r.split()[0] for r in run([pacman, "-Qu"], capture=True)[1].split("\n") if r.strip() and "[ignored]" not in r]
+
+
+def own_desktop():
+    """Is there something else than our link at the place of SHELL_LINK?"""
+    link = P(SHELL_LINK[0])
+    return os.path.lexists(link) and not (os.path.islink(link) and os.readlink(link) == SHELL_LINK[1])
+
+
+def shields():
+    """More patterns behind ADOPT_GLOBS, which take back what is not ours to replace: a link to a folder that a
+    person put inside one of our folders, and a file another package owns. pacman then names it and stops."""
+    keep = [p for p, pkg in owned_files().items() if pkg not in ADOPTABLE and any(fnmatch.fnmatchcase(p, g) for g in ADOPT_GLOBS)]
+    for top in ADOPT_FOLDERS:
+        for here, dirs, _ in os.walk(P(top)):
+            keep += [p[len(ROOT):] for p in (os.path.join(here, d) for d in dirs) if os.path.islink(p)]
+    if own_desktop():
+        keep.append(SHELL_LINK[0])
+    return ["!" + re.sub(r"([*?\[\\])", r"\\\1", p).replace(",", "?") for p in sorted(keep)]
+
+
+def in_cache(pacman, name):
+    """The downloaded package file pacman would install for this name now, or None. (pacman: the program, or it with options)"""
+    rc, out, _ = run((pacman if isinstance(pacman, list) else [pacman]) + ["-Spdd", "--print-format", "%l", name], capture=True)
+    last = out.strip().split("\n")[-1]
+    return last[7:] if rc == 0 and last.startswith("file://") and os.path.isfile(last[7:]) else None
+
+
+def in_the_way(pacman, name, pkgfile, globs, owner):
+    """[(path, sentence)] on what stops this package file, or would be lost if it went in. [] = nothing."""
+    rc, out, err = run([pacman, "-Qlpq", pkgfile], capture=True)
+    if rc != 0 or not out:
+        return [("", "the package file could not be read (%s)" % (err.strip().split("\n")[-1][-160:] or "exit %d" % rc))]
+    found, under = [], None
+    for path in out.split("\n"):
+        if ROOT and path.startswith(ROOT + "/"):
+            path = path[len(ROOT):]
+        if not path or (under and path.startswith(under)):
+            continue
+        real, folder = path.rstrip("/"), path.endswith("/")
+        try:
+            mode = os.lstat(P(real)).st_mode
+        except OSError:
+            continue                    # nothing there
+        if folder:
+            if stat.S_ISDIR(mode):
+                continue
+            under = path
+            if stat.S_ISLNK(mode):
+                found.append((real, "%s is a link to %s here, and the package needs a real folder there" % (real, os.readlink(P(real)))))
+            else:
+                found.append((real, "%s is a file here, and the package needs a folder there" % real))
+        elif stat.S_ISDIR(mode):
+            found.append((real, "%s is a folder here, and the package brings a file of that name" % real))
+        elif owner.get(real, name) != name:
+            found.append((real, "%s belongs to the package %s" % (real, owner[real])))
+        elif real not in owner and not any(fnmatch.fnmatchcase(real, g) for g in globs):
+            found.append((real, "%s is there already and belongs to no package" % real))
+        elif real not in owner and real == SHELL_LINK[0] and own_desktop():
+            found.append((real, "%s is there already and is not the one Nyxus makes" % real))
+    return found
+
+
+def way_of(pacman, name, globs, owner):
+    """in_the_way() of the version pacman has downloaded; [] when there is none to look at."""
+    f = in_cache(pacman, name)
+    return in_the_way(pacman, name, f, globs, owner) if f else []
+
+
+def left_out(name, found):
+    why = [sentence for _, sentence in found]
+    say("%s is LEFT OUT of this update. What stops it:" % name)
+    for line in why[:5]:
+        say("    " + line)
+    if len(why) > 5:
+        say("    and %d more like that" % (len(why) - 5))
+    log("LEFT OUT %s: %s" % (name, "; ".join(why[:5])))
+
+
+def remember_left_out(tried, found):
+    """LEFT_OUT, with what is known now of the packages that were tried."""
+    try:
+        with open(P(LEFT_OUT), encoding="utf-8", errors="surrogateescape") as f:
+            rows = [r for r in f.read().split("\n") if r and r.split("\t")[0] not in tried]
+    except OSError:
+        rows = []
+    for name, path in found:
+        real = P(path)
+        if path and not re.search(r"[\t\n]", path) and os.path.lexists(real):
+            rows.append("%s\t%s\t%s" % (name, "link" if os.path.islink(real) else "folder" if os.path.isdir(real) else "file", path))
+    try:
+        if rows or os.path.exists(P(LEFT_OUT)):
+            os.makedirs(os.path.dirname(P(LEFT_OUT)), mode=0o755, exist_ok=True)
+            with open(P(LEFT_OUT) + ".new", "w", encoding="utf-8", errors="surrogateescape") as f:
+                f.write("".join(r + "\n" for r in rows))
+            os.replace(P(LEFT_OUT) + ".new", P(LEFT_OUT))
+    except OSError as e:
+        log("%s: %s" % (LEFT_OUT, e))   # then they count as waiting, as before
+
+
+def look_step(pacman, adopt, here, ignore):
+    """The LOOK packages, after the upgrade: the ones to adopt, and the installed ones that have a newer version."""
+    newer = [n for n in waiting(pacman) if n in here] if here else []
+    want = [n for n in LOOK if (n in newer or (n in adopt and n not in here)) and n not in ignore]
+    if not want:
+        return
+    if run([pacman, "-Swdd", "--noconfirm"] + want)[0] != 0 and len(want) > 1:
+        for n in want:                  # one that is missing must not keep the others away
+            run([pacman, "-Swdd", "--noconfirm", n])
+    owner, good, out, stays = owned_files(), [], [], []
+    for n in want:
+        f = in_cache(pacman, n)
+        why = in_the_way(pacman, n, f, LOOK_GLOBS, owner) if f else [("", "it could not be downloaded")]
+        if why:
+            left_out(n, why)
+            out.append(n)
+            stays += [(n, path) for path, _ in why]
+        else:
+            good.append(n)
+
+    def install(names):
+        return run_watch(inhibited([pacman, "-S", "--needed", "--noconfirm"] + [a for g in LOOK_GLOBS for a in ("--overwrite", g)] + names))[0]
+    if good and install(good) != 0:
+        for n in good:
+            if len(good) == 1 or os.path.lexists(P(DB_LOCK)) or install([n]) != 0:     # one by one, unless pacman is locked
+                left_out(n, [("", "pacman could not install it (its own words are above)")])
+                out.append(n)
+    remember_left_out(want, stays)
+    if out:
+        say("Everything else is up to date, and what is there now was not changed. The next update tries %s again." % " and ".join(out))
+
+
+# ── upgrade ──────────────────────────────────────────────────────────────────────────
+def verb_upgrade(args):
+    global GUARD_SKIP
+    noconfirm = False
+    ignore = None
+    adopt = []
+    keyrings = False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--noconfirm" and not noconfirm:
+            noconfirm = True
+        elif a == "--ignore" and ignore is None and i + 1 < len(args):
+            i += 1
+            v = args[i]
+            parts = v.split(",")
+            if len(v) > 4096 or len(parts) > MAX_IGNORE or not all(valid_pkg(p) for p in parts):
+                die("--ignore needs PKG[,PKG...] (package names only)")
+            ignore = ",".join(parts)
+        elif a == "--refresh-keyrings" and not keyrings:
+            keyrings = True
+        elif a == "--ignore-pin" and not GUARD_SKIP:
+            GUARD_SKIP = "pin"
+        elif a == "--adopt" and i + 1 < len(args):
+            i += 1
+            if args[i] not in ADOPTABLE:
+                die("--adopt takes only a Nyxus package (%s)" % ", ".join(ADOPTABLE))
+            if args[i] not in adopt:
+                adopt.append(args[i])
+        else:
+            die("upgrade: unknown or repeated argument %r" % a[:80])
+        i += 1
+    pacman = need(PACMAN)
+    if not free_lock():
+        return BUSY
+    half = half_installed()
+    for n in [name_of(d) for d in half] + [n for n, _, _ in aside() if not installed(n)]:
+        if n not in adopt:
+            adopt.append(n)
+    try:
+        rc = upgrade(pacman, noconfirm, ignore, adopt, keyrings, half)
+    finally:
+        settle()
+    if rc == 0:
+        mark(False)
+    return rc
+
+
+def upgrade(pacman, noconfirm, ignore, adopt, keyrings, half):
+    if adopt and os.access(P(NYXUS_KEYRING), os.R_OK) and os.access(P(PACMAN_KEY), os.X_OK):
+        # the key must be in pacman's keyring before Nyxus packages can be checked;
+        # a failure here is pacman's to report (it refuses an unknown key)
+        run([P(PACMAN_KEY), "--populate", "nyxus"], capture=True)
+    here = [n for n in LOOK if installed(n) and n not in map(name_of, half)]
+    core = [n for n in adopt if n not in LOOK]
+    asked = ignore.split(",") if ignore else []
+    # The installed ones that must not be touched, and all that need them. One that was cut off is repaired all the same.
+    cut = [name_of(d) for d in half]
+    links = linked([n for n in ADOPTABLE if n not in LOOK and n not in cut and n not in asked])
+    back = list(links) + [n for n in needing(links) if n not in cut and n not in asked] if links else []
+    core, asked = [n for n in core if n not in back], asked + back
+    mended, asked_skip = False, GUARD_SKIP
+
+    def syu(names, held):
+        global GUARD_SKIP
+        nonlocal mended
+        options = (["--noconfirm"] if noconfirm else []) + (["--ignore", ",".join(held)] if held else [])
+        # the pin is among the names and its entry was set aside in an earlier run: it is looked at first, too
+        if not mended and (half or (PIN in names and pin_was_cut(half))):
+            rc, said = mend(pacman, half, names, options)
+            if rc != 0:
+                return rc, said
+            half.clear()
+            mended = True               # once per run
+        still = [name_of(d) for d in half_installed()]     # what could not be set aside
+        names = [n for n in names if n not in still]
+        argv = [pacman, "-Syu", "--needed"] + options
+        for g in (ADOPT_GLOBS + tuple(shields()) if names else ()):
+            argv += ["--overwrite", g]
+        GUARD_SKIP = asked_skip or ("pin" if PIN_LET_THROUGH and PIN in names else "")
+        return run_watch(inhibited(argv + names))
+
+    ring_rc = refresh_keyrings(pacman, noconfirm, back) if keyrings else 0
+    rc, said = syu(core, asked + here)
+    if rc != 0 and not keyrings and KEYRING_TROUBLE.search(said):
+        say("the package signatures could not be checked with this computer's keyrings: refreshing them, then upgrading again")
+        log("upgrade exit %d with keyring trouble: refreshing the keyrings once" % rc)
+        ring_rc = refresh_keyrings(pacman, noconfirm, back)
+        rc, said = syu(core, asked + here)
+    elif rc != 0 and "invalid or corrupted package (checksum)" in said:
+        say("a downloaded file was damaged, and is deleted: downloading it again")
+        rc, said = syu(core, asked + here)
+    if rc != 0 and here and OWNED_BY_LOOK.search(said):
+        # a new version moved a file out of a look package: pacman does that only when it sees both at once
+        say("a file moved from one Nyxus package to another: upgrading them together")
+        rc, said = syu(core, asked + [n for n in here if way_of(pacman, n, LOOK_GLOBS, owned_files())])
+    log("upgrade exit %d%s" % (rc, "" if ring_rc == 0 else " (the keyring step had exited %d)" % ring_rc))
+    if rc != 0:
+        rc, more = without_the_blocked(pacman, core, rc, said, asked, lambda names, held: syu(names, asked + here + held)[0])
+        asked = asked + more
+    elif back:                          # what needs one that has no newer version at all does not have to wait
+        due = [n for n in links if n in waiting(pacman)]
+        loose = [n for n in back if n not in links and n not in needing(due)]
+        if loose:
+            back, asked = [n for n in back if n not in loose], [n for n in asked if n not in loose]
+            if any(n in adopt or n in waiting(pacman) for n in loose if n not in LOOK):
+                rc, said = syu([n for n in loose if n in adopt and n not in LOOK], asked + here)
+                log("upgrade of what does not have to wait exit %d" % rc)
+    if back:
+        held_back(pacman, links, back, adopt)
+    if rc == 0 and (here or any(n in LOOK for n in adopt)):
+        look_step(pacman, adopt, here, asked)
+    return rc                           # the full upgrade is what counts: it updates the keyrings too
+
+
+def held_back(pacman, links, back, adopt):
+    """Name what was held back because of a link, and what to do. Only when there was something to bring."""
+    due = [n for n in waiting(pacman) + adopt if n in back]
+    if not due:
+        return
+    first = [n for n in links if n in due or set(needing([n])) & set(due)]
+    for n in first:
+        left_out(n, [(None, s) for s in links[n]])
+    others = [n for n in due if n not in links]
+    if others:
+        say("Held back with it, because a new version needs the new %s: %s." % (" and ".join(first), ", ".join(others)))
+    say("Updating it would have deleted files in the folder that the link leads to, so nothing there was touched. To get "
+        "this update: remove the link, move the folder back to that place, and update again.")
+
+
+def without_the_blocked(pacman, core, failed, said, asked, again):
+    """The upgrade failed. When something is in the way of a Nyxus package, the rest comes without that one.
+    -> (exit code, the installed packages that were left out). The code stays the first one while an adopted package
+    is missing."""
+    ours = [n for n in ADOPTABLE if n not in LOOK and n not in core and n not in asked and installed(n)]
+    newer = [n for n in waiting(pacman) if n in ours] if ours else []
+    if not any(in_cache(pacman, n) for n in core + newer):
+        return failed, []               # it did not get as far as the files: another reason, pacman said which
+    owner, blocked = owned_files(), []
+    for n in core + newer:
+        why = way_of(pacman, n, ADOPT_GLOBS, owner) if n in core else \
+            [w for w in way_of(pacman, n, (), owner) if w[0] and w[0] in said]       # only what pacman itself stopped at
+        if why:
+            left_out(n, why)
+            blocked.append(n)
+    if not blocked:
+        return failed, []
+    need = needing(blocked)
+    free = [n for n in core if n not in blocked and n not in need     # and not one that needs a blocked one
+            and not set(blocked) & set(run([pacman, "-Sp", "--print-format", "%n", n], capture=True)[1].split())]
+    held = [n for n in newer if n in blocked or n in need]
+    say("Updating everything else now, without %s." % ", ".join([n for n in core if n not in free] + held))
+    rc = again(free, held + [n for n in need if n in LOOK])
+    log("upgrade without %s exit %d" % (",".join(blocked), rc))
+    say("The rest is up to date. Once the above is out of the way, update again." if rc == 0
+        else "That did not work either (exit %d)." % rc)
+    return (rc if free == core else failed), held + [n for n in need if n in LOOK]
+
+
+# ── finish ───────────────────────────────────────────────────────────────────────────
+def there(path):
+    """A file with something in it, here or where a link at this place points."""
+    path = P(os.readlink(P(path))) if os.path.islink(P(path)) else P(path)
+    return os.path.isfile(path) and os.path.getsize(path) > 0
+
+
+def mark(there_is):
+    """UNFINISHED: written before `finish` begins, gone when nothing is left to do."""
+    try:
+        if there_is:
+            os.makedirs(os.path.dirname(P(UNFINISHED)), mode=0o755, exist_ok=True)
+            open(P(UNFINISHED), "w").close()
+        elif os.path.exists(P(UNFINISHED)):
+            os.unlink(P(UNFINISHED))
+    except OSError as e:
+        log("%s: %s" % (UNFINISHED, e))
+
+
+def lend_updater():
+    """nyxus-tools could not be brought back now, and the next update needs the updater and this helper. Where one of
+    them is gone, the spare copy beside this file (nyxus-keyring) takes its place until nyxus-tools is back."""
+    for path in NEEDED[1:]:
+        spare, new = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(path)), P(path) + ".nyxus-new"
+        if there(path) or not os.path.isfile(spare):
+            continue
+        try:
+            os.makedirs(os.path.dirname(new), mode=0o755, exist_ok=True)
+            shutil.copyfile(spare, new)
+            os.chmod(new, 0o755)
+            os.replace(new, P(path))
+            log("lent %s" % path)
+        except OSError as e:
+            say("%s could not be put back (%s)" % (path, e.strerror or e))
+
+
+def fetch(pacman, name, end):
+    """Have this package file here, whole: pacman checks it, deletes a damaged one, and downloads what is missing.
+    -> what is wrong, or "" """
+    damaged = False
+    while True:
+        before = in_cache(pacman, name)
+        if run_watch([pacman, "-Swdd", "--noconfirm", name], Limit(end, True))[0] == 0:
+            return ""
+        if damaged or not before or os.path.exists(before):
+            return "its downloaded file was damaged when the computer went off, and it could not be downloaded again" if damaged \
+                else "it is not on this computer, and it could not be downloaded"
+        damaged = True
+
+
+def all_here(pacman, name):
+    """Can this package go in without a network, with all it needs?"""
+    rc, out, _ = run([pacman, "-Sp", "--print-format", "%l", name], capture=True)
+    return rc == 0 and all(f.startswith("file://") and os.path.isfile(f[7:]) for f in out.split("\n") if f)
+
+
+def verb_finish(args):
+    if args or os.environ.get("PKEXEC_UID"):
+        die("finish is for nyxus-tools-repair.service only")
+    begin, half, lost = time.monotonic(), half_installed(), not all(map(there, NEEDED))
+    if not (half or lost or os.path.lexists(P(DB_LOCK)) or os.path.exists(P(UNFINISHED))):
+        return 0
+    pacman = need(PACMAN)
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, lambda *_: setattr(Limit, "stop", True))
+    mark(True)
+    if not free_lock() or pacman_users():
+        return 0
+    cut = {name_of(d) for d in half} | ({"nyxus-tools"} if lost or not installed("nyxus-tools") else set())
+    cut |= {n for n, _, _ in aside() if not installed(n)}
+    whole = [n for n in ADOPTABLE if installed(n) and n not in cut]
+    if whole:                           # "name path" for every file that is not there
+        cut |= {r.split()[0] for r in run([pacman, "-Qkq"] + whole, capture=True)[1].splitlines() if r.strip()}
+    names = [n for n in ADOPTABLE if n in cut and n not in LOOK]       # the look can wait for the next update
+    if not names:
+        mark(False)
+        return 0
+    say("an update was cut off: finishing %s" % ", ".join(names))
+    for d in half:
+        if name_of(d) in names:
+            set_aside(d)
+    end, over = begin + WHOLE, [a for g in ADOPT_GLOBS + tuple(shields()) for a in ("--overwrite", g)]
+    left, screen = list(names), "nyxus-tools"
+
+    def install(what, *options):
+        if time.monotonic() < end and not Limit.stop and run_watch([pacman, "-S", "--noconfirm", *options] + over + what, Limit(end, False))[0] == 0:
+            left[:] = [n for n in left if n not in what]
+    try:
+        why = ""
+        if screen in names:             # by itself, and whatever else it needs or is wrong
+            why = fetch(pacman, screen, min(end, begin + FETCH)) or install([screen], "-dd") or "pacman could not install it now"
+        rest = [n for n in names if n != screen and all_here(pacman, n)]
+        if rest:
+            install(rest)
+        for n in rest if len(rest) > 1 else []:
+            if n in left and all_here(pacman, n):       # one that is damaged must not keep the others away
+                install([n])
+    finally:
+        settle()
+    if screen in left:
+        lend_updater()
+        say("%s could not be finished: %s." % (screen, why))
+        if there(NEEDED[0]):
+            say("The files of the login screen are whole, so it starts. The next update finishes the rest by itself.")
+        else:
+            say("The login screen cannot start without it. Press Ctrl+Alt+F2, sign in there, connect to the network and run: nyxus-update")
+    elif left:
+        say("%s could not be finished now. The next update tries again." % ", ".join(left))
+    else:
+        mark(False)
+    log("finish %s, left: %s" % (",".join(names), ",".join(left) or "nothing"))
+    return 1 if left else 0
+
+
+# ── install-bundle ───────────────────────────────────────────────────────────────────
+class AsCaller:
+    """Open the person's files with the person's rights (PKEXEC_UID / SUDO_UID), never
+    root's: a path they could not read themselves is refused, not copied."""
+
+    def __init__(self):
+        self.uid = None
+        if os.geteuid() == 0 and not ROOT:
+            raw = os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or ""
+            if raw == "":
+                return                  # root itself asked (a root shell / unit): root's rights
+            if not raw.isdigit():
+                die("cannot tell who asked (PKEXEC_UID is not a number)")
+            self.uid = int(raw)
+
+    def __enter__(self):
+        if self.uid is not None and self.uid != 0:
+            import pwd
+            try:
+                pw = pwd.getpwuid(self.uid)
+            except KeyError:
+                die("the asking account %d does not exist" % self.uid)
+            self.saved = (os.getegid(), os.getgroups())
+            os.setgroups(os.getgrouplist(pw.pw_name, pw.pw_gid))
+            os.setegid(pw.pw_gid)
+            os.seteuid(self.uid)
+        return self
+
+    def __exit__(self, *exc):
+        if self.uid is not None and self.uid != 0:
+            os.seteuid(0)
+            os.setegid(self.saved[0])
+            os.setgroups(self.saved[1])
+        return False
+
+
+def is_pkg_archive(head):
+    if head[:4] == b"\x28\xb5\x2f\xfd" or head[:6] == b"\xfd7zXZ\x00" \
+            or head[:2] == b"\x1f\x8b" or head[:3] == b"BZh":
+        return True
+    return head[257:262] == b"ustar"
+
+
+def open_checked(path, limit):
+    """ONE open of `path` (no link followed, never waiting on a FIFO). Returns (fd, size)
+    or a refusal sentence. The open file's real path must be exactly `path`, so no
+    folder of the path is a link either."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError as e:
+        return None, ("it is a link" if e.errno == errno.ELOOP else "it cannot be opened (%s)" % e.strerror)
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        os.close(fd)
+        return None, "it is not a plain file"
+    if st.st_size > limit:
+        os.close(fd)
+        return None, "it is too big"
+    try:
+        real = os.readlink("/proc/self/fd/%d" % fd)
+    except OSError:
+        real = ""
+    if real != path:
+        os.close(fd)
+        return None, "its path holds a link"
+    return (fd, st.st_size), None
+
+
+def copy_fd(fd, size, dst):
+    out = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        left = size
+        while left > 0:
+            buf = os.read(fd, min(left, 1 << 20))
+            if not buf:
+                raise OSError(errno.EIO, "it changed while it was being copied")
+            view = memoryview(buf)
+            while view:
+                view = view[os.write(out, view):]
+            left -= len(buf)
+    finally:
+        os.close(out)
+
+
+def verify_trusted(gpg, pkg, sig):
+    """None if SIG is a good, detached, binary signature of PKG made by a key that is TRUSTED
+    (fully or ultimately) in pacman's own keyring; else the reason. Reads gpg's status lines."""
+    try:
+        with open(sig, "rb") as fh:
+            if b"BEGIN PGP SIGNATURE" in fh.read(4096):
+                return "armored signatures are not accepted"
+    except OSError as e:
+        return "cannot read the signature: %s" % (e.strerror or e)
+    rc, out, err = run([gpg, "--homedir", P(PACMAN_GNUPG), "--no-permission-warning", "--batch",
+                        "--status-fd", "1", "--verify", sig, pkg], capture=True)
+    lines = out.splitlines()
+    if rc != 0:
+        return "gpg says the signature does not verify (exit %d)" % rc
+    if not any(l.startswith("[GNUPG:] VALIDSIG ") for l in lines):
+        return "no valid signature"
+    if any(l.startswith("[GNUPG:] REVKEYSIG") or l.startswith("[GNUPG:] EXPKEYSIG")
+           or l.startswith("[GNUPG:] EXPSIG") for l in lines):
+        return "the key or signature is expired or revoked"
+    if not any(l.startswith("[GNUPG:] TRUST_FULLY") or l.startswith("[GNUPG:] TRUST_ULTIMATE") for l in lines):
+        return "the signing key is not trusted in the pacman keyring"
+    return None
+
+
+def verb_install_bundle(args):
+    noconfirm = False
+    files = []
+    for a in args:
+        if a == "--noconfirm" and not noconfirm and not files:
+            noconfirm = True
+        else:
+            files.append(a)
+    if not files:
+        die("install-bundle needs at least one package file")
+    if len(files) > MAX_FILES:
+        die("too many package files (%d, at most %d)" % (len(files), MAX_FILES))
+    for f in files:
+        if not isinstance(f, str) or FILE_RE.fullmatch(f) is None \
+                or "/../" in f or "/./" in f or "//" in f or f.startswith("/-"):
+            die("not an absolute package file path: %r" % f[:120])
+    if len(set(files)) != len(files):
+        die("the same package file is named twice")
+    pacman = need(PACMAN)
+    if not free_lock():
+        return BUSY
+    base = P(TMPBASE)
+    if not os.path.isdir(base):
+        die("missing: " + TMPBASE, 3)
+    work = tempfile.mkdtemp(prefix="nyxus-bundle-", dir=base)    # 0700, owned by root
+    try:
+        copies = []
+        with AsCaller():
+            opened = []
+            try:
+                for f in files:
+                    got, why = open_checked(f, MAX_PKG_BYTES)
+                    if why:
+                        die("%s: %s; nothing was installed" % (f, why))
+                    opened.append((f, got))
+                    head = os.pread(got[0], 512, 0)
+                    if not is_pkg_archive(head):
+                        die("%s: it is not a package archive; nothing was installed" % f)
+                    if not os.path.lexists(f + ".sig"):
+                        die("%s has no detached signature (%s.sig beside it); unsigned package files are not "
+                            "installed; nothing was installed" % (f, os.path.basename(f)))
+                    sig, why = open_checked(f + ".sig", MAX_SIG_BYTES)
+                    if why:
+                        die("%s.sig: %s; nothing was installed" % (f, why))
+                    opened.append((f + ".sig", sig))
+            except SystemExit:
+                for _, g in opened:
+                    if g:
+                        os.close(g[0])
+                raise
+        # copies are written as root, into root's private folder, from the files the
+        # caller opened above (the names are never looked up again)
+        for n, (name, got) in enumerate(opened):
+            if got is None:
+                continue
+            dst = os.path.join(work, "%03d-%s" % (n // 2, os.path.basename(name)))
+            try:
+                copy_fd(got[0], got[1], dst)
+            except OSError as e:
+                die("%s: it could not be copied (%s); nothing was installed" % (name, e.strerror or e))
+            finally:
+                os.close(got[0])
+            if not name.endswith(".sig"):
+                copies.append(dst)
+        gpg = need(GPG)
+        if not os.path.isdir(P(PACMAN_GNUPG)):
+            die("missing: " + PACMAN_GNUPG, 3)
+        for c in copies:
+            why = verify_trusted(gpg, c, c + ".sig")
+            if why:
+                log("install-bundle: signature check failed for %s: %s" % (os.path.basename(c), why))
+                die("the signature of %s is not good and trusted in the pacman keyring (%s); nothing was installed"
+                    % (os.path.basename(c)[4:], why))
+        argv = [pacman, "-U"]
+        if noconfirm:
+            argv.append("--noconfirm")
+        argv += copies
+        rc = run(inhibited(argv))[0]
+        log("install-bundle exit %d (%d files)" % (rc, len(copies)))
+        return rc
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+# ── remove-orphans ───────────────────────────────────────────────────────────────────
+def verb_remove_orphans(args):
+    names = pkg_list(list(args), "remove-orphans")
+    pacman = need(PACMAN)
+    rc, out, err = run([pacman, "-Qdtq"], capture=True)
+    if rc not in (0, 1):                # pacman -Qdtq exits 1 when there is none
+        die("could not list unused packages (pacman exit %d): %s" % (rc, (err or "").strip()[-200:]), 4)
+    orphans = set(out.split())
+    gone = [n for n in names if n not in orphans]
+    if gone:
+        die("not an unused package (any more): %s; nothing was removed" % ", ".join(gone[:8]))
+    keep = [n for n in names if n in PROTECTED or n.startswith(PROTECTED_PREFIX)]
+    if keep:
+        die("this computer needs %s to start and work; nothing was removed" % ", ".join(keep[:8]))
+    rc = run(inhibited([pacman, "-Rns", "--noconfirm", "--"] + names))[0]
+    log("remove-orphans exit %d (%d packages)" % (rc, len(names)))
+    return rc
+
+
+def main(argv):
+    if not argv or argv[0] not in VERBS:
+        die("usage: nyxus-updater-helper upgrade [--noconfirm] [--ignore PKG,...] [--adopt PKG]... | "
+            "install-bundle [--noconfirm] FILE... | remove-orphans PKG...")
+    for a in argv:
+        if not isinstance(a, str) or "\x00" in a or len(a) > 4096:
+            die("argument too long or not text")
+    os.umask(0o022)
+    verb, rest = argv[0], argv[1:]
+    log("VERB %s (%d args) uid=%s pkexec_uid=%s" % (verb, len(rest), os.getuid(),
+                                                    os.environ.get("PKEXEC_UID", "-")))
+    if verb == "upgrade":
+        return verb_upgrade(rest)
+    if verb == "install-bundle":
+        return verb_install_bundle(rest)
+    if verb == "finish":
+        return verb_finish(rest)
+    return verb_remove_orphans(rest)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

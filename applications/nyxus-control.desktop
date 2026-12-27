@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Hardware
+Comment=Sensors, fans, power — glass Hardware
+Exec=nyxus-control
+Icon=nyxus-control
+Terminal=false
+Categories=System;
+StartupNotify=true
+StartupWMClass=org.quickshell

@@ -1,0 +1,20 @@
+# Nyxus Suxyn - stops an upgrade that would leave no desktop to sign in to (audit C1).
+# nyxus-update checks this before it starts; this is the same check for every
+# other way in: pacman in a terminal, an AUR helper, a script. It asks
+# nyxus-pin-check (a library the Hyprland 0.56.2 pin links would disappear) and
+# nyxus-qt-guard (Qt and quickshell out of step). What cannot be checked, for
+# instance offline, is a printed warning and never a stop.
+#
+# 00-: before snap-pac's 05-snap-pac-pre.hook, so a stopped upgrade leaves no
+# half snapshot pair behind. On purpose anyway: sudo NYXUS_GUARD_SKIP=1 pacman ...
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Checking that the desktop survives this upgrade...
+When = PreTransaction
+Exec = /usr/bin/bash -c '[ -x /usr/local/libexec/nyxus-pacman-guard ] || exit 0; exec /usr/local/libexec/nyxus-pacman-guard upgrade'
+AbortOnFail
+NeedsTargets

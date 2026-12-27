@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>user-trash</title>
+<defs>
+<radialGradient id="sh"><stop offset="0" stop-color="#000000" stop-opacity="0.6"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<ellipse cx="128" cy="224" rx="72" ry="9" fill="url(#sh)"/>
+<path d="M68 96h120l-9.5 104a18 18 0 0 1-18 16.4H95.5a18 18 0 0 1-18-16.4z" fill="url(#p)"/>
+<path d="M104 124l3 66M128 124v66M152 124l-3 66" fill="none" stroke="#08070A" stroke-width="8" stroke-linecap="round"/>
+<path d="M106 72v-10a12 12 0 0 1 12-12h20a12 12 0 0 1 12 12v10" fill="none" stroke="url(#p)" stroke-width="9"/>
+<rect x="54" y="70" width="148" height="20" rx="10" fill="url(#p)"/>
+</svg>

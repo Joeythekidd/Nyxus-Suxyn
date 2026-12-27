@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>system-log-out</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<path d="M27 7L10 7L10 57L27 57A3 3 0 0 0 27 51L16 51L16 13L27 13A3 3 0 0 0 27 7Z" fill="url(#P)"/>
+<path d="M25 35L53 35A3 3 0 0 0 53 29L25 29A3 3 0 0 0 25 35ZM41.88 23.62L50.26 32L41.88 40.38A3 3 0 0 0 46.12 44.62L58.74 32L46.12 19.38A3 3 0 0 0 41.88 23.62Z" fill="url(#P)" opacity="0.5"/>
+</svg>

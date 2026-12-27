@@ -1,0 +1,86 @@
+# Nyxus OS — default settings for new accounts, user units, presets, polkit rules.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+# Paths match what iso-builder/build-iso.sh stages, so an ISO install can be
+# adopted by this package without leaving a second, shadowing copy:
+#   /etc/skel/.config/nyxus/*            new-account defaults      (backup=)
+#   /etc/systemd/user/nyxus-*            generic user units + drop-ins
+#   /etc/systemd/user-preset/80-nyxus.preset                       (backup=)
+#   /usr/share/polkit-1/rules.d/*.rules   vendor polkit rules (T-0007: not /etc, whose rules.d is polkit's own
+#                                         root:polkitd 0750 folder; an admin's /etc copy of the same name
+#                                         still overrides ours, as polkit intends)
+#   /usr/lib/tmpfiles.d/nyxus-shadow.conf   the password files are root-only, checked at every boot (PRP-0257).
+#                                         The image has the same file in /etc/tmpfiles.d, which wins there
+#   /usr/lib/nyxus/repair/nyxus-shadow-repair        closes them AND leaves the record that people are told from. Run
+#                                         by the .install script, and before the rule above can close them without
+#                                         a word: by nyxus-shadow-repair.service at boot, by 20-nyxus-shadow.hook
+#                                         in pacman. A copy of its own: these work without nyxus-tools
+#   /usr/lib/systemd/system/nyxus-tools-repair.service   finishes an update the computer went off in, before the login
+#                                         screen starts: pacman takes the old files away first, that screen with them.
+#                                         It runs the updater's helper from nyxus-keyring, which is whole then
+#   /usr/share/nyxus/settings-defaults/shipped.sha256    what released images put into the backup= files
+#   /etc/xdg/autostart/nyxus-shadow-notice.desktop   tells a person once to change an exposed password
+# Units are vendor files and are replaced on upgrade (local changes belong in
+# drop-ins). skel only seeds NEW accounts; nothing under /home is touched.
+# nyxus-settings-defaults.install applies the preset with
+# `systemctl --global preset` once per unit (new units on upgrade only), so a
+# unit an admin disabled globally stays disabled.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-settings-defaults
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS defaults: skel settings, user units, systemd presets, polkit rules'
+arch=(any)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+license=('GPL-3.0-or-later')
+depends=(systemd polkit nyxus-tools nyxus-keyring)
+install=nyxus-settings-defaults.install
+changelog=nyxus-settings-defaults.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+# backup= is filled in by tools/nyxus-release from the files in skel/nyxus,
+# because the list follows the repo. The fixed entries:
+backup=(etc/systemd/user-preset/80-nyxus.preset)
+#NYXUS_SKEL_BACKUP#
+
+package() {
+  cd "${srcdir}/nyxus"
+  nyxus_copy_tree skel/nyxus "${pkgdir}/etc/skel/.config/nyxus"
+  # skel files are data, never executable.
+  find "${pkgdir}/etc/skel" -type f -exec chmod 644 {} +
+  nyxus_copy_tree systemd/user "${pkgdir}/etc/systemd/user"
+  find "${pkgdir}/etc/systemd/user" -type f -exec chmod 644 {} +
+  # Masks are symlinks to /dev/null (swaync.service: Quickshell owns the
+  # notification name), which nyxus_copy_tree skips. Ship them as links,
+  # the same as build-iso.sh's rsync -a does.
+  local _l
+  while IFS= read -r -d '' _l; do
+    _l="${_l#./}"
+    install -d "${pkgdir}/etc/systemd/user/$(dirname -- "${_l}")"
+    ln -sfn -- "$(readlink -- "systemd/user/${_l}")" "${pkgdir}/etc/systemd/user/${_l}"
+  done < <(cd systemd/user && find . -type l -print0)
+  install -Dm644 systemd/user-preset/80-nyxus.preset \
+    "${pkgdir}/etc/systemd/user-preset/80-nyxus.preset"
+  # Vendor rules go to /usr/share/polkit-1/rules.d (root:root 0755). Packing /etc/polkit-1/rules.d made a
+  # root:root folder that clashes with polkit's root:polkitd one. The live-ISO-only calamares rule is not
+  # in polkit/rules.d and never ships here.
+  install -d -m755 "${pkgdir}/usr/share/polkit-1/rules.d"
+  install -m644 polkit/rules.d/*.rules "${pkgdir}/usr/share/polkit-1/rules.d/"
+  # Systems installed from an image up to 2026.12.20 have world-readable password files. The .install script
+  # runs nyxus-shadow-repair (nyxus-tools) at once; this is the image's own rule, one source for both.
+  install -Dm644 iso-builder/profile/airootfs/etc/tmpfiles.d/nyxus-shadow.conf \
+    "${pkgdir}/usr/lib/tmpfiles.d/nyxus-shadow.conf"
+  install -Dm755 -t "${pkgdir}/usr/lib/nyxus/repair" libexec/nyxus-shadow-repair
+  local _own=packaging/nyxus-settings-defaults _units="${pkgdir}/usr/lib/systemd/system"
+  install -Dm644 -t "${_units}" "${_own}/nyxus-shadow-repair.service" "${_own}/nyxus-tools-repair.service"
+  install -d "${_units}/sysinit.target.wants" "${_units}/multi-user.target.wants"
+  ln -s ../nyxus-tools-repair.service "${_units}/multi-user.target.wants/nyxus-tools-repair.service"
+  ln -s ../nyxus-shadow-repair.service "${_units}/sysinit.target.wants/nyxus-shadow-repair.service"
+  install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${_own}/20-nyxus-shadow.hook"
+  install -Dm644 -t "${pkgdir}/usr/share/nyxus/settings-defaults" "${_own}/shipped.sha256"
+  install -Dm644 packaging/nyxus-settings-defaults/nyxus-shadow-notice.desktop \
+    "${pkgdir}/etc/xdg/autostart/nyxus-shadow-notice.desktop"
+  nyxus_license
+}

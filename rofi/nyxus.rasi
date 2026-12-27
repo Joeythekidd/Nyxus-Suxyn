@@ -1,0 +1,107 @@
+/* NYXUS — window switcher, the run box and the clipboard list
+ * Black glass, white letters and a little dark wine: the colours of the right-click menu (bin/nyxus-context-menu.sh).
+ * nyxus-apply-accent puts another accent in the place of the wine when one is chosen. */
+
+* {
+    bg:         #050407;
+    bar-bg:     rgba(5, 4, 7, 0.94);
+    widget-bg:  rgba(11, 9, 13, 0.94);
+    active:     #f4f1f6;
+    inactive:   rgba(168, 164, 172, 0.70);
+    wine:       #9d3a6f;
+    quiet:      #a8a4ac;
+    text:       #f4f1f6;
+    sep:        rgba(157, 58, 111, 0.70);
+    selected-bg:rgba(112, 24, 72, 0.45);
+    glass-line: rgba(244, 241, 246, 0.18);
+
+    font:                   "JetBrainsMono Nerd Font 12";
+    background-color:       transparent;
+    text-color:             @text;
+}
+
+window {
+    width:                  560px;
+    background-color:       @bar-bg;
+    border:                 2px;
+    border-color:           @glass-line;
+    border-radius:          16px;
+    padding:                16px;
+    location:               center;
+    anchor:                 center;
+}
+
+mainbox {
+    background-color:       transparent;
+    spacing:                10px;
+    children:               [ inputbar, listview ];
+}
+
+inputbar {
+    background-color:       @widget-bg;
+    border-radius:          10px;
+    border:                 1px;
+    border-color:           @glass-line;
+    padding:                10px 14px;
+    spacing:                8px;
+    children:               [ prompt, entry ];
+}
+
+prompt {
+    background-color:       transparent;
+    text-color:             @quiet;
+    font:                   "JetBrainsMono Nerd Font Bold 12";
+    vertical-align:         0.5;
+}
+
+entry {
+    background-color:       transparent;
+    text-color:             @text;
+    placeholder:            "switch to...";
+    placeholder-color:      @inactive;
+    vertical-align:         0.5;
+    cursor:                 text;
+}
+
+listview {
+    background-color:       transparent;
+    padding:                2px;
+    spacing:                2px;
+    lines:                  10;
+    columns:                1;
+    cycle:                  true;
+    dynamic:                true;
+    scrollbar:              false;
+}
+
+element {
+    background-color:       transparent;
+    text-color:             @text;
+    padding:                9px 12px;
+    spacing:                10px;
+    border-radius:          10px;
+    cursor:                 pointer;
+}
+
+element selected.normal,
+element selected.alternate.normal,
+element selected.active,
+element selected.urgent {
+    background-color:       @selected-bg;
+    text-color:             @active;
+    border:                 1px;
+    border-color:           @sep;
+    border-radius:          10px;
+}
+
+element-text {
+    background-color:       transparent;
+    text-color:             inherit;
+    font:                   "JetBrainsMono Nerd Font 11";
+    vertical-align:         0.5;
+}
+
+element-icon {
+    background-color:       transparent;
+    size:                   22px;
+}

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>application-x-archive</title>
+<defs>
+<radialGradient id="sh"><stop offset="0" stop-color="#000000" stop-opacity="0.6"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="v" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.5"/></linearGradient>
+</defs>
+<ellipse cx="128" cy="238" rx="72" ry="9" fill="url(#sh)"/>
+<path d="M74 22h82v28a16 16 0 0 0 16 16h28v150a18 18 0 0 1-18 18H74a18 18 0 0 1-18-18V40a18 18 0 0 1 18-18z" fill="url(#p)"/>
+<path d="M156 22l44 44h-28a16 16 0 0 1-16-16z" fill="url(#v)"/>
+<rect x="80" y="206" width="96" height="10" rx="5" fill="#08070A"/>
+<path d="M117 92h11v8h-11zM128 104h11v8h-11zM117 116h11v8h-11zM128 128h11v8h-11zM117 140h11v8h-11zM128 152h11v8h-11z" fill="#08070A"/>
+<rect x="112" y="164" width="32" height="26" rx="8" fill="#08070A"/>
+<rect x="122" y="172" width="12" height="10" rx="3" fill="#FFFFFF"/>
+</svg>

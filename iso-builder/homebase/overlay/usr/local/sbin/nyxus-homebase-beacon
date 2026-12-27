@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Announce where this home-base stick is, so it can be reached with no help.
+#  - ntfy: posts "<host> up: <ip> ssh root@<ip>" to the topic in
+#    /etc/nyxus-homebase/ntfy-topic (the same channel nyxus-ping uses), so the
+#    phone gets it and an agent can poll https://ntfy.sh/<topic>/json?poll=1
+#  - mDNS: avahi publishes <hostname>.local on the LAN
+#  - /run/nyxus-homebase/address for anyone already on the box
+# Posts again whenever the address changes; never prints secrets.
+set -u
+TOPIC="$(tr -d ' \n' < /etc/nyxus-homebase/ntfy-topic 2>/dev/null || true)"
+host="$(hostname)"
+last=""
+mkdir -p /run/nyxus-homebase
+while :; do
+  ip="$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
+  if [[ -n "$ip" && "$ip" != "$last" ]]; then
+    ssid="$(nmcli -t -f active,ssid dev wifi 2>/dev/null | sed -n 's/^yes://p' | head -1)"
+    msg="${host} up: ${ip}${ssid:+ (Wi-Fi ${ssid})} — ssh root@${ip} — live stick, key-only"
+    echo "$msg" > /run/nyxus-homebase/address
+    if [[ -n "$TOPIC" ]] && curl -fsS -m 15 -H "Title: ${host}" -d "$msg" "https://ntfy.sh/${TOPIC}" >/dev/null 2>&1; then
+      last="$ip"
+      echo "announced ${ip}"
+    fi
+  fi
+  sleep 60
+done

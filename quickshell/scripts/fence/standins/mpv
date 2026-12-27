@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""A SILENT stand-in for mpv in the sealed test session (media-deck-1212). It never opens a sound device and plays
+nothing: it only keeps a play queue and a clock, and answers mpv's JSON IPC on --input-ipc-server, so the Media
+window can be judged with "music playing". The harness stubs the real mpv on purpose (no sound from a test)."""
+import json, os, socket, subprocess, sys, threading, time
+args = sys.argv[1:]
+if any(a.startswith("--audio-device=help") for a in args): sys.exit(0)
+opt = {a.split("=", 1)[0]: a.split("=", 1)[1] for a in args if a.startswith("--") and "=" in a}
+files = [a for a in args if not a.startswith("--")]
+SOCK = opt.get("--input-ipc-server")
+if not SOCK: sys.exit(0)
+L = threading.Lock()
+S = {"pl": [], "i": -1, "pause": False, "base": 0.0, "t0": time.time(), "vol": float(opt.get("--volume", 80)), "mute": False,
+     "speed": float(opt.get("--speed", 1)), "lp": "no", "lf": "no", "dev": "auto", "rg": opt.get("--replaygain", "no"),
+     "gap": opt.get("--gapless-audio", "yes"), "af": ""}
+INFO = {}
+def info(p):
+    if p not in INFO:
+        d = {"dur": 200.0, "tags": {}}
+        try:
+            j = json.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:format_tags", "-of", "json", p],
+                                          capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL).stdout or "{}")
+            d["dur"] = float(j["format"]["duration"]); d["tags"] = {k.lower(): v for k, v in (j["format"].get("tags") or {}).items()}
+        except Exception: pass
+        INFO[p] = d
+    return INFO[p]
+def load_list(path):
+    try: return [l.strip() for l in open(path, encoding="utf-8", errors="replace") if l.strip() and not l.startswith("#")]
+    except OSError: return []
+def cur(): return S["pl"][S["i"]] if 0 <= S["i"] < len(S["pl"]) else None
+def pos():
+    p = S["base"] + (0 if S["pause"] else (time.time() - S["t0"]) * S["speed"])
+    c = cur()
+    while c and p >= info(c)["dur"]:
+        if S["lf"] != "no": p -= info(c)["dur"]
+        elif S["i"] + 1 < len(S["pl"]): p -= info(c)["dur"]; S["i"] += 1
+        elif S["lp"] != "no": p -= info(c)["dur"]; S["i"] = 0
+        else: S["i"] = -1; p = 0
+        S["base"], S["t0"] = p, time.time(); c = cur()
+    return p
+def setpos(p): S["base"], S["t0"] = max(0.0, p), time.time()
+def play_index(i):
+    if 0 <= i < len(S["pl"]): S["i"] = i; setpos(0)
+def get(name):
+    c = cur(); p = pos(); c = cur()
+    if name == "pause": return S["pause"]
+    if name == "time-pos": return p if c else None
+    if name == "duration": return info(c)["dur"] if c else None
+    if name == "volume": return S["vol"]
+    if name == "mute": return S["mute"]
+    if name == "playlist-pos": return S["i"]
+    if name == "playlist-count": return len(S["pl"])
+    if name == "loop-playlist": return S["lp"]
+    if name == "loop-file": return S["lf"]
+    if name == "media-title": return (info(c)["tags"].get("title") or os.path.basename(c)) if c else None
+    if name == "metadata": return info(c)["tags"] if c else None
+    if name == "path": return c
+    if name == "idle-active": return c is None
+    if name == "playlist": return [{"filename": f, **({"current": True, "playing": True} if k == S["i"] else {})} for k, f in enumerate(S["pl"])]
+    if name == "speed": return S["speed"]
+    if name == "audio-device": return S["dev"]
+    if name == "replaygain": return S["rg"]
+    if name == "gapless-audio": return S["gap"]
+    if name == "demuxer-cache-duration": return 0.0
+    if name == "audio-device-list": return [{"name": "auto", "description": "Autoselect device"}]
+    return None
+def do(c):
+    op = c[0] if c else ""
+    if op == "get_property": return get(c[1])
+    if op == "set_property":
+        k, v = c[1], c[2]
+        if k == "pause": p = pos(); S["pause"] = bool(v); setpos(p)
+        elif k == "volume": S["vol"] = float(v)
+        elif k == "mute": S["mute"] = bool(v)
+        elif k == "speed": p = pos(); S["speed"] = float(v); setpos(p)
+        elif k == "loop-file": S["lf"] = v
+        elif k == "loop-playlist": S["lp"] = v
+        elif k == "audio-device": S["dev"] = v
+        elif k == "replaygain": S["rg"] = v
+        elif k == "gapless-audio": S["gap"] = v
+        elif k == "af": S["af"] = v
+    elif op == "cycle":
+        if c[1] == "pause": p = pos(); S["pause"] = not S["pause"]; setpos(p)
+        elif c[1] == "mute": S["mute"] = not S["mute"]
+    elif op == "seek":
+        setpos(float(c[1]) if (len(c) > 2 and c[2] == "absolute") else pos() + float(c[1]))
+    elif op == "loadlist": S["pl"] = load_list(c[1]); play_index(0)
+    elif op == "loadfile":
+        mode = c[2] if len(c) > 2 else "replace"
+        if mode.startswith("append"):
+            S["pl"].append(c[1])
+            if S["i"] < 0: play_index(len(S["pl"]) - 1)
+        elif mode == "insert-next": S["pl"].insert(S["i"] + 1, c[1])
+        else: S["pl"] = [c[1]]; play_index(0)
+    elif op == "playlist-play-index": play_index(int(c[1]))
+    elif op == "playlist-next":
+        if S["i"] + 1 < len(S["pl"]): play_index(S["i"] + 1)
+    elif op == "playlist-prev":
+        if S["i"] > 0: play_index(S["i"] - 1)
+    elif op == "playlist-remove":
+        k = int(c[1])
+        if 0 <= k < len(S["pl"]) and k != S["i"]:
+            S["pl"].pop(k)
+            if k < S["i"]: S["i"] -= 1
+    elif op == "playlist-move":
+        a, b = int(c[1]), int(c[2]); curf = cur()
+        if 0 <= a < len(S["pl"]):
+            f = S["pl"].pop(a); S["pl"].insert(b - 1 if b > a else b, f)
+            if curf in S["pl"]: S["i"] = S["pl"].index(curf)
+    elif op == "playlist-clear":
+        c0 = cur(); S["pl"] = [c0] if c0 else []; S["i"] = 0 if c0 else -1
+    elif op == "stop": S["pl"] = []; S["i"] = -1
+    elif op == "quit": os._exit(0)
+    return None
+def client(conn):
+    buf = b""
+    try:
+        while True:
+            d = conn.recv(65536)
+            if not d: break
+            buf += d
+            while b"\n" in buf:
+                line, buf = buf.split(b"\n", 1)
+                try: m = json.loads(line.decode())
+                except ValueError: continue
+                with L:
+                    try: data, err = do(m.get("command") or []), "success"
+                    except Exception: data, err = None, "invalid parameter"
+                out = {"data": data, "error": err}
+                if "request_id" in m: out["request_id"] = m["request_id"]
+                conn.sendall((json.dumps(out) + "\n").encode())
+    except OSError: pass
+    finally: conn.close()
+if files:
+    S["pl"] = load_list(files[-1]) if files[-1].endswith((".m3u", ".m3u8")) else files
+    play_index(int(float(opt.get("--playlist-start", 0) or 0)))
+try: os.unlink(SOCK)
+except OSError: pass
+srv = socket.socket(socket.AF_UNIX); srv.bind(SOCK); srv.listen(32)
+while True:
+    c, _ = srv.accept(); threading.Thread(target=client, args=(c,), daemon=True).start()

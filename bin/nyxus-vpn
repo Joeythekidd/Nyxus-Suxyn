@@ -1,0 +1,174 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  /usr/local/bin/nyxus-vpn                                 rev 2026-05-14 r1
+#
+#  Thin wrapper around nmcli for VpnPage. Importing .ovpn / .conf files,
+#  listing connections, and toggling them on/off without leaving the
+#  Settings UI. NetworkManager already speaks WireGuard natively (since
+#  1.16) and OpenVPN via networkmanager-openvpn.
+#
+#  Usage:
+#    nyxus-vpn list                      List VPN connections + state
+#    nyxus-vpn --json                    Machine-readable
+#    nyxus-vpn --import-ovpn FILE        Import OpenVPN .ovpn config
+#    nyxus-vpn --import-wg   FILE        Import WireGuard .conf
+#    nyxus-vpn --up   NAME               Bring up
+#    nyxus-vpn --down NAME               Bring down
+#    nyxus-vpn --rm   NAME               Delete
+#    nyxus-vpn --login NAME              Save its user name and password: two lines on stdin.
+#                                        An empty user name leaves the saved one; an empty
+#                                        password means "ask me when it connects".
+#    nyxus-vpn --login-info NAME         {"can", "user", "saved"}: never the password
+#    nyxus-vpn --help
+#
+#  Logs to ~/.cache/nyxus/vpn.log
+#
+#  (c) 2026 JOSEPH ANTHONY - NYX-J5W-2026-ANTHONY-LOCKED
+# ============================================================================
+set -euo pipefail
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+LOG_DIR="${CACHE_HOME}/nyxus"
+LOG="${LOG_DIR}/vpn.log"
+mkdir -p "${LOG_DIR}"; touch "${LOG}"
+ts()  { date '+%Y-%m-%dT%H:%M:%S%z'; }
+log() { printf '[%s] %s\n' "$(ts)" "$*" >>"${LOG}"; }
+die() { log "FATAL: $*"; printf 'nyxus-vpn: %s\n' "$*" >&2; exit 1; }
+
+command -v nmcli >/dev/null || die "nmcli not found (NetworkManager required)"
+
+cmd_list() {
+  python3 - <<'PY'
+import subprocess
+all_out = subprocess.run(["nmcli","-t","-f","NAME,TYPE","connection","show"],
+                         capture_output=True, text=True).stdout
+active_out = subprocess.run(["nmcli","-t","-f","NAME,TYPE","connection","show","--active"],
+                            capture_output=True, text=True).stdout
+active = {line.split(":", 1)[0] for line in active_out.splitlines()
+          if ":vpn" in line or ":wireguard" in line}
+for line in all_out.splitlines():
+    parts = line.split(":", 1)
+    if len(parts) < 2:
+        continue
+    name, typ = parts[0], parts[1]
+    if typ in ("vpn","wireguard"):
+        print(f"{name:<30} {typ:<12} {'up' if name in active else 'down'}")
+PY
+}
+
+cmd_json() {
+  python3 - <<'PY'
+import json, subprocess
+all_out = subprocess.run(["nmcli","-t","-f","NAME,TYPE","connection","show"],
+                         capture_output=True, text=True).stdout
+active_out = subprocess.run(["nmcli","-t","-f","NAME,TYPE","connection","show","--active"],
+                            capture_output=True, text=True).stdout
+active = {line.split(":", 1)[0] for line in active_out.splitlines()
+          if ":vpn" in line or ":wireguard" in line}
+rows = []
+for line in all_out.splitlines():
+    parts = line.split(":", 1)
+    if len(parts) < 2: continue
+    name, typ = parts[0], parts[1]
+    if typ in ("vpn","wireguard"):
+        on = name in active
+        rows.append({"name": name, "type": typ, "state": "up" if on else "down", "active": on})
+print(json.dumps(rows))
+PY
+}
+
+cmd_import_ovpn() {
+  local f="$1"; [[ -f "$f" ]] || die "no such file: $f"
+  log "import ovpn: $f"
+  nmcli connection import type openvpn file "$f" \
+    || die "nmcli import failed"
+  printf 'imported.\n'
+}
+
+cmd_import_wg() {
+  local f="$1"; [[ -f "$f" ]] || die "no such file: $f"
+  log "import wg: $f"
+  nmcli connection import type wireguard file "$f" \
+    || die "nmcli import failed"
+  printf 'imported.\n'
+}
+
+cmd_up()   { nmcli connection up   "$1" || die "up failed"  ; printf 'up: %s\n' "$1" ; }
+cmd_down() { nmcli connection down "$1" || die "down failed"; printf 'down: %s\n' "$1" ; }
+cmd_rm()   { nmcli connection delete "$1" || die "rm failed"; printf 'removed: %s\n' "$1"; }
+
+# ── the sign-in (audit F8) ──────────────────────────────────────────────────
+# Which of the VPN plugin's own names hold it. Empty = this kind has no password sign-in (WireGuard has
+# keys, openconnect signs in on a web page).
+vpn_service() { nmcli -g vpn.service-type connection show id "$1" 2>/dev/null; }
+login_keys() {  # $1 = service type -> "user key<TAB>password key"
+  case "${1##*.}" in
+    openvpn)                                 printf 'username\tpassword' ;;
+    vpnc)                                    printf 'Xauth username\tXauth password' ;;
+    l2tp|pptp|sstp|strongswan|fortisslvpn)   printf 'user\tpassword' ;;
+  esac
+}
+# In nmcli's "name = value, name = value" lists a backslash keeps the next character as it is.
+nm_escape() { sed -e 's/[\\,[:space:]]/\\&/g' <<<"$1"; }
+
+cmd_login() {
+  local name="$1" user="" pass="" keys ukey pkey cmds out
+  IFS= read -r user || true
+  IFS= read -r pass || true
+  keys="$(login_keys "$(vpn_service "${name}")")"
+  [[ -n "${keys}" ]] || die "${name} has no user name and password to save"
+  ukey="${keys%%$'\t'*}" pkey="${keys##*$'\t'}"
+  [[ "${user}${pass}" != *[[:cntrl:]]* ]] || die "a user name or password cannot hold control characters"
+  # nmcli drops spaces at the end of a line whatever is in front of them
+  [[ "${user}" != *" " ]] || die "the user name ends with a space"
+  [[ "${pass}" != *" " ]] || die "a password that ends with a space cannot be saved here: leave it empty and type it when the VPN asks"
+  cmds=""
+  [[ -z "${user}" ]] || cmds+="set vpn.data ${ukey} = $(nm_escape "${user}")"$'\n'
+  if [[ -n "${pass}" ]]; then
+    cmds+="set vpn.data ${pkey}-flags = 0"$'\n'"set vpn.secrets ${pkey} = $(nm_escape "${pass}")"$'\n'
+  else
+    cmds+="set vpn.data ${pkey}-flags = 1"$'\n'
+  fi
+  # The last "yes": now and then nmcli has not noticed its own save yet when it reads "quit", and asks.
+  cmds+=$'save persistent\nquit\nyes\n'
+  # Without XDG_CACHE_HOME=/dev/null nmcli writes every line it reads, the password too, to ~/.cache/nmcli-history.
+  # Its own words are not passed on: they repeat the line that was typed.
+  out="$(printf '%s' "${cmds}" | LC_ALL=C XDG_CACHE_HOME=/dev/null nmcli connection edit id "${name}" 2>&1)" || die "saving the sign-in failed"
+  grep -q '^Error' <<<"${out}" && die "NetworkManager did not accept that sign-in"
+  log "login saved: ${name} (password: $([[ -n "${pass}" ]] && echo saved || echo asked))"
+  printf 'saved: %s\n' "${name}"
+}
+
+cmd_login_info() {
+  python3 - "$1" "$(login_keys "$(vpn_service "$1")")" <<'PY'
+import json, re, subprocess, sys
+name, keys = sys.argv[1], sys.argv[2].split("\t")
+info = {"ok": True, "can": len(keys) == 2, "user": "", "saved": False}
+if info["can"]:
+    text = subprocess.run(["nmcli", "-e", "no", "-g", "vpn.data", "connection", "show", "id", name],
+                          capture_output=True, text=True).stdout.rstrip("\n")
+    # name = value, name = value: nmcli puts a backslash in front of a comma, a space or a backslash inside a value,
+    # and only where it has to: the one in WORK\anna stands alone
+    data = {}
+    for part in re.split(r"(?<!\\)(?:\\\\)*,\s", text):
+        k, _, v = part.partition(" = ")
+        data[k.strip()] = re.sub(r"\\([\\,\s])", r"\1", v)
+    info["user"] = data.get(keys[0], "")
+    info["saved"] = data.get(keys[1] + "-flags", "0") == "0"
+print(json.dumps(info))
+PY
+}
+
+case "${1:-list}" in
+  list|"")          cmd_list ;;
+  --json|-j)        cmd_json ;;
+  --import-ovpn)    [[ $# -ge 2 ]] || die "usage: --import-ovpn FILE"; cmd_import_ovpn "$2" ;;
+  --import-wg)      [[ $# -ge 2 ]] || die "usage: --import-wg FILE";   cmd_import_wg   "$2" ;;
+  --up|-u)          [[ $# -ge 2 ]] || die "usage: --up NAME";   cmd_up   "$2" ;;
+  --down|-d)        [[ $# -ge 2 ]] || die "usage: --down NAME"; cmd_down "$2" ;;
+  --rm|-r)          [[ $# -ge 2 ]] || die "usage: --rm NAME";   cmd_rm   "$2" ;;
+  --login)          [[ $# -ge 2 ]] || die "usage: --login NAME"; cmd_login "$2" ;;
+  --login-info)     [[ $# -ge 2 ]] || die "usage: --login-info NAME"; cmd_login_info "$2" ;;
+  --help|-h)        sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)                die "unknown arg: $1" ;;
+esac

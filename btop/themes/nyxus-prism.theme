@@ -1,0 +1,81 @@
+# ════════════════════════════════════════════════════════════════════
+#  NYXUS · btop · prism (2026-12-24, T-0208)
+#  The same colours as nyxus-galaxy.theme: 1.0 shipped both names, and a btop that was set to this one keeps working.
+#  © 2026 Joseph Anthony · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+
+# Main background (empty = terminal default, keeps the black glass)
+theme[main_bg]=""
+
+# Text, and the titles of the boxes
+theme[main_fg]="#f4f1f6"
+theme[title]="#ffffff"
+
+# The letter of a keyboard shortcut: the wine, light enough to read (4.8:1)
+theme[hi_fg]="#b3608a"
+
+# The chosen row: white on the look's wine (11:1)
+theme[selected_bg]="#701848"
+theme[selected_fg]="#ffffff"
+
+# Quiet text, and text that sits on a graph
+theme[inactive_fg]="#7e7a84"
+theme[graph_text]="#d0cdd4"
+
+# The empty part of a percentage meter
+theme[meter_bg]="#1c1a1f"
+
+# Mini-graphs and details in the process box
+theme[proc_misc]="#d0cdd4"
+
+# Box outlines and the lines inside them
+theme[cpu_box]="#7e7a84"
+theme[mem_box]="#7e7a84"
+theme[net_box]="#7e7a84"
+theme[proc_box]="#7e7a84"
+theme[div_line]="#3a383c"
+
+# Temperature: cool, warm, hot
+theme[temp_start]="#a8a4ac"
+theme[temp_mid]="#d8a464"
+theme[temp_end]="#ff5c7a"
+
+# Processor: idle to loaded
+theme[cpu_start]="#5a565f"
+theme[cpu_mid]="#a8a4ac"
+theme[cpu_end]="#ffffff"
+
+# Free
+theme[free_start]="#5a565f"
+theme[free_mid]="#a8a4ac"
+theme[free_end]="#f4f1f6"
+
+# Cached
+theme[cached_start]="#3a383c"
+theme[cached_mid]="#5a565f"
+theme[cached_end]="#7e7a84"
+
+# Available
+theme[available_start]="#5a565f"
+theme[available_mid]="#7e7a84"
+theme[available_end]="#d0cdd4"
+
+# Used
+theme[used_start]="#340e28"
+theme[used_mid]="#701848"
+theme[used_end]="#9d3a6f"
+
+# Coming in
+theme[download_start]="#5a565f"
+theme[download_mid]="#a8a4ac"
+theme[download_end]="#ffffff"
+
+# Going out
+theme[upload_start]="#340e28"
+theme[upload_mid]="#701848"
+theme[upload_end]="#9d3a6f"
+
+# Processes, by how busy they are
+theme[process_start]="#5a565f"
+theme[process_mid]="#a8a4ac"
+theme[process_end]="#ffffff"

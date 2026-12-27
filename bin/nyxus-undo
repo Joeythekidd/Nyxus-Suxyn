@@ -1,0 +1,1479 @@
+#!/usr/bin/python3 -I
+"""
+nyxus-undo — undo the LAST TRANSACTION, not the last hour.
+
+★ WHY THIS EXISTS, and the one distinction it is built around.
+
+  This build already ships the sledgehammer. snapper is configured on the
+  btrfs install (root + home, NUMBER_LIMIT=10, timeline + cleanup timers),
+  snap-pac takes a pre/post snapshot pair around EVERY pacman transaction,
+  grub-btrfsd offers bootable snapshots, and Settings ▸ Backup lists the
+  restore points with a per-row "Roll back". That is a rollback: it throws
+  the whole system back to a moment in time and DISCARDS EVERYTHING AFTER
+  IT — the document you wrote at lunch included.
+
+  Nobody actually wants that. What a person wants is:
+
+      "that last update broke my sound — undo THAT, and leave
+       everything else I did today alone."
+
+  `snapper undochange <pre>..<post>` is exactly that, and it is not a
+  rollback: it reverts the file differences of ONE transaction and touches
+  nothing else, so work done after the update survives. This file is the
+  precise tool. Backup keeps the sledgehammer; the two sit side by side and
+  say plainly which is which.
+
+★ THE MECHANISM, VERIFIED AGAINST THE SHIPPED SNAPPER — not recalled.
+
+  Measured 2026-08-16 against snapper 0.13.1-2 / libsnapper 8.0.0, the
+  version in `packages.x86_64`, extracted from the pacman cache and run:
+
+    · `snapper undochange <n1>..<n2> [files]` exists, and its summary line
+      is `create:%d modify:%d delete:%d` ("nothing to do" when the undo
+      statistic is empty, "Invalid snapshots." when a number is bad).
+    · `snapper status <n1>..<n2>` prints one line per differing path: a
+      six-character status string then the filename. Column 1 is `+`
+      created, `-` deleted, `c` content changed, `t` type changed, `.` no
+      change. That IS the file count this page promises.
+    · `snapper --csvout list --columns <names>` is real, and the column
+      vocabulary was read out of the binary's own error message:
+      config, subvolume, number, default, active, type, date, user,
+      used-space, cleanup, description, userdata, pre-number, post-number,
+      post-date, read-only.
+    · CSV output is a header row then one row per record — measured by
+      actually running `--csvout list-configs` against a scratch root.
+
+  So this file NEVER parses snapper's human table by column position. The
+  Backup page does (`parts[5]`, `parts[6]`), and that parse silently shifts
+  the day btrfs quota is enabled and snapper grows a "Used Space" column.
+  Here every column is named on the command line and read back by header.
+
+★ THE SAFETY ORDER, which is the whole argument and is pinned by gate 13q40.
+
+  In `cmd_apply`, in this order, with nothing allowed to move ahead of it:
+
+    1. CONSENT. No `--confirm`, no undo. Returns before anything is read.
+    2. THE PLAN IS REBUILT FROM SCRATCH. The preview the person saw is not
+       trusted; every guard runs again against the system as it is NOW.
+    3. THE KERNEL GUARD. Ahead of the action, never beside it.
+    3b. PACMAN'S OWN LOCK (/var/lib/pacman/db.lck), taken the way pacman
+       takes it and held to the very end, so no update can start in the
+       middle of a revert. Somebody else holds it: refused, nothing changed.
+    4. THE PRE-UNDO SNAPSHOT. Undo is itself a change, so the undo can be
+       undone. If the snapshot fails, NOTHING IS REVERTED — a revert with
+       no way back is the failure mode this whole file exists to avoid.
+    5. Only now, `snapper undochange`, and it is never cut short: there is
+       no time limit on it, because a revert killed half-way is worse than
+       a slow one. It says "still running" instead.
+    6. The initramfs regeneration, if this was a kernel transaction.
+
+★ WHAT STAYS AS IT IS NOW (T-0096 / A8), in every undo and every restore.
+
+  snapper puts whole files back. Left alone, going back to a restore point
+  also brought back the OLD /etc/shadow (the password changed since then
+  stopped working), forgot every Wi-Fi network saved since, and wound back
+  whatever programs keep in /var/lib. So the list of differing files is
+  split here, and snapper is given only the part that goes back
+  (`undochange --input`): see KEPT_GROUPS. The preview names what is kept.
+
+★ THE KERNEL EDGE, stated because this build has already died of it once.
+
+  `nyxus-postinstall` step 3 carries the recorded lesson: a mkinitcpio fix
+  that existed on one install path and not the other shipped a machine that
+  DIED AT ITS FIRST KERNEL UPDATE. Undoing a kernel transaction is the same
+  hazard from the other side — put the old modules back under the new
+  kernel image and the machine does not boot.
+
+  Two things make it safe here, and both are CHECKED AT RUNTIME rather than
+  assumed, because only one install path is ours:
+
+    · /boot must be inside the snapshot. The Calamares layout puts the ESP
+      at /boot/efi and gives /boot no subvolume of its own, so /boot rides
+      `@` and vmlinuz + initramfs + /usr/lib/modules all come back TOGETHER.
+      The TUI/archinstall path lays out whatever the user chose, so this
+      file compares the SOURCE and FSROOT of /boot against those of /, and
+      REFUSES with the reason if /boot is outside the root snapshot.
+    · mkinitcpio must exist, and the initramfs is regenerated after the
+      revert. Absent, this file REFUSES rather than half-working.
+
+  A kernel undo is therefore either HANDLED (both conditions met, initramfs
+  regenerated) or REFUSED WITH THE REASON. There is no third path.
+
+⛔ NO TERMINAL, EVER — the owner's absolute rule (audit item 14). Everything
+   here is reached from a Settings page through pkexec, and speaks `--json`.
+
+⛔ WHAT THIS FILE WILL NOT DO
+   · It will not pick a transaction for you when there is no honest answer.
+     No pre/post pair, a pair whose "before" half has been cleaned up, a
+     last transaction that was never snapshotted at all — each is its own
+     refusal with its own exit code and its own sentence, never a spinner
+     that ends in nothing and never a fake success.
+   · It will not undo a transaction it cannot describe. The preview is
+     computed by the same function the apply re-runs; a person cannot be
+     shown one thing and given another.
+   · It will not delete a snapshot. Ever. There is no delete in this file.
+
+SURFACES
+    nyxus-undo check [--json]     the cheap, unprivileged capability report
+    nyxus-undo preview [--json]   what the last transaction was, and what
+                                  undoing it would change
+    nyxus-undo apply --confirm [--json]
+                                  do it. Refuses without --confirm.
+    --pair PRE..POST (preview/apply)
+                                  an explicit snapshot pair instead of the
+                                  newest snap-pac one. This is how
+                                  nyxus-update --rollback (CS-1053) reverts
+                                  the updater's own pre-update-/post-update-
+                                  pair through THIS engine rather than
+                                  growing a second undochange path.
+
+EXIT CODES — a page reads --json, but a shell and a log see only this
+    0   the command did what it said
+    2   usage
+    10  root is not btrfs
+    11  snapper is not installed
+    12  snapper has no configuration
+    13  no snap-pac pre/post pair exists to undo
+    14  the last transaction predates the snapshots that survive
+    15  a kernel transaction, and /boot is OUTSIDE the root snapshot
+    16  a kernel transaction, and mkinitcpio is missing
+    17  apply was called without --confirm
+    18  the pre-undo snapshot could not be taken — NOTHING was reverted
+    19  snapper undochange itself failed
+    20  the revert succeeded but the initramfs regeneration did not
+    21  a --pair named a snapshot pair that does not exist
+    24  comparing the snapshots took too long
+    25  snapper could not compare the snapshots
+    26  pacman (or another package tool) is working right now
+    27  another undo or restore is running right now
+    28  pacman's lock could not be taken — NOTHING was reverted
+
+TEST HOOKS, and why they are safe
+    NYXUS_UNDO_SNAPPER      path to the snapper binary
+    NYXUS_UNDO_PACMAN_LOG   path to the pacman log
+    NYXUS_UNDO_FINDMNT      path to findmnt
+    NYXUS_UNDO_MKINITCPIO   path to mkinitcpio
+    NYXUS_UNDO_CONFIG_DIR   the snapper configs directory `check` looks in
+    NYXUS_UNDO_PACMAN_LOCK  pacman's lock file
+    NYXUS_UNDO_PROC         the /proc that is searched for a running pacman
+    NYXUS_UNDO_LOG          this tool's own log
+    NYXUS_UNDO_STILL_S      seconds between two "still running" lines
+  They exist so the proof harness can run the REAL engine against a stubbed
+  snapper with fabricated pre/post pairs — the confined-input pattern
+  nyxus-hemera uses with NYXUS_HEMERA_HOME. They cannot be used to fool the
+  privileged path: pkexec(1) documents that it replaces the environment with
+  "a minimal known and safe environment", so nothing named here survives the
+  pkexec boundary the Settings pages call through.
+
+© 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime
+
+APP_NAME = "Undo"
+
+# ── exit codes, as named constants ───────────────────────────────────────
+# They are module-level and named because gate 13q40 asserts they are all
+# DISTINCT and all REACHED. A refusal that shares a number with another
+# refusal is a refusal a caller cannot tell apart, which is how "it just
+# didn't work" gets reported instead of the reason.
+EXIT_OK = 0
+EXIT_USAGE = 2
+EXIT_NOT_BTRFS = 10
+EXIT_NO_SNAPPER = 11
+EXIT_NO_CONFIG = 12
+EXIT_NO_PAIR = 13
+EXIT_PREDATES = 14
+EXIT_KERNEL_BOOT_SPLIT = 15
+EXIT_KERNEL_NO_MKINITCPIO = 16
+EXIT_NO_CONSENT = 17
+EXIT_SNAPSHOT_FAILED = 18
+EXIT_UNDO_FAILED = 19
+EXIT_INITRAMFS_FAILED = 20
+EXIT_PAIR_MISSING = 21
+EXIT_STATUS_TIMEOUT = 24
+EXIT_STATUS_FAILED = 25
+EXIT_PACMAN_BUSY = 26
+EXIT_UNDO_RUNNING = 27
+EXIT_LOCK_FAILED = 28
+
+# ── the refusals, in the words the page shows ────────────────────────────
+# Each key is a real code path below, each carries its own exit code, and
+# each says what is wrong AND what would make it work. "Unavailable" is not
+# an answer; it is the absence of one.
+REFUSALS = {
+    "not-btrfs": (
+        EXIT_NOT_BTRFS,
+        "Undo needs the btrfs install — this system doesn't have it.",
+        "Undoing one update means comparing two snapshots of the same "
+        "filesystem, and only the btrfs layout Suxyn installs by default "
+        "takes them. Nothing here can be undone precisely; a full "
+        "reinstall of the package is the only way back."),
+    "no-snapper": (
+        EXIT_NO_SNAPPER,
+        "snapper isn't installed.",
+        "snapper is what records the before-and-after of every update. "
+        "Install it from Backup and the next update will be undoable — "
+        "this one already isn't."),
+    "no-config": (
+        EXIT_NO_CONFIG,
+        "snapper is installed but has no configuration yet.",
+        "Nothing is being snapshotted, so there is no 'before' to go back "
+        "to. Backup can set this up; updates from then on become undoable."),
+    "no-pair": (
+        EXIT_NO_PAIR,
+        "No update has been snapshotted yet — there is nothing to undo.",
+        "snap-pac takes a pair of snapshots around every package "
+        "transaction. No pair exists on this system, so the last update "
+        "left no before-and-after to compare."),
+    "predates": (
+        EXIT_PREDATES,
+        "The last update's 'before' snapshot is already gone.",
+        "snapper keeps a limited number of restore points and the older "
+        "half of that transaction has been cleaned up, so there is nothing "
+        "left to compare it against. A full restore point from Backup is "
+        "the remaining way back."),
+    "kernel-boot-split": (
+        EXIT_KERNEL_BOOT_SPLIT,
+        "This was a kernel update, and undoing it here would leave the "
+        "machine unable to boot.",
+        "/boot is on a separate filesystem from the snapshot, so undoing "
+        "would restore the old kernel modules while the NEW kernel image "
+        "stayed in place — the exact mismatch that has already killed one "
+        "machine on this build. Refused rather than half-done."),
+    "kernel-no-mkinitcpio": (
+        EXIT_KERNEL_NO_MKINITCPIO,
+        "This was a kernel update, and the tool that rebuilds the startup "
+        "image is missing.",
+        "Putting an old kernel back without regenerating the initramfs can "
+        "leave the machine unbootable, and mkinitcpio is not on this "
+        "system to regenerate it. Refused rather than half-done."),
+    "pair-missing": (
+        EXIT_PAIR_MISSING,
+        "The named snapshot pair does not exist.",
+        "A caller asked for a specific PRE..POST pair (--pair) and at least "
+        "one of the two numbers is not a snapshot on this system, or they "
+        "are not in order. nyxus-update --rollback names the pair the "
+        "updater itself took; if snapper has since cleaned one half up, "
+        "Settings > System > Backup lists what remains."),
+    "status-timeout": (
+        EXIT_STATUS_TIMEOUT,
+        "Could not finish checking what would change — it took too long.",
+        "Comparing the two snapshots (or a snapshot with the running "
+        "system) did not finish within the time limit, so nothing was "
+        "undone and no plan was made. Try again when the computer is not "
+        "busy; Settings > System > Backup lists the restore points."),
+    "status-failed": (
+        EXIT_STATUS_FAILED,
+        "Could not check what would change — snapper reported an error.",
+        "snapper could not compare the two snapshots, so nothing was "
+        "undone and no plan was made. This is not the same as there being "
+        "nothing to undo."),
+    "pacman-busy": (
+        EXIT_PACMAN_BUSY,
+        "Nothing was undone — a package update is running right now.",
+        "pacman is running right now (the daily automatic update does "
+        "this). Restoring system files underneath a running update could "
+        "leave packages half-installed. Wait for it to finish, then try "
+        "again."),
+    "undo-running": (
+        EXIT_UNDO_RUNNING,
+        "Nothing was undone — another undo or restore is still running.",
+        "Two at once would write over each other's files. Leave the "
+        "computer on, wait for the first one to finish, then look again."),
+    "lock-failed": (
+        EXIT_LOCK_FAILED,
+        "Nothing was undone — package updates could not be held off.",
+        "While system files go back, no update may run. That needs pacman's "
+        "lock file (/var/lib/pacman/db.lck), and it could not be taken, so "
+        "nothing was changed."),
+    "no-consent": (
+        EXIT_NO_CONSENT,
+        "Nothing was undone — this was not confirmed.",
+        "An undo only ever runs when the person asked for it in as many "
+        "words."),
+}
+
+# ── what makes a transaction a KERNEL transaction ────────────────────────
+# Two independent signals, and the union is used, because either one alone
+# has a blind spot: a package name can be a kernel package that happened to
+# change nothing in /boot, and a path can be touched by a package whose name
+# says nothing about kernels (a DKMS module rebuild).
+#
+# The PATH signal is the authority — it is what actually changed on disk.
+KERNEL_PATH_PREFIXES = (
+    "/boot/",
+    "/usr/lib/modules/",
+    "/usr/lib/initcpio/",
+    "/usr/lib/firmware/",
+    "/etc/mkinitcpio.d/",
+)
+KERNEL_PATH_EXACT = (
+    "/etc/mkinitcpio.conf",
+    "/etc/vconsole.conf",
+)
+# The NAME signal, as regexes so a linux-6.19 flavour nobody has named yet
+# is still caught. `systemd` is here because it owns initcpio hooks; the
+# ucode packages because they are early-boot images loaded before the
+# initramfs; dkms because a rebuilt out-of-tree module is a kernel change
+# whatever the package is called.
+KERNEL_PKG_RE = re.compile(
+    r"^(linux(|-\w+)(|-headers|-docs)|"
+    r"linux-firmware(|-\w+)|"
+    r"nvidia(|-.*)|"
+    r"mkinitcpio(|-.*)|"
+    r"(|.*-)dkms|"
+    r"broadcom-wl(|-dkms)|"
+    r"intel-ucode|amd-ucode|"
+    r"systemd|systemd-libs|"
+    r"booster|dracut)$")
+
+# The pacman log's own grammar. The Updates page (`UpdatesPage._render_history`
+# in nyxus_settings_pages_system.py) reads the same file with the same shape —
+# `^\[timestamp\] ... upgraded name (versions)` — and this is deliberately the
+# only OTHER place in the build that parses it, rather than a third copy
+# inside the page for the undo feature. One parser per process: the page
+# renders what this engine reports and never re-derives it.
+PACMAN_LINE_RE = re.compile(
+    r"^\[(?P<when>[^\]]+)\]\s+\[ALPM\]\s+"
+    r"(?P<verb>installed|upgraded|removed|downgraded|reinstalled)\s+"
+    r"(?P<pkg>\S+)\s+\((?P<vers>[^)]*)\)")
+
+# ── what stays as it is now, whatever the snapshot holds (A8) ────────────
+# Accounts: the six files useradd / passwd / usermod write, and the "-" copy
+# each of them keeps beside it (an old /etc/shadow- is an old password too).
+ACCOUNT_FILES = tuple(
+    "/etc/" + name + suffix
+    for name in ("passwd", "shadow", "group", "gshadow", "subuid", "subgid")
+    for suffix in ("", "-"))
+NETWORK_DIRS = ("/etc/NetworkManager/system-connections",)
+# /var/lib is where programs and services keep their own data: Bluetooth
+# pairings, fingerprints, databases, containers, Secure Boot keys, this
+# computer's Tailscale identity. Three folders in it are different. They
+# DESCRIBE the system files and must go back with them: which package owns
+# which file (without it pacman would believe the newer versions are still
+# installed), which modules were built for which kernel, and the verdict of
+# the self-check on the update that is being undone.
+STATE_DIR = "/var/lib"
+STATE_GOES_BACK = ("/var/lib/pacman", "/var/lib/dkms",
+                   "/var/lib/nyxus/update")
+PACMAN_LOCK = "/var/lib/pacman/db.lck"      # never restored, never removed by a restore
+
+# id → (what a person calls it, one plain sentence). The page translates by id.
+KEPT_GROUPS = (
+    ("accounts", "Passwords and accounts",
+     "You keep signing in with the password you use today."),
+    ("networks", "Saved Wi-Fi and network connections",
+     "None is forgotten and no old one comes back."),
+    ("state", "What programs and services have saved",
+     "Bluetooth pairings, fingerprints, databases and other data in "
+     "/var/lib. Only the records of what is installed go back with the "
+     "system files."),
+    ("home", "Your home folder",
+     "Documents, photos, downloads and everything else in it."),
+)
+
+# Snapper's list columns, named on the command line so nothing is read by
+# position. Verified against the shipped binary's own vocabulary.
+STATUS_TIMEOUT = 900          # N..0 compares a snapshot with the live filesystem
+STILL_EVERY_S = 600           # how often a long revert says that it is still running
+# `snapper status`: a status string (+ - c t . then p u g x a), one space, the path.
+STATUS_LINE_RE = re.compile(r"^([-+ct.][pugxa.]{4,7}) (/.*)$")
+# snapper undochange goes on after a file it could not do, and still exits 0.
+UNDO_FAILED_RE = re.compile(r"^failed to (create|modify|delete) (/.*)$", re.M)
+# A name in --input that is not in its comparison stops it BEFORE any change.
+UNDO_UNKNOWN_RE = re.compile(r"^File '(/.*)' not found\.$", re.M)
+LIST_COLUMNS = "number,type,pre-number,date,description,cleanup,userdata"
+
+
+class UndoRefused(RuntimeError):
+    """Raised when a guard says no. Carries the refusal key, nothing else.
+
+    Every raise of this ends with the system exactly as the person left it.
+    That is the entire point of the class.
+    """
+
+    def __init__(self, key: str) -> None:
+        super().__init__(key)
+        self.key = key
+
+
+# ── the tools, and the test hooks that relocate them ─────────────────────
+
+def _tool(env_name: str, default: str) -> str:
+    override = os.environ.get(env_name)
+    if override:
+        return override
+    found = shutil.which(default)
+    return found or default
+
+
+def snapper_bin() -> str:
+    return _tool("NYXUS_UNDO_SNAPPER", "snapper")
+
+
+def findmnt_bin() -> str:
+    return _tool("NYXUS_UNDO_FINDMNT", "findmnt")
+
+
+def mkinitcpio_bin() -> str:
+    return _tool("NYXUS_UNDO_MKINITCPIO", "mkinitcpio")
+
+
+def pacman_log_path() -> str:
+    return os.environ.get("NYXUS_UNDO_PACMAN_LOG", "/var/log/pacman.log")
+
+
+def config_dir_path() -> str:
+    return os.environ.get("NYXUS_UNDO_CONFIG_DIR", "/etc/snapper/configs")
+
+
+def run(argv: list, timeout: int = 120) -> tuple:
+    """(rc, stdout, stderr). Never raises on a missing binary."""
+    try:
+        # surrogateescape: a file name is bytes, and one that is not UTF-8
+        # must not make the whole comparison unreadable.
+        p = subprocess.run(argv, capture_output=True, encoding="utf-8",
+                           errors="surrogateescape", timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except FileNotFoundError:
+        return 127, "", "%s: not found" % (argv[0] if argv else "?")
+    except subprocess.TimeoutExpired:
+        return 124, "", "timed out after %ds" % timeout
+    except Exception as e:                      # pragma: no cover
+        return 1, "", str(e)
+
+
+# ── the cheap reads ──────────────────────────────────────────────────────
+
+def mount_identity(path: str) -> tuple:
+    """(source, fsroot, fstype) of whatever filesystem `path` lives on.
+
+    FSROOT is the subvolume path inside the btrfs device (`/@`, `/@home`).
+    Comparing it is how "/boot is inside the root snapshot" is decided —
+    same device AND a subvolume at or under root's — rather than guessing
+    from the installer's layout, which is only ours on one of two paths.
+    """
+    rc, out, _ = run([findmnt_bin(), "-no", "SOURCE,FSROOT,FSTYPE",
+                      "--target", path], timeout=8)
+    if rc != 0 or not out.strip():
+        return ("", "", "")
+    parts = out.strip().splitlines()[0].split()
+    while len(parts) < 3:
+        parts.append("")
+    # A btrfs SOURCE reads `/dev/sda2[/@]`; the bracket is the subvolume and
+    # FSROOT repeats it, so the device half is what we keep.
+    return (parts[0].split("[")[0], parts[1], parts[2])
+
+
+def boot_inside_root_snapshot() -> bool:
+    """True when undoing a kernel transaction brings /boot back with it."""
+    r_src, r_root, _ = mount_identity("/")
+    b_src, b_root, _ = mount_identity("/boot")
+    if not r_src or not b_src:
+        return False
+    if r_src != b_src:
+        return False
+    if b_root == r_root:
+        return True
+    prefix = r_root if r_root.endswith("/") else r_root + "/"
+    return b_root.startswith(prefix)
+
+
+def snapper_configs() -> list:
+    """The configuration names snapper knows about, or []."""
+    rc, out, _ = run([snapper_bin(), "--csvout", "list-configs",
+                      "--columns", "config"], timeout=20)
+    if rc != 0:
+        return []
+    names = []
+    for row in csv.DictReader(io.StringIO(out)):
+        name = (row.get("config") or "").strip()
+        if name:
+            names.append(name)
+    return names
+
+
+# ── snapshots ────────────────────────────────────────────────────────────
+
+def list_snapshots(config: str) -> list:
+    """Every snapshot in `config` as a dict, read BY HEADER NAME.
+
+    `--columns` names them on the command line and csv.DictReader reads
+    them back by name, so this cannot silently shift the day btrfs quota is
+    turned on and snapper grows a "Used Space" column — which is exactly
+    what a positional `line.split("|")[5]` does.
+    """
+    rc, out, err = run([snapper_bin(), "--csvout", "-c", config, "list",
+                        "--columns", LIST_COLUMNS], timeout=30)
+    if rc != 0:
+        raise UndoRefused("no-config" if "config" in (err or "").lower()
+                          else "no-pair")
+    snaps = []
+    for row in csv.DictReader(io.StringIO(out)):
+        num = (row.get("number") or "").strip()
+        if not num.isdigit() or num == "0":
+            continue            # row 0 is snapper's "current" pseudo-entry
+        snaps.append({
+            "number": int(num),
+            "type": (row.get("type") or "").strip(),
+            "pre_number": (row.get("pre-number") or "").strip(),
+            "date": (row.get("date") or "").strip(),
+            "description": (row.get("description") or "").strip(),
+            "cleanup": (row.get("cleanup") or "").strip(),
+            "userdata": (row.get("userdata") or "").strip(),
+        })
+    return snaps
+
+
+def find_last_pair(snaps: list) -> tuple:
+    """The newest complete pre/post pair, as (pre, post) dicts.
+
+    snap-pac's own record is snapper's TYPE column and its pre-number
+    linkage — not a description snap-pac happened to write, which is a
+    string that can change between releases. A `post` whose `pre-number`
+    names a snapshot that no longer exists is the cleaned-up case and gets
+    its own refusal, because "the before half is gone" and "there was never
+    a pair" are different facts with different cures.
+    """
+    by_number = {s["number"]: s for s in snaps}
+    posts = sorted((s for s in snaps if s["type"] == "post"),
+                   key=lambda s: s["number"], reverse=True)
+    if not posts:
+        raise UndoRefused("no-pair")
+    for post in posts:
+        pre_n = post["pre_number"]
+        if not pre_n.isdigit():
+            continue
+        pre = by_number.get(int(pre_n))
+        if pre is not None and pre["type"] == "pre":
+            return pre, post
+    raise UndoRefused("predates")
+
+
+def status_paths(config: str, pre: int, post: int) -> list:
+    """[(code, path)] for every path that differs between the two.
+
+    snapper status prints a six-character status string then the filename;
+    column 1 is + created, - deleted, c content, t type. That count IS the
+    "how many files would change" the page promises, so it is measured
+    here and never estimated from a package count.
+    """
+    rc, out, err = run([snapper_bin(), "-c", config, "status",
+                        "%d..%d" % (pre, post)], timeout=STATUS_TIMEOUT)
+    if rc == 124:
+        raise UndoRefused("status-timeout")
+    if rc != 0:
+        # a failed comparison is not "no update was snapshotted": say so.
+        raise UndoRefused("status-failed")
+    # The names are handed back to snapper, so they are kept exactly as they
+    # are: no strip(), and only "\n" ends a line (splitlines() would also cut
+    # at a form feed inside a name). A line that is no status line is the rest
+    # of a name with a line break in it.
+    rows = []
+    for line in (out or "").split("\n"):
+        m = STATUS_LINE_RE.match(line)
+        if m:
+            rows.append((m.group(1)[0], m.group(2)))
+        elif line and rows:
+            code, path = rows[-1]
+            rows[-1] = (code, path + "\n" + line)
+    return rows
+
+
+# ── what goes back and what is kept (A8) ─────────────────────────────────
+
+def _under(path: str, folder: str) -> bool:
+    return path == folder or path.startswith(folder + "/")
+
+
+def home_dirs() -> tuple:
+    """/home, and every person's home folder that lives somewhere else.
+
+    On the installer's layout /home is its own subvolume and never shows up
+    in a comparison of the system. On a layout somebody made by hand it can
+    be part of the system subvolume, and "your home folder does not change"
+    has to be true there as well. A folder counts as a home only when it
+    belongs to that person, so an account whose home is a system folder does
+    not keep system files from going back.
+    """
+    homes = ["/home"]
+    for user in pwd.getpwall():
+        folder = os.path.normpath(user.pw_dir or "/")
+        if not 1000 <= user.pw_uid < 60000 or folder == "/" \
+                or not folder.startswith("/") or _under(folder, "/home"):
+            continue
+        try:
+            if os.stat(folder).st_uid == user.pw_uid:
+                homes.append(folder)
+        except OSError:
+            continue
+    return tuple(homes)
+
+
+def kept_group(path: str, homes: tuple) -> str:
+    """Which group keeps `path` as it is now, or "" when it goes back."""
+    if path == PACMAN_LOCK:
+        return "lock"           # ours while this runs, and never anybody's old one
+    if path in ACCOUNT_FILES:
+        return "accounts"
+    if any(_under(path, d) for d in NETWORK_DIRS):
+        return "networks"
+    if any(_under(path, h) for h in homes):
+        return "home"
+    if _under(path, STATE_DIR) \
+            and not any(_under(path, d) for d in STATE_GOES_BACK):
+        return "state"
+    return ""
+
+
+def split_change(paths: list) -> tuple:
+    """([(code, path)] that go back, {group: [path]} that are kept).
+
+    A folder added since the snapshot is normally removed. It cannot be when
+    something kept lives in it, so that folder stays as well.
+    """
+    homes = home_dirs()
+    back, kept, holds_kept = [], {}, set()
+    for code, path in paths:
+        group = kept_group(path, homes)
+        if not group:
+            back.append((code, path))
+            continue
+        kept.setdefault(group, []).append(path)
+        parent = os.path.dirname(path)
+        while code != "-" and len(parent) > 1 and parent not in holds_kept:
+            holds_kept.add(parent)
+            parent = os.path.dirname(parent)
+    return ([(c, p) for c, p in back
+             if not (c in "+t" and p in holds_kept)], kept)
+
+
+def describe_kept(kept: dict) -> list:
+    """The kept groups, for the preview: always all of them, with the number
+    of files in each that differ from the snapshot and are left alone."""
+    where = {"accounts": [p for p in ACCOUNT_FILES if not p.endswith("-")],
+             "networks": list(NETWORK_DIRS), "state": [STATE_DIR],
+             "home": list(home_dirs())}
+    out = []
+    for group, label, detail in KEPT_GROUPS:
+        paths = kept.get(group, [])
+        out.append({"id": group, "label": label, "detail": detail,
+                    "where": where[group], "changed": len(paths),
+                    "sample": sorted(paths)[:10]})
+        if group == "state":
+            out[-1]["goes_back"] = list(STATE_GOES_BACK)
+    return out
+
+
+# ── the pacman log, for the names a person recognises ────────────────────
+
+def parse_log_time(raw: str):
+    """pacman's `2026-08-15T06:43:00-0400` timestamp, or None."""
+    raw = (raw or "").strip()
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def parse_snapper_time(raw: str):
+    """snapper's `2026-08-15 06:43:00` date column, or None."""
+    raw = (raw or "").strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(raw, fmt)
+        except ValueError:
+            continue
+    return None
+
+
+def packages_between(t0, t1) -> list:
+    """[(verb, pkg, versions)] recorded in the pacman log in that window.
+
+    Both bounds are the snapshot timestamps, so this reads exactly the
+    transaction the pair bracketed. Timezone-naive on both sides: snapper's
+    date column has no offset, pacman's has one, so the pacman side is
+    stripped to compare like with like on one machine's own clock.
+    """
+    out = []
+    if t0 is None or t1 is None:
+        return out
+    try:
+        with open(pacman_log_path(), encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                m = PACMAN_LINE_RE.match(line)
+                if not m:
+                    continue
+                when = parse_log_time(m.group("when"))
+                if when is None:
+                    continue
+                when = when.replace(tzinfo=None)
+                if t0 <= when <= t1:
+                    out.append((m.group("verb"), m.group("pkg"),
+                                m.group("vers")))
+    except OSError:
+        return out
+    return out
+
+
+# ── the kernel verdict ───────────────────────────────────────────────────
+
+def kernel_verdict(paths: list, packages: list) -> dict:
+    """Is this a kernel/initramfs transaction, and can it be handled?
+
+    The path signal is the authority — it is what actually changed. The
+    name signal catches the case where the status read was truncated or a
+    DKMS rebuild landed somewhere unexpected. The union is used because
+    being wrong in the permissive direction here is how a machine stops
+    booting.
+    """
+    hit_paths = [p for _c, p in paths
+                 if p.startswith(KERNEL_PATH_PREFIXES)
+                 or p in KERNEL_PATH_EXACT]
+    hit_pkgs = [pkg for _v, pkg, _r in packages if KERNEL_PKG_RE.match(pkg)]
+    is_kernel = bool(hit_paths) or bool(hit_pkgs)
+    verdict = {
+        "is_kernel": is_kernel,
+        "paths": sorted(set(hit_paths))[:20],
+        "packages": sorted(set(hit_pkgs)),
+        "boot_inside_snapshot": None,
+        "mkinitcpio": None,
+        "refusal": None,
+    }
+    if not is_kernel:
+        return verdict
+    verdict["boot_inside_snapshot"] = boot_inside_root_snapshot()
+    verdict["mkinitcpio"] = bool(shutil.which(mkinitcpio_bin())
+                                 or os.path.exists(mkinitcpio_bin()))
+    if not verdict["boot_inside_snapshot"]:
+        verdict["refusal"] = "kernel-boot-split"
+    elif not verdict["mkinitcpio"]:
+        verdict["refusal"] = "kernel-no-mkinitcpio"
+    return verdict
+
+
+# ── the plan: one function, so preview and apply cannot disagree ─────────
+
+def build_plan(pair=None) -> dict:
+    """Everything the person is shown, and everything apply re-checks.
+
+    `pair` is an explicit (pre, post) snapshot-number pair — the route
+    `nyxus-update --rollback` uses (CS-1053 / TRK-1313): the updater takes
+    pre-update-/post-update- snapshots around its own transaction and this
+    engine, not a second undochange path, reverts between them. Both
+    numbers must exist; a missing or misordered pair is its own refusal.
+    With pair=None the behaviour is unchanged: the newest snap-pac
+    pre/post pair, found by type and pre-number linkage.
+
+    THE PREVIEW AND THE ACTION READ THE SAME FUNCTION. That is deliberate
+    and it is the answer to "a person must never click undo and find out
+    afterwards what it meant" — there is no second, looser code path that
+    could describe the transaction differently from the one that reverts it.
+    apply calls this again rather than trusting what the page was shown, so
+    a transaction that changed underneath the window is caught.
+
+    Raises UndoRefused for every honest no.
+    """
+    _, _, root_fs = mount_identity("/")
+    if root_fs != "btrfs":
+        raise UndoRefused("not-btrfs")
+    if not (shutil.which(snapper_bin()) or os.path.exists(snapper_bin())):
+        raise UndoRefused("no-snapper")
+    configs = snapper_configs()
+    if not configs:
+        raise UndoRefused("no-config")
+    config = "root" if "root" in configs else configs[0]
+
+    snaps = list_snapshots(config)
+    if pair is not None:
+        by_number = {s["number"]: s for s in snaps}
+        pre = by_number.get(pair[0])
+        if pair[1] == 0:
+            # snapper's 0 is "the system as it is now" (the row list_snapshots
+            # skips). PRE..0 puts the system back to restore point PRE, which
+            # is the only way to restore the NEWEST point, since no later
+            # point exists to end the range on. Same guards, same safety
+            # snapshot; only the end of the range is the live system.
+            post = {"number": 0, "type": "single", "pre_number": "",
+                    "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "description": "", "cleanup": "", "userdata": ""}
+            if pre is None or pair[0] <= 0:
+                raise UndoRefused("pair-missing")
+        else:
+            post = by_number.get(pair[1])
+            if pre is None or post is None or pair[0] >= pair[1]:
+                raise UndoRefused("pair-missing")
+    else:
+        pre, post = find_last_pair(snaps)
+    paths, kept = split_change(
+        status_paths(config, pre["number"], post["number"]))
+    t0 = parse_snapper_time(pre["date"])
+    t1 = parse_snapper_time(post["date"])
+    packages = packages_between(t0, t1)
+    kernel = kernel_verdict(paths, packages)
+
+    counts = {"created": 0, "deleted": 0, "modified": 0, "other": 0}
+    for code, _p in paths:
+        if code == "+":
+            counts["created"] += 1
+        elif code == "-":
+            counts["deleted"] += 1
+        elif code == "c":
+            counts["modified"] += 1
+        else:
+            counts["other"] += 1
+
+    if post["number"] == 0:
+        label = "restore point #%d" % pre["number"]
+        if pre["description"]:
+            label += " (%s)" % pre["description"]
+    else:
+        label = post["description"] or pre["description"] or "package transaction"
+    return {
+        "config": config,
+        "pre": pre["number"],
+        "post": post["number"],
+        "when": pre["date"] or post["date"],
+        "label": label,
+        "files": len(paths),
+        "counts": counts,
+        "packages": [{"verb": v, "name": n, "versions": r}
+                     for v, n, r in packages],
+        "package_count": len(packages),
+        "kernel": kernel,
+        "sample": [{"code": c, "path": p} for c, p in paths[:40]],
+        "kept": describe_kept(kept),
+        "stale_lock": (os.path.lexists(pacman_lock_path())
+                       and not pacman_running() and not lock_holder()),
+        "_back": paths,         # the whole list; _emit() leaves "_" keys out
+    }
+
+
+# ── the three privileged steps, each its own function so the ORDER of the
+#    calls in cmd_apply is a thing a gate can read ────────────────────────
+
+def _create_pre_undo_snapshot(config: str, pre: int, post: int) -> tuple:
+    """(number, error). Taken BEFORE the revert so the undo can be undone.
+
+    `important=yes` puts it under NUMBER_LIMIT_IMPORTANT rather than the
+    ordinary NUMBER_LIMIT — both are 10 in the config this build writes
+    (nyxus-postinstall step 4b and the Calamares shellprocess twin), so the
+    way back from an undo cannot be pruned by ordinary update churn.
+    """
+    desc = "before undo of #%d..#%d" % (pre, post)
+    rc, out, err = run([
+        snapper_bin(), "-c", config, "create",
+        "--type", "single",
+        "--cleanup-algorithm", "number",
+        "--userdata", "important=yes,nyxus-undo=safety",
+        "--description", desc,
+        "--print-number"], timeout=180)
+    if rc != 0:
+        return (None, (err or out or "snapper create failed").strip())
+    num = ((out or "").strip().splitlines() or [""])[-1].strip()
+    if not num.isdigit():
+        # without its number nobody can go back to it, so it is no way back
+        return (None, "it did not say which number the new snapshot has")
+    return (num, None)
+
+
+def _still_running(started: float) -> None:
+    minutes = int((time.monotonic() - started) / 60)
+    text = ("still running after %d min: system files are going back; "
+            "leave the computer on" % minutes)
+    _log_line(text)
+    try:
+        print("nyxus-undo: " + text, file=sys.stderr, flush=True)
+    except OSError:
+        pass                    # whoever started this has gone; the log has it
+
+
+def _run_to_the_end(argv: list) -> tuple:
+    """(rc, output) of a step that must not be cut short, however long it takes.
+
+    There is deliberately no kill in here. Half of the files old and half of
+    them new is the one state nobody can start a computer from.
+    """
+    try:
+        every = float(os.environ.get("NYXUS_UNDO_STILL_S") or STILL_EVERY_S)
+    except ValueError:
+        every = STILL_EVERY_S
+    started = time.monotonic()
+    try:
+        # LC_ALL=C: the lines about files that failed are read back below
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             encoding="utf-8", errors="surrogateescape",
+                             env=dict(os.environ, LC_ALL="C"))
+    except OSError as e:
+        return (127, str(e))
+    while True:
+        try:
+            out, _ = p.communicate(timeout=every)
+            return (p.returncode, out or "")
+        except subprocess.TimeoutExpired:
+            _still_running(started)
+
+
+def _write_list(names: list) -> str:
+    """The files to put back, one per line, for `undochange --input`."""
+    run_dir = "/run" if os.access("/run", os.W_OK) else None
+    fd, path = tempfile.mkstemp(prefix="nyxus-undo-", suffix=".list",
+                                dir=run_dir)
+    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as fh:
+        fh.writelines(name + "\n" for name in names)
+    return path
+
+
+def _run_undochange(config: str, pre: int, post: int, back: list) -> dict:
+    """The revert itself. The ONLY call to snapper undochange in this build.
+
+    Gate 13q40 pins that: exactly one caller (`_revert_locked`, reached only
+    from `cmd_apply`), unreachable from preview or check at any depth, and the
+    word `undochange` appears in no other subprocess argv in this file.
+
+    Only the files in `back` are named to snapper, always through --input:
+    without a list it would revert everything, the kept files included.
+    Returns {"rc", "output", "lost", "left"}: snapper carries on after a file
+    it could not do and still exits 0, so `lost` (not put back) and `left`
+    (added since then, could not be removed) are read from what it said.
+    """
+    # a line break in a name cannot be written in a list of lines
+    lost = [p for _c, p in back if "\n" in p]
+    names = [p for _c, p in back if "\n" not in p]
+    rc, out = (0, "nothing to do")
+    for _attempt in range(20):
+        if not names:
+            break
+        listing = _write_list(names)
+        try:
+            rc, out = _run_to_the_end([
+                snapper_bin(), "-c", config, "undochange", "--input", listing,
+                "%d..%d" % (pre, post)])
+        finally:
+            os.unlink(listing)
+        # snapper stops at a name it does not have, before it changes anything
+        unknown = UNDO_UNKNOWN_RE.search(out) if rc != 0 else None
+        if unknown is None or unknown.group(1) not in names:
+            break
+        names.remove(unknown.group(1))
+        lost.append(unknown.group(1))
+    failed = UNDO_FAILED_RE.findall(out)
+    return {"rc": rc, "output": out.strip(),
+            "lost": lost + [p for verb, p in failed if verb != "delete"],
+            "left": [p for verb, p in failed if verb == "delete"]}
+
+
+def pacman_lock_path() -> str:
+    return os.environ.get("NYXUS_UNDO_PACMAN_LOCK", PACMAN_LOCK)
+
+
+def pacman_running() -> bool:
+    """True when any process is named pacman (reads /proc comm)."""
+    proc = os.environ.get("NYXUS_UNDO_PROC", "/proc")
+    try:
+        names = os.listdir(proc)
+    except OSError:
+        return True             # cannot tell -> assume running, leave the lock
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc, n, "comm"), encoding="utf-8") as fh:
+                if fh.read().strip() == "pacman":
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _log_line(text: str) -> None:
+    path = os.environ.get("NYXUS_UNDO_LOG", "/var/log/nyxus/undo.log")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8", errors="backslashreplace") as fh:
+            fh.write("%s %s\n" % (datetime.now().isoformat(timespec="seconds"), text))
+    except OSError:
+        pass
+
+
+def lock_holder() -> list:
+    """The command line of the process that has pacman's lock file open, or [].
+
+    libalpm keeps the file open for as long as it holds the lock. So this
+    finds every holder by what it does and not by its name: pacman, a
+    graphical package tool, or another nyxus-undo. A db.lck that nobody has
+    open is what an interrupted update left behind.
+    """
+    proc = os.environ.get("NYXUS_UNDO_PROC", "/proc")
+    lock = os.path.realpath(pacman_lock_path())
+    try:
+        pids = [n for n in os.listdir(proc) if n.isdigit()]
+    except OSError:
+        return ["unknown"]      # cannot tell -> somebody holds it
+    for pid in pids:
+        fds = os.path.join(proc, pid, "fd")
+        try:
+            for fd in os.listdir(fds):
+                if os.readlink(os.path.join(fds, fd)) == lock:
+                    with open(os.path.join(proc, pid, "cmdline"), "rb") as fh:
+                        argv = fh.read().decode("utf-8", "replace").split("\0")
+                    return [a for a in argv if a] or ["unknown"]
+        except OSError:
+            continue            # it ended meanwhile, or it is not ours to read
+    return []
+
+
+class PacmanLock:
+    """/var/lib/pacman/db.lck, taken and held the way pacman does it (B7).
+
+    While it exists every pacman refuses to start a transaction, so the daily
+    automatic update cannot begin in the middle of a revert. The descriptor
+    stays open until release(), which is what lock_holder() looks for.
+    """
+
+    def __init__(self) -> None:
+        self.fd = None
+        self.stale = ""         # "removed" when an old leftover was cleared
+        self.error = ""
+
+    def take(self) -> str:
+        """"" when the lock is ours, else the key of the refusal."""
+        path = pacman_lock_path()
+        for last_try in (False, True):
+            if pacman_running():
+                return "pacman-busy"
+            try:
+                self.fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                                  | os.O_CLOEXEC, 0o000)
+                return ""
+            except FileExistsError:
+                pass
+            except OSError as e:
+                self.error = str(e)
+                _log_line("could not take %s: %s" % (path, e))
+                return "lock-failed"
+            holder = lock_holder()
+            if any(os.path.basename(a) == "nyxus-undo" for a in holder[:4]):
+                return "undo-running"
+            if holder or last_try or pacman_running():
+                return "pacman-busy"
+            # nobody has it open: an interrupted update left it behind
+            try:
+                os.remove(path)
+            except OSError as e:
+                self.error = str(e)
+                _log_line("could not remove stale %s: %s" % (path, e))
+                return "lock-failed"
+            self.stale = "removed"
+            _log_line("removed stale %s left by an interrupted update" % path)
+        return "pacman-busy"
+
+    def release(self) -> tuple:
+        """("", "") or ("failed", why). Removes the lock only if it is ours."""
+        if self.fd is None:
+            return ("", "")
+        path, result = pacman_lock_path(), ("", "")
+        try:
+            if os.path.samestat(os.lstat(path), os.fstat(self.fd)):
+                # remove first, close second: the other way round there is a
+                # moment in which it looks like a leftover to somebody else
+                os.remove(path)
+            else:
+                _log_line("%s is not the one this undo took; left alone" % path)
+        except FileNotFoundError:
+            _log_line("%s was gone before this undo released it" % path)
+        except OSError as e:
+            _log_line("could not remove %s: %s" % (path, e))
+            result = ("failed", str(e))
+        os.close(self.fd)
+        self.fd = None
+        return result
+
+
+def _exit_on_signal(signum, _frame) -> None:
+    raise SystemExit(128 + signum)      # runs the `finally` that frees the lock
+
+
+def _on_stop_signals(handler) -> None:
+    """Ctrl-C, a closed terminal and a polite kill. Before the revert they end
+    the command (and free pacman's lock); from the first changed file on they
+    are ignored, by the tools it starts too, until the revert is complete."""
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(sig) != signal.SIG_IGN:
+            signal.signal(sig, handler)
+
+
+def _regenerate_initramfs() -> tuple:
+    """mkinitcpio -P, after a kernel undo. Runs LAST, never instead."""
+    rc, out, err = run([mkinitcpio_bin(), "-P"], timeout=1800)
+    return (rc, ((out or "") + (err or "")).strip())
+
+
+# ── commands ─────────────────────────────────────────────────────────────
+
+def _refusal_payload(key: str) -> dict:
+    code, headline, detail = REFUSALS[key]
+    return {"ok": False, "refusal": key, "exit": code,
+            "headline": headline, "detail": detail}
+
+
+def _some(paths: list, limit: int = 3) -> str:
+    """"/a, /b, /c and 4 more", for a sentence."""
+    text = ", ".join(paths[:limit])
+    return text + (" and %d more" % (len(paths) - limit)
+                   if len(paths) > limit else "")
+
+
+def _emit(payload: dict, as_json: bool) -> None:
+    if payload.get("plan"):
+        payload = dict(payload, plan={k: v for k, v in payload["plan"].items()
+                                      if not k.startswith("_")})
+    if as_json:
+        json.dump(payload, sys.stdout, indent=2)
+        sys.stdout.write("\n")
+        return
+    if payload.get("refusal"):
+        print(payload["headline"])
+        print(payload["detail"])
+        return
+    for line in payload.get("lines", []):
+        print(line)
+
+
+def cmd_check(args) -> int:
+    """The cheap capability read. Deliberately touches no snapshot.
+
+    This is what a page may call on every visit: four unprivileged facts and
+    no snapper subprocess that needs root, so opening Settings never raises
+    an authentication prompt on its own.
+    """
+    _, _, root_fs = mount_identity("/")
+    have_snapper = bool(shutil.which(snapper_bin())
+                        or os.path.exists(snapper_bin()))
+    try:
+        cfg_dir = config_dir_path()
+        configured = os.path.isdir(cfg_dir) and bool(os.listdir(cfg_dir))
+    except OSError:
+        configured = None       # unreadable without privilege — not "no"
+    payload = {
+        "ok": True,
+        "root_fs": root_fs,
+        "btrfs": root_fs == "btrfs",
+        "snapper": have_snapper,
+        "configured": configured,
+        "boot_inside_snapshot": boot_inside_root_snapshot(),
+        "mkinitcpio": bool(shutil.which(mkinitcpio_bin())),
+    }
+    if root_fs != "btrfs":
+        payload.update(_refusal_payload("not-btrfs"))
+        _emit(payload, args.json)
+        return EXIT_NOT_BTRFS
+    if not have_snapper:
+        payload.update(_refusal_payload("no-snapper"))
+        _emit(payload, args.json)
+        return EXIT_NO_SNAPPER
+    if configured is False:
+        payload.update(_refusal_payload("no-config"))
+        _emit(payload, args.json)
+        return EXIT_NO_CONFIG
+    payload["lines"] = ["undo is available on this system"]
+    _emit(payload, args.json)
+    return EXIT_OK
+
+
+def cmd_preview(args) -> int:
+    """Say what would happen. Changes nothing, and cannot: no function it
+    reaches, at any depth, creates or reverts a snapshot."""
+    try:
+        plan = build_plan(getattr(args, "pair", None))
+    except UndoRefused as r:
+        payload = _refusal_payload(r.key)
+        _emit(payload, args.json)
+        return payload["exit"]
+
+    kernel = plan["kernel"]
+    if kernel["refusal"]:
+        payload = _refusal_payload(kernel["refusal"])
+        payload["plan"] = plan
+        _emit(payload, args.json)
+        return payload["exit"]
+
+    c = plan["counts"]
+    lines = [
+        "%s" % plan["label"],
+        ("made %s · snapshot #%d → this computer now" % (plan["when"], plan["pre"])
+         if plan["post"] == 0 else
+         "ran %s · snapshots #%d → #%d" % (plan["when"], plan["pre"],
+                                           plan["post"])),
+        "%d package%s changed" % (plan["package_count"],
+                                  "" if plan["package_count"] == 1 else "s"),
+        "%d file%s would change back "
+        "(%d restored, %d removed, %d re-created)"
+        % (plan["files"], "" if plan["files"] == 1 else "s",
+           c["modified"], c["created"], c["deleted"]),
+    ]
+    if kernel["is_kernel"]:
+        lines.append("this is a kernel update — the startup image will be "
+                     "rebuilt after the undo")
+    lines.append("stays as it is now:")
+    for k in plan["kept"]:
+        lines.append("  %s — %s%s" % (
+            k["label"], ", ".join(k["where"]),
+            " (%d file%s differ%s from then)" % (
+                k["changed"], "" if k["changed"] == 1 else "s",
+                "s" if k["changed"] == 1 else "")
+            if k["changed"] else ""))
+    payload = {"ok": True, "refusal": None, "plan": plan, "lines": lines}
+    _emit(payload, args.json)
+    return EXIT_OK
+
+
+def cmd_apply(args) -> int:
+    """Undo it — in the one order that is safe, and no other.
+
+    ★ THE ORDER IS THE SAFETY ARGUMENT, and gate 13q40 reads it as line
+      numbers rather than as a comment:
+
+        consent → plan → kernel guard → pacman's lock
+                → PRE-UNDO SNAPSHOT → revert → initramfs → lock released
+
+      Nothing may be inserted ahead of the consent return, and the revert
+      may not be reached until the snapshot that undoes it exists.
+    """
+    # 1 · CONSENT. Before any read, before any subprocess.
+    if not args.confirm:
+        payload = _refusal_payload("no-consent")
+        _emit(payload, args.json)
+        return EXIT_NO_CONSENT
+
+    # 2 · the plan, rebuilt from the system as it is NOW — never the one
+    #     the page was holding, which may be minutes old.
+    try:
+        plan = build_plan(getattr(args, "pair", None))
+    except UndoRefused as r:
+        payload = _refusal_payload(r.key)
+        _emit(payload, args.json)
+        return payload["exit"]
+
+    # 3 · THE KERNEL GUARD, ahead of the action and not beside it.
+    if plan["kernel"]["refusal"]:
+        payload = _refusal_payload(plan["kernel"]["refusal"])
+        payload["plan"] = plan
+        _emit(payload, args.json)
+        return payload["exit"]
+
+    # 3b · NO RESTORE UNDER A RUNNING UPDATE, and no update under a running
+    #      restore: pacman's own lock, held from here to the end. Before
+    #      anything changes, the safety snapshot included.
+    lock = PacmanLock()
+    _on_stop_signals(_exit_on_signal)
+    try:
+        refusal = lock.take()
+        if refusal:
+            payload = _refusal_payload(refusal)
+            if lock.error:
+                payload["detail"] += " The reason: %s." % lock.error
+        else:
+            payload = _revert_locked(plan)
+    finally:
+        lock_state, lock_err = lock.release()
+
+    # what happened to the lock, on success and on failure alike
+    payload.update(plan=payload.get("plan", plan), pacman_lock=lock_state,
+                   stale_lock=lock.stale, lock_error=lock_err or lock.error)
+    notes = []
+    if lock.stale:
+        notes.append("An earlier update had been interrupted; its stale "
+                     "pacman lock was removed first.")
+    if lock_state == "failed":
+        notes.append("Could not remove /var/lib/pacman/db.lck (%s): remove it "
+                     "as an administrator before the next package update."
+                     % lock_err)
+    payload["detail"] = " ".join([payload["detail"]] + notes)
+    if "lines" in payload:
+        payload["lines"] += notes
+    _log_line("%d..%d: %s" % (plan["pre"], plan["post"], payload["headline"]))
+    _emit(payload, args.json)
+    return payload["exit"]
+
+
+def _revert_locked(plan: dict) -> dict:
+    """Steps 4 to 6, with pacman's lock held. Returns the answer to show."""
+    # 4 · THE PRE-UNDO SNAPSHOT. Undo is a change; this is the way back
+    #     from it. If it fails, NOTHING is reverted — a revert with no way
+    #     back is worse than the broken update the person came here with.
+    safety, snap_err = _create_pre_undo_snapshot(
+        plan["config"], plan["pre"], plan["post"])
+    if snap_err is not None:
+        return {
+            "ok": False, "refusal": "snapshot-failed",
+            "exit": EXIT_SNAPSHOT_FAILED,
+            "headline": "Nothing was undone — the safety snapshot failed.",
+            "detail": "An undo is itself a change, so a restore point is "
+                      "taken first and the undo does not run without one. "
+                      "snapper said: " + snap_err}
+
+    # 4b · THE EXACT LIST. "The system as it is now" keeps moving while it is
+    #      compared, and snapper stops at a file that no longer differs. The
+    #      safety snapshot IS the system as it is now and does not move, so a
+    #      restore to PRE..0 is done as PRE..SAFETY. The kernel guard looks
+    #      again, because this is the list that is really used.
+    post = plan["post"]
+    if post == 0:
+        post = int(safety)
+        try:
+            back, kept = split_change(
+                status_paths(plan["config"], plan["pre"], post))
+        except UndoRefused as r:
+            return dict(_refusal_payload(r.key), safety_snapshot=safety)
+        kernel = kernel_verdict(
+            back, [(p["verb"], p["name"], p["versions"])
+                   for p in plan["packages"]])
+        plan = dict(plan, _back=back, files=len(back), kernel=kernel,
+                    kept=describe_kept(kept))
+        if kernel["refusal"]:
+            return dict(_refusal_payload(kernel["refusal"]), plan=plan,
+                        safety_snapshot=safety)
+    kernel = plan["kernel"]
+    way_back = "Restore point #%s holds the state from before the undo" % safety
+
+    # 5 · only now, the revert. From here on nothing may stop half-way.
+    _on_stop_signals(signal.SIG_IGN)
+    _log_line("%d..%d: reverting %d files, safety snapshot #%s"
+              % (plan["pre"], post, len(plan["_back"]), safety))
+    done = _run_undochange(plan["config"], plan["pre"], post, plan["_back"])
+    if done["rc"] != 0:
+        warn = ""
+        if kernel["is_kernel"]:
+            warn = (" DO NOT REBOOT: this was a kernel restore and it did "
+                    "not complete, and the startup image was NOT rebuilt "
+                    "(mkinitcpio -P was skipped).")
+        return {
+            "ok": False, "refusal": "undo-failed",
+            "exit": EXIT_UNDO_FAILED,
+            "headline": "The undo did not complete.",
+            "detail": "snapper undochange exited %d: %s. %s.%s"
+                      % (done["rc"], done["output"][-400:], way_back, warn),
+            "safety_snapshot": safety, "undo_output": done["output"][-4000:],
+            "plan": plan}
+
+    # 6 · the initramfs, if this was a kernel transaction. Last, and only
+    #     ever in addition to the revert.
+    initramfs = None
+    if kernel["is_kernel"]:
+        irc, iout = _regenerate_initramfs()
+        initramfs = {"rc": irc, "output": iout[-4000:]}
+        if irc != 0:
+            return {
+                "ok": False, "refusal": "initramfs-failed",
+                "exit": EXIT_INITRAMFS_FAILED,
+                "headline": "The update was undone, but the startup image "
+                            "could not be rebuilt.",
+                "detail": "DO NOT REBOOT until this is resolved. mkinitcpio "
+                          "exited %d: %s. %s." % (irc, iout[-400:], way_back),
+                "safety_snapshot": safety, "initramfs": initramfs,
+                "plan": plan}
+
+    payload = {
+        "ok": True, "refusal": None, "exit": EXIT_OK,
+        "headline": "Undone.",
+        "detail": "%s was reverted. %s, so this can itself be undone."
+                  % (plan["label"], way_back),
+        "safety_snapshot": safety,
+        "undo_output": done["output"][-4000:],
+        "not_restored": done["lost"], "not_removed": done["left"],
+        "initramfs": initramfs,
+        "plan": plan,
+        "lines": ["Undone: " + plan["label"],
+                  done["output"][-4000:],
+                  "restore point #%s holds the state from before the undo"
+                  % safety],
+    }
+    if kernel["is_kernel"]:
+        payload["lines"].append("startup image rebuilt (mkinitcpio -P)")
+    if done["left"]:
+        payload["lines"].append("added since then and could not be removed: "
+                                + _some(done["left"]))
+    if done["lost"]:
+        # snapper exits 0 after this. A system with some files old and some
+        # new is not "Undone", so it is not called that.
+        n = len(done["lost"])
+        payload.update(
+            ok=False, refusal="undo-incomplete", exit=EXIT_UNDO_FAILED,
+            headline="Not everything went back: %d file%s could not be "
+                     "restored." % (n, "" if n == 1 else "s"),
+            detail="These are still the newer ones: %s. Often the disk is "
+                   "full. %s.%s" % (
+                       _some(done["lost"]), way_back,
+                       " DO NOT REBOOT until this is resolved: this was a "
+                       "kernel restore." if kernel["is_kernel"] else ""))
+        del payload["lines"]
+    return payload
+
+
+def _pair_arg(text: str):
+    """PRE..POST as two snapshot numbers — the shape snapper itself uses."""
+    m = re.match(r"^(\d+)\.\.(\d+)$", text)
+    if not m:
+        raise argparse.ArgumentTypeError(
+            "expected PRE..POST (two snapshot numbers, e.g. 41..42)")
+    return (int(m.group(1)), int(m.group(2)))
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(
+        prog="nyxus-undo",
+        description="Undo the last package transaction — not a rollback.")
+    ap.add_argument("--json", action="store_true",
+                    help="machine-readable output for the Settings page")
+    sub = ap.add_subparsers(dest="cmd")
+
+    p_check = sub.add_parser("check", help="cheap capability report")
+    p_check.add_argument("--json", action="store_true")
+    p_check.set_defaults(func=cmd_check)
+
+    p_prev = sub.add_parser("preview", help="what undoing would change")
+    p_prev.add_argument("--json", action="store_true")
+    p_prev.add_argument("--pair", type=_pair_arg, metavar="PRE..POST",
+                        help="an explicit snapshot pair instead of the "
+                             "newest snap-pac one (nyxus-update --rollback)")
+    p_prev.set_defaults(func=cmd_preview)
+
+    p_app = sub.add_parser("apply", help="undo it (requires --confirm)")
+    p_app.add_argument("--json", action="store_true")
+    p_app.add_argument("--confirm", action="store_true",
+                       help="the person asked for this in as many words")
+    p_app.add_argument("--pair", type=_pair_arg, metavar="PRE..POST",
+                       help="an explicit snapshot pair instead of the "
+                            "newest snap-pac one (nyxus-update --rollback)")
+    p_app.set_defaults(func=cmd_apply)
+
+    args = ap.parse_args(argv)
+    # a file name that is not UTF-8 must not stop the answer from being printed
+    sys.stdout.reconfigure(errors="backslashreplace")
+    if not getattr(args, "cmd", None):
+        ap.print_help()
+        return EXIT_USAGE
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

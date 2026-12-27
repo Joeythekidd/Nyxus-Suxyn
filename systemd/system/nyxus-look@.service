@@ -1,0 +1,43 @@
+# m-21: writes /var/lib/nyxus/look (root:root 0644) for one request. See libexec/nyxus-look-helper.
+[Unit]
+Description=Nyxus login-screen look writer
+
+[Service]
+Type=simple
+ExecStart=/usr/local/libexec/nyxus-look-helper
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+TimeoutStartSec=5
+RuntimeMaxSec=5
+User=root
+NoNewPrivileges=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/nyxus
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+MemoryDenyWriteExecute=yes
+AmbientCapabilities=
+UMask=0022
+PrivateDevices=yes
+PrivateUsers=no
+ProtectClock=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+IPAddressDeny=any
+DevicePolicy=closed

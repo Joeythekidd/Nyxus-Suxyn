@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Text Editor
+GenericName=Text and Code Editor
+Comment=Edit text and code with tabs, syntax highlighting and find — glass Text Editor
+# Resolved through $PATH on purpose (/usr/local/bin on the image) — required by
+# iso-builder/build-iso.sh and consistent with applications/nyxus-media.desktop.
+Exec=nyxus-editor %F
+TryExec=nyxus-editor
+Icon=nyxus-editor
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;text/markdown;text/x-markdown;text/x-python;text/x-script.python;application/x-shellscript;text/x-shellscript;application/json;text/javascript;application/javascript;text/css;text/html;application/xml;text/xml;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-rust;text/x-go;text/x-lua;application/sql;text/x-diff;text/x-patch;text/x-log;application/x-yaml;application/toml;
+Keywords=NYXUS;editor;text;code;notepad;txt;markdown;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=editor

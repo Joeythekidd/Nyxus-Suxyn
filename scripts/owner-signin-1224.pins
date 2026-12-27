@@ -1,0 +1,18 @@
+# owner-signin-1224.sh --pins: new = this repo, old = what the owner's machine had
+new scripts/install-greeter.sh e7c0d448bce377d8d4f3d4e1551e62d905346190bb7a428b22727fb066cb727d
+new /usr/local/bin/nyxus-greeter ee35a8916f719749d1ca8b38210ff0bd76f8d96972adbacca97ff01c5603ad82
+old /usr/local/bin/nyxus-greeter 2cc627903e097efded2f037fde2412b3d9e03bcb8c6ae06220899cc6d79459d1
+new /usr/local/bin/nyxus-hold-picture dadc8b56397eed90b19ac29c5f9713ab928d964f2b7f7b256b709b29f6eba34d
+old /usr/local/bin/nyxus-hold-picture absent
+new /usr/local/bin/nyxus-session-start f586a1f302648c15420a92a73fa7c07570d475ff508c395aaca200083ca922e3
+old /usr/local/bin/nyxus-session-start b16f3dbd45bd0cb4f539d1da56b2a8275e17c1e18aa88300cecf08e28e9b623e
+new /usr/local/bin/nyxus-greet-users 0dfbec285c9e26af6a6df1fd94530acabab72a25f1d1832fd1d62d3c999f9a19
+old /usr/local/bin/nyxus-greet-users 0dfbec285c9e26af6a6df1fd94530acabab72a25f1d1832fd1d62d3c999f9a19
+new /usr/local/libexec/nyxus-greet-auth 66c0c5a15f397c1ec39d6d362bea004cc3da82ca3672f8eee4404d94e881f46e
+old /usr/local/libexec/nyxus-greet-auth 66c0c5a15f397c1ec39d6d362bea004cc3da82ca3672f8eee4404d94e881f46e
+new /etc/tmpfiles.d/nyxus-greeter.conf 76ee3602f54aed2b5bd4aafb5dafe2e0d6c6ef1abe81530ccc614e7e786dcc3d
+old /etc/tmpfiles.d/nyxus-greeter.conf b54a2b426f893437eea93fe5a00d843dc30c2ad94c5b39cc2e9ea8316801ae79
+new /usr/share/nyxus-greeter 879de99c38c2c5cf1ae6a966412114844ed39660f927f99f46c666a6354d05de
+old /usr/share/nyxus-greeter 384ffacc623add4d47247ee695e55a1d295c2eb8acbe1f72637ab4d954850a06
+new /usr/share/plymouth/themes/nyxus-earth 3f23fa108b424adae62119b8e87794fe07aeef30292a469c588a0da7f7f95d8d
+old /usr/share/plymouth/themes/nyxus-earth c40c99577343b6e41d5214b646d206ccde8f99494bc20771af245565b6bfaf63

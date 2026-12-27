@@ -1,0 +1,2085 @@
+#!/usr/bin/env bash
+# nyxus-release — build the Nyxus OS packages from a committed tree and stage
+# them into a signed [nyxus] pacman repository.
+#
+#   tools/nyxus-release [--repo DIR] [--only PKG]... [--force] [--allow-dirty]
+#                       [--publish] [--dry-run]
+#
+# One run, in order:
+#   1. versions   every package's pkgver comes from git: <N>.<YYYYMMDD>, where
+#                 N = number of commits that touched the package's paths and
+#                 the date is the newest of those commits. A package whose files
+#                 did not change keeps its version and is NOT rebuilt, so users
+#                 only download what changed. Never edit pkgver by hand.
+#   2. source     `git archive HEAD` (committed content only; uncommitted edits
+#                 are never released — the tree must be clean unless
+#                 --allow-dirty, which still releases HEAD and only warns)
+#   3. changelog  `git log` of the package's paths since the last released
+#                 commit (recorded in the repo's nyxus.changelog.json), or since
+#                 the v1.0.0 release for a package with none. A subject that names
+#                 a person, account, machine, private word or home path is left
+#                 out. Goes into the package (pacman -Qc) and into the json
+#   4. makepkg    --sign with the Nyxus packaging key, in a neutral folder
+#                 outside any home (NYXUS_BUILD_ROOT, default /var/tmp/nyxus-build)
+#                 with PACKAGER='Nyxus Suxyn <Nyxus.Suxyn@gmail.com>'. .BUILDINFO
+#                 lists only the build dependencies the package declares, not
+#                 every program installed on this machine
+#   5. scan       every package that goes into the database, and the json, is
+#                 unpacked and searched BEFORE anything is copied into DIR. A hit,
+#                 or a file of a kind the scan cannot open to its last byte,
+#                 refuses the release (MAINTAINING.md lists the kinds it knows).
+#                 The words are this account's name, home path and surname (worked
+#                 out at run time) plus NYX_PERSONAL_WORDS: plain words, separated
+#                 by | , ; or newlines. --publish refuses to run without it.
+#                 Private keys and API tokens are refused too
+#   6. repo-add   --sign --include-sigs into DIR/x86_64/nyxus.db: the new packages
+#                 and the current ones already in DIR, so a run that died half way
+#                 is completed by running it again
+#   7. changelog  DIR/x86_64/nyxus.changelog.json + detached .sig
+#   8. --publish  scan everything in DIR, then rsync it to the repo host
+#                 (NYXUS_REPO_HOST=host:path, required), never with --delete.
+#                 The host serves it over Tailscale only.
+#
+# Old package files are kept in the repo directory (pacman can downgrade
+# from them; nothing is deleted). Snapshots (snap-pac) are the rollback on
+# the installed side.
+#
+# The signing key lives OUTSIDE the repo: $NYXUS_SIGNING_HOME
+# (default ~/.nyxus-signing, mode 700) with nyxus-signing.conf naming
+# NYXUS_SIGNING_FPR. The public half is packaging/keys/.
+set -euo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+PKGROOT="${REPO_ROOT}/packaging"
+SIGN_HOME="${NYXUS_SIGNING_HOME:-$HOME/.nyxus-signing}"
+REPO_DIR="${NYXUS_REPO_DIR:-$HOME/nyxus-repo}"
+PUBLISH_TO="${NYXUS_REPO_HOST:-}"
+DB=nyxus
+PACKAGER_PUBLIC='Nyxus Suxyn <Nyxus.Suxyn@gmail.com>'
+BUILD_ROOT="${NYXUS_BUILD_ROOT:-/var/tmp/nyxus-build}"
+ONLY=()
+FORCE=0; ALLOW_DIRTY=0; PUBLISH=0; DRY=0
+
+ALL_PKGS=(nyxus-keyring nyxus-tools nyxus-settings-defaults nyxus-apps nyxus-shell nyxus-wallpapers nyxus-look nyxus-desktop-defaults nyxus-hyprland056 nyxus-media quickshell)
+# Rebuilt UPSTREAM packages: version = the PKGBUILD's own pkgver/pkgrel (bump pkgrel by hand), source = upstream.
+UPSTREAM_PKGS=" quickshell "
+declare -A PATHS=(
+  [nyxus-keyring]="packaging/keys bin/nyxus-update libexec/nyxus-updater-helper packaging/nyxus-keyring"
+  [nyxus-tools]="bin libexec polkit/actions iso-builder/profile/airootfs/usr/local/bin/nyxus-snapshots-private iso-builder/profile/airootfs/usr/local/bin/nyxus-hibernate-hold iso-builder/profile/airootfs/usr/share/libalpm/hooks packaging/nyxus-tools"
+  [nyxus-settings-defaults]="skel/nyxus systemd/user systemd/user-preset polkit/rules.d iso-builder/profile/airootfs/etc/tmpfiles.d/nyxus-shadow.conf libexec/nyxus-shadow-repair packaging/nyxus-settings-defaults"
+  [nyxus-apps]="opt/nyxus packaging/nyxus-apps"
+  [nyxus-shell]="quickshell chromium/theme chromium/newtab packaging/nyxus-shell"
+  [nyxus-wallpapers]="hypr/walls packaging/nyxus-wallpapers"
+  [nyxus-look]="icons sounds/nyxus fonts/nyxus quickshell/fonts/OFL.txt packaging/nyxus-look"
+  [nyxus-desktop-defaults]="hypr :(exclude)hypr/walls gtk-3.0 gtk-4.0 qt5ct qt6ct ghostty rofi wlogout dunst swaync alacritty kitty cava btop applications portals iso-builder/profile/airootfs/etc/skel iso-builder/profile/airootfs/etc/xdg/mimeapps.list iso-builder/profile/airootfs/etc/environment.d packaging/nyxus-desktop-defaults"
+  [nyxus-hyprland056]="opt/hyprland-0.56.2 packaging/nyxus-hyprland056"
+  [nyxus-media]="engine packaging/nyxus-media"
+  [quickshell]="packaging/quickshell"
+)
+COMMON_PATHS="packaging/common.sh LICENSE"
+
+log() { printf 'nyxus-release: %s\n' "$*"; }
+die() { printf 'nyxus-release: ERROR %s\n' "$*" >&2; exit 1; }
+
+while (( $# )); do
+  case "$1" in
+    --repo)        shift; REPO_DIR="${1:?--repo needs a directory}" ;;
+    --repo=*)      REPO_DIR="${1#--repo=}" ;;
+    --only)        shift; ONLY+=("${1:?--only needs a package}") ;;
+    --only=*)      ONLY+=("${1#--only=}") ;;
+    --force)       FORCE=1 ;;
+    --allow-dirty) ALLOW_DIRTY=1 ;;
+    --publish)     PUBLISH=1 ;;
+    --dry-run)     DRY=1 ;;
+    -h|--help)     sed -n '2,/^set -euo/{/^#/p}' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown argument $1 (see --help)" ;;
+  esac
+  shift
+done
+(( ${#ONLY[@]} )) || ONLY=("${ALL_PKGS[@]}")
+for p in "${ONLY[@]}"; do [[ -n "${PATHS[$p]:-}" ]] || die "unknown package ${p}"; done
+
+# pdftotext, pdfinfo and pdffonts (package poppler) read the PDFs in the scan.
+for c in git makepkg repo-add gpg python3 sha256sum bsdtar pacman zstd id getent uname realpath pdftotext pdfinfo pdffonts; do
+  command -v "${c}" >/dev/null 2>&1 || die "${c} is not installed"
+done
+
+cd "${REPO_ROOT}"
+# The real folder from here on: what is scanned must be what rsync sends, also when DIR is a link.
+[[ -n "${REPO_DIR}" ]] || die "the repo folder is empty (--repo)"
+REPO_DIR="$(realpath -m -- "${REPO_DIR}")" || die "the repo folder cannot be worked out"
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+  (( ALLOW_DIRTY )) || die "the working tree has uncommitted changes; commit first (only HEAD is ever released)"
+  log "WARNING: uncommitted changes are NOT part of this release (HEAD only)"
+fi
+HEAD_COMMIT="$(git rev-parse HEAD)"
+HEAD_SHORT="$(git rev-parse --short HEAD)"
+
+# ── signing key ──────────────────────────────────────────────────────────
+[[ -d "${SIGN_HOME}" ]] || die "no signing home ${SIGN_HOME} (see MAINTAINING.md: Release key)"
+[[ "$(stat -c %a "${SIGN_HOME}")" == 700 ]] || die "${SIGN_HOME} must be mode 700"
+# shellcheck source=/dev/null
+[[ -r "${SIGN_HOME}/nyxus-signing.conf" ]] && . "${SIGN_HOME}/nyxus-signing.conf"
+FPR="${NYXUS_SIGNING_FPR:-}"
+[[ -n "${FPR}" ]] || die "NYXUS_SIGNING_FPR is not set in ${SIGN_HOME}/nyxus-signing.conf"
+export GNUPGHOME="${SIGN_HOME}"
+gpg --batch --list-secret-keys "${FPR}" >/dev/null 2>&1 || die "secret key ${FPR} is not in ${SIGN_HOME}"
+[[ "$(cat "${PKGROOT}/keys/FINGERPRINT")" == "${FPR}" ]] \
+  || die "packaging/keys/FINGERPRINT does not match the signing key; the published keyring would not verify"
+
+# ── who is releasing: what must not be published ─────────────────────────
+# Worked out on every run and never written here.
+NYX_SCAN_ACCOUNT="$(id -un)" || die "cannot work out the account name, so nothing could be checked"
+[[ -n "${NYX_SCAN_ACCOUNT}" ]] || die "the account name is empty, so nothing could be checked"
+_pw="$(getent passwd "${NYX_SCAN_ACCOUNT}")" || die "the account is not in the account database, so nothing could be checked"
+NYX_SCAN_GECOS="$(cut -d: -f5 <<<"${_pw}" | cut -d, -f1)"
+NYX_SCAN_HOMES="$(printf '%s\n%s' "${HOME:-}" "$(cut -d: -f6 <<<"${_pw}")")"
+NYX_SCAN_HOSTS="$(uname -n)"
+export NYX_SCAN_ACCOUNT NYX_SCAN_GECOS NYX_SCAN_HOMES NYX_SCAN_HOSTS
+_surname="${NYX_SCAN_GECOS##* }"; _surname="${_surname,,}"
+_credit=" joseph anthony "   # the public credit, Joseph Anthony
+if [[ -z "${_surname}" || "${_credit}" == *" ${_surname} "* ]]; then
+  log "NOTE: the account's full name gives no private surname to look for: put the family name in NYX_PERSONAL_WORDS"
+fi
+if [[ "${NYX_PERSONAL_WORDS:-}" != *[^[:space:]\|,\;]* ]]; then
+  (( ! PUBLISH )) || die "REFUSED: --publish needs NYX_PERSONAL_WORDS (the family name, the other machines, the private apps; separated by | , ; or newlines). Nothing was built, copied or published"
+  log "NOTE: NYX_PERSONAL_WORDS is not set: private app and other machine names are not looked for"
+fi
+export NYX_PERSONAL_WORDS="${NYX_PERSONAL_WORDS:-}"
+
+# makepkg records its folders in .BUILDINFO (and compilers put them in binaries).
+[[ "${BUILD_ROOT}" == /* ]] || die "NYXUS_BUILD_ROOT must be an absolute path"
+[[ ! -L "${BUILD_ROOT}" ]] || die "the build folder ${BUILD_ROOT} is a link"
+BUILD_ROOT="$(realpath -m -- "${BUILD_ROOT}")"
+[[ "${BUILD_ROOT}/" != /home/* && "${BUILD_ROOT}/" != /root/* ]] || die "the build folder must be outside every home"
+while IFS= read -r _h; do
+  [[ "${_h}" == /*/* ]] || continue
+  [[ "${BUILD_ROOT}/" != "$(realpath -m -- "${_h}")/"* ]] || die "the build folder must be outside every home"
+done <<<"${NYX_SCAN_HOMES}"
+if [[ ! -d "${BUILD_ROOT}" ]]; then  # one that is there keeps its mode
+  mkdir -p -- "${BUILD_ROOT%/*}/"
+  mkdir -m 700 -- "${BUILD_ROOT}"
+fi
+[[ -O "${BUILD_ROOT}" ]] || die "the build folder ${BUILD_ROOT} belongs to another account"
+
+ARCHDIR="${REPO_DIR}/x86_64"
+CHANGELOG_JSON="${ARCHDIR}/nyxus.changelog.json"
+install -d "${ARCHDIR}"
+
+is_upstream() { [[ "${UPSTREAM_PKGS}" == *" $1 "* ]]; }
+
+pkgbuild_field() { # $1 pkg $2 pkgver|pkgrel — the committed value (comments stripped)
+  sed -n "s/^$2=\([0-9A-Za-z._+]*\).*/\1/p" "${PKGROOT}/$1/PKGBUILD" | head -1
+}
+
+# The exact Qt (upstream version, no pkgrel) the build host links against, for #NYXUS_QT_LOCKSTEP#.
+qt_lockstep() {
+  local b d
+  b="$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}')"; d="$(pacman -Q qt6-declarative 2>/dev/null | awk '{print $2}')"
+  [[ -n "${b}" && -n "${d}" ]] || die "qt6-base and qt6-declarative must be installed to build a Qt private-API package"
+  b="${b%-*}"; d="${d%-*}"
+  [[ "${b}" == "${d}" ]] || die "qt6-base ${b} and qt6-declarative ${d} differ on this host; update them together first"
+  printf '%s' "${b}"
+}
+
+# The Qt a package already in the repo was built against ('' when it has no lockstep dep).
+qt_of_pkgfile() { # $1 .pkg.tar.zst
+  bsdtar -xOf "$1" .PKGINFO 2>/dev/null | sed -n 's/^depend = qt6-base=//p' | head -1
+}
+
+version_of() { # $1 pkg
+  if is_upstream "$1"; then printf '%s' "$(pkgbuild_field "$1" pkgver)"; return; fi
+  local paths="${PATHS[$1]} ${COMMON_PATHS}" n d
+  # shellcheck disable=SC2086
+  n="$(git rev-list --count HEAD -- ${paths})"
+  # shellcheck disable=SC2086
+  d="$(git log -1 --format=%cd --date=format:%Y%m%d -- ${paths})"
+  printf '%s.%s' "${n}" "${d}"
+}
+
+last_commit_of() { # $1 pkg — newest commit touching its paths
+  # shellcheck disable=SC2086
+  git log -1 --format=%H -- ${PATHS[$1]} ${COMMON_PATHS}
+}
+
+prev_released_commit() { # $1 pkg
+  [[ -f "${CHANGELOG_JSON}" ]] || return 0
+  python3 - "${CHANGELOG_JSON}" "$1" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+    print(d.get("packages", {}).get(sys.argv[2], {}).get("commit", ""))
+except Exception:
+    pass
+PY
+}
+
+WORK="$(mktemp -d "${BUILD_ROOT}/run.XXXXXX")"
+trap 'rm -rf "${WORK}"' EXIT
+SRC_TAR="${WORK}/nyxus-src.tar"
+git archive --format=tar --prefix=nyxus/ -o "${SRC_TAR}" HEAD
+SRC_SUM="$(sha256sum "${SRC_TAR}" | awk '{print $1}')"
+
+PRIVACY="${WORK}/privacy.py"
+cat >"${PRIVACY}" <<'PY'
+# privacy.py scan PATH...            exit 0 clean, 1 something private, 2 something that cannot be opened or read
+# privacy.py database NAMES DB...    the same for the entries of a database, but not those of the packages NAMES
+# privacy.py subjects                stdin to stdout, without the subjects that name something private
+# privacy.py words                   how many words NYX_PERSONAL_WORDS has, never which
+# privacy.py merge OLD.json NEW.tsv HEAD     the new nyxus.changelog.json on stdout
+import base64, bisect, bz2, collections, concurrent.futures, datetime, hashlib, html, io, json, lzma, multiprocessing, os, re, struct
+import subprocess, sys, tarfile, tempfile, unicodedata, zipfile, zlib
+
+ENC = {"utf-8": 1, "utf-16-le": 2, "utf-16-be": 2, "utf-32-le": 4, "utf-32-be": 4}
+# The public credit, the public project email and the public project address are not private.
+ALLOWED = [w.encode(e).lower() for e in ENC for w in (
+    "Joseph Anthony", "Joseph&nbsp;Anthony", "Nyxus.Suxyn@gmail.com", "github.com/Joeythekidd/Nyxus-Suxyn")]
+LIMIT = 1 << 30  # one packed stream that unpacks to more than this is refused
+
+
+def stop(msg):
+    print("nyxus-release: ERROR " + msg, file=sys.stderr)
+    sys.exit(2)
+
+
+class Closed(Exception):
+    """What the scan cannot open, so cannot pass. The text says why, and never holds anything out of the file."""
+
+
+# What can stand inside a name that is broken over a line or by a hyphen, in lower-case text.
+HYPHEN = rb"(?:-|\xc2\xad|\xe2\x80\x90)"
+WRAP = rb"[\"']?[ \t]*[+\\]?(?:\r?\n|\r)[ \t#*>/;%|\"'-]*"
+BREAK = rb"(?:" + HYPHEN + rb"(?:" + WRAP + rb")?|" + WRAP + rb")?"
+BREAK_BYTES = b"-\xc2\xad\xe2\x80\x90 \t\\\r\n#*>/;%|\"'+"
+FOLD = str.maketrans({"\u00e4": "ae", "\u00f6": "oe", "\u00fc": "ue", "\u00df": "ss", "\u00f8": "oe", "\u00e5": "aa",
+                      "\u00c4": "Ae", "\u00d6": "Oe", "\u00dc": "Ue"})
+
+
+def is_word(c):
+    return c.isalnum() and c.isascii()
+
+
+def spellings(text):
+    """The ways a name is written: with and without its accents, and a name of several parts with other joints."""
+    plain = unicodedata.normalize("NFC", text)
+    out = {plain, plain.translate(FOLD),
+           "".join(c for c in unicodedata.normalize("NFKD", plain) if not unicodedata.combining(c))}
+    out |= {t.replace("'", "\u2019") for t in out} | {t.replace("\u2019", "'") for t in out}
+    for t in list(out):
+        parts = [p for p in re.split(r"[ -]+", t) if p]
+        if len(parts) > 1 and sum(map(len, parts)) >= 5:
+            out |= {joint.join(parts) for joint in ("", " ", "-", "_", ".", "+", "\u00a0")}
+    return out
+
+
+class Word:
+    """A name to look for: any letter case, UTF-8, UTF-16 and UTF-32 both ways, escaped as in json, and in text also
+    broken over a line or by a hyphen. A name under 5 letters counts only as a whole word."""
+    cased = False
+
+    def __init__(self, label, text, after=b""):
+        self.label = label
+        self.short = len(text) < 5
+        self.after = after  # characters that, coming next, make it another name (for a path)
+        ways = {text} if after else spellings(text)
+        forms = {unicodedata.normalize(n, f) for n in ("NFC", "NFD") for t in ways
+                 for f in (t, t.lower(), t.upper(), t.title())}
+        needles = {(f.encode(e).lower(), e) for f in forms for e in ENC}
+        for f in forms:
+            try:
+                needles.add((f.encode("cp1252").lower(), "utf-8"))
+            except UnicodeEncodeError:
+                pass
+        needles |= {(json.dumps(f)[1:-1].encode().lower(), "utf-8") for f in forms}
+        self.needles = sorted(needles)
+        # A compiler can write the first 8 letters of a string into the code itself, with the rest further on.
+        self.start = text.encode().lower()[:8] if len(text.encode()) > 8 else None
+        letters = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text).lower())
+        self.letters = letters if len(letters) >= 5 and not after else None
+        self.broken = self.squeezed = None
+        if sum(c.isalnum() for c in text) >= 5 and not after:
+            parts = []
+            for c in " ".join(text.split()):
+                if c == " ":
+                    parts.append(rb"[" + re.escape(b" \t\\\r\n#*>/;%|\"'+-") + rb"]+")
+                else:
+                    ways = {re.escape(w.encode().lower()) for w in (c, c.lower(), c.upper())}
+                    parts.append(b"(?:" + b"|".join(sorted(ways)) + b")" + BREAK)
+            parts[-1] = parts[-1].removesuffix(BREAK)
+            self.broken = re.compile(rb"(?<![a-z0-9])" + b"".join(parts) + rb"(?![a-z0-9])")
+            self.squeezed = {f.encode().lower().translate(None, BREAK_BYTES) for f in
+                             {unicodedata.normalize("NFC", f) for f in (text, text.lower(), text.upper())}}
+
+    @staticmethod
+    def char(low, i, enc):
+        """The ASCII character at byte i, or ''."""
+        size = ENC[enc]
+        cell = low[i:i + size] if i >= 0 else b""
+        n = int.from_bytes(cell, "little" if enc.endswith("le") else "big")
+        return chr(n) if len(cell) == size and 0 < n < 128 else ""
+
+    def whole(self, low, a, b, enc):
+        after = self.char(low, b, enc)
+        if self.after:
+            return not (is_word(after) or after.encode() in self.after and after)
+        if not self.short:
+            return True
+        # Qt files put the length of a string right in front of it, and it can look like a letter.
+        before = "" if a >= 4 and low[a - 4:a - 1] == b"\0\0\0" else self.char(low, a - ENC[enc], enc)
+        return not (is_word(after) or is_word(before))
+
+    def hit(self, low, binary, noise, squeezed):
+        if noise and self.short:
+            return False
+        for needle, enc in self.needles:
+            if enc != "utf-8" and not binary:
+                continue
+            a = low.find(needle)
+            while a >= 0:
+                b = a + len(needle)
+                # In packed bytes and pixels even 5 or 6 letters come together by chance.
+                if self.whole(low, a, b, enc) and (b - a >= 7 or not noise and (not binary or b - a >= 5) or readable(low, a, b)):
+                    return True
+                a = low.find(needle, a + 1)
+        if self.broken and squeezed:
+            return any(s in squeezed for s in self.squeezed) and bool(self.broken.search(low))
+        return False
+
+
+class HomeInSubject:
+    label = "a home path"
+    cased = False
+    rx = re.compile(rb"/home/[^/\s]|(?<![a-z0-9])~[a-z0-9._-]*/|\$\{?home\b|(?<![a-z0-9._-])/root\b")
+
+    def hit(self, low, binary, noise, squeezed):
+        return bool(self.rx.search(low))
+
+
+class PrivateKey:
+    """The first line of a private key, whoever it belongs to."""
+    label = "a private key"
+    start = letters = None
+    cased = False
+    # PuTTY, the key store of gpg, and an ssh key in base64 without its first line.
+    other = re.compile(rb"putty-user-key-file-[0-9]|\((?:[0-9]+:)?(?:protected-|shadowed-)?private-key[ (0-9]|b3blbnnzac1rzxktdje")
+
+    def hit(self, low, binary, noise, squeezed):
+        for enc in ENC if binary else ("utf-8",):
+            size, mark = ENC[enc], "private key".encode(enc)
+            a = low.find(mark)
+            while a >= 0:
+                if re.search("-{4,5} ?begin [a-z0-9 ]*$", low[max(a % size, a - 40 * size):a].decode(enc, "replace")):
+                    return True
+                a = low.find(mark, a + 1)
+        return not noise and bool(self.other.search(low))
+
+
+# A token is no part of a longer word. The letter of an escape (\n, \s) and the m of a terminal colour are no word.
+# This stands behind the start, not in front of it, because a search for plain text is far faster.
+ALONE = rb"(?:(?<![A-Za-z0-9_-]@)|(?<=\\[A-Za-z0-9]@)|(?<=\[m@)" + b"".join(rb"|(?<=[\[;][0-9]{%d}m@)" % n for n in (1, 2, 3)) + b")"
+
+
+class Token:
+    """API tokens that can be told by their shape: the text it is quickly looked for by, how it starts, and the rest."""
+    label = "an API token"
+    start = letters = None
+    cased = True
+    shapes = [(quick, re.compile(first + ALONE.replace(b"@", first) + rest)) for quick, first, rest in (
+        *((b"gh%c_" % c, b"gh%c_" % c, rb"[A-Za-z0-9]{36}") for c in b"pousr"), (b"github_pat_", b"github_pat_", rb"[A-Za-z0-9_]{60}"),
+        (b"glpat-", b"glpat-", rb"[A-Za-z0-9_-]{20}"), (b"AKIA", b"AKIA", rb"[A-Z0-9]{16}(?![A-Za-z0-9])"),
+        (b"ASIA", b"ASIA", rb"[A-Z0-9]{16}(?![A-Za-z0-9])"), (b"sk-", b"sk-", rb"(?:(?:ant|proj|svcacct|admin)-[A-Za-z0-9_-]{24}|[A-Za-z0-9]{40})"),
+        (b"xai-", b"xai-", rb"[A-Za-z0-9]{60}"), (b"gsk_", b"gsk_", rb"[A-Za-z0-9]{40}"), (b"xox", rb"xox[a-z]-", rb"[0-9A-Za-z-]{20}"),
+        (b"xapp-", b"xapp-", rb"[0-9]-[0-9A-Za-z-]{20}"), (b"AIza", b"AIza", rb"[0-9A-Za-z_-]{35}(?![A-Za-z0-9_-])"),
+        (b"GOCSPX-", b"GOCSPX-", rb"[0-9A-Za-z_-]{20}"), (b"k_live_", rb"[sr]k_live_", rb"[0-9A-Za-z]{20}"), (b"npm_", b"npm_", rb"[A-Za-z0-9]{36}"),
+        (b"pypi-", b"pypi-", rb"AgEIcHlwaS5vcmc"), (b"hf_", b"hf_", rb"[A-Za-z]{34}"), (b"SG.", rb"SG\.", rb"[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}"),
+        (b"tskey-", b"tskey-", rb"[a-z]+-[A-Za-z0-9]{8}"),
+        *((b":AA", rb"[0-9]{%d}:AA" % n, rb"[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])") for n in (8, 9, 10)),
+        (b".slack.com/", rb"hooks\.slack\.com/services/", rb"T[A-Z0-9]+/B[A-Z0-9]+/"),
+        *((b"/api/webhooks/", rb"discord%s\.com/api/webhooks/" % app, rb"[0-9]{15,}/") for app in (b"", b"app")),
+        (b"eyJ", b"eyJ", rb"[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20}"))]
+    # The address of a Telegram bot: there the token stands right behind the word bot, or is what a shell variable falls back to.
+    shapes.append((b":AA", re.compile(rb"/bot(?:\$\{\w{1,60}:?[=-])?[0-9]{8,10}:AA[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])")))
+
+    def hit(self, data, binary, noise, squeezed):
+        return not noise and any(quick in data and rx.search(data) for quick, rx in self.shapes)
+
+
+class SecretKey:
+    """Private keys that have no first line: age (its newer keys say PQ), WireGuard, and JSON web keys."""
+    label = "a private key"
+    start = letters = None
+    cased = True
+    age = re.compile(rb"AGE-SECRET-KEY-(?:PQ-)?1[A-Z0-9]{50}")
+    # WireGuard: 32 bytes in base64, found by the = at the end. Any key or sha256 looks like that, so the name nearest in
+    # front of it tells which it is: a secret one, or a public key or checksum (the first group).
+    bytes32 = re.compile(rb"=(?![A-Za-z0-9+/=])(?<=[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=)(?<![A-Za-z0-9+/]{44}=)")
+    name = re.compile(rb"(pub(?:lic)?[\W_]{0,8}key|(?<![a-z])pub(?:lic)?[\"'\\]*\s*[:=]|\[wireguard-peer\.$"
+                      rb"|sha-?[0-9]|hash|integrity|digest|checksum|cksum|fingerprint|blake[23]|(?<![a-z0-9])h1:)"
+                      rb"|priv(?:ate)?[\W_]{0,8}key|pre[\W_]{0,3}shared(?:[\W_]{0,8}key)?"
+                      rb"|w(?:g|ireguard).{0,24}?psk|(?<![a-z])psk.{0,12}?w(?:g|ireguard)", re.S)
+    # The word peer is no public name: "private key, peer: KEY" is a secret one. Only where the secret name in front has
+    # a value of its own (a file, a variable, a stand-in such as "(hidden)") is the key behind peer the public key of that
+    # peer: "private-key FILE peer KEY" of wg set, and a line or member "peer: KEY" behind "private key: (hidden)".
+    file = (rb"[\"']?(?:(?:~/|\.{1,2}/|/[\w.-]+/|\$\{?)[\w.$][^\s\"'`,;:=]*|[\w./-]+\.(?:key|psk)|[$<]\([^()\r\n]*\))[\"']?")
+    gap = rb"(?:[ \t]+(?:\\?\r?\n[ \t]*)?|\\\r?\n[ \t]*)"  # also a line that goes on, with its \ taken away as an escape
+    more = rb"(?:listen(?:ing)?[ _-]?port|fwmark|endpoint|allowed[ _-]?ips|persistent[ _-]?keepalive)"
+    after = rb"(?:[ \t]*[,;]\s*|[ \t]*[\r\n]\s*)[\"']?"
+    peer = re.compile(rb"(?<!\S)(?:private|preshared)-key" + gap + file + rb"(?:" + gap + more + gap + rb"[^\s\\]+)*" + gap
+                      + rb"peer" + gap + rb"[\"'\\]*$"
+                      rb"|(?:private|shared)[ _-]?key(?:[_-]?(?:file|path))?[\"']?[ \t]*[:=][ \t]*(?:" + file
+                      + rb"|\((?:hidden|none)\)|\"\"|''|null)(?:" + after + more + rb"[\"']?[ \t]*[:=][ \t]*[^\s,;]+)*"
+                      + after + rb"peer[\"']?[ \t]*[:=][ \t]*[\"']?$")
+    # A JSON web key, its names quoted in any way: the braces, the type, and the secret member of that type. A text with
+    # one brace in it is stepped over. A long name with ( [ or .name behind it is program code, not a shared key.
+    member = rb"[\\\"'`\]\s]{0,20}[:=]{1,2}\s{0,4}[>|]?[+-]?[\\\"'`\s]{0,40}"
+    web = re.compile(rb"[\"'`]\w[^\"'`{}\\\n]{0,200}[{}][^\"'`{}\\\n]{0,200}[\"'`]|([{}])|(?<![A-Za-z0-9_-])(?:kty" + member
+                     + rb"(?:(oct)|RSA|EC|OKP)(?![A-Za-z0-9_-])|(?:(d)" + member + rb"[A-Za-z0-9_-]{40}|(k)" + member
+                     + rb"[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-]*(?:[(\[]|\.[A-Za-z_]))))")
+
+    def hit(self, data, binary, noise, squeezed):
+        return not noise and (b"AGE-SECRET-KEY-" in data and bool(self.age.search(data)) or self.wireguard(data)
+                              or b"kty" in data and self.web_key(data))
+
+    def wireguard(self, data):
+        done = 0  # where the value before this one ends: a name in front of that is not the name of this one
+        for m in self.bytes32.finditer(data):
+            at = m.end() - 44
+            before, last, done = data[max(done, at - 90):at].lower(), None, m.end()
+            if len(before) < 5:
+                continue
+            for last in self.name.finditer(before):
+                pass
+            if last and not last[1] and len(before) - last.end() <= 40 and not self.peer.search(before):
+                return True
+        return False
+
+    def web_key(self, data):
+        objects = collections.deque([{}], 1000)  # for each open brace: where a type or a secret member was seen last
+        for m in self.web.finditer(data):
+            if m[1] == b"{":
+                objects.append({})
+            elif m[1]:
+                objects.pop()
+                if not objects:
+                    objects.append({})
+            elif m[0][:1] not in b"\"'`":
+                shared, secret = bool(m[2] or m[4]), bool(m[3] or m[4])
+                other = objects[-1].get((shared, not secret))
+                if other is not None and m.start() - other <= 1 << 16:
+                    return True
+                objects[-1][shared, secret] = m.start()
+        return False
+
+
+def personal_words():
+    """NYX_PERSONAL_WORDS: plain words or phrases, separated by | , ; or newlines. A space is part of a phrase."""
+    out = {}
+    for line in os.environ.get("NYX_PERSONAL_WORDS", "").splitlines():
+        if not line.strip():
+            continue
+        for word in re.split(r"[|,;]", line):
+            word = word.strip()
+            if not word:
+                stop("NYX_PERSONAL_WORDS has an empty word (two separators in a row, or one at the start or end of a line)")
+            if re.search(r"[\\()\[\]{}*+?^$]", word):
+                stop("NYX_PERSONAL_WORDS has a pattern in it: write plain words, separated by | , ; or newlines")
+            # A word with a mark of some list around it (quotes, a dash) would match nothing, and nobody would know.
+            if not all(c.isalnum() or unicodedata.combining(c) or c in " -_.'\u2019@&/:~#" for c in word) \
+                    or not word[-1].isalnum() and not unicodedata.combining(word[-1]) or not (word[0].isalnum() or word[0] in "/~"):
+                stop("NYX_PERSONAL_WORDS has a mark that is not part of a word: write plain words, separated by | , ; or newlines")
+            word = re.sub(" +", " ", word)
+            out.setdefault(word.casefold(), word)
+    return list(out.values())
+
+
+def patterns(subjects=False):
+    env = os.environ
+    out = [Word("the account name", env["NYX_SCAN_ACCOUNT"])]
+    names = env.get("NYX_SCAN_GECOS", "").split()
+    # A subject: any name of the account holder. A package: the surname, unless it is a word of the public credit
+    # (a first name alone would refuse every list of towns).
+    public = "joseph anthony".split()  # the public credit, Joseph Anthony
+    while len(names) > 1 and names[-1].strip(".,").lower() in ("jr", "sr", "ii", "iii", "iv"):
+        names.pop()
+    surname = [n for n in names[-1:] if n.strip(".,").lower() not in public]
+    for name in (names if subjects else surname):
+        if len(name.strip(".,")) >= 2:
+            out.append(Word("the name of the account holder", name.strip(".,")))
+    for home in env.get("NYX_SCAN_HOMES", "").split("\n"):
+        home = home.rstrip("/")
+        if home.count("/") >= 2:
+            out.append(Word("the home path", home, after=b"._-"))
+    out += [Word("a word of NYX_PERSONAL_WORDS", w) for w in personal_words()]
+    if subjects:
+        host = env.get("NYX_SCAN_HOSTS", "").strip()
+        for h in {host, host.split(".")[0]}:
+            if len(h) >= 2 and h.lower() not in ("localhost", "suxyn"):
+                out.append(Word("the machine name", h))
+        out.append(HomeInSubject())
+    return out + [PrivateKey(), Token(), SecretKey()]
+
+
+TEXT = bytes(range(32, 127)) + b"\t\r\n"
+
+
+def readable(low, a, b):
+    """Is a short match in a compiled file a word somebody can read, not a chance run of bytes? It is when it stands in
+    8 or more characters of text, when its text is a string of its own, or when nearly all around it is text or NUL."""
+    i, j = a, b
+    while i > 0 and b - i < 40 and 32 <= low[i - 1] < 127:
+        i -= 1
+    while j < len(low) and j - a < 40 and 32 <= low[j] < 127:
+        j += 1
+    if j - i >= 8 or (low[i - 1:i] or b"\0") in b"\0\r\n\t" and (low[j:j + 1] or b"\0") in b"\0\r\n\t":
+        return True
+    near = low[max(0, a - 16):a] + low[b:b + 16]
+    return len(near.translate(None, TEXT + b"\0")) * 5 <= len(near)
+
+
+def hits(data, pats, noise=False):
+    """noise: the bytes are pixels or the output of a damaged stream, where a short word would turn up by chance."""
+    low = data.lower()
+    binary = b"\0" in low
+    squeezed = b"" if binary or noise else low.translate(None, BREAK_BYTES)
+    out = [p for p in pats if p.hit(data if p.cased else low, binary, noise, squeezed)]
+    if out:  # look again without the public words; most data has nothing to look at twice
+        for w in ALLOWED:
+            low = low.replace(w, b" " * len(w))
+        squeezed = squeezed and low.translate(None, BREAK_BYTES)
+    return [p.label for p in out if p.hit(data if p.cased else low, binary, noise, squeezed)]
+
+
+# Where a packed stream can start: a zlib header (any window size, its check bits right, no preset dictionary), or the
+# mark of gzip, xz, bzip2, zstd, a zip member, or .lzma with the settings every ordinary one has.
+PACKED = re.compile(b"|".join(
+    [re.escape(bytes([c])) + b"[" + b"".join(re.escape(bytes([f])) for f in range(256)
+                                             if (c * 256 + f) % 31 == 0 and not f & 32) + b"]" for c in range(0x08, 0x80, 16)]
+    + [rb"\x1f\x8b\x08[\x00-\x1f]", re.escape(b"\xfd7zXZ\0"), rb"BZh[1-9](?:1AY&SY|\x17rE8P\x90)",
+       re.escape(b"\x28\xb5\x2f\xfd"), rb"PK\x03\x04", rb"\x5d\0\0[\x00-\xff]{2}(?:\xff{8}|[\x00-\xff]{5}\0\0\0)"]), re.S)
+# Packed in a way this cannot open, wherever it stands in a file (lz4: only with a header that can be one).
+CLOSED = re.compile(rb"7z\xbc\xaf\x27\x1c|Rar!\x1a\x07|\x04\x22\x4d\x18[\x40-\x7f][\x40\x50\x60\x70]|\x02\x21\x4c\x18|LZIP\x01"
+                    rb"|wOF[2F](?:\0\x01\0\0|OTTO|true)|MSCF\0\0\0\0|hsqs[\s\S]{24}\x04\0\0\0|\x89LZO\0\r\n\x1a\n")
+PNG, ZSTD = b"\x89PNG\r\n\x1a\n", b"\x28\xb5\x2f\xfd"
+PNG_CHUNKS = set(b"IHDR PLTE IDAT IEND tRNS gAMA cHRM sRGB cICP mDCV cLLI bKGD pHYs tIME hIST sBIT sPLT oFFs sCAL pCAL "
+                 b"sTER acTL fcTL fdAT tEXt zTXt iTXt iCCP eXIf".split())
+WEBP_CHUNKS = {b"VP8 ", b"VP8L", b"VP8X", b"ANIM", b"ANMF", b"ALPH", b"ICCP", b"EXIF", b"XMP "}
+FONT_TABLES = set(b"BASE|CBDT|CBLC|CFF |CFF2|COLR|CPAL|DSIG|FFTM|GDEF|GPOS|GSUB|HVAR|JSTF|LTSH|MATH|MVAR|OS/2|PCLT|STAT|VDMX"
+                  b"|VORG|VVAR|avar|cmap|cvar|cvt |fpgm|fvar|gasp|glyf|gvar|hdmx|head|hhea|hmtx|kern|loca|maxp|meta|name|post"
+                  b"|prep|vhea|vmtx".split(b"|"))
+QM = bytes.fromhex("3cb86418caef9c95cd211cbf60a1bddd")
+# The head of a browser extension (CRX3) as Chromium packs it: one RSA-2048 key, its signature, the id. Nothing else.
+CRX = re.compile(rb"\x12\xac\x04\x0a\xa6\x02(" + re.escape(bytes.fromhex("30820122300d06092a864886f70d01010105000382010f003082010a0282010100"))
+                 + rb"(.{256})\x02\x03\x01\x00\x01)\x12\x80\x02(.{256})\x82\xf1\x04\x12(\x0a\x10(.{16}))", re.S)
+STRICT = (b"\x1f\x8b\x08", b"\xfd7zXZ\0", b"BZh", ZSTD, b"PK\x03\x04", PNG, b"\xff\xd8\xff", b"%PDF-", b"\x7fELF", b"OTTO", b"OggS\0",
+          b"Xcur\x10\0\0\0")
+# Kinds that have no reader here, for a clear message.
+NO_READER = ((0, b"GIF8", "a GIF picture"), (0, b"\0\0\1\0", "an ICO picture"), (0, b"\0\0\2\0", "a Windows cursor"),
+             (0, b"\xff\x0a", "a JPEG XL picture"), (0, b"\0\0\0\x0cJXL ", "a JPEG XL picture"), (0, b"ttcf", "a font collection"),
+             (0, b"fLaC", "a FLAC sound"), (0, b"ID3", "an MP3 sound"), (0, b"\xff\xfb", "an MP3 sound"),
+             (4, b"ftyp", "an MP4 film, or an AVIF or HEIC picture"), (0, b"\x1aE\xdf\xa3", "a WebM or Matroska film"))
+MIRROR = bytes(int("{:08b}".format(i)[::-1], 2) for i in range(256))
+
+
+def pump(new, data, start, step=1 << 16):
+    """Unpack one stream. Returns what came out and where it ended (None when it is damaged or cut short)."""
+    stream, out, size, at = new(), [], 0, start
+    while at < len(data):
+        piece = data[at:at + step]
+        try:
+            out.append(stream.decompress(piece))
+        except (zlib.error, lzma.LZMAError, OSError):
+            if step == 1:
+                break
+            # What came out of this piece before the damage is lost: do it again from the start in smaller steps.
+            head, step = at, max(1, step >> 8)
+            stream, out, size = new(), [], 0
+            if head > start:
+                out.append(stream.decompress(data[start:head]))
+            continue
+        size += len(out[-1])
+        if size > LIMIT:
+            raise Closed("unpacks to too much")
+        if stream.eof:
+            return b"".join(out), at + len(piece) - len(stream.unused_data)
+        at += len(piece)
+    return b"".join(out), None
+
+
+def whole(new, data, what):
+    """The one stream that data must be, with nothing behind it."""
+    out, end = pump(new, data, 0)
+    if end is None:
+        raise Closed("damaged " + what)
+    if data[end:].strip(b"\0\r\n"):
+        raise Closed("something behind " + what)
+    return out
+
+
+def streams(new, magic, data):
+    """The streams of a whole xz or bzip2 file, unpacked, and what comes after them."""
+    out, at = [], 0
+    while data.startswith(magic, at):
+        part, end = pump(new, data, at)
+        if end is None:
+            raise Closed("a damaged packed file")
+        out.append(part)
+        at = end
+    return b"".join(out), data[at:]
+
+
+def raw_inflate():
+    return zlib.decompressobj(-15)
+
+
+def gzip_members(data):
+    """The members of a gzip file: what their headers say, what is packed in them, and what comes after the last."""
+    heads, out, at = [], [], 0
+    while data.startswith(b"\x1f\x8b", at):
+        if len(data) < at + 18 or data[at + 2] != 8 or data[at + 3] & 0xe0:
+            raise Closed("a damaged gzip file")
+        flags, i = data[at + 3], at + 10
+        if flags & 4:
+            start, i = i + 2, i + 2 + int.from_bytes(data[i:i + 2], "little")
+            heads.append(data[start:i])
+        for bit in (8, 16):  # the file name, the comment
+            if flags & bit:
+                start, i = i, data.index(b"\0", i) + 1
+                heads.append(data[start:i - 1])
+        i += flags & 2
+        part, end = pump(raw_inflate, data, i)
+        if end is None or data[end:end + 8] != struct.pack("<II", zlib.crc32(part), len(part) & 0xffffffff):
+            raise Closed("a damaged gzip file")
+        out.append(part)
+        at = end + 8
+    return b"\n".join(heads), b"".join(out), data[at:]
+
+
+def zstd_end(data, at):
+    """Where the zstd frame that starts at byte `at` ends, read from its own block sizes. None when it is not one."""
+    i = at + 5
+    if i > len(data) or data[at + 4] & 8:
+        return None
+    d = data[at + 4]
+    i += (not d & 32) + (0, 1, 2, 4)[d & 3] + ((1 if d & 32 else 0), 2, 4, 8)[d >> 6]
+    while i + 3 <= len(data):
+        block = int.from_bytes(data[i:i + 3], "little")
+        kind, size = block >> 1 & 3, block >> 3
+        if kind == 3 or size > 1 << 17:
+            return None
+        i += 3 + (1 if kind == 1 else size)
+        if block & 1:
+            i += 4 if d & 4 else 0
+            return i if i <= len(data) else None
+    return None
+
+
+def unzstd(data):
+    with tempfile.TemporaryFile() as f:
+        f.write(data)
+        f.seek(0)
+        with subprocess.Popen(["zstd", "-dcq"], stdin=f, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL) as p:
+            out = p.stdout.read(LIMIT + 1)
+            if len(out) > LIMIT:
+                p.kill()
+                raise Closed("unpacks to too much")
+    if p.returncode:
+        raise Closed("a damaged zstd file")
+    return out
+
+
+def is_text(data):
+    """Plain UTF-8 text: no control characters but tabs, line ends, form feeds and terminal colours."""
+    if data.translate(None, b"\0\1\2\3\4\5\6\7\x08\x0b\x0e\x0f\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1a\x1c\x1d\x1e\x1f\x7f") != data:
+        return False
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+# ── the other ways text can be written ──
+ESCAPE = re.compile(rb"(?=[%\\])(?:%([0-9a-f]{2})|\\x([0-9a-f]{2})|\\u\{?([0-9a-f]{4,6})\}?|\\([0-3][0-7]{2})|\\(/))", re.I)
+ESCAPED = re.compile(rb"(?<!\\)\\+([0abefnrtv])")
+TAG = re.compile(rb"</?[a-z!][^<>]{0,300}>", re.I)
+QUOTED = re.compile(rb"=(?:([0-9A-F]{2})|[ \t]*\r?\n)")
+WRAPPED = re.compile(rb"(?=[\\\r\n\"' \t+,])(?<=[A-Za-z0-9+/_-]{40})(?:[\"']?[ \t]*[+\\,]?\r?\n|(?:\\r)?\\n)(?:[ \t\">*#]*(?:b?')?)(?=[A-Za-z0-9+/=_-]{2})")
+RUN64 = re.compile(rb"[A-Za-z0-9+/]{8,}")
+RUN16 = re.compile(rb"[0-9A-Fa-f]{10,}")
+BYTES = re.compile(rb"(?:0x[0-9a-f]{1,2}\s*,\s*){4,}0x[0-9a-f]{1,2}|(?:[0-9]{1,3}\s*,\s*){4,}[0-9]{1,3}", re.I)
+GROUPS16 = re.compile(rb"(?<![0-9a-z])[0-9a-f]{2,8}(?:[ :][0-9a-f]{2,8}){3,}(?![0-9a-z])", re.I)
+ASCII85 = re.compile(rb"([!-uz\s]{10,})~>")
+# Soft hyphens, zero-width characters and marks of writing direction.
+UNSEEN = re.compile("[\u00ad\u0600-\u0605\u061c\u06dd\u070f\u180e\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe00-\ufe0f\ufeff\ufff9-\ufffb"
+                    "\U000e0000-\U000e01ff]")
+UU = re.compile(rb"^begin(?:-base64)? [0-7]{3,4} \S", re.M)
+
+
+def unescape(m):
+    if m[5]:
+        return b"/"
+    if m[3]:
+        n = int(m[3], 16)
+        return chr(n).encode("utf-8", "replace") if n < 0x110000 else b" "
+    return bytes([int(m[1] or m[2], 16) if m[1] or m[2] else int(m[4], 8)])
+
+
+def unslash(data):
+    """However many times it was escaped (json in json in json): a line end, a tab and the like end a word, and every
+    other backslash goes."""
+    return ESCAPED.sub(lambda m: {b"n": b"\n", b"r": b"\r", b"t": b"\t"}.get(m[1], b" "), data).translate(None, b"\\")
+
+
+def number(x):
+    return min(255, int(x, 16 if x[:2] in (b"0x", b"0X") else 10))
+
+
+def unbase85(run):
+    run = run[run.rfind(b"<~") + 2 if b"<~" in run else 0:]
+    try:
+        return base64.a85decode(run, adobe=False)
+    except ValueError:
+        return b""
+
+
+def views(data):
+    """The same text written plainly: (what comes out, is it mostly the noise of text that was no such code)."""
+    seen = {data}
+    now = data
+    for _ in range(3):  # escaped twice is not rare
+        text = now.decode("utf-8", "replace")
+        if b"&" in now:
+            text = html.unescape(text)
+        if not text.isascii():
+            text = UNSEEN.sub("", unicodedata.normalize("NFKC", text))
+        now = text.encode("utf-8", "replace")
+        if b"%" in now or b"\\" in now:
+            now = ESCAPE.sub(unescape, now)
+        if now in seen:
+            break
+        seen.add(now)
+        yield now, False
+    if b"\\" in now:
+        now = unslash(now)
+        if now not in seen:
+            seen.add(now)
+            yield now, False
+    if b"<" in data:  # a name with markup in it
+        bare = TAG.sub(b"", data)
+        if bare not in seen:
+            yield bare, False
+    if b"=" in data:
+        quoted = QUOTED.sub(lambda m: bytes([int(m[1], 16)]) if m[1] else b"", data)
+        if quoted not in seen:
+            yield quoted, False
+    joined = WRAPPED.sub(b"", data)
+    runs = RUN64.findall(joined.translate(bytes.maketrans(b"-_", b"+/")))
+    if runs:  # wherever the code starts in a run of its letters, one of four offsets is right
+        for o in range(4):
+            yield base64.b64decode(b"".join(r[o:] + b"A" * (-len(r[o:]) % 4) + b"AAAA" for r in runs)), True
+    runs = RUN16.findall(joined) + [re.sub(rb"[ :]", b"", r) for r in GROUPS16.findall(data)]
+    if runs:
+        for o in range(2):
+            yield bytes.fromhex(b"".join(r[o:] + b"0" * (len(r[o:]) % 2) + b"00" for r in runs).decode()), True
+    for m in BYTES.finditer(data):
+        yield bytes(map(number, re.findall(rb"0x[0-9a-f]+|[0-9]+", m[0], re.I))), False
+    if b"~>" in data:
+        for m in ASCII85.finditer(data):
+            yield unbase85(m[1]), True
+
+
+def packed_in_text(data):
+    """Base64, hex and ASCII85 long enough to be a file of its own."""
+    joined = WRAPPED.sub(b"", data)
+    for m in re.finditer(rb"[A-Za-z0-9+/_-]{40,}", joined):
+        r = m[0].translate(bytes.maketrans(b"-_", b"+/"))
+        yield base64.b64decode(r + b"A" * (-len(r) % 4))
+    for m in re.finditer(rb"(?:[0-9A-Fa-f]{2}){20,}", joined):
+        yield bytes.fromhex(m[0].decode())
+    if b"~>" in data:
+        for m in ASCII85.finditer(data):
+            yield unbase85(m[1])
+
+
+# ── PDF ──
+def pdf_strings(data, codes=False):
+    """The strings in PDF code, plainly: (text) with its escapes, and <hex>. codes: as they are, in one row."""
+    out = []
+    escapes = {b"n": b"\n", b"r": b"\r", b"t": b"\t", b"b": b"", b"f": b"", b"\n": b"", b"\r": b"", b"\r\n": b""}
+
+    def plain(m):
+        return bytes([int(m[1], 8) & 255]) if m[1][:1] in b"01234567" else escapes.get(m[1], m[1])
+
+    for m in re.finditer(rb"\(((?:[^()\\]|\\[\s\S]|\((?:[^()\\]|\\[\s\S])*\))*)\)|<([0-9A-Fa-f\s]{4,})>", data):
+        if m[2]:
+            h = re.sub(rb"\s", b"", m[2])
+            s = bytes.fromhex((h + b"0" * (len(h) % 2)).decode())
+        else:
+            s = re.sub(rb"\\([0-7]{1,3}|\r\n|[\s\S])", plain, m[1])
+        if codes:
+            pass
+        elif s[:2] == b"\xfe\xff":
+            s = s[2:].decode("utf-16-be", "replace").encode("utf-8", "replace")
+        elif s[:2] == b"\xff\xfe":
+            s = s[2:].decode("utf-16-le", "replace").encode("utf-8", "replace")
+        out.append(s)
+    return (b"" if codes else b"\n").join(out)
+
+
+def pdf_letters(table):
+    """What the codes of a PDF font mean, from the table the font carries: (bytes in a code, code to letters)."""
+    def text(h):
+        return bytes.fromhex(h.decode()).decode("utf-16-be", "replace")
+    out, size = {}, 2
+    for part in re.findall(rb"beginbfchar(.*?)endbfchar", table, re.S):
+        for a, b in re.findall(rb"<([0-9A-Fa-f]+)>\s*<((?:[0-9A-Fa-f]{2})+)>", part):
+            out[int(a, 16)], size = text(b), len(a) // 2
+    for part in re.findall(rb"beginbfrange(.*?)endbfrange", table, re.S):
+        for a, z, b, row in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<((?:[0-9A-Fa-f]{2})+)>|\[([^\]]*)\])", part):
+            size, first, last = len(a) // 2, int(a, 16), min(int(z, 16), int(a, 16) + 0xffff)
+            row = [text(h) for h in re.findall(rb"<((?:[0-9A-Fa-f]{2})+)>", row)]
+            for n in range(first, last + 1):
+                if b:
+                    t = text(b)
+                    out[n] = t[:-1] + chr(min(0x10ffff, ord(t[-1]) + n - first)) if t else ""
+                elif n - first < len(row):
+                    out[n] = row[n - first]
+    return max(1, size), out
+
+
+def pdf_name(d):
+    return re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m[1], 16)]), d)
+
+
+def pdf_ascii85(s):
+    s = re.sub(rb"[\s\0]", b"", s)
+    s = s.removeprefix(b"<~")
+    if not s.endswith(b"~>"):
+        raise Closed("a damaged ASCII85 stream in a PDF")
+    return base64.a85decode(s[:-2])
+
+
+def pdf_hex(s):
+    s = re.sub(rb"[\s\0]", b"", s)
+    if not s.endswith(b">"):
+        raise Closed("a damaged hex stream in a PDF")
+    return bytes.fromhex((s[:-1] + b"0" * (len(s[:-1]) % 2)).decode())
+
+
+def unpredict(data, d):
+    """Undo the PNG row filters a packed PDF stream can have."""
+    def n(key, usual):
+        m = re.search(rb"/" + key + rb"\s+(\d+)", d)
+        return int(m[1]) if m else usual
+    kind = n(b"Predictor", 1)
+    if kind == 1:
+        return data
+    size = max(1, n(b"Colors", 1) * n(b"BitsPerComponent", 8) // 8)
+    row = (n(b"Columns", 1) * n(b"Colors", 1) * n(b"BitsPerComponent", 8) + 7) // 8
+    if kind < 10:
+        raise Closed("a PDF stream packed in a way this cannot open")
+    out, last = bytearray(), bytes(row)
+    for i in range(0, len(data), row + 1):
+        f, line = data[i], bytearray(data[i + 1:i + 1 + row])
+        for x in range(len(line)):
+            a, b, c = line[x - size] if x >= size else 0, last[x], last[x - size] if x >= size else 0
+            p = a + b - c
+            paeth = min((abs(p - a), 0, a), (abs(p - b), 1, b), (abs(p - c), 2, c))[2]
+            line[x] = line[x] + (0, a, b, a + b >> 1, paeth)[f if f < 5 else 0] & 255
+        out += line
+        last = bytes(line).ljust(row, b"\0")
+    return bytes(out)
+
+
+def pdf_tool(*cmd, data):
+    try:
+        r = subprocess.run(cmd, input=data, capture_output=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        raise Closed("a PDF, and %s did not run" % cmd[0]) from None
+    if r.returncode or r.stderr.strip():
+        raise Closed("a PDF that %s cannot read whole" % cmd[0])
+    return r.stdout
+
+
+class Scan:
+    def __init__(self):
+        self.pats = patterns()
+        self.found = []
+        self.unread = []
+
+    def look(self, where, data, noise=False, but=()):
+        """Search data. Returns what was found; `but`: what was found here before and need not be said again."""
+        labels = hits(data, self.pats, noise)
+        for label in labels:
+            if label in but:
+                continue
+            line = "%s holds %s" % (where, label)
+            if line not in self.found:
+                self.found.append(line)
+        return labels
+
+    def cannot(self, where, e):
+        why = str(e) if isinstance(e, Closed) else type(e).__name__
+        self.unread.append("%s cannot be unpacked or read (%s)" % (where, why))
+
+    def blob(self, where, data, depth=0):
+        """Search data, and whatever is packed inside it. Only what is of a known kind and opens to its last byte is
+        passed. Returns the member names when it is (packed) tar."""
+        try:
+            return self.open(where, data, depth)
+        except Exception as e:  # whatever it is, what cannot be read cannot be passed
+            self.look(where, data)
+            self.cannot(where, e)
+            return []
+
+    def open(self, where, data, depth):
+        if depth > 6:
+            raise Closed("packed too deep")
+        inner, rest = None, b""
+        if data[:2] == b"\x1f\x8b":
+            head, inner, rest = gzip_members(data)
+            self.names(where + " (gzip header)", head)
+        elif data[:6] == b"\xfd7zXZ\x00":
+            inner, rest = streams(lzma.LZMADecompressor, b"\xfd7zXZ\x00", data)
+        elif data[:3] == b"BZh" and data[3:4].isdigit():
+            inner, rest = streams(bz2.BZ2Decompressor, b"BZh", data)
+        elif data[:4] == ZSTD or data[1:4] == b"\x2a\x4d\x18" and data[0] >> 4 == 5:
+            inner, rest = self.zstd(where, data, depth)
+        if inner is not None:
+            # The packed bytes themselves too: a header, or what stands between two streams.
+            self.look(where, data, noise=True)
+            if rest.strip(b"\0"):
+                self.blob(where + " (behind the packed data)", rest, depth + 1)
+            return self.blob(where, inner, depth + 1)
+        if data[:4] == b"PK\x03\x04":
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                self.zip(where, z, data, depth)
+            return []
+        if data[:4] == b"Cr24":
+            self.crx(where, data, depth)
+            return []
+        if data[257:262] == b"ustar":
+            return self.tar(where, data, depth)
+        if b"PK\x05\x06" in data[-65557:]:  # a zip with something in front of it, such as a zipapp
+            try:
+                z = zipfile.ZipFile(io.BytesIO(data))
+            except zipfile.BadZipFile:
+                z = None  # only the mark: search it like any other file
+            if z:
+                with z:
+                    self.zip(where, z, data, depth)
+                return []
+        if not self.lzma_alone(where, data, depth):
+            self.leaf(where, data, depth)
+        return []
+
+    def zstd(self, where, data, depth):
+        frames, at = [], 0
+        while at < len(data):
+            if data[at:at + 4] == ZSTD:
+                end = zstd_end(data, at)
+                if end is None:
+                    raise Closed("a damaged zstd file")
+                frames.append(data[at:end])
+            elif data[at + 1:at + 4] == b"\x2a\x4d\x18" and data[at] >> 4 == 5:  # a frame every reader steps over
+                end = at + 8 + int.from_bytes(data[at + 4:at + 8], "little")
+                if end > len(data):
+                    raise Closed("a damaged zstd file")
+                note = data[at + 8:end]
+                self.look(where + " (a skipped zstd frame)", note)
+                if len(note) > 16:
+                    self.blob(where + " (a skipped zstd frame)", note, depth + 1)
+            else:
+                break
+            at = end
+        return unzstd(b"".join(frames)) if frames else b"", data[at:]
+
+    def tar(self, where, data, depth):
+        names, heads, at, about = [], [], 0, {".PKGINFO": "", ".BUILDINFO": ""}
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as t:
+            for m in t:
+                names.append(m.name)
+                self.member(where, t, m, depth)
+                if m.isreg() and m.name in about:
+                    about[m.name] += t.extractfile(m).read().decode("utf-8", "replace") + "\n"
+                if m.isreg() and not m.issparse():
+                    heads.append(data[at:m.offset_data])
+                    at = m.offset_data + m.size
+            if data[t.offset:].strip(b"\0"):
+                raise Closed("a damaged tar archive")
+        heads.append(data[at:])
+        self.look(where + " (tar headers)", b"\0".join(heads))  # what stands behind a name in its field, or behind a file
+        # makepkg lists every program of the build machine. Only those the package itself says it needs may be named.
+        needed = set(re.findall(r"^(?:make|check)?depend = ([^\s<>=]+)", about[".PKGINFO"], re.M))
+        more = [x for x in re.findall(r"^\s*installed\s*=\s*(.*)", about[".BUILDINFO"], re.M) if x.strip().rsplit("-", 3)[0] not in needed]
+        if more:
+            self.found.append("%s: .BUILDINFO holds the list of programs on the build machine (%d that the package does not declare)"
+                              % (where, len(more)))
+        return names
+
+    def member(self, where, t, m, depth, owner=True):
+        who = [m.uname, m.gname, *map(str, m.pax_headers.values())] if owner else []
+        meta = "\n".join([m.name, m.linkname, *who])
+        at = "%s: %s" % (where, m.name)
+        self.names(at + " (name or header)", meta.encode("utf-8", "surrogateescape"))
+        if m.isreg():
+            self.blob(at, t.extractfile(m).read(), depth + 1)
+
+    def names(self, where, data):
+        """File names and headers: as they are, and with their escapes read."""
+        plain = self.look(where, data)
+        for view, noise in views(data):
+            self.look(where, view, noise, plain)
+
+    def zip(self, where, z, data, depth):
+        rest, spans = bytearray(data), []
+        self.names(where + " (comment)", z.comment)
+        for info in z.infolist():
+            at = info.header_offset
+            if data[at:at + 4] != b"PK\x03\x04":
+                raise Closed("a damaged zip")
+            start = at + 30 + sum(struct.unpack("<HH", data[at + 26:at + 30]))
+            self.names(where + " (a member name)", info.filename.encode() + b"\n" + info.comment)
+            self.look(where + " (a member name)", data[at + 30:start])
+            self.blob("%s: %s" % (where, info.filename), z.read(info), depth + 1)
+            rest[at:start + info.compress_size] = bytes(start + info.compress_size - at)
+            spans.append((at, start + info.compress_size))
+        self.look(where, bytes(rest))  # what is in front, behind and between
+        self.look(where, data, noise=True)
+        spans.sort()
+        if spans and data[:spans[0][0]]:
+            self.blob(where + " (in front of the zip)", data[:spans[0][0]], depth + 1)
+        spans.append((z.start_dir, 0))
+        for (_, end), (nxt, _) in zip(spans, spans[1:]):
+            if nxt - end > 24:  # room for the sizes that can follow a member, not for a member the directory leaves out
+                raise Closed("a zip with something between its members")
+        tail = data.rindex(b"PK\x05\x06")
+        if data[tail + 22 + len(z.comment):].strip(b"\0"):
+            self.blob(where + " (behind the zip)", data[tail + 22 + len(z.comment):], depth + 1)
+
+    def crx(self, where, data, depth):
+        """A browser extension: a head and a zip. The id has to be the key's and the signature that of this file, so
+        neither can be anything else."""
+        end = 12 + int.from_bytes(data[8:12], "little")
+        m, body = CRX.fullmatch(data[12:end]), data[end:]
+        if data[4:8] != b"\3\0\0\0" or not m:
+            raise Closed("a browser extension with a head the scan does not know")
+        key, modulus, signature, about, name = m.groups()
+        digest = hashlib.sha256(b"CRX3 SignedData\0" + len(about).to_bytes(4, "little") + about + body).digest()
+        want = b"\0\1" + b"\xff" * 202 + b"\0" + bytes.fromhex("3031300d060960864801650304020105000420") + digest
+        modulus = int.from_bytes(modulus, "big")
+        if (hashlib.sha256(key).digest()[:16] != name or not modulus
+                or pow(int.from_bytes(signature, "big"), 65537, modulus).to_bytes(256, "big") != want):
+            raise Closed("a browser extension that its signature does not fit")
+        self.look(where, data[:end], noise=True)
+        self.blob(where, body, depth + 1)
+
+    def lzma_alone(self, where, data, depth):
+        """A .lzma file. It has no real mark, so a file is one when its header fits and it unpacks."""
+        named = where.lower().endswith((".lzma", ".tlz"))
+        try:
+            if len(data) <= 18:
+                raise lzma.LZMAError
+            lzma.LZMADecompressor().decompress(data[:13])  # this kind of decoder is strict about the header
+        except lzma.LZMAError:
+            if named:
+                raise Closed("not a .lzma file")
+            return False
+        inner, end = pump(lzma.LZMADecompressor, data, 0)
+        if end is None:
+            if named or data[:1] == b"\x5d":  # the settings byte every ordinary .lzma file starts with
+                raise Closed("a damaged .lzma file")
+            return False
+        self.look(where, data[:13])
+        self.look(where, data, noise=True)
+        if data[end:].strip(b"\0"):
+            self.blob(where + " (behind the packed data)", data[end:], depth + 1)
+        self.blob(where + " (unpacked)", inner, depth + 1)
+        return True
+
+    # ── files that are no archive: each kind that may be published has its own reader ──
+    def leaf(self, where, data, depth):
+        kind = (self.pdf if b"%PDF-" in data[:1024] and (data.startswith(b"%PDF-") or b"startxref" in data) else
+                self.png if data.startswith(PNG) else
+                self.jpeg if data.startswith(b"\xff\xd8\xff") else
+                self.webp if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else
+                self.wav if data[:4] == b"RIFF" and data[8:12] == b"WAVE" else
+                self.ogg if data[:4] == b"OggS" else
+                self.xcursor if data[:4] == b"Xcur" else
+                self.elf if data.startswith(b"\x7fELF") else
+                self.font if data[:4] in (b"\0\1\0\0", b"OTTO", b"true") and len(data) > 12 else
+                self.qm if data.startswith(QM) else
+                self.shader if data[4:5] == b"\x78" and data[:1] == b"\0" else
+                self.text if is_text(data) else None)
+        if where.endswith(".qsb") and kind != self.shader:
+            raise Closed("a shader that cannot be unpacked")
+        if kind:
+            return kind(where, data, depth)
+        for mark, codec in ((b"\xff\xfe\0\0", "utf-32"), (b"\0\0\xfe\xff", "utf-32"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16")):
+            if data.startswith(mark):
+                self.look(where, data)
+                try:
+                    text = data.decode(codec).encode("utf-8")
+                except UnicodeError:
+                    raise Closed("damaged UTF-16 or UTF-32 text") from None
+                if not is_text(text):
+                    raise Closed("UTF-16 or UTF-32 that is not text")
+                return self.text(where, text, depth)
+        if data[:1] >= b"\x80" and self.pgp(where, data):
+            return None
+        self.look(where, data)
+        self.inside(where, data, depth)
+        for at, mark, what in NO_READER:
+            if data.startswith(mark, at):
+                raise Closed("a kind of file the scan does not know: %s" % what)
+        raise Closed("a kind of file the scan does not know")
+
+    def text(self, where, data, depth, strict=True):
+        plain = self.look(where, data)
+        for view, noise in views(data):
+            self.look(where + " (in another way of writing)", view, noise, plain)
+        if strict and (data.startswith(b"%!PS") or UU.search(data)):
+            raise Closed("PostScript or uuencoded text")
+        for out in packed_in_text(data):
+            if out.startswith(STRICT) and not (out.startswith(PNG) and len(out) < 1024):
+                self.blob(where + " (a file written as text)", out, depth + 1)
+                continue
+            self.look(where + " (written as text)", out, noise=len(out) >= 1024)
+            if is_text(out):
+                if depth < 6 and len(out) >= 30:
+                    self.text(where + " (text written as text)", out, depth + 1, strict=False)
+            else:
+                self.inside(where + " (written as text)", out, depth + 1)
+
+    def png(self, where, data, depth):
+        at, pixels = 8, []
+        while True:
+            size, name = struct.unpack(">I4s", data[at:at + 8])
+            body = data[at + 8:at + 8 + size]
+            if len(body) != size or data[at + 8 + size:at + 12 + size] != struct.pack(">I", zlib.crc32(name + body)):
+                raise Closed("a damaged PNG")
+            if name not in PNG_CHUNKS:
+                raise Closed("a PNG with a chunk the scan does not know")
+            if name in (b"IDAT", b"fdAT"):
+                part = body[4 if name == b"fdAT" else 0:]
+                if pixels and pixels[-1][0] == name and not (name == b"fdAT" and pixels[-1][2]):
+                    pixels[-1][1].append(part)
+                else:
+                    pixels.append([name, [part], False])
+            else:
+                if name == b"fcTL" and pixels:
+                    pixels[-1][2] = True
+                self.look(where + " (PNG text)", body)
+            packed = None
+            if name in (b"zTXt", b"iCCP"):
+                packed = body[body.index(b"\0") + 2:]
+            elif name == b"iTXt":
+                key, _, more = body.partition(b"\0")
+                more, squeezed = more[2:], more[:1] == b"\1"
+                value = more.split(b"\0", 2)[2]
+                if squeezed:
+                    packed = value
+                else:
+                    self.words(where + " (PNG text)", value, depth)
+            elif name == b"tEXt":
+                self.words(where + " (PNG text)", body, depth)
+            if packed is not None:
+                self.segments(where + " (PNG text)", whole(zlib.decompressobj, packed, "text in a PNG"), depth)
+            at += 12 + size
+            if name == b"IEND":
+                break
+        if data[at:]:
+            raise Closed("a PNG with something behind its end")
+        self.look(where, data, noise=True)
+        for name, parts, _ in pixels:
+            self.look(where + " (pixels)", whole(zlib.decompressobj, b"".join(parts), "the pixels of a PNG"), noise=True)
+
+    def words(self, where, data, depth):
+        """Text out of some other file, whatever its encoding, and what can be written in it."""
+        self.look(where, data)
+        if b"\0" not in data:
+            self.text(where, data if is_text(data) else data.decode("latin-1").encode(), depth + 1, strict=False)
+
+    def segments(self, where, data, depth):
+        """Notes out of a picture: Exif, XMP, colour profiles."""
+        self.words(where, data, depth)
+        self.inside(where, data, depth)
+
+    def jpeg(self, where, data, depth):
+        at, notes = 2, {}
+        while True:
+            while data[at:at + 2] == b"\xff\xff":
+                at += 1
+            mark = data[at + 1]
+            if data[at] != 0xff:
+                raise Closed("a damaged JPEG")
+            if mark == 0xd9:
+                break
+            size = struct.unpack(">H", data[at + 2:at + 4])[0]
+            body = data[at + 4:at + 2 + size]
+            if len(body) != size - 2 or not (0xc0 <= mark <= 0xcf or mark in (0xda, 0xdb, 0xdd) or 0xe0 <= mark <= 0xef or mark == 0xfe):
+                raise Closed("a JPEG with a part the scan does not know")
+            if mark >= 0xe0:
+                if mark not in (0xe0, 0xe1, 0xe2, 0xed, 0xee, 0xfe):
+                    raise Closed("a JPEG with a part the scan does not know")
+                self.look(where + " (JPEG notes)", body)
+                notes.setdefault(mark, []).append(body)
+            at += 2 + size
+            if mark == 0xda:  # the picture itself, up to the next mark
+                m = re.compile(rb"\xff+[^\x00\xff\xd0-\xd7]").search(data, at)
+                if not m:
+                    raise Closed("a JPEG cut short")
+                at = m.end() - 2
+        if data[at + 2:]:
+            raise Closed("a JPEG with something behind its end")
+        for parts in notes.values():  # one long note is cut over several
+            self.segments(where + " (JPEG notes)", b"\n".join(parts), depth)
+            if len(parts) > 1:
+                self.look(where + " (JPEG notes)", b"".join(re.sub(rb"^(?:ICC_PROFILE\0..|http://ns.adobe.com/xmp/extension/\0.{40})",
+                                                                    b"", p, flags=re.S) for p in parts))
+        self.look(where, data, noise=True)
+
+    def webp(self, where, data, depth):
+        if int.from_bytes(data[4:8], "little") + 8 != len(data):
+            raise Closed("a WebP picture with something behind its end")
+        at = 12
+        while at < len(data):
+            name, size = data[at:at + 4], int.from_bytes(data[at + 4:at + 8], "little")
+            if name not in WEBP_CHUNKS or at + 8 + size > len(data):
+                raise Closed("a WebP picture with a part the scan does not know")
+            if name in (b"ICCP", b"EXIF", b"XMP "):
+                self.segments(where + " (WebP notes)", data[at + 8:at + 8 + size], depth)
+            at += 8 + size + (size & 1)
+        self.look(where, data, noise=True)
+
+    def raw(self, where, data, depth):
+        """The rest of a file of pixels or sound: numbers, but something packed could stand among them."""
+        self.look(where, data, noise=True)
+        self.inside(where, data, depth)
+
+    def xcursor(self, where, data, depth):
+        """An X11 cursor: a list of its parts, then the parts, which are plain pixels or a comment."""
+        head, version, count = struct.unpack("<III", data[4:16])
+        end = 16 + 12 * count
+        if head != 16 or version != 0x10000 or not count or end > len(data):
+            raise Closed("a damaged cursor")
+        for kind, sub, at in sorted((struct.unpack("<III", data[16 + 12 * i:28 + 12 * i]) for i in range(count)), key=lambda t: t[2]):
+            if at != end:
+                raise Closed("a cursor with something between its parts")
+            size, *same = struct.unpack("<IIII", data[at:at + 16])
+            if same != [kind, sub, 1]:
+                raise Closed("a damaged cursor")
+            if kind == 0xfffe0001 and size == 20:
+                end = at + 20 + struct.unpack("<I", data[at + 16:at + 20])[0]
+                self.segments(where + " (cursor comment)", data[at + 20:end], depth)
+            elif kind == 0xfffd0002 and size == 36:
+                wide, high, x, y, _ = struct.unpack("<5I", data[at + 16:at + 36])
+                if not (0 < wide < 0x8000 and 0 < high < 0x8000 and x <= wide and y <= high):
+                    raise Closed("a damaged cursor")
+                end = at + 36 + 4 * wide * high
+            else:
+                raise Closed("a cursor with a part the scan does not know")
+            if end > len(data):
+                raise Closed("a cursor cut short")
+        if end != len(data):
+            raise Closed("a cursor with something behind its end")
+        self.raw(where, data, depth)
+
+    @staticmethod
+    def riff(data, at):
+        """The parts of a RIFF file from byte `at` on."""
+        while at < len(data):
+            name, size = struct.unpack("<4sI", data[at:at + 8])
+            body = data[at + 8:at + 8 + size]
+            if len(body) != size or size & 1 and data[at + 8 + size:at + 9 + size] != b"\0":
+                raise Closed("a damaged WAV sound")
+            yield name, body
+            at += 8 + size + (size & 1)
+
+    def wav(self, where, data, depth):
+        """A WAV sound: plain samples, and notes in a list of texts."""
+        if int.from_bytes(data[4:8], "little") + 8 != len(data):
+            raise Closed("a WAV sound with something behind its end")
+        seen, block = [], 0
+        for name, body in self.riff(data, 12):
+            seen.append(name)
+            if name == b"data":
+                if not block or len(body) % block:
+                    raise Closed("a damaged WAV sound")
+                continue
+            self.look(where + " (WAV notes)", body)
+            if name == b"fmt ":
+                if len(body) not in (16, 18, 40):
+                    raise Closed("a damaged WAV sound")
+                code, block = struct.unpack("<H10xH", body[:14])
+                if code == 0xfffe and body[26:] == bytes.fromhex("000000001000800000aa00389b71"):
+                    code = int.from_bytes(body[24:26], "little")
+                if code not in (1, 3):
+                    raise Closed("a WAV sound packed in a way this cannot open")
+            elif name == b"LIST" and body[:4] == b"INFO":
+                notes = [text.rstrip(b"\0") for _, text in self.riff(body, 4)]
+                self.segments(where + " (WAV notes)", b"\n".join(notes), depth)
+                for text in notes:
+                    self.words(where + " (WAV notes)", text, depth)
+            elif name != b"fact" or len(body) != 4:
+                raise Closed("a WAV sound with a part the scan does not know")
+        if seen.count(b"fmt ") != 1 or seen.count(b"data") != 1:
+            raise Closed("a damaged WAV sound")
+        self.raw(where, data, depth)
+
+    def ogg(self, where, data, depth):
+        """An Ogg file with one Vorbis sound in it: pages, and the packets cut up over them. The second packet has the notes."""
+        at, count, stream, last, packets, cut = 0, 0, None, False, [], False
+        while at < len(data):
+            if last or data[at:at + 5] != b"OggS\0":
+                raise Closed("an Ogg sound with something behind or between its pages")
+            flags, serial, number, check, n = struct.unpack("<B8xIIIB", data[at + 5:at + 27])
+            sizes = data[at + 27:at + 27 + n]
+            start = at + 27 + n
+            end = start + sum(sizes)
+            page = data[at:at + 22] + bytes(4) + data[at + 26:end]
+            # The checksum of Ogg is that of zlib with every byte the other way round, and without its two inversions.
+            if end > len(data) or len(sizes) != n or \
+                    (zlib.crc32(page.translate(MIRROR), 0xffffffff) ^ 0xffffffff).to_bytes(4, "big").translate(MIRROR) != struct.pack("<I", check):
+                raise Closed("a damaged Ogg sound")
+            if number != count or stream not in (None, serial) or flags != cut | (not count) << 1 | flags & 4:
+                raise Closed("an Ogg file with more than one sound, or a page missing")
+            for size in sizes:
+                if not cut:
+                    packets.append(bytearray())
+                packets[-1] += data[start:start + size]
+                start, cut = start + size, size == 255
+            at, count, stream, last = end, count + 1, serial, bool(flags & 4)
+        if not last or cut:
+            raise Closed("an Ogg sound cut short")
+        packets = [bytes(p) for p in packets]
+        if len(packets) < 3 or len(packets[0]) != 30 or [p[:7] for p in packets[:3]] != [b"\1vorbis", b"\3vorbis", b"\5vorbis"]:
+            raise Closed("an Ogg file that is not a Vorbis sound")
+        notes, i, left = [], 7, 1
+        while left >= 0:  # who made it, how many notes there are, the notes
+            size = struct.unpack("<I", packets[1][i:i + 4])[0]
+            notes.append(packets[1][i + 4:i + 4 + size])
+            i += 4 + size
+            if len(notes) == 1:
+                left, i = struct.unpack("<I", packets[1][i:i + 4])[0], i + 4
+            left -= 1
+        if packets[1][i:].rstrip(b"\0") != b"\1":
+            raise Closed("a damaged Ogg sound")
+        self.segments(where + " (sound notes)", b"\n".join(notes), depth)
+        for note in notes:
+            if note.upper().startswith((b"METADATA_BLOCK_PICTURE", b"COVERART")):
+                raise Closed("a sound with a picture in its notes")
+            self.words(where + " (sound notes)", note, depth)
+        if any(p[:1] and p[0] & 1 for p in packets[3:]):
+            raise Closed("an Ogg sound with a packet that is no sound")
+        self.look(where, data, noise=True)
+        self.raw(where, b"".join(packets), depth)
+
+    def font(self, where, data, depth):
+        count = struct.unpack(">H", data[4:6])[0]
+        end = 12 + 16 * count
+        tables = sorted((struct.unpack(">4sIII", data[12 + 16 * i:28 + 16 * i]) for i in range(count)), key=lambda t: t[2])
+        for name, _, at, size in tables:
+            if name not in FONT_TABLES or at + size > len(data) or not count:
+                raise Closed("a font with a table the scan does not know")
+            if data[end:at].strip(b"\0"):
+                raise Closed("a font with something between its tables")
+            if name in (b"name", b"meta", b"post", b"CFF "):
+                self.look(where + " (font text)", data[at:at + size])
+            end = max(end, at + size)
+        if data[end:].strip(b"\0"):
+            raise Closed("a font with something behind its end")
+        self.look(where, data, noise=True)
+
+    def qm(self, where, data, depth):
+        """A Qt translation: the strings of its messages are text, its tables are numbers."""
+        at, strings = 16, []
+        while at < len(data):
+            tag, size = data[at], int.from_bytes(data[at + 1:at + 5], "big")
+            body = data[at + 5:at + 5 + size]
+            if tag not in (0x2f, 0x42, 0x69, 0x88, 0x96, 0xa7) or len(body) != size:
+                raise Closed("a damaged translation")
+            i = 0
+            while tag == 0x69 and i < size:
+                what = body[i]
+                i += 1
+                if what == 1:
+                    continue
+                if what == 5:  # an old kind of mark, 4 bytes
+                    i += 4
+                    continue
+                n = int.from_bytes(body[i:i + 4], "big")
+                if what not in (2, 3, 4, 6, 7, 8) or n != 0xffffffff and i + 4 + n > size:
+                    raise Closed("a damaged translation")
+                if n == 0xffffffff:
+                    n = 0
+                part = body[i + 4:i + 4 + n]
+                strings.append(part.decode("utf-16-be", "replace").encode("utf-8", "replace") if what in (2, 3) else part)
+                i += 4 + n
+            at += 5 + size
+        self.words(where, b"\n".join(strings), depth)
+        self.look(where, data, noise=True)
+
+    def shader(self, where, data, depth):
+        out = whole(zlib.decompressobj, data[4:], "a shader")
+        if int.from_bytes(data[:4], "big") != len(out):
+            raise Closed("not a shader, but packed data")
+        self.look(where, data, noise=True)
+        self.look(where + " (unpacked)", out)
+        plain = ESCAPE.sub(unescape, out)
+        self.look(where + " (unpacked)", plain)
+        self.look(where + " (unpacked)", unslash(plain))
+        self.inside(where + " (unpacked)", out, depth + 1)
+
+    def pgp(self, where, data):
+        """A key ring or a signature. False when it is not one."""
+        at = 0
+        while at < len(data):
+            first = data[at]
+            if not first & 0x80:
+                return False
+            if first & 0x40:
+                tag, n = first & 63, data[at + 1:at + 2]
+                if not n or 224 <= n[0] < 255:
+                    return False
+                if n[0] < 192:
+                    head, size = 2, n[0]
+                elif n[0] < 224:
+                    head, size = 3, (n[0] - 192 << 8) + int.from_bytes(data[at + 2:at + 3], "big") + 192
+                else:
+                    head, size = 6, int.from_bytes(data[at + 2:at + 6], "big")
+            else:
+                tag, wide = first >> 2 & 15, first & 3
+                if wide == 3:
+                    return False
+                head, size = 1 + (1 << wide), int.from_bytes(data[at + 1:at + 1 + (1 << wide)], "big")
+            body = data[at + head:at + head + size]
+            # A signature, a public key, trust, a name, a picture of its owner. Nothing packed, nothing locked.
+            if len(body) != size or tag not in (2, 6, 12, 13, 14, 17) or tag in (2, 6, 14) and (not size or body[0] not in (3, 4, 5, 6)):
+                return False
+            if tag == 17:
+                raise Closed("a key with a picture in it")
+            at += head + size
+        self.look(where, data)
+        return True
+
+    def elf(self, where, data, depth):
+        """A program or library. All of it is searched; a part that looks packed and that nothing here opens is refused."""
+        if data[4:6] != b"\2\1":
+            raise Closed("a program that is not 64-bit little-endian")
+        table = struct.unpack("<Q", data[40:48])[0]
+        size, count, _ = struct.unpack("<HHH", data[58:64])
+        end, done = max(64, table + size * count), []
+        for i in range(count):
+            _, kind, flags, _, at, length, *_ = struct.unpack("<IIQQQQIIQQ", data[table + size * i:table + size * i + 64])
+            if kind == 8:  # takes no room in the file
+                continue
+            if at + length > len(data):
+                raise Closed("a program cut short")
+            end = max(end, at + length)
+            if kind == 0x6ffffff6:  # a hash table looks packed
+                done.append((at, at + length))
+            if flags & 0x800:
+                how = int.from_bytes(data[at:at + 4], "little")
+                body = data[at + 24:at + length]
+                if how not in (1, 2):
+                    raise Closed("a program with a part packed in a way this cannot open")
+                out = whole(zlib.decompressobj, body, "a part of a program") if how == 1 else unzstd(body)
+                self.look(where + " (unpacked)", out)
+                done.append((at, at + length))
+        if not count:
+            raise Closed("a program without a list of its parts")
+        plain = self.look(where, data[:end])
+        if data[end:].strip(b"\0"):
+            self.blob(where + " (behind the program)", data[end:], depth + 1)
+        body = data[:end]
+        for m in re.finditer(rb"[A-Za-z0-9+/\r\n]{40,}={0,2}", body):
+            for view, _ in views(m[0]):
+                self.look(where + " (written as text)", view, noise=True)
+            for out in packed_in_text(m[0]):
+                self.inside(where + " (written as text)", out, depth + 1)
+        if b"%" in body or b"\\" in body:
+            view = ESCAPE.sub(unescape, body)
+            self.look(where + " (in another way of writing)", view, but=plain)
+            if b"\\" in view:
+                self.look(where + " (in another way of writing)", unslash(view), but=plain)
+        low = body.lower()
+        for p in self.pats:
+            if p.start and re.search(rb"[\x68\x69][\xb8-\xbf]" + re.escape(p.start), low):  # 48/49 b8..bf, in lower case
+                self.found.append("%s (machine code) holds the start of %s" % (where, p.label))
+        done += self.inside(where, body, depth)
+        done.sort()
+        starts, packed = [a for a, _ in done], -1
+        for at in range(0, len(body) - 4095, 2048):
+            i = bisect.bisect_right(starts, at + 4095) - 1
+            if i >= 0 and done[i][1] > at:
+                continue
+            piece = body[at:at + 4096]
+            if len(zlib.compress(piece, 1)) > 4014:
+                if packed == at - 2048:  # twice in a row: one can be a table of numbers
+                    raise Closed("a program with packed data in it that this cannot open, at byte %d" % at)
+                packed = at
+
+    def pdf(self, where, data, depth):
+        """What poppler reads out of it, and every stream unpacked here: notes, old names and attached files as well."""
+        self.look(where, data)
+        info = pdf_tool("pdfinfo", "-enc", "UTF-8", "-", data=data).decode("utf-8", "replace")
+        if set(re.findall(r"^Encrypted: +(.*)$", info, re.M)) != {"no"} or b"/Encrypt" in pdf_name(data):
+            raise Closed("an encrypted PDF")
+        self.text(where + " (PDF properties)", info.encode(), depth + 1, strict=False)
+        for more in ("-custom", "-meta", "-js", "-url", "-dests"):
+            self.words(where + " (PDF properties)", pdf_tool("pdfinfo", "-enc", "UTF-8", more, "-", data=data), depth + 1)
+        for how in ([], ["-raw"], ["-layout"]):
+            text = pdf_tool("pdftotext", "-enc", "UTF-8", *how, "-", "-", data=data).replace(b"\f", b"\n")
+            self.words(where + " (PDF text)", text, depth + 1)
+            # Letters set wide apart come out one by one.
+            letters = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", text.decode("utf-8", "replace")).lower())
+            for p in self.pats:
+                if p.letters and p.letters in letters and len(p.letters) >= 6:
+                    self.found.append("%s (PDF text) holds %s" % (where, p.label))
+        if data.count(b"%%EOF") != 1 or len(re.findall(rb"startxref", data)) != 1 or data[data.rindex(b"%%EOF") + 5:].strip():
+            raise Closed("a PDF that was changed after it was made: an older text can still be in it")
+        at, pages = 0, 0
+        code, drawn, tables = [], [], []
+        while m := re.compile(rb"(?<![a-z])stream(\r\n|\n|\r)").search(data, at):
+            start = data.rfind(b"obj", at, m.start())
+            if start < 0:
+                raise Closed("a damaged PDF")
+            code.append(data[at:m.start()])
+            d = pdf_name(data[start + 3:m.start()])
+            end = data.find(b"endstream", m.end())
+            if end < 0:
+                raise Closed("a damaged PDF")
+            size = re.search(rb"/Length\s+(\d+)(?![0-9]|\s+\d+\s+R)", d)
+            if size:  # the word endstream can stand in a stream
+                if not re.match(rb"\s*endstream", data[m.end() + int(size[1]):m.end() + int(size[1]) + 14]):
+                    raise Closed("a damaged PDF")
+                body, end = data[m.end():m.end() + int(size[1])], data.index(b"endstream", m.end() + int(size[1]))
+            else:
+                body = data[m.end():end]
+            at = end + 9
+            pages += self.pdf_stream(where, d, body, depth, drawn, tables)
+        code.append(data[at:])
+        # pdftotext leaves out what stands outside the page or is on none. So every text is read here as well, with the
+        # codes of every font of the file.
+        for codes in filter(None, (pdf_strings(b, codes=True) for b in drawn)):
+            self.look(where + " (PDF text, unplaced)", codes)
+            for size, letters in tables:
+                text = "".join(letters.get(int.from_bytes(codes[i:i + size], "big"), "") for i in range(0, len(codes), size))
+                self.look(where + " (PDF text, unplaced)", unicodedata.normalize("NFKC", text).encode("utf-8", "replace"))
+        code = pdf_name(b"\n".join(code))
+        self.words(where + " (PDF strings)", pdf_strings(code), depth + 1)
+        pages += len(re.findall(rb"/Type\s*/Page(?![A-Za-z])", code))
+        shown = re.search(r"^Pages: +(\d+)$", info, re.M)
+        if not shown or int(shown[1]) != pages:
+            raise Closed("a PDF with a page that is not shown")
+        for line in pdf_tool("pdffonts", "-", data=data).decode("utf-8", "replace").splitlines()[2:]:
+            columns = line.split()
+            if len(columns) < 7 or columns[-3] != "yes" and re.search(r"Custom|Builtin|Identity|CID", line):
+                raise Closed("a PDF whose letters cannot be read as text")
+        if b"/OCProperties" in code:
+            raise Closed("a PDF with layers that can be hidden")
+
+    def pdf_stream(self, where, d, body, depth, drawn, tables):
+        """One stream of a PDF. Returns how many pages are described in it."""
+        if re.search(rb"/F\s*[(<]", d):
+            raise Closed("a PDF that keeps a part in another file")
+        m = re.search(rb"/Filter\s*(\[[^\]]*\]|/[A-Za-z0-9]+|\d+\s+\d+\s+R)?", d)
+        names = re.findall(rb"/([A-Za-z0-9]+)", m[1] or b"") if m else []
+        if m and not names and (m[1] or b"")[:1] != b"[":
+            raise Closed("a PDF stream packed in a way this cannot open")
+        for i, name in enumerate(names):
+            if name in (b"ASCII85Decode", b"A85"):
+                body = pdf_ascii85(body)
+            elif name in (b"ASCIIHexDecode", b"AHx"):
+                body = pdf_hex(body)
+            elif name in (b"FlateDecode", b"Fl"):
+                body = unpredict(whole(zlib.decompressobj, body, "a PDF stream"), d)
+            elif name in (b"DCTDecode", b"DCT") and i == len(names) - 1:
+                self.blob(where + " (a picture in the PDF)", body.rstrip(b"\r\n"), depth + 1)
+                return 0
+            else:
+                raise Closed("a PDF stream packed in a way this cannot open")
+        if re.search(rb"/Subtype\s*/Image", d):
+            self.look(where + " (a picture in the PDF)", body, noise=True)
+            return 0
+        if b"/EmbeddedFile" in d:
+            self.blob(where + " (a file in the PDF)", body, depth + 1)
+            return 0
+        if re.search(rb"/Type\s*/XRef|/Length[123]\b|/Subtype\s*/(?:Type1C|CIDFontType0C|OpenType)", d):
+            self.look(where + " (a table or font in the PDF)", body, noise=b"/XRef" in d)
+            return 0
+        if b"begincmap" in body:
+            tables.append(pdf_letters(body))
+        elif not re.search(rb"/Type\s*/ObjStm", d):
+            drawn.append(body)
+        self.words(where + " (PDF code)", body, depth + 1)
+        self.words(where + " (PDF strings)", pdf_strings(pdf_name(body)), depth + 1)
+        self.inside(where + " (PDF code)", body, depth + 1)
+        return len(re.findall(rb"/Type\s*/Page(?![A-Za-z])", pdf_name(body))) if re.search(rb"/Type\s*/ObjStm", d) else 0
+
+    def inside(self, where, data, depth):
+        """Find and search the streams packed anywhere in data. Returns where the whole ones stand."""
+        if depth > 6:
+            raise Closed("packed too deep")
+        spans, at = [], 0
+        while m := PACKED.search(data, at):
+            i, mark = m.start(), m[0]
+            at, end = i + 1, None
+            if mark == b"PK\x03\x04":
+                out, end = self.zip_member(where, data, i)
+            elif mark[:2] == b"\x1f\x8b":
+                out, end = pump(lambda: zlib.decompressobj(31), data, i)
+            elif mark[:1] in (b"\xfd", b"\x5d"):
+                out, end = pump(lzma.LZMADecompressor, data, i)
+            elif mark[:3] == b"BZh":
+                out, end = pump(bz2.BZ2Decompressor, data, i)
+            elif mark == ZSTD:
+                out, end = b"", zstd_end(data, i)
+                if end is not None:
+                    try:
+                        out = unzstd(data[i:end])
+                    except Closed:
+                        end = None
+            else:  # zlib, without its checksum: a wrong one must not hide what is in there
+                out, end = pump(raw_inflate, data, i + 2, 1024)
+                if end is not None:
+                    end = end + 4 if data[end:end + 4] == struct.pack(">I", zlib.adler32(out)) else None
+            pixels = data[max(0, i - 4):i] == b"IDAT" or data[max(0, i - 8):max(0, i - 4)] == b"fdAT"
+            if end is not None:
+                at = end
+                spans.append((i, end))
+            if end is None or pixels:
+                if len(out) >= 4:
+                    self.look(where, out, noise=True)
+            else:
+                self.within(where + " (unpacked)", out, depth + 1)
+        for m in CLOSED.finditer(data):
+            i = bisect.bisect_right(spans, (m.start(), len(data))) - 1
+            if i < 0 or spans[i][1] <= m.start():
+                raise Closed("packed in a way that cannot be opened here, at byte %d" % m.start())
+        return spans
+
+    def within(self, where, out, depth):
+        """What came out of a stream in the middle of another file. It can be a table of numbers, so it need not be a
+        known kind; a kind that is known is read as one."""
+        if out.startswith(STRICT) or out[257:262] == b"ustar" or is_text(out):
+            self.blob(where, out, depth)
+        else:
+            self.look(where, out)
+            self.inside(where, out, depth)
+
+    def zip_member(self, where, data, i):
+        """A zip member found by its own header, for a zip that has no readable directory."""
+        if i + 30 > len(data):
+            return b"", None
+        need, flags, method = struct.unpack("<HHH", data[i + 4:i + 10])
+        n, extra = struct.unpack("<HH", data[i + 26:i + 30])
+        if (need & 255) > 63 or not n or method not in (0, 8, 9, 12, 14, 93, 95, 97, 98, 99):
+            return b"", None
+        self.look(where + " (a member name)", data[i + 30:i + 30 + n])
+        if flags & 1 or method in (9, 14, 97, 98, 99):
+            raise Closed("a zip member that cannot be opened here")
+        if method != 8:
+            return b"", None  # stored as it is, or one of the marks above: the search goes on inside it
+        return pump(raw_inflate, data, i + 30 + n + extra)
+
+    def path(self, p, follow=False):
+        name = os.path.basename(p)
+        try:
+            self.names(name + " (file name)", os.fsencode(name))
+            if os.path.islink(p):
+                self.names(name + " (link target)", os.fsencode(os.readlink(p)))
+                if not follow:
+                    return
+            if not os.path.isfile(p):
+                raise Closed("not a regular file")
+            with open(p, "rb") as fh:
+                data = fh.read()
+            before = len(self.unread)
+            members = self.blob(name, data)
+            if re.search(r"\.pkg\.tar(\.[a-z0-9]+)?$", name) and len(self.unread) == before:
+                missing = {".PKGINFO", ".BUILDINFO", ".MTREE"} - set(members)
+                if missing:
+                    raise Closed("not a whole package, no %s" % ", ".join(sorted(missing)))
+        except Exception as e:
+            self.cannot(name, e)
+
+    def finish(self):
+        lines = self.unread + self.found
+        for line in lines[:60]:
+            print("nyxus-release:   " + line, file=sys.stderr)
+        if len(lines) > 60:
+            print("nyxus-release:   ... and %d more, not shown" % (len(lines) - 60), file=sys.stderr)
+        sys.exit(2 if self.unread else 1 if self.found else 0)
+
+
+def one_path(job):
+    s = Scan()
+    s.path(*job)
+    return s.unread, s.found
+
+
+def scan(paths):
+    s, jobs = Scan(), []
+
+    def walk_error(e):
+        s.unread.append("a folder cannot be listed (%s)" % type(e).__name__)
+
+    for p in paths:
+        if os.path.isdir(p):
+            # A folder is searched by its real path: os.walk does not enter a link, and rsync DIR/ does.
+            for d, dirs, files in os.walk(os.path.realpath(p), onerror=walk_error):
+                for n in sorted(dirs):
+                    s.names("%s (folder name)" % n, os.fsencode(n))
+                    if os.path.islink(os.path.join(d, n)):
+                        jobs.append((os.path.join(d, n), False))
+                jobs += [(os.path.join(d, n), False) for n in sorted(files)]
+        else:
+            jobs.append((p, True))
+    if len(jobs) == 1:
+        s.path(*jobs.pop())
+    # The files side by side. A worker that dies (no memory left) ends the scan with an error, never with a pass.
+    with concurrent.futures.ProcessPoolExecutor(min(4, os.cpu_count() or 1, max(1, len(jobs))), multiprocessing.get_context("fork")) as pool:
+        for unread, found in pool.map(one_path, jobs):
+            s.unread += unread
+            s.found += found
+    s.finish()
+
+
+def database(names, files):
+    """The entries repo-add will put back as they are: it replaces only those of the packages it is given. Who owns the
+    files in the old archive does not matter, that is written anew."""
+    s = Scan()
+    for f in files:
+        name = os.path.basename(f)
+        try:
+            with tarfile.open(f, "r:*") as t:
+                for m in t:
+                    if m.name.split("/")[0].rsplit("-", 2)[0] not in names:
+                        s.member(name, t, m, 0, owner=False)
+        except Exception as e:
+            s.cannot(name, e)
+    s.finish()
+
+
+def public_lines(lines, pats):
+    return [x for x in lines if not hits(x.encode("utf-8", "surrogateescape"), pats)]
+
+
+def merge(old, tsv, head):
+    data = {}
+    if os.path.lexists(old):
+        try:
+            with open(old, encoding="utf-8") as fh:
+                data = json.load(fh)
+            pkgs = data.setdefault("packages", {})
+            pats = patterns(subjects=True)
+            for entry in pkgs.values():  # history written by an earlier release is held to the same rule
+                for h in entry.get("history", []):
+                    h["changes"] = public_lines(h.get("changes", []), pats) or ["(changes not listed)"]
+        except Exception as e:
+            stop("%s cannot be read (%s); nothing was copied" % (old, type(e).__name__))
+    pkgs = data.setdefault("packages", {})
+    records = []
+    with open(tsv, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if line.startswith("\t\t\t"):
+                records[-1]["changes"].append(line[3:])
+            else:
+                name, ver, commit = line.split("\t")
+                records.append({"name": name, "version": ver, "commit": commit, "changes": []})
+    pats = patterns(subjects=True)
+    for r in records:
+        entry = pkgs.setdefault(r.pop("name"), {"history": []})
+        if entry.get("version") == r["version"]:
+            continue
+        r["changes"] = public_lines(r["changes"], pats) or ["(changes not listed)"]
+        entry["version"], entry["commit"] = r["version"], r["commit"]
+        entry.setdefault("history", []).insert(0, r)
+        del entry["history"][20:]
+    data["generated"] = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+    data["release_commit"] = head
+    json.dump(data, sys.stdout, indent=1, sort_keys=True)
+    sys.stdout.write("\n")
+
+
+if sys.argv[1] == "scan":
+    scan(sys.argv[2:])
+elif sys.argv[1] == "database":
+    database(sys.argv[2].split(), sys.argv[3:])
+elif sys.argv[1] == "merge":
+    merge(*sys.argv[2:5])
+elif sys.argv[1] == "words":
+    words = personal_words()
+    print("%d word(s) of NYX_PERSONAL_WORDS (%d of them with a space inside)" % (len(words), sum(" " in w for w in words)))
+elif sys.argv[1] == "subjects":
+    pats = patterns(subjects=True)
+    for line in sys.stdin.buffer:
+        if public_lines([line.rstrip(b"\n").decode("utf-8", "surrogateescape")], pats):
+            sys.stdout.buffer.write(line)
+else:
+    stop("unknown privacy command")
+PY
+privacy() { python3 -I "${PRIVACY}" "$@"; }
+WORD_COUNT="$(privacy words)" || die "NYX_PERSONAL_WORDS cannot be used; nothing was built or copied"
+log "looking for the account name, its home path, its surname if it has one, and ${WORD_COUNT}"
+
+# The v1.0.0 release as a commit of this history. The public tag is a snapshot
+# commit of its own (private folders left out), so when it is not an ancestor the
+# release is taken to be the last commit made at or before the tag's time.
+release_base() {
+  local tag=refs/tags/v1.0.0 c when
+  c="$(git rev-parse -q --verify "${tag}^{commit}")" \
+    || die "there is no v1.0.0 tag, and a package's first changelog starts at that release (git fetch --tags)"
+  if ! git merge-base --is-ancestor "${c}" HEAD; then
+    when="$(git log -1 --format=%ct "${c}")"
+    c="$(git rev-list -1 --before="@${when}" HEAD)"
+    [[ -n "${c}" ]] || die "this history has no commit from before the v1.0.0 release, so the first changelog has no start"
+  fi
+  printf '%s' "${c}"
+}
+
+sig_ok() { [[ -f "$1.sig" ]] && gpg --batch --verify "$1.sig" "$1" >/dev/null 2>&1; }
+
+# The newest package of this version in the repo with a good signature ('' if none).
+current_file() { # $1 pkg $2 pkgver $3 pkgrel (upstream only, else '')
+  local f r
+  for f in "${ARCHDIR}/$1-$2-"*.pkg.tar.zst; do
+    [[ -e "${f}" ]] || continue
+    r="${f##*/}"; r="${r#"$1-$2-"}"; r="${r%-*.pkg.tar.zst}"
+    [[ -z "$3" || "${r}" == "$3" ]] || continue
+    if sig_ok "${f}"; then printf '%s %s\n' "${r}" "${f}"; fi
+  done | sort -V | tail -n 1 | cut -d' ' -f2-
+}
+
+# A package already in the repo goes into the database again, and into the json if a run died before writing it.
+keep_current() { # $1 pkg $2 file
+  local v="${2##*/}"
+  v="${v#"$1-"}"; v="${v%-*.pkg.tar.zst}"
+  KEPT+=("$2")
+  NEWVER[$1]="${v}"; NEWCOMMIT[$1]="$(last_commit_of "$1")"
+  NEWLOG[$1]="$({ bsdtar -xOqf "$2" .CHANGELOG 2>/dev/null || true; } | sed -n 's/^  \* //p')"
+  [[ -n "${NEWLOG[$1]}" ]] || NEWLOG[$1]="(rebuild, no source changes)"
+}
+
+# Pre-flight, BEFORE anything is built or copied into the repo: every package's Qt lockstep and upstream-version
+# rules. A refusal here leaves the repo exactly as it was. (Inside the build loop, a later package's refusal came
+# after earlier packages were already copied in, and a rerun then skipped them as "already in the repo".)
+for pkg in "${ONLY[@]}"; do
+  pver="$(version_of "${pkg}")"; prel=1
+  is_upstream "${pkg}" && prel="$(pkgbuild_field "${pkg}" pkgrel)"
+  [[ -n "${pver}" && -n "${prel}" ]] || die "${pkg}: no pkgver/pkgrel"
+  pex=( "${ARCHDIR}/${pkg}-${pver}-${prel}-"*.pkg.tar.zst )
+  if grep -q '^#NYXUS_QT_LOCKSTEP#' "${PKGROOT}/${pkg}/PKGBUILD"; then
+    pqt="$(qt_lockstep)"
+    if [[ -e "${pex[0]}" ]]; then
+      phad="$(qt_of_pkgfile "${pex[0]}")"
+      [[ -z "${phad}" || "${phad}" == "${pqt}" ]] \
+        || die "${pkg} ${pver}-${prel} in the repo is built against Qt ${phad}, this host has Qt ${pqt}: bump pkgrel in packaging/${pkg}/PKGBUILD (nothing was built or copied)"
+    fi
+  fi
+  if [[ -e "${pex[0]}" ]] && (( FORCE )) && is_upstream "${pkg}"; then
+    die "${pkg} ${pver}-${prel} is already in the repo: an upstream package is rebuilt by bumping pkgrel in packaging/${pkg}/PKGBUILD (nothing was built or copied)"
+  fi
+done
+
+# makepkg writes what "pacman -Qi" prints into .BUILDINFO: every program on this machine. It asks right after it wrote
+# .PKGINFO, in the same folder and before .MTREE and the signature are made. So this answers with the build dependencies
+# that .PKGINFO declares, and hands everything else to pacman.
+install -d "${WORK}/makepkg-path"
+cat >"${WORK}/makepkg-path/nyxus-declared-pacman" <<SH
+#!/usr/bin/env bash
+real=$(printf '%q' "$(command -v pacman)")
+SH
+cat >>"${WORK}/makepkg-path/nyxus-declared-pacman" <<'SH'
+[[ "$*" == -Qi ]] || exec "${real}" "$@"
+[[ -f .PKGINFO ]] || { echo "nyxus-release: no .PKGINFO here, so no list of build dependencies" >&2; exit 1; }
+mapfile -t declared < <(sed -nE 's/^(make|check)?depend = ([^ <>=]+).*/\2/p' .PKGINFO | sort -u)
+(( ${#declared[@]} )) || exit 0
+# By its own name only: a package that merely provides a declared one says something about this machine.
+mapfile -t have < <("${real}" -Qq -- "${declared[@]}" | sort -u | grep -Fx -f <(printf '%s\n' "${declared[@]}"))
+(( ${#have[@]} )) || exit 0
+exec "${real}" -Qi -- "${have[@]}"
+SH
+chmod 755 "${WORK}/makepkg-path/nyxus-declared-pacman"
+# PACMAN= in the environment loses to a PACMAN= in /etc/makepkg.conf or in the person's own makepkg.conf. So makepkg gets
+# a file that reads those as makepkg itself does, and names the pacman above last.
+printf 'source_makepkg_config %q || exit 1\nPACMAN=nyxus-declared-pacman\n' "${MAKEPKG_CONF:-/etc/makepkg.conf}" >"${WORK}/makepkg.conf"
+
+BUILT=()   # new packages, still in the build folder
+KEPT=()    # current packages already in the repo
+declare -A NEWVER NEWCOMMIT NEWLOG
+for pkg in "${ALL_PKGS[@]}"; do
+  if [[ " ${ONLY[*]} " != *" ${pkg} "* ]]; then
+    # Not asked for: only make sure what the repo already holds is in the database.
+    compgen -G "${ARCHDIR}/${pkg}-*.pkg.tar.zst" >/dev/null || continue
+    ver="$(version_of "${pkg}")"; urel=""
+    is_upstream "${pkg}" && urel="$(pkgbuild_field "${pkg}" pkgrel)"
+    have="$(current_file "${pkg}" "${ver}" "${urel}")"
+    [[ -z "${have}" ]] || keep_current "${pkg}" "${have}"
+    continue
+  fi
+  ver="$(version_of "${pkg}")"
+  rel=1
+  is_upstream "${pkg}" && rel="$(pkgbuild_field "${pkg}" pkgrel)"
+  [[ -n "${ver}" && -n "${rel}" ]] || die "${pkg}: no pkgver/pkgrel"
+  QT=""; grep -q '^#NYXUS_QT_LOCKSTEP#' "${PKGROOT}/${pkg}/PKGBUILD" && QT="$(qt_lockstep)"
+  existing=( "${ARCHDIR}/${pkg}-${ver}-${rel}-"*.pkg.tar.zst )
+  if [[ -n "${QT}" && -e "${existing[0]}" ]]; then
+    had="$(qt_of_pkgfile "${existing[0]}")"
+    [[ -z "${had}" || "${had}" == "${QT}" ]] \
+      || die "${pkg} ${ver}-${rel} in the repo is built against Qt ${had}, this host has Qt ${QT}: bump pkgrel in packaging/${pkg}/PKGBUILD"
+  fi
+  if [[ -e "${existing[0]}" ]] && (( FORCE )) && is_upstream "${pkg}"; then
+    die "${pkg} ${ver}-${rel} is already in the repo: an upstream package is rebuilt by bumping pkgrel in packaging/${pkg}/PKGBUILD"
+  fi
+  urel=""; is_upstream "${pkg}" && urel="${rel}"
+  have="$(current_file "${pkg}" "${ver}" "${urel}")"
+  if [[ -n "${have}" ]] && (( ! FORCE )); then
+    log "${pkg}: ${have##*/} is already in the repo (no change) — not rebuilt"
+    keep_current "${pkg}" "${have}"
+    continue
+  fi
+  if is_upstream "${pkg}"; then
+    [[ ! -e "${existing[0]}" ]] \
+      || die "${pkg} ${ver}-${rel} is in the repo without a good signature: bump pkgrel in packaging/${pkg}/PKGBUILD"
+  else
+    # Never overwrite a package file: a rebuild (--force, or a file without a good signature) takes the next pkgrel.
+    for f in "${ARCHDIR}/${pkg}-${ver}-"*.pkg.tar.zst; do
+      [[ -e "${f}" ]] || continue
+      r="${f##*/}"; r="${r#"${pkg}-${ver}-"}"; r="${r%-*.pkg.tar.zst}"
+      (( r < rel )) || rel=$((r + 1))
+    done
+  fi
+  log "${pkg}: building ${ver}-${rel}"
+
+  # Changelog since the last release of this package (or since v1.0.0), public subjects only.
+  prev="$(prev_released_commit "${pkg}")"
+  if [[ -n "${prev}" ]] && git cat-file -e "${prev}^{commit}" 2>/dev/null && git merge-base --is-ancestor "${prev}" HEAD; then
+    range="${prev}..HEAD"
+  else
+    base="$(release_base)" || exit 1
+    range="${base}..HEAD"
+    log "  ${pkg}: no earlier release here, the changelog starts at v1.0.0 (${base:0:8})"
+  fi
+  # shellcheck disable=SC2086
+  raw="$(git log --no-merges --format='%h %cd %s' --date=short -n 40 ${range} -- ${PATHS[$pkg]} ${COMMON_PATHS})"
+  clog="$(printf '%s' "${raw}" | privacy subjects)"
+  if [[ -z "${raw}" ]]; then clog="(rebuild, no source changes)"
+  elif [[ -z "${clog}" ]]; then clog="(changes not listed)"; fi
+
+  B="${WORK}/build/${pkg}"
+  install -d "${B}"
+  cp "${PKGROOT}/common.sh" "${B}/"
+  cp -R "${PKGROOT}/${pkg}/"* "${B}/"   # some keep files of the package in a folder here
+  ln -s "${SRC_TAR}" "${B}/nyxus-src.tar"
+  {
+    printf '%s %s-%s  (commit %s)\n\n' "${pkg}" "${ver}" "${rel}" "${HEAD_SHORT}"
+    printf '%s\n' "${clog}" | sed 's/^/  * /'
+  } > "${B}/${pkg}.changelog"
+  if ! is_upstream "${pkg}"; then
+    sed -i -e "s/^pkgver=.*/pkgver=${ver}/" -e "s/^pkgrel=.*/pkgrel=${rel}/" \
+           -e "s/^sha256sums=(SKIP)/sha256sums=('${SRC_SUM}')/" "${B}/PKGBUILD"
+  fi
+  if [[ -n "${QT}" ]]; then
+    sed -i "s/^#NYXUS_QT_LOCKSTEP#\$/depends+=('qt6-base=${QT}' 'qt6-declarative=${QT}')/" "${B}/PKGBUILD"
+    grep -qx "depends+=('qt6-base=${QT}' 'qt6-declarative=${QT}')" "${B}/PKGBUILD" || die "${pkg}: the Qt lockstep was not stamped"
+    log "  ${pkg}: exact Qt lockstep qt6-base=${QT} qt6-declarative=${QT}"
+  fi
+  if grep -q '^#NYXUS_SKEL_BACKUP#' "${B}/PKGBUILD"; then
+    mapfile -t _skel < <(git ls-files skel/nyxus | sed 's#^skel/nyxus/#etc/skel/.config/nyxus/#')
+    { printf 'backup+=('; printf '%q ' "${_skel[@]}"; printf ')\n'; } > "${WORK}/skel-backup"
+    sed -i -e "/^#NYXUS_SKEL_BACKUP#/r ${WORK}/skel-backup" -e '/^#NYXUS_SKEL_BACKUP#/d' "${B}/PKGBUILD"
+  fi
+
+  if (( DRY )); then
+    log "  (dry run) would makepkg in ${B}"; cat "${B}/${pkg}.changelog" | head -8
+    continue
+  fi
+  ( cd "${B}" && PKGDEST="${WORK}/out" SRCDEST="${B}" BUILDDIR="${WORK}/bd" PACKAGER="${PACKAGER_PUBLIC}" \
+      PKGEXT=.pkg.tar.zst GPGKEY="${FPR}" PATH="${WORK}/makepkg-path:${PATH}" MAKEPKG_CONF="${WORK}/makepkg.conf" \
+      makepkg -f --nodeps --noconfirm --sign >"${B}/makepkg.log" 2>&1 ) \
+    || { tail -30 "${B}/makepkg.log" >&2; die "makepkg failed for ${pkg}"; }
+  f="$(ls "${WORK}/out/${pkg}-${ver}-${rel}-"*.pkg.tar.zst)"
+  [[ -f "${f}.sig" ]] || die "makepkg produced no signature for ${pkg}"
+  gpg --batch --verify "${f}.sig" "${f}" 2>/dev/null || die "signature of ${f##*/} does not verify"
+  BUILT+=("${f}")
+  NEWVER[$pkg]="${ver}-${rel}"; NEWCOMMIT[$pkg]="$(last_commit_of "${pkg}")"; NEWLOG[$pkg]="${clog}"
+  log "${pkg}: ${f##*/} signed"
+done
+
+if (( DRY )); then log "dry run: nothing built"; exit 0; fi
+
+if (( ${#BUILT[@]} + ${#KEPT[@]} )); then
+  # The changelog the Updates page shows BEFORE installing (pacman -Qc only
+  # works after). History is kept, newest first, 20 versions per package.
+  _tmpjson="${WORK}/nyxus.changelog.json"
+  {
+    for pkg in "${!NEWVER[@]}"; do
+      printf '%s\t%s\t%s\n' "${pkg}" "${NEWVER[$pkg]}" "${NEWCOMMIT[$pkg]}"
+      printf '%s\n' "${NEWLOG[$pkg]}" | sed 's/^/\t\t\t/'
+    done
+  } > "${WORK}/newlog.tsv"
+  privacy merge "${CHANGELOG_JSON}" "${WORK}/newlog.tsv" "${HEAD_COMMIT}" > "${_tmpjson}" || die "the changelog could not be written; nothing was copied"
+
+  log "scanning $(( ${#BUILT[@]} + ${#KEPT[@]} )) package(s) and the changelog for private words"
+  privacy scan "${BUILT[@]}" "${KEPT[@]}" "${_tmpjson}" \
+    || die "REFUSED, nothing was copied into ${REPO_DIR}. A package built here: fix what it names. A package that was already in the repo: rebuild it with --force (an upstream one: bump its pkgrel)"
+  # repo-add signs the whole database again, so an old entry that stays in it is held to the same rule.
+  OLD_DB=()
+  for f in "${ARCHDIR}/${DB}.db.tar.gz" "${ARCHDIR}/${DB}.files.tar.gz"; do
+    if [[ -e "${f}" || -L "${f}" ]]; then OLD_DB+=("${f}"); fi
+  done
+  if (( ${#OLD_DB[@]} )); then
+    privacy database "${!NEWVER[*]}" "${OLD_DB[@]}" \
+      || die "REFUSED, nothing was copied into ${REPO_DIR}. The database there has old entries that this run would sign again: release those packages too (leave out --only), or release into a fresh --repo DIR"
+  fi
+
+  # Signature first, then the package under its real name in one step: a package file in the repo is always whole.
+  STAGED=()
+  for f in "${BUILT[@]}"; do
+    n="${f##*/}"
+    install -m644 "${f}.sig" "${ARCHDIR}/${n}.sig"
+    install -m644 "${f}" "${ARCHDIR}/.${n}.part"
+    mv -f "${ARCHDIR}/.${n}.part" "${ARCHDIR}/${n}"
+    STAGED+=("${ARCHDIR}/${n}")
+  done
+
+  # repo-add has bsdtar record who owns its files, which is this account: every entry is owned by root instead.
+  install -d "${WORK}/path"
+  cat >"${WORK}/path/bsdtar" <<SH
+#!/bin/sh
+[ "\$1" = -cf ] || exec $(printf '%q' "$(command -v bsdtar)") "\$@"
+exec $(printf '%q' "$(command -v bsdtar)") --uid 0 --gid 0 --uname root --gname root "\$@"
+SH
+  chmod 755 "${WORK}/path/bsdtar"
+  log "repo-add (signed) → ${ARCHDIR}/${DB}.db"
+  PATH="${WORK}/path:${PATH}" repo-add --sign --key "${FPR}" --include-sigs --verify \
+    "${ARCHDIR}/${DB}.db.tar.gz" "${STAGED[@]}" "${KEPT[@]}" >"${WORK}/repo-add.log" 2>&1 \
+    || { cat "${WORK}/repo-add.log" >&2; die "repo-add failed (run the release again: what was copied is not built twice)"; }
+  gpg --batch --verify "${ARCHDIR}/${DB}.db.tar.gz.sig" "${ARCHDIR}/${DB}.db.tar.gz" 2>/dev/null \
+    || die "the database signature does not verify"
+  privacy scan "${ARCHDIR}/${DB}.db.tar.gz" "${ARCHDIR}/${DB}.files.tar.gz" \
+    || die "the new database in ${ARCHDIR} names something private: do not publish this folder"
+
+  install -m644 "${_tmpjson}" "${CHANGELOG_JSON}"
+  gpg --batch --yes --detach-sign --local-user "${FPR}" -o "${CHANGELOG_JSON}.sig" "${CHANGELOG_JSON}"
+  # Publish the public key next to the repo too (for hand verification).
+  install -m644 "${PKGROOT}/keys/nyxus-signing.asc" "${REPO_DIR}/nyxus-signing.asc"
+  log "staged ${#BUILT[@]} new package(s) in ${ARCHDIR}; the database has these and ${#KEPT[@]} already there"
+else
+  log "nothing to stage"
+fi
+
+if (( PUBLISH )); then
+  [[ -n "${PUBLISH_TO}" ]] || { echo "nyxus-release: --publish needs NYXUS_REPO_HOST=host:path" >&2; exit 2; }
+  # rsync sends the whole folder, old package files too, so the whole folder is scanned.
+  log "scanning all of ${REPO_DIR} before publishing"
+  privacy scan "${REPO_DIR}" \
+    || die "REFUSED, nothing was published. Move the files named above out of ${REPO_DIR} (keep them elsewhere), or release into a fresh --repo DIR"
+  log "publishing ${REPO_DIR}/ → ${PUBLISH_TO} (no --delete)"
+  rsync -a "${REPO_DIR}/" "${PUBLISH_TO}"
+fi
+ls -1 "${ARCHDIR}" | sed 's/^/  /'

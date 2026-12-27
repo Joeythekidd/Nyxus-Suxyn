@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Comment=Glass Calculator — pale glacier pad, same look as the widgets
+Exec=nyxus-calculator
+TryExec=nyxus-calculator
+Icon=nyxus-calculator
+Terminal=false
+Categories=Utility;Calculator;
+Keywords=NYXUS;NYX;Calculator;calc;maths;arithmetic;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=calculator

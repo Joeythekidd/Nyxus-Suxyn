@@ -1,0 +1,32 @@
+# Nyxus OS — the wallpapers.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+#   /usr/share/backgrounds/nyxus/*   every picture in hypr/walls
+#
+# Nyxus looks for a picture in ~/.config/hypr/walls first and here second
+# (nyxus-wallpaper-ctl, nyxus-set-wallpaper.sh, nyxus-wallpaper-autostart), so an
+# account that already exists is offered a new wallpaper as soon as this package
+# is updated, and nothing in a home folder is written.
+#
+# A package of its own because the pictures are about 90 MB: a changed setting or
+# icon must not make every machine download them again.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-wallpapers
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS wallpapers in /usr/share/backgrounds/nyxus'
+arch=(any)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+license=('GPL-3.0-or-later')
+changelog=nyxus-wallpapers.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+package() {
+  nyxus_copy_tree hypr/walls "${pkgdir}/usr/share/backgrounds/nyxus"
+  # Pictures are data, and every account has to be able to read them.
+  find "${pkgdir}/usr/share/backgrounds" -type f -exec chmod 644 {} +
+  nyxus_license
+}

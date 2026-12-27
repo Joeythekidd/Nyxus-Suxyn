@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# Nyxus Suxyn — screensaver launcher.
+# Shows the idle screen fullscreen: the rose wall, a pane of glass, the time,
+# the date and one line in this build's voice — nyxus_screensaver.py. Launched
+# by hypridle at idle; torn down by hypridle on-resume via
+# `pkill -f nyxus_screensaver`. Any activity resumes the session (hypridle
+# kills the saver), so the user can never get trapped behind it.
+#
+# this header used to describe "the urban-alien wallpaper hero (clock
+# + NYXUS mark over a dimmed alien skyline)", and the payload really did render
+# the forked build's wordmark and tagline. Both are gone. The matrix-rain saver
+# it also mentioned has been deleted outright rather than merely un-pointed-at.
+#
+# ── THE GALLERY (T-0095) ──────────────────────────────────────────────────────
+# The shell's own screensaver (quickshell/Screensaver.qml) has two faces. With
+# one of the options below this script is their command line and does NOT start
+# the launcher above; with no option it is the launcher it always was.
+#
+#   nyxus-screensaver --list                 the two styles: id, name, what it is; the chosen one is marked
+#   nyxus-screensaver --get-style            the chosen style's id
+#   nyxus-screensaver --style ID             choose a style (saved; the shell follows the file, nothing restarts)
+#   nyxus-screensaver --preview [--style ID] show a style now, once, without saving it; any key, click or
+#                                            move of the mouse ends it. Without --style: the chosen one.
+#   nyxus-screensaver --help
+#
+# The choice is ONE key, `saver_style`, in ~/.config/nyxus/settings.json
+# ($XDG_CONFIG_HOME honoured): the same file the shell and Settings ▸ Lock
+# screen use. A missing or unknown value means `headliner-stars`, the sky the
+# screensaver has always drawn. The edit is safe: an existing value is replaced
+# in place (every other key, its order and its formatting stay as they were), a
+# missing key is added through a JSON round trip, the result is parsed before it
+# is written, and the write is a temp file swapped in whole that keeps the
+# file's mode.
+#
+# Exit codes: 0 done · 1 it could not be done (settings unreadable, or the shell
+# did not answer a preview) · 2 not a valid request (nothing was changed).
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/1000}"
+export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-1}"
+
+# The two styles: id | name | what it is. The same ids, in the same order, are
+# in quickshell/Screensaver.qml and quickshell/SetPageWallpaper.qml, and
+# quickshell/tests/test_screensaver_gallery.py holds the three lists together.
+SAVER_STYLES=(
+  "headliner-stars|Classic Headliner Sky|The starlight ceiling with its constellations, as it has always been"
+  "obsidian-clock|OLED Obsidian Clock|Only the time and the date on pure black, moving a little every minute"
+)
+SAVER_DEFAULT="headliner-stars"
+# Taken out on 2026-12-24 (archive/screensavers-1224). A script may still ask for
+# one: it gets the default style, not an error.
+SAVER_RETIRED=" starfield-meteors velvet-aurora eclipse-orbit "
+SAVER_SETTINGS="${CONFIG_HOME}/nyxus/settings.json"
+QS="${NYXUS_QS:-qs}"
+
+saver_known() {
+  local row
+  for row in "${SAVER_STYLES[@]}"; do [[ "${row%%|*}" == "$1" ]] && return 0; done
+  return 1
+}
+
+saver_usage() {
+  cat <<'USAGE'
+usage: nyxus-screensaver                           start the idle screen (the launcher)
+       nyxus-screensaver --list                    the two styles; the chosen one is marked
+       nyxus-screensaver --get-style               the chosen style's id
+       nyxus-screensaver --style ID                choose a style
+       nyxus-screensaver --preview [--style ID]    show a style now, once; any key or mouse move ends it
+USAGE
+}
+
+# Prints the stored style, or the default when the key is missing or not one of
+# the two. Fails (1) only when the file is there and cannot be read as settings.
+saver_get() {
+  local raw
+  raw="$(python3 - "$SAVER_SETTINGS" <<'PY'
+import json, sys
+try:
+    text = open(sys.argv[1], encoding="utf-8").read()
+except FileNotFoundError:
+    sys.exit(0)
+except OSError as e:
+    print("nyxus-screensaver: cannot read %s: %s" % (sys.argv[1], e), file=sys.stderr)
+    sys.exit(1)
+try:
+    doc = json.loads(text) if text.strip() else {}
+    if not isinstance(doc, dict):
+        raise ValueError("it is not a JSON object")
+except ValueError as e:
+    print("nyxus-screensaver: cannot read %s: %s" % (sys.argv[1], e), file=sys.stderr)
+    sys.exit(1)
+v = doc.get("saver_style")
+print(v if isinstance(v, str) else "")
+PY
+)" || return 1
+  if saver_known "$raw"; then printf '%s\n' "$raw"; else printf '%s\n' "$SAVER_DEFAULT"; fi
+}
+
+saver_set() {
+  python3 - "$SAVER_SETTINGS" "$1" <<'PY'
+import json, os, re, sys, tempfile
+path, want = sys.argv[1], sys.argv[2]
+try:
+    try:
+        text = open(path, encoding="utf-8").read()
+    except FileNotFoundError:
+        text = ""
+    doc = json.loads(text) if text.strip() else {}
+    if not isinstance(doc, dict):
+        raise ValueError("it is not a JSON object")
+    lit = json.dumps(want)
+    rx = re.compile(r'("saver_style"\s*:\s*)"(?:[^"\\]|\\.)*"')
+    if isinstance(doc.get("saver_style"), str) and len(rx.findall(text)) == 1:
+        new = rx.sub(lambda m: m.group(1) + lit, text, count=1)       # in place: nothing else moves
+    else:
+        doc = dict(doc)
+        doc["saver_style"] = want
+        new = json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+    if json.loads(new).get("saver_style") != want:
+        raise ValueError("the edit did not take; the file was left as it was")
+    if new != text:
+        d = os.path.dirname(path)
+        os.makedirs(d, exist_ok=True)
+        try:
+            mode = os.stat(path).st_mode & 0o7777
+        except FileNotFoundError:
+            mode = 0o644
+        fd, tmp = tempfile.mkstemp(prefix=".settings.", suffix=".tmp", dir=d)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(new)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.chmod(tmp, mode)
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+except (OSError, ValueError) as e:
+    print("nyxus-screensaver: cannot save the style in %s: %s" % (path, e), file=sys.stderr)
+    sys.exit(1)
+PY
+}
+
+if [[ $# -gt 0 ]]; then
+  saver_do=""; saver_style=""; saver_preview=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --list)      saver_do="${saver_do:-list}"; shift ;;
+      --get-style) saver_do="${saver_do:-get}"; shift ;;
+      --preview)   saver_preview=1; shift ;;
+      --style)
+        if [[ $# -lt 2 ]]; then
+          echo "nyxus-screensaver: --style needs a style id (see --list)" >&2; exit 2
+        fi
+        saver_style="$2"; shift 2 ;;
+      --style=*)   saver_style="${1#--style=}"; shift ;;
+      -h|--help)   saver_usage; exit 0 ;;
+      *)
+        echo "nyxus-screensaver: unknown option: $1" >&2
+        saver_usage >&2; exit 2 ;;
+    esac
+  done
+  if [[ -n "$saver_style" && "$SAVER_RETIRED" == *" $saver_style "* ]]; then
+    echo "nyxus-screensaver: ${saver_style} is no longer in Nyxus; using ${SAVER_DEFAULT}" >&2
+    saver_style="$SAVER_DEFAULT"
+  fi
+  if [[ -n "$saver_style" ]] && ! saver_known "$saver_style"; then
+    echo "nyxus-screensaver: unknown style: ${saver_style} (see --list)" >&2; exit 2
+  fi
+
+  if [[ "$saver_preview" -eq 1 ]]; then
+    # A preview is the shell's to show (`qs ipc call screensaver preview ID`).
+    # `qs ipc call` exits 0 even when nothing answered, so the ANSWER is what is
+    # checked: "preview:ID" and nothing else is a preview on screen.
+    if [[ -z "$saver_style" ]]; then saver_style="$(saver_get)" || exit 1; fi
+    saver_said="$("$QS" ipc call screensaver preview "$saver_style" 2>&1)" || saver_said=""
+    if [[ "$saver_said" == "preview:${saver_style}" ]]; then
+      printf '%s\n' "$saver_style"; exit 0
+    fi
+    case "$saver_said" in
+      blocked) echo "nyxus-screensaver: the screen is locked; a preview waits until it is open" >&2 ;;
+      *)       echo "nyxus-screensaver: the shell did not show the preview${saver_said:+ (it said: ${saver_said%%$'\n'*})}" >&2 ;;
+    esac
+    exit 1
+  fi
+
+  if [[ -n "$saver_style" ]]; then
+    saver_set "$saver_style" || exit 1
+    printf '%s\n' "$saver_style"; exit 0
+  fi
+
+  case "$saver_do" in
+    get) saver_get || exit 1; exit 0 ;;
+    list)
+      saver_now="$(saver_get)" || exit 1
+      for saver_row in "${SAVER_STYLES[@]}"; do
+        IFS='|' read -r saver_id saver_name saver_what <<<"$saver_row"
+        if [[ "$saver_id" == "$saver_now" ]]; then saver_mark="*"; else saver_mark=" "; fi
+        printf '%s %s\t%s\t%s\n' "$saver_mark" "$saver_id" "$saver_name" "$saver_what"
+      done
+      exit 0 ;;
+  esac
+  saver_usage >&2; exit 2
+fi
+
+# Pin the idle screensaver to this build's wall (the saver falls back to the
+# other staged walls only if this file is missing).
+export NYXUS_SCREENSAVER_WALL="${NYXUS_SCREENSAVER_WALL:-/usr/share/backgrounds/nyxus/suxyn-starlight-galaxy.png}"
+
+# single-instance guard
+if pgrep -f nyxus_screensaver >/dev/null 2>&1; then
+    exit 0
+fi
+
+# The payload lives in skel at ~/.config/nyxus/, but nyxus_install.sh deploys
+# app python into ~/.nyxus/ (-> /opt/nyxus). Hard-coding one of the three meant
+# a single missing copy made the idle screen do nothing at all, silently, with
+# hypridle reporting success. Take the first that exists.
+for _saver in "${CONFIG_HOME}/nyxus/nyxus_screensaver.py" \
+              "$HOME/.nyxus/nyxus_screensaver.py" \
+              "/opt/nyxus/nyxus_screensaver.py"; do
+    [ -f "$_saver" ] && exec python3 "$_saver"
+done
+echo "nyxus-screensaver: nyxus_screensaver.py not found in ${CONFIG_HOME}/nyxus, ~/.nyxus or /opt/nyxus" >&2
+exit 1

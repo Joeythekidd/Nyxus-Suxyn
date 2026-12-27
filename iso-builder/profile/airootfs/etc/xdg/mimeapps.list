@@ -1,0 +1,36 @@
+# Nyxus system-wide defaults. A user's ~/.config/mimeapps.list overrides
+# these (Settings > Apps & defaults writes there).
+[Default Applications]
+inode/directory=nyxus-files.desktop
+text/plain=nyxus-notes.desktop
+text/markdown=nyxus-notes.desktop
+text/x-markdown=nyxus-notes.desktop
+application/pdf=nyxus-reader.desktop
+application/epub+zip=nyxus-reader.desktop
+image/png=nyxus-viewer.desktop
+image/jpeg=nyxus-viewer.desktop
+image/gif=nyxus-viewer.desktop
+image/webp=nyxus-viewer.desktop
+image/bmp=nyxus-viewer.desktop
+image/tiff=nyxus-viewer.desktop
+image/avif=nyxus-viewer.desktop
+image/svg+xml=nyxus-viewer.desktop
+audio/mpeg=nyxus-media.desktop
+audio/flac=nyxus-media.desktop
+audio/x-flac=nyxus-media.desktop
+audio/ogg=nyxus-media.desktop
+audio/x-vorbis+ogg=nyxus-media.desktop
+audio/opus=nyxus-media.desktop
+audio/wav=nyxus-media.desktop
+audio/x-wav=nyxus-media.desktop
+audio/mp4=nyxus-media.desktop
+audio/x-m4a=nyxus-media.desktop
+audio/aac=nyxus-media.desktop
+application/zip=nyxus-archive.desktop
+application/x-tar=nyxus-archive.desktop
+application/x-compressed-tar=nyxus-archive.desktop
+application/x-7z-compressed=nyxus-archive.desktop
+x-scheme-handler/http=chromium.desktop
+x-scheme-handler/https=chromium.desktop
+text/html=chromium.desktop
+x-scheme-handler/mailto=org.mozilla.Thunderbird.desktop

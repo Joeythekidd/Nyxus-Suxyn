@@ -1,0 +1,443 @@
+#!/usr/bin/python3 -I
+"""nyxus-pkgsign -- sign the packages this computer builds itself (sec-sigs, S-4).
+
+pacman checks the signature of every package from a repository. A package FILE
+installed with `pacman -U` (an AUR build, an offline bundle) was only checked if
+it happened to carry a signature: LocalFileSigLevel = Optional. Nyxus sets it to
+Required, so a package file nobody signed can no longer be installed by mistake
+or by a script that tricked an administrator.
+
+The packages this computer builds for its owner (the Store's AUR installs, a
+manual `yay -S`) still have to install. They are signed with a key that lives
+only on this computer, made for exactly this job:
+
+  * one signing-only ed25519 key in its own GnuPG folder
+    ($XDG_DATA_HOME/nyxus/pkgsign/gnupg, mode 0700), never the person's own
+    ~/.gnupg; no passphrase (it is used unattended by the Store);
+  * pacman trusts it because the administrator locally signed it
+    (`pacman-key --add` + `--lsign-key`, done by the Q-032 installer);
+  * ONLY builds reviewed in the Store are signed (Q-032 fix round 1, D4): the Store
+    runs the AUR helper with `--makepkg nyxus-pkgsign-makepkg` and the sha256 of the
+    PKGBUILD the person was shown; that wrapper (Q-032c: pins the exact reviewed bytes
+    on the helper's first makepkg call and keeps a pristine copy for the build folder)
+    builds with the person's OWN environment and keyring (so `validpgpkeys` source checks work, D3)
+    and signs afterwards through `sign` below. Nothing is put in makepkg.conf: a manual
+    `makepkg` / `yay` build is not signed, and pacman refuses to install it.
+
+What the key does NOT change: installing anything still needs the administrator
+password; a stolen key only lets someone sign a package that an administrator
+must still choose to install. The Store still shows the PKGBUILD first (S-3).
+
+THE HONEST LIMIT: the key has no passphrase (the Store uses it unattended) and lives
+in the person's home folder, so a program already running as the person could read
+it and sign something itself. The rules above stop mistakes and tricked installs;
+they are not a wall against software that already runs as you (Settings > Store
+says so on the Signed builds card).
+
+Commands
+  init            make the key if there is none; print its fingerprint
+  fingerprint     print the key's fingerprint (exit 1 when there is no key)
+  status [--json] key, fingerprint, pacman's LocalFileSigLevel, whether pacman trusts it
+  check --pkgbuild PKGBUILD --reviewed SHA256 [--pristine FILE]
+                  exit 0 (printing `plain` or `vcs-rewrite`) when PKGBUILD may be built for
+                  the reviewed fingerprint SHA256 (the plain sha256 the person was shown):
+                  either it IS those bytes, or it is makepkg's own pkgver=/pkgrel= update of
+                  the pristine copy FILE (whose sha256 must be SHA256) and bash says FILE
+                  defines a real pkgver() function (see review_check below); else exit 4
+  sign --pkgbuild PKGBUILD --reviewed SHA256 [--pristine FILE] FILE...
+                  write FILE.sig (detached, binary) for each package file built from
+                  PKGBUILD, only when `check` accepts PKGBUILD
+  export FILE     write the public key (armored) to FILE (- = standard output)
+(`env` and `makepkg-conf` are gone since Q-032 fix round 1: they exported the signing
+folder as GNUPGHOME for every build, which broke source-signature checks.)
+
+Exit: 0 ok, 1 not set up / not trusted (status), 2 usage, 3 gpg failed, 4 not the reviewed build script.
+Test hooks: NYXUS_PKGSIGN_HOME (the key folder), NYXUS_PACMAN_CONF, NYXUS_PACMAN_GPGDIR,
+NYXUS_BWRAP (the sandbox for the pkgver() check).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+GPG = shutil.which("gpg", path="/usr/bin:/bin") or "/usr/bin/gpg"
+UID_NAME = "Nyxus local builds"
+UID_MAIL = "local-builds@nyxus.invalid"
+
+
+# Q-032c fix round (D1): THE review check, in this one place (nyxus-pkgsign-makepkg asks it through
+# `nyxus-pkgsign check`; the Store only needs the plain sha256). No regex decides anything here.
+#   * The fingerprint the person reviewed is the PLAIN sha256 of the PKGBUILD's raw bytes, exactly
+#     as AUR serves it (the Store shows it as "SHA-256" on the review sheet, and that is now what it is).
+#   * A PKGBUILD whose sha256 is the reviewed one is accepted ("plain").
+#   * Otherwise it is accepted ONLY as makepkg's own pkgver() rewrite ("vcs-rewrite") of the PRISTINE
+#     copy the wrapper kept for that build folder, and only when
+#       - the pristine copy's own sha256 is the reviewed one (so a copy anybody changed is useless),
+#       - bash says the pristine copy defines a real pkgver() function (`bash -n` + sourcing it in a
+#         bwrap sandbox, then `builtin declare -F pkgver`), the same test makepkg makes before it
+#         rewrites anything, and
+#       - the file is byte for byte what pacman's update_pkgver makes of the pristine copy:
+#         `mapfile -t`, every line starting `pkgver=` gets `pkgver=*([^ ])` replaced by ONE new
+#         version, every line starting `pkgrel=` gets `pkgrel=*([^ ])` replaced by `pkgrel=1`,
+#         `printf '%s\n'` (so a missing last newline is added). The new version must be a plain
+#         version word ([A-Za-z0-9._+~], what pacman versions are made of): it is written into a
+#         file the next makepkg call sources, so nothing else is let through.
+#     Every other change, on any line, is refused.
+#   What this cannot tell apart (THE HONEST LIMIT below): inside one Store transaction, after the first
+#   call pinned the exact bytes, a value-only pkgver=/pkgrel= change of a package that really has
+#   pkgver() looks exactly like makepkg's own update. Only code already running as the person during
+#   that build (the reviewed PKGBUILD itself or what it builds) could make it; an AUR-side change after
+#   the review is caught on the first call, before makepkg runs.
+_VERSION_WORD = re.compile(rb"[A-Za-z0-9._+~]+")
+_LINE_VALUE = re.compile(rb"[^ ]*")     # pacman's *([^ ]) after the `pkgver=` / `pkgrel=` prefix
+BWRAP = os.environ.get("NYXUS_BWRAP") or shutil.which("bwrap", path="/usr/bin:/bin") or ""
+BASH = "/usr/bin/bash"                  # inside the sandbox: the read-only /usr of this computer
+
+
+def plain_sha(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _mapfile(raw: bytes) -> list[bytes]:
+    """bash's `mapfile -t` (makepkg reads the PKGBUILD this way before it rewrites it)."""
+    lines = raw.split(b"\n")
+    if lines[-1] == b"":
+        lines.pop()
+    return lines
+
+
+def makepkg_rewrite(pristine: bytes, newver: bytes) -> bytes:
+    """What makepkg's update_pkgver writes back for `pristine` when pkgver() printed `newver`."""
+    out = []
+    for ln in _mapfile(pristine):
+        if ln.startswith(b"pkgver="):
+            ln = b"pkgver=" + newver + ln[_LINE_VALUE.match(ln, 7).end():]
+        elif ln.startswith(b"pkgrel="):
+            ln = b"pkgrel=1" + ln[_LINE_VALUE.match(ln, 7).end():]
+        out.append(ln + b"\n")
+    return b"".join(out)
+
+
+def is_makepkg_rewrite(pristine: bytes, cur: bytes) -> bool:
+    """True only if `cur` is makepkg_rewrite(pristine, V) for one plain version word V."""
+    if b"\0" in pristine or b"\0" in cur:
+        return False
+    plines, clines = _mapfile(pristine), _mapfile(cur)
+    if len(plines) != len(clines) or (cur and not cur.endswith(b"\n")):
+        return False
+    newver = None
+    for p, c in zip(plines, clines):
+        if p.startswith(b"pkgver="):
+            tail = p[_LINE_VALUE.match(p, 7).end():]
+            if not c.startswith(b"pkgver=") or len(c) < 7 + len(tail) or not c.endswith(tail):
+                return False
+            v = c[7:len(c) - len(tail)]
+            if newver is not None and v != newver:
+                return False
+            newver = v
+    if newver is not None and not _VERSION_WORD.fullmatch(newver):
+        return False
+    return makepkg_rewrite(pristine, newver or b"") == cur
+
+
+def has_pkgver_function(path: str) -> tuple[bool, str]:
+    """(True, "") only if bash itself says the PKGBUILD at `path` defines pkgver() once sourced.
+    The file is checked with `bash -n`, then sourced inside a bwrap sandbox (no network, empty
+    environment, read-only /usr, nothing of the home folder; stdin/stdout/stderr of the sourcing are
+    /dev/null), then `builtin declare -F pkgver` is asked. No sandbox, no answer: refused.
+    The file sourced here is the REVIEWED copy (its sha256 was checked first) and makepkg sources it
+    anyway; a reviewed script that fools this question (by redefining shell builtins) could just as
+    well do anything at build time, so the answer adds no power it did not already have."""
+    if not BWRAP:
+        return False, "bwrap (bubblewrap) is not installed, so the pkgver() check cannot run"
+    script = ('{bash} -n /nyxus/PKGBUILD || exit 3\n'
+              'exec {bash} --noprofile --norc -c \'source /nyxus/PKGBUILD </dev/null >/dev/null 2>&1; '
+              'builtin declare -F pkgver >/dev/null 2>&1 && builtin printf "%s\\n" NYXUS-PKGVER-FUNCTION\'').format(bash=BASH)
+    cmd = [BWRAP, "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
+           "--setenv", "PATH", "/usr/bin", "--setenv", "LC_ALL", "C",
+           "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
+           "--symlink", "usr/lib", "/lib64", "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+           "--dir", "/nyxus", "--ro-bind", os.path.abspath(path), "/nyxus/PKGBUILD", "--chdir", "/tmp",
+           BASH, "--noprofile", "--norc", "-c", script]
+    try:
+        r = subprocess.run(cmd, capture_output=True, timeout=30, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, f"the pkgver() check could not run ({e})"
+    if r.returncode == 3:
+        return False, "bash -n: the reviewed PKGBUILD is not valid bash"
+    if r.returncode != 0 or r.stdout != b"NYXUS-PKGVER-FUNCTION\n":
+        tail = r.stderr.decode("utf-8", "replace").strip()[-160:]
+        return False, "the reviewed PKGBUILD defines no pkgver() function" + (f" ({tail})" if tail else "")
+    return True, ""
+
+
+def review_check(cur: bytes, reviewed: str, pristine_path: str | None) -> tuple[str, str]:
+    """('plain' | 'vcs-rewrite', '') when `cur` may be built for the reviewed fingerprint, else ('', why)."""
+    if plain_sha(cur) == reviewed:
+        return "plain", ""
+    if not pristine_path:
+        return "", "it is not the build script you reviewed"
+    try:
+        pristine = Path(pristine_path).read_bytes()
+    except OSError as e:
+        return "", f"it is not the build script you reviewed (no pristine copy: {e})"
+    if plain_sha(pristine) != reviewed:
+        return "", "it is not the build script you reviewed (the pristine copy is not the reviewed one)"
+    if not is_makepkg_rewrite(pristine, cur):
+        return "", "it is not the build script you reviewed, nor makepkg's own pkgver=/pkgrel= update of it"
+    ok, why = has_pkgver_function(pristine_path)
+    if not ok:
+        return "", "only its pkgver=/pkgrel= values changed, but " + why
+    return "vcs-rewrite", ""
+
+
+def home() -> Path:
+    env = os.environ.get("NYXUS_PKGSIGN_HOME")
+    if env:
+        return Path(env)
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return Path(data) / "nyxus" / "pkgsign"
+
+
+def gnupg() -> Path:
+    return home() / "gnupg"
+
+
+def fpr_file() -> Path:
+    return home() / "fingerprint"
+
+
+def gpg(*args: str, check: bool = False, input_: str | None = None) -> subprocess.CompletedProcess:
+    cmd = [GPG, "--homedir", str(gnupg()), "--batch", "--no-tty", *args]
+    r = subprocess.run(cmd, capture_output=True, text=True, input=input_, timeout=120)
+    if check and r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        raise SystemExit(3)
+    return r
+
+
+def fingerprint() -> str:
+    """The key's fingerprint, read back from gpg (the file is only a cache)."""
+    if not gnupg().is_dir():
+        return ""
+    r = gpg("--with-colons", "--list-secret-keys", f"={UID_NAME} <{UID_MAIL}>")
+    for ln in r.stdout.splitlines():
+        if ln.startswith("fpr:"):
+            return ln.split(":")[9]
+    return ""
+
+
+def local_sig_level(conf: str | None = None) -> str:
+    conf = conf or os.environ.get("NYXUS_PACMAN_CONF", "/etc/pacman.conf")
+    level, section = "", ""
+    try:
+        text = Path(conf).read_text(errors="replace")
+    except OSError:
+        return "unreadable"
+    for raw in text.splitlines():
+        ln = raw.split("#", 1)[0].strip()
+        if ln.startswith("["):
+            section = ln
+            continue
+        m = re.match(r"LocalFileSigLevel\s*=\s*(.+)$", ln)
+        if m and section == "[options]":
+            level = m.group(1).strip()
+    return level or "Optional (default)"
+
+
+def pacman_trusts(fpr: str) -> str:
+    """'yes' if pacman's keyring has the key with full validity, 'no', or 'unknown (...)'."""
+    if not fpr:
+        return "no"
+    gdir = os.environ.get("NYXUS_PACMAN_GPGDIR", "/etc/pacman.d/gnupg")
+    try:
+        r = subprocess.run([GPG, "--homedir", gdir, "--batch", "--no-tty", "--lock-never",
+                            "--no-auto-check-trustdb", "--with-colons", "--list-keys", fpr],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"unknown ({e})"
+    if r.returncode != 0:
+        return "no" if "No public key" in r.stderr or "not found" in r.stderr else f"unknown ({r.stderr.strip()[-120:]})"
+    for ln in r.stdout.splitlines():
+        if ln.startswith(("pub:", "uid:")) and ln.split(":")[1] in ("f", "u"):
+            return "yes"
+    return "no (present but not signed by the pacman master key)"
+
+
+def cmd_init() -> int:
+    fp = fingerprint()
+    if fp:
+        print(fp)
+        return 0
+    old = os.umask(0o077)
+    try:
+        gnupg().mkdir(parents=True, exist_ok=True)
+        os.chmod(home(), 0o700)
+        os.chmod(gnupg(), 0o700)
+        host = socket.gethostname() or "this computer"
+        gpg("--pinentry-mode", "loopback", "--passphrase", "",
+            "--quick-generate-key", f"{UID_NAME} <{UID_MAIL}>", "ed25519", "sign", "never", check=True)
+        fp = fingerprint()
+        if not fp:
+            print("nyxus-pkgsign: the key was not created", file=sys.stderr)
+            return 3
+        fpr_file().write_text(fp + "\n")
+        (home() / "README").write_text(
+            f"Signing key for packages built on {host} (Nyxus Store AUR installs, makepkg).\n"
+            "Made by nyxus-pkgsign init. pacman trusts it only after the administrator ran\n"
+            "pacman-key --add + --lsign-key on its public half (the Q-032 installer does).\n")
+        cmd_export(str(home() / "local-builds.pub.asc"), quiet=True)
+    finally:
+        os.umask(old)
+    print(fp)
+    return 0
+
+
+def cmd_export(path: str, quiet: bool = False) -> int:
+    fp = fingerprint()
+    if not fp:
+        print("nyxus-pkgsign: no key yet (run: nyxus-pkgsign init)", file=sys.stderr)
+        return 1
+    r = gpg("--armor", "--export", fp, check=True)
+    if path == "-":
+        sys.stdout.write(r.stdout)
+        return 0
+    Path(path).write_text(r.stdout)
+    if not quiet:
+        print(path)
+    return 0
+
+
+def cmd_fingerprint() -> int:
+    fp = fingerprint()
+    if not fp:
+        print("nyxus-pkgsign: no key yet (run: nyxus-pkgsign init)", file=sys.stderr)
+        return 1
+    print(fp)
+    return 0
+
+
+def _parse_check_args(rest: list[str]) -> tuple[str, str, str, list[str]]:
+    pkgbuild, reviewed, pristine, files = "", "", "", []
+    i = 0
+    while i < len(rest):
+        if rest[i] == "--pkgbuild" and i + 1 < len(rest):
+            pkgbuild, i = rest[i + 1], i + 2
+        elif rest[i] == "--reviewed" and i + 1 < len(rest):
+            reviewed, i = rest[i + 1].lower(), i + 2
+        elif rest[i] == "--pristine" and i + 1 < len(rest):
+            pristine, i = rest[i + 1], i + 2
+        else:
+            files.append(rest[i])
+            i += 1
+    return pkgbuild, reviewed, pristine, files
+
+
+def _check(pkgbuild: str, reviewed: str, pristine: str) -> tuple[int, str]:
+    """(0, mode) when PKGBUILD may be built/signed for the reviewed fingerprint, else (4, why)."""
+    try:
+        cur = Path(pkgbuild).read_bytes()
+    except OSError as e:
+        return 2, f"cannot read {pkgbuild}: {e}"
+    mode, why = review_check(cur, reviewed, pristine or None)
+    return (0, mode) if mode else (4, why)
+
+
+def cmd_check(rest: list[str]) -> int:
+    pkgbuild, reviewed, pristine, extra = _parse_check_args(rest)
+    if extra or not pkgbuild or not re.fullmatch(r"[0-9a-f]{64}", reviewed):
+        print("usage: nyxus-pkgsign check --pkgbuild PKGBUILD --reviewed SHA256 [--pristine FILE]", file=sys.stderr)
+        return 2
+    rc, msg = _check(pkgbuild, reviewed, pristine)
+    if rc:
+        print(f"nyxus-pkgsign: refused: {msg}", file=sys.stderr)
+        return rc
+    print(msg)
+    return 0
+
+
+def cmd_sign(rest: list[str]) -> int:
+    pkgbuild, reviewed, pristine, files = _parse_check_args(rest)
+    if not files or not pkgbuild or not re.fullmatch(r"[0-9a-f]{64}", reviewed):
+        print("usage: nyxus-pkgsign sign --pkgbuild PKGBUILD --reviewed SHA256 [--pristine FILE] FILE...", file=sys.stderr)
+        return 2
+    rc, msg = _check(pkgbuild, reviewed, pristine)
+    if rc == 2:
+        print(f"nyxus-pkgsign: {msg}", file=sys.stderr)
+        return 2
+    if rc:
+        print(f"nyxus-pkgsign: not signed: {msg}", file=sys.stderr)
+        return 4
+    fp = fingerprint()
+    if not fp:
+        print("nyxus-pkgsign: no key yet (run: nyxus-pkgsign init)", file=sys.stderr)
+        return 1
+    for f in files:
+        if not re.search(r"\.pkg\.tar(\.(zst|xz|gz|bz2))?$", f):
+            print(f"nyxus-pkgsign: not a package file: {f}", file=sys.stderr)
+            return 2
+        gpg("--local-user", fp, "--detach-sign", "--no-armor", "--yes", "--output", f + ".sig", f, check=True)
+        print(f + ".sig")
+    return 0
+
+
+def cmd_status(as_json: bool) -> int:
+    fp = fingerprint()
+    level = local_sig_level()
+    trusted = pacman_trusts(fp)
+    required = level.split()[0:1] == ["Required"] or "Required" in level.split()
+    st = {
+        "key": bool(fp),
+        "fingerprint": fp,
+        "folder": str(gnupg()),
+        "local_file_sig_level": level,
+        "required": required,
+        "pacman_trusts_key": trusted,
+        "ready": bool(fp) and trusted == "yes",
+    }
+    if as_json:
+        print(json.dumps(st, indent=1))
+    else:
+        print(f"key:              {fp or 'none (nyxus-pkgsign init)'}")
+        print(f"pacman local files: LocalFileSigLevel = {level}")
+        print(f"pacman trusts key: {trusted}")
+        print("ready: local builds will install" if st["ready"] else
+              "NOT READY: local builds" + (" will be refused by pacman" if required else " install unsigned"))
+    return 0 if st["ready"] else 1
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    op, rest = argv[0], argv[1:]
+    if op == "init":
+        return cmd_init()
+    if op == "status":
+        return cmd_status("--json" in rest)
+    if op == "fingerprint":
+        return cmd_fingerprint()
+    if op == "sign":
+        return cmd_sign(rest)
+    if op == "check":
+        return cmd_check(rest)
+    if op == "export" and len(rest) == 1:
+        return cmd_export(rest[0])
+    if op in ("env", "makepkg-conf"):
+        print(f"nyxus-pkgsign: `{op}` was removed: only builds reviewed in the Store are signed now "
+              "(see nyxus-pkgsign --help)", file=sys.stderr)
+        return 2
+    print(f"nyxus-pkgsign: unknown command {op!r} (try --help)", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

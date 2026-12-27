@@ -1,0 +1,757 @@
+#!/usr/bin/python3 -I
+"""nyxus-clean-mode -- wipe the keyboard without typing on it.
+
+    nyxus-clean-mode [--seconds N]   the built-in keyboard and touchpad are off for N seconds (60), then on again
+    nyxus-clean-mode --dry-run       what would be switched off and what is left alone; nothing is changed
+    nyxus-clean-mode --restore       everything on again NOW (from SSH, a plugged-in keyboard or a mouse)
+
+WHAT IS SWITCHED OFF is only what is built in: the keyboard, its Fn hotkeys and the touchpad, read from
+`hyprctl devices -j` and checked against the kernel's own list. The power button is never touched (it is found by
+the keys it carries, not only by its name), nor is anything plugged in, paired or virtual.
+
+LET GO FIRST. A key held down at the moment the keyboard goes off never gets its release: the focused window repeats it until
+another key is pressed (measured on Hyprland 0.56.2 and 0.57.2). So this program says so, waits a moment, and speaks of
+wiping only once everything is off.
+
+GETTING THE KEYBOARD BACK is the whole job of this file, so four things do it and none needs the others:
+  1. this program, on every way out: the end of the time, an error, Ctrl+C, a closed terminal, a polite kill;
+  2. a watchdog in a session of its own, which notices at once when this program dies without a word (kill -9);
+  3. a systemd user timer, for the case that takes both of them away together (the whole app scope is killed);
+  4. the journal, ~/.cache/nyxus/clean-mode-devices.json: written BEFORE anything is switched off and removed only
+     after the compositor has confirmed every device. All of the above, and --restore, work from it.
+If the journal or the watchdog cannot be set up, nothing is switched off at all.
+
+`hyprctl reload` alone is NOT a way back: it returns the keyboard and leaves the touchpad off (measured on Hyprland
+0.56.2 and 0.57.2). Every device is switched on by name; a reload is the last resort and is followed by the names again.
+
+Exit codes: 0 done, 1 it could not be done (the message says what is on), 2 bad usage, 3 already running,
+4 no built-in keyboard or touchpad here, 128+n stopped early by signal n (everything is on again).
+(c) 2026 JOSEPH ANTHONY - NYX-J5W-2026-ANTHONY-LOCKED
+"""
+from __future__ import annotations
+
+import argparse
+import atexit
+import fcntl
+import json
+import os
+import re
+import secrets
+import select
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+APP = "Keyboard Clean Mode"
+DEFAULT_S, MIN_S, MAX_S = 60, 1, 300
+SETTLE_S = 1.5         # let go of Enter first: a key whose release never arrives repeats until another one is pressed
+GRACE_S = 3.0          # how long past the end the watchdog waits for this program
+TIMER_GRACE_S = 10     # ... and systemd for the two of them
+PATIENCE_S = 600.0     # how long the watchdog keeps trying when the compositor does not answer
+CALL_S = 2.0           # one hyprctl call; a hung one must not hold the way back
+MARKS = (240, 180, 120, 90, 60, 45, 30, 15, 5)
+TRAPS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP, signal.SIGQUIT)
+
+CACHE = Path.home() / ".cache" / "nyxus"
+JOURNAL = CACHE / "clean-mode-devices.json"
+LOCK = CACHE / "clean-mode.lock"
+KERNEL_LIST = os.environ.get("NYXUS_CLEAN_INPUT_DEVICES") or "/proc/bus/input/devices"      # the tests hand in their own
+
+# linux/input.h: the buses a built-in device sits on. USB is asked further (see `built_in`).
+BUILT_IN_BUS = {0x10, 0x11, 0x18, 0x19, 0x1C, 0x1D, 0x1F}      # ISA, i8042, I2C, platform, SPI, RMI, ISHTP
+BUS_USB, BUS_BLUETOOTH = 0x03, 0x05
+TYPING_KEYS = (16, 28, 30, 44, 57)                             # Q Enter A Z Space: a keyboard, not a row of buttons
+POWER_KEYS = (116, 142, 143, 205, 0x164)                       # Power Sleep WakeUp Suspend Power2
+POWER_WORDS = {"power", "sleep", "suspend", "lid"}
+
+
+class Fail(Exception):
+    """Something this program cannot go on without. The text is for the person."""
+
+
+class Stop(Exception):
+    """A signal arrived."""
+
+    def __init__(self, signum: int) -> None:
+        super().__init__(signum)
+        self.signum = signum
+
+
+def now() -> float:
+    """Seconds since boot, sleep included: a lid shut half way must not leave the rest of the minute for the login."""
+    return time.clock_gettime(time.CLOCK_BOOTTIME)
+
+
+def number(value: object) -> float:
+    """A number out of the journal, 0 for anything else: a damaged file must not stop the way back."""
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
+
+
+def say(text: str, err: bool = False) -> None:
+    out = sys.stderr if err else sys.stdout
+    try:
+        print(text, file=out, flush=True)
+    except (OSError, ValueError):               # the terminal is gone: nothing here may stop for that, now or in the last flush
+        try:
+            os.dup2(os.open(os.devnull, os.O_WRONLY), out.fileno())
+        except (OSError, ValueError):
+            pass
+
+
+# ══ which devices ════════════════════════════════════════════════════════════════════════════════════════════════
+def plain(name: str) -> str:
+    """A device name the way both lists can be compared: Hyprland lower-cases the kernel's and puts '-' for spaces."""
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def kernel_devices(text: str) -> dict[str, list[dict]]:
+    """/proc/bus/input/devices, by comparable name: [{bus, sysfs, keys}]."""
+    out: dict[str, list[dict]] = {}
+    for block in re.split(r"\n\s*\n", text):
+        name = re.search(r'^N: Name="(.*)"$', block, re.M)
+        bus = re.search(r"^I: Bus=([0-9a-fA-F]+)", block, re.M)
+        if not name or not bus:
+            continue
+        sysfs = re.search(r"^S: Sysfs=(.*)$", block, re.M)
+        words = re.search(r"^B: KEY=([0-9a-fA-F ]+)$", block, re.M)
+        keys = 0
+        for word in (words.group(1).split() if words else []):
+            keys = (keys << 64) | int(word, 16)
+        out.setdefault(plain(name.group(1)), []).append(
+            {"bus": int(bus.group(1), 16), "sysfs": sysfs.group(1).strip() if sysfs else "", "keys": keys})
+    return out
+
+
+def usb_is_fixed(sysfs: str, root: str = "/sys") -> bool:
+    """A USB keyboard is built in when a port above it is wired in and none can be unplugged (the rule of systemd's hwdb)."""
+    fixed, at = False, Path(root + sysfs)
+    for _ in range(24):
+        try:
+            word = (at / "removable").read_text().strip()
+        except OSError:
+            word = ""
+        if word == "removable":
+            return False
+        fixed = fixed or word == "fixed"
+        if at == at.parent or str(at) == root:
+            break
+        at = at.parent
+    return fixed
+
+
+def built_in(entry: dict) -> bool:
+    if "/devices/virtual/" in entry["sysfs"]:
+        return False
+    return entry["bus"] in BUILT_IN_BUS or (entry["bus"] == BUS_USB and usb_is_fixed(entry["sysfs"]))
+
+
+def has(entry: dict, codes: tuple[int, ...]) -> list[bool]:
+    return [bool(entry["keys"] >> c & 1) for c in codes]
+
+
+# only for a name the kernel's list does not have: what is certain from the name alone, and nothing else
+NAME_KEYBOARD = re.compile(r"^(at-translated|at-raw|at-set)-|^isa0060|^cros-ec|^apple-(internal|spi)-keyboard")
+NAME_HOTKEYS = re.compile(r"(wmi|hotkeys?|video-bus|extra-buttons)(-|$)")
+NAME_TOUCHPAD = re.compile(r"(touchpad|trackpad|trackpoint|clickpad|glidepoint)(-|$)")
+NAME_OUTSIDE = re.compile(r"(usb|wireless|bluetooth|receiver|magic|logitech|avrcp)(-|$)")
+
+
+def judge(name: str, pointer: bool, kernel: dict[str, list[dict]], siblings: set[str]) -> tuple[str, str]:
+    """('keyboard' | 'hotkeys' | 'touchpad', '') for a device to switch off, ('', why) for one to leave alone."""
+    key = plain(name)
+    if key.startswith(("hl-virtual", "unknown-device")):
+        return "", "virtual"
+    if POWER_WORDS & set(key.split("-")):
+        return "", "power button"
+    found = kernel.get(key) or kernel.get(re.sub(r"-\d+$", "", key))      # "-1", "-2": Hyprland's mark for a second one
+    if found:
+        if not all(built_in(e) for e in found):
+            bus = found[0]["bus"]
+            return "", {BUS_USB: "plugged in", BUS_BLUETOOTH: "Bluetooth"}.get(bus, "not built in")
+        if pointer:
+            return "touchpad", ""
+        if any(all(has(e, TYPING_KEYS)) for e in found):
+            return "keyboard", ""                # it may list a power key too: PS/2 keyboards always do
+        if any(any(has(e, POWER_KEYS)) for e in found):
+            return "", "power button"            # e.g. a "gpio-keys" that is really the power key
+        return "hotkeys", ""
+    if NAME_OUTSIDE.search(key):
+        return "", "not built in"
+    if pointer:
+        stem = key.rsplit("-", 1)[0]
+        return ("touchpad", "") if NAME_TOUCHPAD.search(key) or stem in siblings else ("", "unknown")
+    if NAME_KEYBOARD.search(key):
+        return "keyboard", ""
+    return ("hotkeys", "") if NAME_HOTKEYS.search(key) else ("", "unknown")
+
+
+def pick(listing: dict, kernel: dict[str, list[dict]]) -> tuple[list[dict], list[dict]]:
+    """(to switch off, to leave alone) out of `hyprctl devices -j`."""
+    off: list[dict] = []
+    kept: list[dict] = []
+    mice = [str(m.get("name") or "") for m in listing.get("mice") or []]
+    keyboards = [str(k.get("name") or "") for k in listing.get("keyboards") or []]
+    pads = {plain(m).rsplit("-", 1)[0] for m in mice if NAME_TOUCHPAD.search(plain(m))}      # a touchpad's "-mouse" half
+    for names, pointer in ((keyboards, False), (mice, True)):
+        for name in names:
+            if not name:
+                continue
+            kind, why = judge(name, pointer, kernel, pads)
+            (off if kind else kept).append({"name": name, "kind": kind or why})
+    return off, kept
+
+
+# ══ the compositor ═══════════════════════════════════════════════════════════════════════════════════════════════
+def lua_text(s: str) -> str:
+    """A Lua string of any name. Device names come from the hardware, so nothing in one may reach Lua as code."""
+    return '"' + "".join(chr(b) if b < 128 and (chr(b).isalnum() or chr(b) in "-_:. ()") else "\\%03d" % b
+                         for b in s.encode("utf-8", "replace")) + '"'
+
+
+class Hypr:
+    """Hyprland, through `hyprctl`, and through its own socket when hyprctl is missing, broken or hung."""
+
+    def __init__(self, signature: str = "", runtime: str = "") -> None:
+        self.signature = signature
+        self.runtime = runtime or os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+        self.lua = False                        # which of the two languages it answered "ok" to last ...
+        self.direct = False                     # ... and whether that was over the socket, hyprctl having failed
+
+    @classmethod
+    def find(cls, signature: str = "", runtime: str = "") -> "Hypr":
+        """The running compositor. A signature left over from an earlier login (tmux, SSH) is not believed."""
+        one = cls(signature or os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""), runtime)
+        if one.signature and one.alive():
+            return one
+        folders = Path(one.runtime, "hypr")
+        try:
+            newest = sorted(folders.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            newest = []
+        for folder in newest:
+            other = cls(folder.name, one.runtime)
+            if other.alive():
+                return other
+        return one
+
+    def socket_path(self) -> str:
+        return f"{self.runtime}/hypr/{self.signature}/.socket.sock"
+
+    def alive(self) -> bool:
+        return bool(self.signature) and bool(self.raw("j/version"))
+
+    def raw(self, request: str) -> str:
+        if not self.signature:
+            return ""
+        got = b""
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(CALL_S)
+                s.connect(self.socket_path())
+                s.sendall(request.encode())
+                while chunk := s.recv(65536):
+                    got += chunk
+        except OSError:
+            return ""
+        return got.decode("utf-8", "replace").strip()
+
+    def ctl(self, *args: str) -> str:
+        env = dict(os.environ, XDG_RUNTIME_DIR=self.runtime)
+        if self.signature:
+            env["HYPRLAND_INSTANCE_SIGNATURE"] = self.signature
+        try:
+            return subprocess.run(["hyprctl", *args], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                  errors="replace", timeout=CALL_S).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    def devices(self) -> dict:
+        for answer in (self.ctl("devices", "-j"), self.raw("j/devices")):
+            try:
+                got = json.loads(answer)
+            except ValueError:
+                continue
+            if isinstance(got, dict):
+                return got
+        raise Fail("Hyprland did not list its input devices (hyprctl devices -j)")
+
+    def switch(self, name: str, on: bool, until: float = float("inf")) -> bool:
+        """True only when the compositor said "ok". hyprctl exits 0 for a refusal too, so its words are what counts.
+        Nothing is said to it from `until` on."""
+        word = "true" if on else "false"
+        forms = [("eval", f"hl.device({{ name = {lua_text(name)}, enabled = {word} }})")]      # 0.57 and later
+        if not re.search(r"[\]\s]", name):
+            forms.insert(1 if self.lua else 0, ("keyword", f"device[{name}]:enabled", word))      # up to 0.56
+        for direct in (self.direct, not self.direct):
+            for form in forms:
+                if now() >= until:
+                    return False
+                if (self.raw("/" + " ".join(form)) if direct else self.ctl(*form)) == "ok":
+                    self.lua, self.direct = form[0] == "eval", direct
+                    return True
+        return False
+
+    def bring_back(self, names: list[str], reload: bool = True) -> list[str]:
+        """Switch every name on. Returns the ones that were not confirmed."""
+        left = list(dict.fromkeys(names))
+        for attempt in range(4):
+            left = [n for n in left if not self.switch(n, True)]
+            if not left:
+                return []
+            time.sleep(0.2 * 2 ** attempt)
+        if reload:                              # drops everything set by hand: the keyboard is back, a touchpad is not ...
+            if self.ctl("reload") != "ok":
+                self.raw("/reload")
+            time.sleep(0.4)
+            left = [n for n in left if not self.switch(n, True)]      # ... so the names are said once more
+        return left
+
+
+# ══ the journal ══════════════════════════════════════════════════════════════════════════════════════════════════
+def read_journal() -> dict | None:
+    try:
+        got = json.loads(JOURNAL.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def journal_names(j: dict | None) -> list[str]:
+    rows = (j or {}).get("devices")
+    return [str(d["name"]) for d in rows if isinstance(d, dict) and d.get("name")] if isinstance(rows, list) else []
+
+
+def write_journal(j: dict) -> None:
+    """On the disk, whole, before this returns."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    tmp = JOURNAL.with_name(f"{JOURNAL.name}.{os.getpid()}.tmp")
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(j, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, JOURNAL)
+        folder = os.open(CACHE, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def drop_journal(token: str | None = None) -> None:
+    """Remove the journal; with a token only if it is still that cleaning's."""
+    j = read_journal() or {}
+    if token is None or j.get("token") == token:
+        JOURNAL.unlink(missing_ok=True)
+        JOURNAL.with_name(f"{JOURNAL.name}.{int(number(j.get('pid')))}.tmp").unlink(missing_ok=True)      # killed while it wrote
+
+
+def started_at(pid: int) -> str:
+    """When a process began (field 22 of its stat): a pid alone may belong to somebody else by now."""
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+    except (OSError, IndexError):
+        return ""
+
+
+def owner_of(j: dict | None) -> int:
+    """The pid of the cleaning that wrote the journal, 0 when it no longer runs."""
+    try:
+        pid = int((j or {}).get("pid") or 0)
+    except (TypeError, ValueError):
+        return 0
+    return pid if pid > 1 and started_at(pid) and started_at(pid) == str((j or {}).get("pid_start")) else 0
+
+
+# ══ toasts ═══════════════════════════════════════════════════════════════════════════════════════════════════════
+class Toaster:
+    """One notification, replaced as the time runs down. A toast that cannot be shown never holds anything up."""
+
+    BUS = ("gdbus", "call", "--session", "--timeout", "2", "-d", "org.freedesktop.Notifications",
+           "-o", "/org/freedesktop/Notifications", "-m")
+
+    def __init__(self, ident: int = 0, limit: float = 0.0) -> None:
+        self.ident = ident
+        self.limit = limit                      # when the keyboard is due back: no toast is waited for past that (0: no such time)
+        self.redraws: bool | None = None
+
+    def _run(self, argv: list[str]) -> str:
+        wait = CALL_S + 1
+        if self.limit:
+            wait = max(0.2, min(wait, self.limit - now()))
+        try:
+            return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=wait).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    def show(self, title: str, body: str, share: int = -1, stay_ms: int = 9000) -> None:
+        if self.ident:
+            # The Nyxus shell files a replaced notification in its panel without drawing it again, so "45s left" would
+            # never be seen there. Closing the old one first makes the next one arrive, still as the only one.
+            if self.redraws is None:
+                self.redraws = "quickshell" not in self._run([*self.BUS, "org.freedesktop.Notifications.GetServerInformation"]).lower()
+            if not self.redraws:
+                self._run([*self.BUS, "org.freedesktop.Notifications.CloseNotification", str(self.ident)])
+        argv = ["notify-send", "-p", "-a", APP, "-i", "input-keyboard", "-t", str(stay_ms)]
+        if share >= 0:
+            argv += ["-h", f"int:value:{share}"]
+        if self.ident:
+            argv += ["-r", str(self.ident)]
+        got = self._run([*argv, "--", title, body])
+        if got.isdigit():
+            self.ident = int(got)
+
+    def ready(self) -> None:
+        self.show(f"{APP} — let go of the keys", "The keyboard and touchpad go off in a moment. Wait for the countdown before you wipe.")
+
+    def left(self, seconds: int, total: int) -> None:
+        self.show(f"{APP} — {seconds}s left to wipe safely...", "The built-in keyboard and touchpad are off. The power button still works.",
+                  share=round(100 * seconds / total), stay_ms=16000)
+
+    def restored(self, body: str = "") -> None:
+        self.limit = 0.0
+        self.show("Keyboard & touchpad restored!", body)
+
+
+# ══ the way back, for whoever has to do it ═══════════════════════════════════════════════════════════════════════
+def back_from(j: dict, note: str, reload: bool = True) -> bool:
+    """Everything the journal names is on again and the journal is gone. False: not confirmed, the journal stays."""
+    old = str(j.get("socket") or "")
+    if old and not os.path.exists(old):
+        drop_journal(j.get("token"))            # the compositor that was told to is gone; a new one starts with everything on
+        return True
+    hypr = Hypr.find(str(j.get("signature") or ""), str(j.get("runtime") or ""))
+    if hypr.bring_back(journal_names(j), reload):
+        return False
+    drop_journal(j.get("token"))
+    Toaster(int(number(j.get("toast")))).restored(note)
+    return True
+
+
+def rescue(token: str, patience: float, note: str) -> bool:
+    """What the watchdog and the timer do: as long as this cleaning's journal is there, try."""
+    give_up, first = now() + patience, True
+    while True:
+        j = read_journal()
+        if not j or j.get("token") != token:
+            return True                         # done already, by the program itself or by --restore
+        if back_from(j, note, reload=first):
+            return True
+        if now() >= give_up:
+            return False
+        first = False
+        time.sleep(1.0)
+
+
+def watch(life: int, token: str, end: float) -> None:
+    """The watchdog's whole life: wait for the word that all is well, or for its absence."""
+    note = "Clean mode ended early."
+    try:
+        while now() < end + GRACE_S:
+            if select.select([life], [], [], 0.5)[0]:
+                if os.read(life, 1) == b"D":
+                    return
+                break                           # the pipe closed without the word: the program is dead
+        else:
+            note = ""                           # the time is up and the program is stuck
+    except Stop:
+        pass                                    # told to go (a logout): put things back first
+    for s in TRAPS:
+        signal.signal(s, signal.SIG_IGN)
+    rescue(token, PATIENCE_S, note)
+
+
+def trap(signum: int, _frame: object) -> None:
+    for s in TRAPS:
+        signal.signal(s, signal.SIG_IGN)        # once is enough: a second Ctrl+C must not cut off the way back
+    raise Stop(signum)
+
+
+def start_watchdog(token: str, end: float) -> tuple[int, int]:
+    """(its pid, the pipe it listens to). It is out of this program's session and process group before this returns."""
+    life_r, life_w = os.pipe()
+    ready_r, ready_w = os.pipe()
+    middle = os.fork()
+    if middle == 0:
+        try:
+            os.setsid()
+            if os.fork() == 0:
+                for s in TRAPS:
+                    signal.signal(s, trap if s == signal.SIGTERM else signal.SIG_IGN)
+                null, life, ready = (fcntl.fcntl(f, fcntl.F_DUPFD, 16) for f in (os.open(os.devnull, os.O_RDWR), life_r, ready_w))
+                for place, f in enumerate((null, null, null, life, ready)):
+                    os.dup2(f, place)
+                os.closerange(5, 4096)          # the lock too: it must end with the program that holds it
+                os.chdir("/")
+                os.write(4, str(os.getpid()).encode())
+                os.close(4)
+                watch(3, token, end)
+        finally:
+            os._exit(0)
+    os.close(life_r)
+    os.close(ready_w)
+    os.waitpid(middle, 0)
+    pid = b""
+    if select.select([ready_r], [], [], 5.0)[0]:
+        pid = os.read(ready_r, 32)
+    os.close(ready_r)
+    if not pid.isdigit():
+        os.close(life_w)
+        raise Fail("the watchdog did not start")
+    return int(pid), life_w
+
+
+def start_timer(token: str, seconds: float, hypr: Hypr) -> str:
+    """A systemd user timer that runs `--failsafe TOKEN`. '' where there is no systemd user session: the watchdog stands."""
+    if not shutil.which("systemd-run"):
+        return ""
+    unit = f"nyxus-clean-mode-{token}"
+    env = {"HOME": str(Path.home()), "PATH": os.environ.get("PATH", ""), "XDG_RUNTIME_DIR": hypr.runtime,
+           "HYPRLAND_INSTANCE_SIGNATURE": hypr.signature}
+    argv = ["systemd-run", "--user", "--quiet", "--collect", f"--unit={unit}", f"--on-active={int(seconds) + 1}s",
+            "--timer-property=AccuracySec=500ms", *(f"--setenv={k}={v}" for k, v in env.items() if v),
+            "/usr/bin/python3", "-I", os.path.abspath(__file__), "--failsafe", token]
+    try:
+        r = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, timeout=CALL_S + 2)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return unit if r.returncode == 0 else ""
+
+
+def stop_timer(unit: str) -> None:
+    if unit:
+        try:
+            subprocess.run(["systemctl", "--user", "stop", f"{unit}.timer"], stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=CALL_S + 2)
+        except (OSError, subprocess.SubprocessError):
+            pass                                # it finds no journal and does nothing
+
+
+# ══ one cleaning ═════════════════════════════════════════════════════════════════════════════════════════════════
+class Cleaning:
+    def __init__(self, hypr: Hypr, devices: list[dict], seconds: int) -> None:
+        self.hypr, self.devices, self.seconds, self.started = hypr, devices, seconds, int(time.time())
+        self.token = secrets.token_hex(8)
+        self.end = now() + SETTLE_S + seconds
+        self.toaster = Toaster(limit=self.end)
+        self.watchdog, self.life = 0, -1
+        self.unit = ""
+        self.back: bool | None = None
+
+    def journal(self) -> dict:
+        path = self.hypr.socket_path() if self.hypr.signature else ""
+        return {"schema": 1, "token": self.token, "pid": os.getpid(), "pid_start": started_at(os.getpid()), "watchdog": self.watchdog,
+                "timer": self.unit, "started": self.started, "seconds": self.seconds, "end": self.end,
+                "signature": self.hypr.signature, "runtime": self.hypr.runtime, "socket": path if os.path.exists(path) else "",
+                "toast": self.toaster.ident, "devices": self.devices}
+
+    def arm(self) -> None:
+        """Everything that brings the keyboard back, in place before anything is switched off."""
+        for s in TRAPS:
+            signal.signal(s, trap)
+        atexit.register(self.restore)
+        try:
+            write_journal(self.journal())
+            self.watchdog, self.life = start_watchdog(self.token, self.end)
+            self.unit = start_timer(self.token, self.end - now() + TIMER_GRACE_S, self.hypr)
+            self.toaster.ready()
+            write_journal(self.journal())
+        except OSError as e:
+            raise Fail(f"the recovery journal or the watchdog could not be set up ({e})") from e
+
+    def off(self) -> None:
+        """Never once the time is up: who sleeps through it (a lid, a stopped process) wakes when the watchdog has been and gone."""
+        for d in self.devices:
+            if not self.hypr.switch(d["name"], False, self.end) and now() < self.end:
+                raise Fail(f"Hyprland did not switch off {d['name']}")
+
+    def wait(self, until: float) -> None:
+        while (left := until - now()) > 0:
+            time.sleep(min(left, 0.5))          # short steps: after a sleep the time is up at once, not half a minute later
+
+    def tell(self, left: int) -> None:
+        """The next toast of the countdown. The journal keeps its number: whoever restores after a kill takes this one down."""
+        before = self.toaster.ident
+        self.toaster.left(left, self.seconds)
+        if self.toaster.ident != before and (read_journal() or {}).get("token") == self.token:
+            try:
+                write_journal(self.journal())
+            except OSError:
+                pass                            # the one on the disk still brings everything back
+
+    def countdown(self) -> None:
+        if (left := self.end - now()) > 0:      # everything is off, and only now is it said: who wipes sooner holds a key down
+            say("Off now. You can wipe.")
+            self.tell(max(1, round(left)))
+        for mark in (m for m in MARKS if m < self.seconds):
+            self.wait(self.end - mark)
+            if self.end - now() > mark - 2:     # not one that was slept through
+                say(f"{mark} s left")
+                self.tell(mark)
+        self.wait(self.end)
+
+    def restore(self) -> bool:
+        """On every way out, once. Nothing may interrupt it."""
+        if self.back is not None:
+            return self.back
+        for s in TRAPS:
+            signal.signal(s, signal.SIG_IGN)
+        left = self.hypr.bring_back([d["name"] for d in self.devices])
+        self.back = not left
+        try:
+            if self.back:
+                drop_journal(self.token)
+                stop_timer(self.unit)
+                if self.life >= 0:
+                    os.write(self.life, b"D")
+            if self.life >= 0:
+                os.close(self.life)             # without the word the watchdog takes over, from the journal
+        except OSError:
+            pass                                # the watchdog has already come and gone
+        return self.back
+
+
+def clean(seconds: int) -> int:
+    CACHE.mkdir(parents=True, exist_ok=True)
+    lock = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        left = max(0, round(number((read_journal() or {}).get("end")) - now()))
+        say(f"Clean mode is already on, {left} s left. `nyxus-clean-mode --restore` ends it now.", err=True)
+        return 3
+    old = read_journal()
+    if old and not back_from(old, ""):          # an earlier run was cut off: first put back what it left
+        raise Fail("an earlier clean mode is not undone yet; run nyxus-clean-mode --restore")
+    hypr = Hypr.find()
+    off, kept = pick(hypr.devices(), kernel_list())
+    if not off:
+        say("No built-in keyboard or touchpad was found, so nothing was switched off.", err=True)
+        return 4
+    say(f"{APP}: {seconds} s. Let go of the keys now.")
+    say("  off  " + ", ".join(d["name"] for d in off))
+    say("  on   " + (", ".join(d["name"] for d in kept) or "nothing else is connected"))
+    job, code, why = Cleaning(hypr, off, seconds), 0, ""
+    try:
+        job.arm()
+        job.wait(job.end - seconds)
+        job.off()
+        job.countdown()
+    except Stop as e:
+        code = 128 + e.signum
+    except Fail as e:
+        code, why = 1, str(e)
+    except Exception as e:                      # whatever it is, the keyboard comes first and the message second
+        code, why = 1, f"stopped by an error ({type(e).__name__}: {e})"
+    finally:
+        job.restore()
+    if why:
+        say(f"nyxus-clean-mode: {why}", err=True)
+    if not job.back:
+        say("nyxus-clean-mode: Hyprland has not confirmed every device yet. The watchdog keeps trying; so can you, with "
+            "nyxus-clean-mode --restore.", err=True)
+        return 1
+    job.toaster.restored("" if code == 0 else "Clean mode ended early.")
+    say("Keyboard & touchpad restored.")
+    return code
+
+
+def kernel_list() -> dict[str, list[dict]]:
+    try:
+        return kernel_devices(Path(KERNEL_LIST).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return {}
+
+
+def dry_run(seconds: int) -> int:
+    off, kept = pick(Hypr.find().devices(), kernel_list())
+    say(f"DRY RUN: nothing is switched off, written or shown.\nWould be off for {seconds} s:")
+    for d in off:
+        say(f"  {d['name']:<44} {d['kind']}")
+    if not off:
+        say("  nothing: no built-in keyboard or touchpad was found")
+    say("Stays on:")
+    for d in kept:
+        say(f"  {d['name']:<44} {d['kind']}")
+    marks = [seconds, *(m for m in MARKS if m < seconds)]
+    say("Toasts at " + ", ".join(f"{m} s" for m in marks) + ", then \"Keyboard & touchpad restored!\"")
+    say(f"Way back: {JOURNAL}, a watchdog process" + (" and a systemd user timer" if shutil.which("systemd-run") else ""))
+    return 0 if off else 4
+
+
+def restore_all() -> int:
+    """--restore: end a running cleaning, then switch on everything the journal and hyprctl know."""
+    j = read_journal()
+    pid = owner_of(j)
+    if pid:
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
+        limit = now() + 3
+        while owner_of(j) and now() < limit:
+            time.sleep(0.1)
+    j = read_journal()
+    told = bool(pid) and not j                  # that program put everything back and said so itself
+    hypr = Hypr.find(str((j or {}).get("signature") or ""), str((j or {}).get("runtime") or ""))
+    names = journal_names(j)
+    try:
+        listing = hypr.devices()
+        names += [str(d.get("name") or "") for part in ("keyboards", "mice") for d in listing.get(part) or []]
+    except Fail as e:
+        if not names:
+            raise
+        say(f"nyxus-clean-mode: {e}; using the journal alone.", err=True)
+    left = hypr.bring_back([n for n in names if n])
+    if left:
+        say("nyxus-clean-mode: not confirmed: " + ", ".join(left), err=True)
+        return 1
+    if j:
+        drop_journal()
+        stop_timer(str(j.get("timer") or ""))
+    if not told:
+        Toaster(int(number((j or {}).get("toast")))).restored()
+    say("Keyboard & touchpad restored: " + ", ".join(dict.fromkeys(n for n in names if n)))
+    return 0
+
+
+def seconds_of(text: str) -> int:
+    try:
+        n = int(text)
+    except ValueError:
+        n = -1
+    if not MIN_S <= n <= MAX_S:
+        raise argparse.ArgumentTypeError(f"must be a whole number from {MIN_S} to {MAX_S}")
+    return n
+
+
+def main(argv: list[str]) -> int:
+    ap = argparse.ArgumentParser(prog="nyxus-clean-mode", allow_abbrev=False,
+                                 description="Switch the built-in keyboard and touchpad off for a minute, to wipe them.")
+    ap.add_argument("--seconds", type=seconds_of, default=DEFAULT_S, metavar="N", help=f"how long, {MIN_S} to {MAX_S} (default {DEFAULT_S})")
+    ap.add_argument("--dry-run", action="store_true", help="show what would be switched off; change nothing")
+    ap.add_argument("--restore", action="store_true", help="switch everything on again now")
+    ap.add_argument("--failsafe", metavar="TOKEN", help=argparse.SUPPRESS)
+    a = ap.parse_args(argv)
+    try:
+        if a.failsafe:
+            return 0 if rescue(a.failsafe, 60.0, "") else 1
+        if a.dry_run:
+            return dry_run(a.seconds)
+        return restore_all() if a.restore else clean(a.seconds)
+    except (Fail, OSError) as e:
+        say(f"nyxus-clean-mode: {e}", err=True)
+        return 1
+    except KeyboardInterrupt:                   # before the traps are set, so before anything is switched off
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,93 @@
+# Nyxus OS — command-line tools, helpers and polkit actions.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+# Layout
+#   /usr/bin/<tool>                 every file in repo bin/ (the real copies), except prime-run
+#   /usr/local/bin/<tool> -> /usr/bin/<tool>
+#                                   compatibility links. Units, greetd,
+#                                   hyprland.conf and the shell spell
+#                                   /usr/local/bin/nyxus-* absolutely, and the
+#                                   ISO put real files there. Owning the links
+#                                   means /usr/local/bin and /usr/bin can never
+#                                   disagree, whatever PATH order a session uses.
+#   /usr/local/bin/{nyxus-autotz,nyxus-guest-create,nyxus-install-live,nyxus-secure}
+#                                   real files: polkit actions name these exact
+#                                   paths for pkexec, so they are not links.
+#   /usr/local/libexec/nyxus-*      privileged helpers (polkit exec.path)
+#   /usr/local/libexec/nyxus-prime-run
+#                                   bin/prime-run. The package owns NO path called prime-run: the 1.0 images put an
+#                                   unowned /usr/local/bin/prime-run there that their updater may not replace, and
+#                                   /usr/bin/prime-run is Arch's nvidia-prime. Owning either one stops the whole
+#                                   update. nyxus-tools.install links /usr/local/bin/prime-run to this copy.
+#   /usr/lib/nyxus/nyxus-updater-helper
+#                                   the same file as in libexec, for one case: pacman unpacks in the order of the
+#                                   names, so when an install is cut off after /usr/local/bin/nyxus-update and
+#                                   before libexec, this one is there already and nyxus-update uses it.
+#                                   (nyxus-keyring has another one, for a cut before this one is there.)
+#   /usr/share/polkit-1/actions/    the matching polkit actions
+#   nyxus-snapshots-private, nyxus-hibernate-hold and /usr/share/libalpm/hooks/9{4,5}-nyxus-hibernate-hold*.hook
+#                                   restore points for administrators only, and no hibernating between a kernel update
+#                                   and the restart. The image has the same files at the same places, from the same
+#                                   source (iso-builder/profile/airootfs); this brings them to older installs.
+#                                   nyxus-tools.install runs the first one, once
+#
+# ~/.local/bin copies (the owner's machines via tools/apply-shell.sh) come
+# first on a login PATH and still win. This package never touches /home; see
+# MAINTAINING.md "Migrating an existing machine".
+source "${startdir}/common.sh"
+
+pkgname=nyxus-tools
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS tools (nyxus-*), privileged helpers and polkit actions'
+arch=(any)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+license=('GPL-3.0-or-later')
+# fakeroot: checkupdates and nyxus-pin-check need it; binutils: readelf (pin check).
+depends=(bash python polkit pacman-contrib fakeroot binutils)
+optdepends=('snapper: pre/post update snapshots'
+            'snap-pac: snapshots around every pacman transaction')
+install=nyxus-tools.install
+changelog=nyxus-tools.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+_pkexec_real=(nyxus-autotz nyxus-guest-create nyxus-install-live nyxus-secure)
+
+package() {
+  cd "${srcdir}/nyxus"
+  install -d "${pkgdir}/usr/bin" "${pkgdir}/usr/local/bin" "${pkgdir}/usr/local/libexec"
+  local f n
+  for f in bin/*; do
+    [[ -f "${f}" ]] || continue
+    n="${f##*/}"
+    case "${n}" in
+      *.bak|*.bak-*|*.orig|*~) continue ;;
+      nyxus|nyxus-*|nyxus_*|compose-boot-art.py) ;;
+      prime-run) install -m755 "${f}" "${pkgdir}/usr/local/libexec/nyxus-prime-run"; continue ;;
+      *) echo "bin/${n}: the updater in the 1.0 images may not replace /usr/local/bin/${n}, and another package may own" \
+              "/usr/bin/${n}. Give it a nyxus- name, or ship it the way prime-run is." >&2; return 1 ;;
+    esac
+    install -m755 "${f}" "${pkgdir}/usr/bin/${n}"
+    if [[ " ${_pkexec_real[*]} " == *" ${n} "* ]]; then
+      install -m755 "${f}" "${pkgdir}/usr/local/bin/${n}"
+    else
+      ln -s "/usr/bin/${n}" "${pkgdir}/usr/local/bin/${n}"
+    fi
+  done
+  for f in libexec/*; do
+    [[ -f "${f}" ]] || continue
+    install -m755 "${f}" "${pkgdir}/usr/local/libexec/${f##*/}"
+  done
+  local image=iso-builder/profile/airootfs
+  for n in nyxus-snapshots-private nyxus-hibernate-hold; do
+    install -m755 "${image}/usr/local/bin/${n}" "${pkgdir}/usr/bin/${n}"
+    ln -s "/usr/bin/${n}" "${pkgdir}/usr/local/bin/${n}"
+  done
+  install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${image}"/usr/share/libalpm/hooks/9[45]-nyxus-hibernate-hold*.hook
+  install -Dm755 -t "${pkgdir}/usr/lib/nyxus" libexec/nyxus-updater-helper
+  install -d "${pkgdir}/usr/share/polkit-1/actions"
+  install -m644 polkit/actions/*.policy "${pkgdir}/usr/share/polkit-1/actions/"
+  nyxus_license
+}

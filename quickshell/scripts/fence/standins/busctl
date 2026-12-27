@@ -1,0 +1,31 @@
+#!/usr/bin/env python3
+"""Sealed test session only (power-day-1212). The harness stubs busctl on purpose (no test may reach a real system
+service). This stand-in answers exactly two read-only calls, and only from the fence's PRIVATE bus (the fake battery
+service at unix:path=/run/fx/sysbus, hard-coded): UPower EnumerateDevices and Device.GetHistory, printed the way
+`busctl --json=short` prints them. Every other request goes on to the harness's own stub, unchanged."""
+import json, os, sys
+a = sys.argv[1:]
+PRIVATE = "unix:path=/run/fx/sysbus"
+def passthrough():
+    me = os.path.dirname(os.path.realpath(__file__))
+    for d in os.environ.get("PATH", "").split(":"):
+        p = os.path.join(d, "busctl")
+        if d and os.path.realpath(d) != me and not os.path.realpath(d).startswith("/usr") and os.access(p, os.X_OK):
+            os.execv(p, [p] + a)
+    sys.exit(0)          # no harness stub found: do nothing at all (never the real tool)
+if "call" not in a or "org.freedesktop.UPower" not in a or not os.path.exists("/run/fx/sysbus"): passthrough()
+r = a[a.index("call") + 1:]
+if len(r) < 4: passthrough()
+dest, path, iface, member, rest = r[0], r[1], r[2], r[3], r[4:]
+try:
+    import dbus
+    bus = dbus.bus.BusConnection(PRIVATE)
+    o = bus.get_object(dest, path)
+    if member == "EnumerateDevices":
+        print(json.dumps({"type": "ao", "data": [[str(p) for p in o.EnumerateDevices(dbus_interface=iface)]]}))
+    elif member == "GetHistory" and len(rest) >= 4:
+        h = o.GetHistory(rest[1], dbus.UInt32(int(rest[2])), dbus.UInt32(int(rest[3])), dbus_interface=iface)
+        print(json.dumps({"type": "a(udu)", "data": [[[int(t), float(v), int(s)] for t, v, s in h]]}))
+    else: passthrough()
+except Exception as e:
+    sys.stderr.write("fence busctl: %r\n" % (e,)); sys.exit(1)

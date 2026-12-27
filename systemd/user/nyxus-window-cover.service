@@ -1,0 +1,22 @@
+[Unit]
+Description=Nyxus window privacy covers (idle / unfocus overlays)
+After=graphical-session.target
+ConditionPathExists=!%h/.config/nyxus/window-cover.disabled
+ConditionUser=!@system
+
+[Service]
+Type=simple
+# ORPHAN (T-0034 audit): repo/bin has no nyxus-window-cover, nothing in the repo enables this unit and it is not in
+# 80-nyxus.preset, so a fresh install never starts it. Kept, not deleted (Rule 5); the lookup matches the others so
+# it works wherever the tool is installed.
+ExecSearchPath=/usr/local/bin:%h/.local/bin:/usr/bin
+ExecStart=nyxus-window-cover
+Restart=on-failure
+RestartSec=2
+Nice=5
+Environment=PYTHONUNBUFFERED=1
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

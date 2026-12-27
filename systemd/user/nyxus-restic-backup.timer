@@ -1,0 +1,18 @@
+[Unit]
+Description=Hourly due-check for the NYXUS encrypted backup (off until switched on)
+ConditionUser=!@system
+
+[Timer]
+# hourly tick; the service itself decides whether a backup is due (20 h) and the
+# drive is there, so a backup runs soon after the backup machine/drive comes back
+# and at most about once a day
+OnCalendar=hourly
+OnStartupSec=10min
+Persistent=true
+RandomizedDelaySec=5min
+AccuracySec=5min
+
+[Install]
+# DEFAULT OFF (same rule as nyxus-backup.timer): switched on per user by
+# `nyxus-restic-backup schedule on` or the Settings > Backup switch.
+WantedBy=timers.target

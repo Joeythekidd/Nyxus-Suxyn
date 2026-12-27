@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# NYXUS — smartd warning → the person at the keyboard
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+#
+# ── WHY THIS EXISTS ──────────────────────────────────────────────────────────
+# smartd's whole reason for running is to say "this disk is dying" before the
+# disk says it. Its default way of saying so is mail to root. This build has
+# no MTA and nobody has ever opened a local mailbox on it, so the default
+# route is a warning that is technically emitted and functionally silent —
+# the same defect class as the user units that shipped WantedBy a target
+# nothing pushes.
+#
+# /etc/smartd.conf therefore ships `-m <nothing> -M exec <this script>`:
+# no mail, this instead.
+#
+# ── HOW IT REACHES A DESKTOP, AND NEVER HOLDS smartd UP (audit C12) ──────────
+# smartd waits for this script, and until it goes on no disk is checked.
+# notify-send waits up to 25 s for an answer, and it used to be called for one
+# user after the other, so one desktop that hung stopped the disk checks. The
+# rules are now the ones of nyxus-pacman-toast (PRP-0165):
+#   · smartd gets exit code 0 after 1.9 s at most (the two limits below added
+#     up), whatever a desktop or the failing disk does. All desktops are asked
+#     at once, and no single question to one is waited for longer than 2 s;
+#   · only a desktop whose notification service is already running is asked.
+#     Nothing gets started: a dunst or swaync that the bus brings up here would
+#     keep the Nyxus shell from showing notifications;
+#   · desktops are found by their session bus. Neither logind nor sudo is needed;
+#   · nothing is printed: smartd logs any output as a fault of this script.
+#
+# smartd makes its first check while the machine is still starting, before
+# anybody can have logged in, and repeats a warning a day later at the
+# earliest. So while there is no desktop to tell, the job goes on alone for up
+# to 15 minutes and tells the first one that comes up. If nobody logs in, the
+# journal line and the marker file below are what is left; the journal says so.
+#
+# ── WHAT smartd HANDS US ─────────────────────────────────────────────────────
+# Environment, per smartd.conf(5): SMARTD_MESSAGE (one line), SMARTD_FULLMESSAGE
+# (the whole thing), SMARTD_DEVICESTRING / SMARTD_DEVICE, SMARTD_DEVICEINFO
+# (model, serial number, size), SMARTD_FAILTYPE (what kind of trouble it is;
+# "EmailTest" for the `-M test` directive).
+set -u
+
+# Test hooks: the folder to look in, where the marker goes, how long to wait for a desktop.
+RUN="${NYXUS_TOAST_RUN:-/run/user}"
+STATE="${NYXUS_SMART_STATE:-/var/lib/nyxus}"
+PATIENCE="${NYXUS_SMART_PATIENCE:-900}"
+SYS="${NYXUS_SMART_SYS:-}"                                   # in front of /sys, /dev and /proc
+me="$(id -u)"
+
+MSG="${SMARTD_MESSAGE:-A disk reported a S.M.A.R.T. problem.}"
+DEV="${SMARTD_DEVICESTRING:-${SMARTD_DEVICE:-unknown device}}"
+KIND="${SMARTD_FAILTYPE:-unknown}"
+MODEL="${SMARTD_DEVICEINFO:-}"; MODEL="${MODEL%%,*}"        # the serial number stays off the screen
+DISK="${MODEL:+${MODEL} · }${DEV}"
+
+# ── WHAT IS NO WARNING (T-0162) ──────────────────────────────────────────────
+# Both of these go into the journal and nowhere else.
+#   · "Too hot" below the drive's own limit. smartd.conf has one number for all disks; an NVMe drive says itself
+#     where hot begins (often above 80 °C). A drive that does not say keeps smartd's number.
+#   · "Cannot open" about a drive that was unplugged: it has no device any more and nothing of it is mounted. A
+#     disk that broke off while it was in use is still mounted, and an NVMe disk is not unplugged: both are told.
+name="${SMARTD_DEVICE:-}"; name="${name%% *}"; name="${name##*/}"
+fine=""
+case "${KIND}" in
+  Temperature)
+    heat="$(sed -nE 's/.*[Tt]emperature:? ([0-9]+) .*/\1/p' <<<"${MSG}")"
+    for f in "${SYS}"/sys/class/nvme/"${name%n[0-9]*}"/{,device/}hwmon*/temp1_max "${SYS}"/sys/class/nvme/"${name%n[0-9]*}"/{,device/}hwmon/hwmon*/temp1_max \
+             "${SYS}"/sys/class/block/"${name}"/device/hwmon/hwmon*/temp1_max; do
+      [[ -n "${name}" && -r "${f}" ]] && read -r limit <"${f}" || continue
+      [[ "${limit}" =~ ^[0-9]+$ && -n "${heat}" ]] && (( limit >= 40000 && limit <= 120000 && heat * 1000 < limit )) &&
+        fine="below the drive's own limit of $(( limit / 1000 )) C: nobody was told"
+      break
+    done ;;
+  FailedOpenDevice)
+    [[ "${name}" == sd[a-z]* && ! -e "${SYS}/dev/${name}" ]] && ! grep -qE "^/dev/${name}[0-9]* " "${SYS}/proc/mounts" 2>/dev/null &&
+      fine="the drive was unplugged: nobody was told" ;;
+esac
+
+# What it means and what to do, in that order. The details are in Disks (gnome-disk-utility, which reads the
+# health data through udisks). Settings ▸ Storage cannot show them: smartctl there runs without the rights it needs.
+DETAILS="To see the details, open Disks, choose this disk, then ⋮ ▸ SMART Data & Self-Tests."
+URGENCY=critical
+case "${KIND}" in
+  EmailTest)
+    TITLE="Disk warnings work"
+    WHAT="This is only a test. A real warning about ${DISK} would look like this."
+    DETAILS="" URGENCY=normal ;;
+  Temperature)
+    TITLE="A disk is too hot"
+    WHAT="${DISK}
+Save your work and let the computer cool down. Check that its fans run and its vents are free: heat damages disks." ;;
+  FailedOpenDevice|FailedHealthCheck|FailedReadSmart*)
+    TITLE="A disk stopped answering health checks"
+    WHAT="${DISK}
+Copy the files you cannot lose to another drive now. Then shut down and check the disk's cable or slot. If this comes back, replace the disk." ;;
+  *)
+    TITLE="A disk may be about to fail: back up now"
+    WHAT="${DISK}
+Copy the files you cannot lose to another drive now, and replace this disk soon. Do not wait for it to get worse." ;;
+esac
+BODY="${WHAT}${DETAILS:+
+
+${DETAILS}}
+
+smartd: ${MSG}"
+BODY="${BODY//\\/\\\\}"                                      # notify-send reads \n and the like in a body
+
+# smartd waits until the LAST holder of a hook's output has closed it, not just for the hook itself.
+exec </dev/null >/dev/null 2>&1
+
+note() {   # priority, words: a line in the journal, which must not be waited for either
+  timeout -k 0.1 0.5 logger -t nyxus-smart -p "daemon.$1" -- "${KIND}: ${DEV}: $2"
+}
+
+quoted() {   # text → as it goes between the quotes of a JSON string
+  local s="${1//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  printf '%s' "${s//[[:cntrl:]]/ }"
+}
+
+marker() {   # for anything that later wants to show this at login. Private: it names the machine's hardware.
+  [[ "${KIND}" == EmailTest ]] && return 0                  # a test is not a failing disk
+  umask 077
+  mkdir -p "${STATE}" || return 0
+  printf '{"when":"%s","device":"%s","failtype":"%s","message":"%s"}\n' \
+    "$(date -Is)" "$(quoted "${DEV}")" "$(quoted "${KIND}")" "$(quoted "${MSG}")" \
+    > "${STATE}/.smart-warning.${BASHPID}" \
+    && mv -f "${STATE}/.smart-warning.${BASHPID}" "${STATE}/smart-warning.json"
+}
+
+as_user() {   # command… : run it as the owner of toast's bus, with that bus and nothing of root's environment
+  local drop=()
+  # setpriv, not sudo or runuser: it becomes the command, so ending it ends the command.
+  (( me == 0 )) && drop=(setpriv --reuid "${uid}" --regid "${gid}" --clear-groups --)
+  timeout -k 0.2 1.8 "${drop[@]}" env -i PATH="${PATH}" LC_ALL=C.UTF-8 XDG_RUNTIME_DIR="${dir}" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=${dir}/bus" "$@"
+}
+
+toast() {   # /run/user/UID : true when that desktop was told
+  local dir="$1" uid="${1##*/}" gid rc
+  [[ "${uid}" != *[!0-9]* && -S "${dir}/bus" ]] && gid="$(stat -c %g -- "${dir}")" || return 1
+  (( me == 0 || me == uid )) || return 1
+  [[ "$(as_user busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+        NameHasOwner s org.freedesktop.Notifications)" == "b true" ]] || return 1
+  # Critical, and no expiry: a dying disk is not a toast you let slide past.
+  as_user notify-send -a "NYXUS" -u "${URGENCY}" -t 0 -i drive-harddisk -- "${TITLE}" "${BODY}"
+  rc=$?
+  # 124 and 137: it was sent and only the answer is late. Sending it again would show it twice.
+  (( rc == 0 || rc == 124 || rc == 137 ))
+}
+
+tell() {   # everybody at once, and again every 5 s until somebody has been told
+  local dir job jobs told=0
+  while :; do
+    jobs=()
+    for dir in "${RUN}"/[0-9]*; do toast "${dir}" & jobs+=("$!"); done
+    for job in "${jobs[@]}"; do wait "${job}" && told=1; done
+    (( told )) && return 0
+    (( SECONDS < PATIENCE )) || break
+    sleep 5
+  done
+  note warning "no desktop could be told"
+}
+
+[[ -n "${fine}" ]] && { note info "${MSG} (${fine})"; exit 0; }
+
+# 1 · The record. Always, first, before anything that can fail.
+note crit "${MSG}"
+
+# 2 · The marker and the person, side by side: writing to a failing disk can take minutes. `read` returns as soon
+#     as both are done, and after 1.2 s regardless.
+read -r -t 1.2 _ < <(marker & tell & wait)
+exit 0

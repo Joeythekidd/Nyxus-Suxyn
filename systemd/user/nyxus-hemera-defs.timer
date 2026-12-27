@@ -1,0 +1,32 @@
+[Unit]
+Description=Ask once, after first login, about NYXUS Hemera's virus definitions
+ConditionPathExists=!%h/.config/nyxus/hemera-defs.disabled
+
+[Timer]
+# Ten minutes after login, not at login. First boot is already busy — the
+# shell, the wallpaper, the bootstrap and the welcome wizard are all starting
+# — and a 300 MB question that arrives while somebody is still looking at
+# their new desktop for the first time is noise. Ten minutes puts it after
+# the wizard has settled and ahead of nyxus-update-check's twenty.
+OnStartupSec=10min
+# ⚠ There is deliberately NO OnUnitActiveSec here. This is a question that is
+# asked ONCE in a machine's life, and the thing that guarantees that is
+# `defs prompt` writing the answer down and refusing to ask again — not this
+# timer's schedule. The schedule is only the second lock on the same door:
+# nothing here re-arms, so the worst a broken state file could cost is one
+# repeated question per boot, and never a loop within a session.
+Persistent=false
+AccuracySec=1min
+# So a room full of these machines does not all ask, and then all download,
+# in the same minute.
+RandomizedDelaySec=5min
+
+[Install]
+# ⚠ timers.target, NOT graphical-session.target — the same trap
+# nyxus-update-check.timer documents at length and nyxus-crashd.service is
+# the standing corpse of. The user manager reaches timers.target on its own
+# at login; graphical-session.target is only reached if something pushes it,
+# and this build launches Hyprland directly. The SERVICE still orders itself
+# After=graphical-session.target so the question is not asked of a session
+# with no notification daemon yet.
+WantedBy=timers.target

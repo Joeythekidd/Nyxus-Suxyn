@@ -1,0 +1,3 @@
+# Your folders: Downloads, Music, Documents and the others. The first sign-in makes them and lists them here, in the
+# language of your account. No folder is named here before that: xdg-user-dirs-update takes a named folder that is
+# not there for one you removed, and uses the bare home folder in its place.

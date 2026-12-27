@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>audio-volume-medium</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<path d="M8 24h8l10.5-9.6A1.5 1.5 0 0 1 29 15.5v33a1.5 1.5 0 0 1-2.5 1.1L16 40H8a2 2 0 0 1-2-2V26a2 2 0 0 1 2-2z" fill="url(#P)"/>
+<path d="M36.22 41.2A13.75 13.75 0 0 0 36.22 22.8A2.75 2.75 0 0 0 32.13 26.48A8.25 8.25 0 0 1 32.13 37.52A2.75 2.75 0 0 0 36.22 41.2Z" fill="url(#P)"/>
+<path d="M43.28 47.56A23.25 23.25 0 0 0 43.28 16.44A2.75 2.75 0 0 0 39.19 20.12A17.75 17.75 0 0 1 39.19 43.88A2.75 2.75 0 0 0 43.28 47.56Z" fill="url(#P)"/>
+<path d="M50.34 53.91A32.75 32.75 0 0 0 50.34 10.09A2.75 2.75 0 0 0 46.25 13.77A27.25 27.25 0 0 1 46.25 50.23A2.75 2.75 0 0 0 50.34 53.91Z" fill="url(#P)" opacity="0.24"/>
+</svg>

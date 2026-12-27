@@ -1,0 +1,119 @@
+#!/usr/bin/bash -p
+# NYXUS · Welcome Wizard privileged helper  rev 2026-12-11 r10 (M-13 HF5)
+#
+# Installed at /usr/local/libexec/nyxus-welcome-helper, executed via
+# pkexec from the Welcome Wizard. Performs the small set of operations
+# that need root: locale, timezone, NTP, GECOS, password.
+#
+# Each action is its own subcommand with strict argument validation.
+# Anything not whitelisted is rejected.
+set -u
+
+# ── P1-8: a root helper trusts nothing from the caller's environment ─────────────────────────────────────────────
+# pkexec hands over a minimal environment; sudo, su or a direct root call may not. Under REAL root (uid 0 in the
+# initial user namespace; $EUID, not `id`, which would be looked up in the caller's PATH) the PATH is fixed,
+# umask/IFS are reset, every NYXUS_* test hook is dropped, and this file refuses to run unless it is root's and
+# writable by nobody else. Unprivileged test runs keep their hooks.
+umask 022
+IFS=$' \t\n'
+_nyx_real_root() {
+  (( EUID == 0 )) || return 1
+  local m; m=$(< /proc/self/uid_map) || return 0
+  [[ "$m" =~ ^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295 ]]
+}
+if _nyx_real_root; then
+  PATH='/usr/sbin:/usr/bin:/sbin:/bin'; export PATH
+  for _nyx_v in $(compgen -e); do [[ "$_nyx_v" == NYXUS_* ]] && unset "$_nyx_v"; done
+  _nyx_self=$(readlink -f -- "${BASH_SOURCE[0]}") && _nyx_st=$(stat -Lc '%u %a' -- "$_nyx_self") \
+    || { echo "${0##*/}: cannot check my own file; refusing to run as root" >&2; exit 2; }
+  if [[ "${_nyx_st%% *}" != 0 ]] || (( 8#${_nyx_st##* } & 8#022 )); then
+    echo "${0##*/}: refusing to run as root from ${_nyx_self} (not root-owned, or group/other-writable)" >&2; exit 2
+  fi
+  unset _nyx_v _nyx_self _nyx_st
+fi
+
+usage() {
+  cat <<EOF
+nyxus-welcome-helper <action> [args...]
+
+  set-locale    <locale>            e.g. en_US.UTF-8
+  set-timezone  <tz>                e.g. America/New_York
+  enable-ntp                        timedatectl set-ntp true
+  set-gecos     <user> <fullname>
+  set-password  <user>              the new password is read from STDIN only (never an argument)
+EOF
+  exit 2
+}
+
+[[ $# -ge 1 ]] || usage
+action="$1"; shift
+
+[[ "$EUID" -eq 0 ]] || { echo "nyxus-welcome-helper: must be root" >&2; exit 1; }
+
+# M-13 HF5: only an ORDINARY login account may be touched: never root or a system account.
+# uid >= 1000 (and not 65534 "nobody") and a real login shell listed in /etc/shells.
+ordinary_user() {
+  local u="$1" uid sh
+  [[ "$u" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || return 1
+  uid="$(id -u -- "$u" 2>/dev/null)" || return 1
+  [[ "$uid" =~ ^[0-9]+$ ]] && (( uid >= 1000 && uid < 65534 )) || return 1
+  sh="$(getent passwd -- "$u" | cut -d: -f7)"
+  [[ "$sh" == /* && "$sh" != */nologin && "$sh" != */false ]] || return 1
+  grep -qxF -- "$sh" /etc/shells 2>/dev/null
+}
+
+case "$action" in
+  set-locale)
+    loc="${1:-}"
+    [[ "$loc" =~ ^[a-zA-Z_]+\.[A-Za-z0-9-]+$ ]] || { echo "bad locale" >&2; exit 2; }
+    # ensure locale is generated
+    if ! grep -qE "^${loc}\b" /etc/locale.gen 2>/dev/null; then
+      sed -i -E "s/^#\s*(${loc//./\\.}.*)/\1/" /etc/locale.gen 2>/dev/null || \
+        echo "$loc UTF-8" >> /etc/locale.gen
+      locale-gen >/dev/null 2>&1 || true
+    fi
+    echo "LANG=$loc" > /etc/locale.conf
+    echo "ok"
+    ;;
+  set-timezone)
+    tz="${1:-}"
+    # validate against /usr/share/zoneinfo
+    [[ -f "/usr/share/zoneinfo/$tz" ]] || { echo "bad timezone" >&2; exit 2; }
+    timedatectl set-timezone "$tz"
+    echo "ok"
+    ;;
+  enable-ntp)
+    timedatectl set-ntp true 2>/dev/null || true
+    echo "ok"
+    ;;
+  set-gecos)
+    user="${1:-}"; full="${2:-}"
+    ordinary_user "$user" || { echo "refusing: not an ordinary login account" >&2; exit 2; }
+    # strip dangerous chars from gecos
+    full="$(printf '%s' "$full" | tr -d ':\n\r')"
+    chfn -f "$full" "$user" >/dev/null 2>&1 || \
+      usermod -c "$full" "$user"
+    echo "ok"
+    ;;
+  set-password)
+    # M-13 HF5: the password is NEVER an argument (it would sit in the process list and the log):
+    # exactly one argument, the user; the password comes from stdin.
+    [[ $# -eq 1 ]] || { echo "set-password takes only the user; the password goes on stdin" >&2; exit 2; }
+    user="$1"
+    ordinary_user "$user" || { echo "refusing: not an ordinary login account (never root or a system user)" >&2; exit 2; }
+    IFS= read -r pw || true
+    [[ ${#pw} -ge 8 && ${#pw} -le 256 ]] || { echo "weak pw" >&2; exit 2; }
+    [[ "$pw" != *[[:cntrl:]]* ]] || { echo "bad pw" >&2; exit 2; }
+    printf '%s:%s\n' "$user" "$pw" | chpasswd
+    echo "ok"
+    ;;
+  secure)
+    # One privileged call applies every Protection-step choice at once:
+    #   nyxus-welcome-helper secure firewall=on apparmor=on dns=off ...
+    # The engine validates each key/value itself.
+    exec /usr/local/bin/nyxus-secure apply "$@"
+    ;;
+  *)
+    usage
+    ;;
+esac

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>dialog-warning-symbolic</title>
+<path d="M32 6.5a5 5 0 0 1 4.4 2.6l22.3 40.6A5 5 0 0 1 54.3 57H9.7a5 5 0 0 1-4.4-7.3L27.6 9.1A5 5 0 0 1 32 6.5zM29 23L29 37.5A3 3 0 0 0 35 37.5L35 23A3 3 0 0 0 29 23ZM28.5 46.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0Z" fill="#FFFFFF" class="warning" fill-rule="evenodd"/>
+</svg>

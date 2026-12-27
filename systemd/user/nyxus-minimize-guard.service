@@ -1,0 +1,16 @@
+[Unit]
+Description=Nyxus minimize-guard: a minimized app that asks for focus is restored, the hidden drawer never takes over the screen
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin
+# T-0034 (PRP-0032): a fresh install has the tool in /usr/local/bin (build-iso stages repo/bin there) and no
+# ~/.local/bin; a dev machine may have only ~/.local/bin. ExecSearchPath tries them in that order.
+ExecSearchPath=/usr/local/bin:%h/.local/bin:/usr/bin
+ExecStart=nyxus-minimize-guard
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=default.target

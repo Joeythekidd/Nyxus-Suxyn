@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Security: what protects you in Nyxus Suxyn</title>
+  <meta name="description" content="What protects you in Nyxus Suxyn 2.0, and what is good to know: encryption, firewall, signed packages, permissions, lock screen, updates and privacy." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Security: what protects you in Nyxus Suxyn" />
+  <meta property="og:description" content="What protects you in Nyxus Suxyn 2.0, and what is good to know: encryption, firewall, signed packages, permissions, lock screen, updates and privacy." />
+  <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
+  <meta property="og:url" content="https://nyxussuxyn.com/security/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="../site.css" />
+  <!-- No scripts, no outside fonts, nothing from another site. tests/test_site_pages.py holds the page to that and to its facts. -->
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="top" aria-label="Pages">
+  <div class="wrap">
+    <a class="brand" href="../">Nyxus Suxyn</a>
+    <div class="menu">
+      <a href="../built/">How it&rsquo;s built</a>
+      <a href="./" aria-current="page">Security</a>
+      <a href="../help/">Help</a>
+      <a href="../news/">News</a>
+      <a href="../story/">Story</a>
+    </div>
+    <a class="now" href="../#get">Get it</a>
+  </div>
+</nav>
+
+<header>
+  <div class="sky">
+    <img src="../live/horizon.webp" alt="" width="1920" height="380" />
+    <div class="wrap">
+      <h1>Security.</h1>
+      <p class="lede">What protects you, and what is good to know.</p>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="wide" id="layers">
+  <div class="wrap">
+    <div class="pair" id="disk">
+      <h3>Encrypted disk</h3>
+      <div><h4>What it does</h4><p>Locks the system and your files with a passphrase (LUKS2). Whoever finds the computer switched off cannot read them without it.</p></div>
+      <div class="not"><h4>Good to know</h4><p>It is off unless you tick <b>Encrypt system</b> while installing. It cannot be added later. If you forget the passphrase, your files are lost.</p><p>While the computer is on or asleep, the key is in its memory.</p></div>
+    </div>
+    <div class="pair" id="firewall">
+      <h3>Firewall</h3>
+      <div><h4>What it does</h4><p>On from the first start. It refuses what comes in from the network, apart from a short list. The list is in Settings &rarr; Firewall.</p></div>
+      <div class="not"><h4>Good to know</h4><p>It does not stop a program on your computer from sending something out.</p></div>
+    </div>
+    <div class="pair" id="apps">
+      <h3>App confinement</h3>
+      <div><h4>What it does</h4><p>AppArmor is on. A program that has a profile can reach only what its profile allows.</p></div>
+      <div class="not"><h4>Good to know</h4><p>Most desktop programs have no profile. They can reach what you can reach.</p></div>
+    </div>
+    <div class="pair" id="packages">
+      <h3>Signed packages</h3>
+      <div><h4>What it does</h4><p>The package manager refuses a repository package without a valid signature. That holds for Arch and for Nyxus. The image is signed as well.</p></div>
+      <div class="not"><h4>Good to know</h4><p>The AUR, a collection by users, is not signed. Take from it only what you trust.</p></div>
+    </div>
+    <div class="pair" id="jobs">
+      <h3>A permission for each job</h3>
+      <div><h4>What it does</h4><p>The desktop runs as you, not as the administrator. To change the system it asks a small helper for one named job. There are 66 jobs, each with a rule of its own, and 58 of them ask for a password every time.</p></div>
+      <div class="not"><h4>Good to know</h4><p>It does not protect an account that somebody else already controls.</p></div>
+    </div>
+    <div class="pair" id="lock">
+      <h3>Lock screen</h3>
+      <div><h4>What it does</h4><p>Locks when nobody has used the computer for ten minutes, and before it sleeps. Your password always opens it. A PIN or a fingerprint is up to you.</p></div>
+      <div class="not"><h4>Good to know</h4><p>While something keeps the screen awake, a film for example, the ten minutes do not run. <span class="keys"><kbd>Super</kbd> + <kbd>L</kbd></span> locks at once.</p></div>
+    </div>
+    <div class="pair" id="capture">
+      <h3>Screen and keyboard</h3>
+      <div><h4>What it does</h4><p>A program that is not on the list is asked about before it copies the screen or types through a virtual keyboard.</p></div>
+      <div class="not"><h4>Good to know</h4><p>This is one layer, not a wall: some ways round it are left. Run only programs you trust.</p></div>
+    </div>
+    <div class="pair" id="secureboot">
+      <h3>Secure Boot</h3>
+      <div><h4>What it does</h4><p>After installing you can turn it on with keys of your own. The firmware then checks the boot loader and the kernel at every start.</p></div>
+      <div class="not"><h4>Good to know</h4><p>It must be off to install: the stick is not signed for it.</p><p>It does not check the rest of the system. Use it together with the encrypted disk.</p></div>
+    </div>
+    <div class="pair" id="back">
+      <h3>A way back</h3>
+      <div><h4>What it does</h4><p>A restore point is made before each update. You can undo the update or go back to the point.</p></div>
+      <div class="not"><h4>Good to know</h4><p>A restore point is on the same disk. It is not a backup of your files.</p></div>
+    </div>
+    <div class="pair" id="updates">
+      <h3>Updates</h3>
+      <div><h4>What it does</h4><p>The system looks for updates and tells you. Repairs come through Settings &rarr; Updates.</p></div>
+      <div class="not"><h4>Good to know</h4><p>Nothing installs by itself: you press the button.</p><p>Only the newest version gets repairs.</p></div>
+    </div>
+    <div class="pair" id="privacy">
+      <h3>Privacy</h3>
+      <div><h4>What it does</h4><p>No telemetry and no analytics. No AI assistant is built in. Settings &rarr; Privacy says whether a program has the camera or the microphone open now.</p></div>
+      <div class="not"><h4>Good to know</h4><p>Some parts go online by themselves, such as the clock, the search for updates and the Earth pictures on the lock screen. Others do when you use them, such as the weather. Each server sees your internet address. The <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/USER-GUIDE.md#privacy">whole list</a> is public.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="score">
+  <div class="wrap two">
+    <h2>Your computer, measured</h2>
+    <div class="body">
+      <p>Settings &rarr; Security measures twelve layers of your own computer and gives one number. It only reads and changes nothing. The number is a guide, not a guarantee, so look at the layers too.</p>
+      <figure><div class="frame"><img src="../assets/shot-settings-privacy.jpg" alt="The Privacy page of Settings, headed Nobody is watching or listening, beside a drawing of an eye. Readouts show the camera idle, the microphone idle, nothing remembered on the clipboard and four recent files. Below are marks for Camera, Microphone, Screen sharing, Bluetooth and Wi-Fi, and then the steps of the travel mode, none of them taken yet." width="1600" height="1000" loading="lazy" /></div><figcaption>Settings, Privacy: who uses the camera and the microphone now, and the steps of the travel mode.</figcaption></figure>
+      <p><b>For a hotel or an airport</b> there is a travel mode with five steps, for example to refuse every connection from outside. You run it yourself, and one command takes it back.</p>
+    </div>
+  </div>
+</section>
+<section id="one">
+  <div class="wrap two">
+    <h2>Version 1.0</h2>
+    <div class="body">
+      <p class="note"><b>Do you have version 1.0? Update, then change your passwords.</b> On a computer installed from a 1.0 image, every program could read the files that hold the scrambled passwords. Version 2.0 does not have this fault, and the update repairs it. Keep the old password at hand: it still opens your saved mail and browser passwords. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">The steps from 1.0 to 2.0</a> show how.</p>
+    </div>
+  </div>
+</section>
+<section id="report">
+  <div class="wrap two">
+    <h2>Report a security problem</h2>
+    <div class="body">
+      <p>Please do not write it in a public issue. Use one of these:</p>
+      <ul class="rows">
+        <li><b>Mail</b><span><a href="mailto:Nyxus.Suxyn@gmail.com">Nyxus.Suxyn@gmail.com</a></span></li>
+        <li><b>GitHub</b><span>A <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/security/advisories/new">private report</a>, which only the maintainer sees.</span></li>
+      </ul>
+      <p>Say which version you have, what you did, what happened, and what somebody could do with it.</p>
+    </div>
+  </div>
+</section>
+<section id="more">
+  <div class="wrap two">
+    <h2>Read more</h2>
+    <div class="body">
+      <ul class="rows">
+        <li><b><a href="../craft/safety-and-architecture.html">Safety and architecture</a></b><span>How updates, permissions and tests work inside.</span></li>
+        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/SECURITY-V2.md">The twelve layers</a></b><span>What is measured, and the limits of each.</span></li>
+        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/SECURE-BOOT.md">Secure Boot</a></b><span>Turning it on, step by step.</span></li>
+        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/SECURITY.md">Security policy</a></b><span>What runs with administrator rights, and why.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+  <nav class="menu" aria-label="Pages, once more">
+    <a href="../">Nyxus Suxyn</a>
+    <a href="../built/">How it&rsquo;s built</a>
+    <a href="./" aria-current="page">Security</a>
+    <a href="../help/">Help</a>
+    <a href="../news/">News</a>
+    <a href="../story/">Story</a>
+    <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
+  </nav>
+    <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented.</p>
+    <p>Made by Joseph Anthony, with the help of AI. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
+    <p>This page runs no script, loads nothing from anywhere else and stores nothing.</p>
+  </div>
+</footer>
+</body>
+</html>

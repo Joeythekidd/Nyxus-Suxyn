@@ -1,0 +1,11 @@
+[Unit]
+Description=Add newly saved songs to the Media library (phone app sees them)
+
+[Service]
+Type=oneshot
+# T-0034 (PRP-0032): a fresh install has the tool in /usr/local/bin (build-iso stages repo/bin there) and no
+# ~/.local/bin; a dev machine may have only ~/.local/bin. ExecSearchPath tries them in that order.
+ExecSearchPath=/usr/local/bin:%h/.local/bin:/usr/bin
+ExecStart=nyxus-media-index
+Nice=15
+IOSchedulingClass=idle

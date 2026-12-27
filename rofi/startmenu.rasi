@@ -1,0 +1,126 @@
+/* NYXUS — app grid
+ * Black glass, white letters and a little dark wine: the colours of the right-click menu (bin/nyxus-context-menu.sh).
+ * nyxus-apply-accent puts another accent in the place of the wine when one is chosen. */
+* {
+    bg-deep:   #050407;
+    bg-card:   #0b090d;
+    text-hi:   #f4f1f6;
+    text-lo:   #a8a4ac;
+    hairline:  rgba(244, 241, 246, 0.12);
+    accent:    #9d3a6f;
+    picked:    rgba(112, 24, 72, 0.45);
+    glass-bg:  rgba(5, 4, 7, 0.94);
+    glass-line: rgba(244, 241, 246, 0.18);
+
+    background-color: transparent;
+    text-color: @text-hi;
+}
+
+window {
+    width: 720px;
+    background-color: @glass-bg;
+    border: 2px;
+    border-color: @glass-line;
+    border-radius: 16px;
+    padding: 0;
+    location: center;
+    anchor: center;
+    y-offset: 60px;
+}
+
+mainbox {
+    background-color: transparent;
+    children: [ inputbar, listview, mode-switcher ];
+}
+
+inputbar {
+    background-color: transparent;
+    border: 0 0 1px 0;
+    border-color: @hairline;
+    padding: 14px 16px;
+    spacing: 10px;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    text-color: @text-lo;
+    font: "Permanent Marker 13";
+}
+
+entry {
+    text-color: @text-hi;
+    placeholder: "Search apps, files, settings...";
+    placeholder-color: @text-lo;
+    font: "Caveat 15";
+}
+
+listview {
+    background-color: transparent;
+    padding: 12px;
+    spacing: 4px;
+    lines: 4;
+    columns: 4;
+    cycle: true;
+    dynamic: true;
+    scrollbar: false;
+    layout: vertical;
+}
+
+element {
+    background-color: rgba(11, 9, 13, 0.94);
+    text-color: @text-hi;
+    border: 1px;
+    border-color: @hairline;
+    padding: 10px 6px;
+    spacing: 5px;
+    border-radius: 10px;
+    orientation: vertical;
+}
+
+element selected.normal,
+element selected.alternate.normal,
+element selected.urgent,
+element selected.active {
+    background-color: @picked;
+    text-color: @text-hi;
+    border: 1px;
+    border-color: @accent;
+    border-radius: 10px;
+}
+
+element-icon {
+    size: 38px;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    text-color: inherit;
+    horizontal-align: 0.5;
+    font: "JetBrains Mono Nerd Font 9";
+}
+
+mode-switcher {
+    background-color: transparent;
+    border: 1px 0 0 0;
+    border-color: @hairline;
+    border-radius: 0 0 16px 16px;
+    padding: 8px 12px;
+    spacing: 6px;
+}
+
+button {
+    background-color: rgba(11, 9, 13, 0.94);
+    text-color: @text-lo;
+    border: 1px;
+    border-color: @hairline;
+    border-radius: 10px;
+    padding: 6px 14px;
+    font: "Permanent Marker 10";
+}
+
+button selected {
+    background-color: @picked;
+    text-color: @text-hi;
+    border-color: @accent;
+    border-radius: 10px;
+}

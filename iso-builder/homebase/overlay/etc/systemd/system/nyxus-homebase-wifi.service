@@ -1,0 +1,15 @@
+[Unit]
+Description=Nyxus home-base: load the home Wi-Fi profile for this boot
+# The image's customize step refuses anything under
+# /etc/NetworkManager/system-connections (no Wi-Fi secrets in an image), so
+# the private profile lives in /etc/nyxus-homebase and is handed to
+# NetworkManager through /run, which it also reads, before it starts.
+Before=NetworkManager.service
+ConditionPathExists=/etc/nyxus-homebase/wifi.nmconnection
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/install -D -m600 /etc/nyxus-homebase/wifi.nmconnection /run/NetworkManager/system-connections/home-wifi.nmconnection
+
+[Install]
+WantedBy=multi-user.target

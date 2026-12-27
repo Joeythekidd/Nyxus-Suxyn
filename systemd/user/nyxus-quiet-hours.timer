@@ -1,0 +1,11 @@
+[Unit]
+Description=Nyxus quiet hours schedule
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=60s
+Persistent=true
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

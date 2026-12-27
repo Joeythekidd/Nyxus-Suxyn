@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Windows and Settings: behind the glass of Nyxus Suxyn</title>
+  <meta name="description" content="How Nyxus Suxyn handles windows: Alt+Tab inside the shell, Snap Assist and Snap Groups, search, Quick Look, the clipboard, and a Settings app held to the truth by a test." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Windows and Settings: behind the glass of Nyxus Suxyn" />
+  <meta property="og:description" content="How Nyxus Suxyn handles windows: Alt+Tab inside the shell, Snap Assist and Snap Groups, search, Quick Look, the clipboard, and a Settings app held to the truth by a test." />
+  <meta property="og:url" content="https://nyxussuxyn.com/craft/window-craft-and-settings.html" />
+
+  <!-- One file and no script at all. The policy above lets the page load its own pictures and clips
+       and nothing else. Every number here is read back from the source by
+       tests/test_show_page_craft.py on every run. -->
+  <style>
+    :root {
+      /* the showcase page's own tokens: black pools in dark plum glass, white as the light */
+      --void: #030203; --onyx: #000000; --plum: #12060c; --plum-lit: #2a0a1c; --wine: #630e3c;
+      --ink: #f5f2f4; --label: #e2dce0; --dim: #c6bec3; --light: #ffffff; --accent: #ffffff; --violet: #cf9bb0;
+      --rim: rgba(255, 255, 255, .14); --rim-soft: rgba(255, 255, 255, .07);
+      --glass: linear-gradient(180deg, rgba(42, 10, 28, .62) 0%, rgba(12, 4, 11, .82) 100%);
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      --pad: clamp(16px, 4vw, 40px);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 66px; -webkit-text-size-adjust: 100%; }
+    html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-body); }
+    body {
+      line-height: 1.6; overflow-x: hidden;
+      background:
+        radial-gradient(1100px 620px at 86% 12%, rgba(99, 14, 60, .22), transparent 62%),
+        radial-gradient(900px 560px at 8% 46%, rgba(42, 10, 28, .55), transparent 64%),
+        radial-gradient(1000px 700px at 70% 82%, rgba(99, 14, 60, .14), transparent 60%),
+        var(--void);
+    }
+    a { color: var(--light); text-decoration: underline; text-decoration-color: var(--rim); text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--accent); }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+    .skip { position: absolute; left: -9999px; top: 0; background: var(--light); color: var(--onyx); padding: 12px 18px; font-weight: 700; z-index: 100; }
+    .skip:focus { left: 0; }
+    img, video, svg { max-width: 100%; height: auto; display: block; }
+    .wrap { width: min(1160px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px); background: rgba(3,2,3,.86); border-bottom: 1px solid var(--rim-soft); }
+    nav .wrap { display: flex; align-items: center; gap: 18px; padding: 11px 0; font-size: 13px; }
+    nav a { color: var(--dim); white-space: nowrap; text-decoration: none; padding: 4px 0; }
+    nav a:hover, nav a[aria-current] { color: var(--light); }
+    nav a[aria-current] { box-shadow: 0 1px 0 var(--accent); }
+    nav .back { flex: none; color: var(--light); font-weight: 600; padding: 4px 12px; border: 1px solid var(--rim); border-radius: 999px; background: rgba(42, 10, 28, .48); }
+    nav .back:hover { border-color: var(--accent); }
+    nav .links { flex: 1 1 auto; min-width: 0; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 2px 28px 2px 2px;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    nav .links::-webkit-scrollbar { display: none; }
+
+    header.hero { position: relative; min-height: 74vh; min-height: 74svh; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+    header.hero.plain { min-height: 0; padding-top: clamp(40px, 10vh, 110px); }
+    header.hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    header.hero .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,2,3,.10) 0%, rgba(3,2,3,.45) 45%, rgba(3,2,3,.7) 100%); -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    header.hero.plain .veil { display: none; }
+    header.hero .copy { position: relative; padding: 40px 0 clamp(28px, 6vh, 52px); }
+    .mark { letter-spacing: .2em; font-size: clamp(10px, 2.4vw, 12px); color: var(--label); text-transform: uppercase; font-weight: 600; margin: 0; }
+    h1 { font-size: clamp(34px, 7.4vw, 64px); font-weight: 700; color: var(--light); margin: 10px 0 16px; letter-spacing: -.015em; line-height: 1.05; max-width: 17ch; text-wrap: balance; }
+    .lede { max-width: 64ch; color: var(--label); font-size: clamp(16px, 2.2vw, 19px); margin: 0; }
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .ids li { border: 1px solid var(--rim); background: var(--glass); padding: 6px 11px; border-radius: 999px; font-size: 12px; color: var(--label); }
+
+    .toc { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; counter-reset: t; margin: 0; padding: 20px 0 26px; font-size: 14px; }
+    .toc li { counter-increment: t; color: var(--dim); }
+    .toc li::before { content: counter(t) "\00a0\00a0"; color: var(--violet); font-variant-numeric: tabular-nums; }
+    .toc a { color: var(--label); text-decoration: none; }
+    .toc a:hover { color: var(--light); text-decoration: underline; }
+
+    section { padding: clamp(46px, 8vw, 76px) 0; border-top: 1px solid var(--rim-soft); }
+    .eyebrow { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin: 0 0 10px; }
+    h2 { font-size: clamp(24px, 4.4vw, 32px); font-weight: 700; margin: 0 0 14px; color: var(--light); letter-spacing: -.01em; line-height: 1.18; text-wrap: balance; }
+    h3 { font-size: clamp(15px, 2.6vw, 17px); font-weight: 700; margin: 34px 0 8px; color: var(--light); }
+    p { margin: 0 0 16px; }
+    .sub { color: var(--label); max-width: 74ch; font-size: clamp(15px, 2vw, 16.5px); }
+    figure { margin: 30px 0 0; }
+    .frame { border: 1px solid var(--rim); border-radius: 14px; overflow: hidden; background: var(--onyx); box-shadow: 0 24px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(99,14,60,.25); }
+    .frame img, .frame video { width: 100%; }
+    figcaption { margin-top: 12px; color: var(--dim); font-size: 14px; max-width: 78ch; }
+    figcaption strong { color: var(--ink); font-weight: 600; }
+    .two { display: grid; gap: 28px; }
+    @media (min-width: 860px) { .two { grid-template-columns: 1fr 1fr; } }
+    .two > * { min-width: 0; margin-top: 30px; }
+
+    .card { border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); padding: 20px 22px; }
+    .card h3 { margin-top: 0; }
+    .card p:last-child { margin-bottom: 0; }
+    .card p { color: var(--label); font-size: 15px; }
+    .diagram { padding: 18px; overflow-x: auto; }
+    .diagram svg { width: 100%; min-width: 620px; }
+    svg text { font-family: var(--font-body); fill: #e2dce0; font-size: 13px; }
+    svg text.s { fill: #c6bec3; font-size: 11.5px; }
+    svg text.b { fill: #ffffff; font-weight: 700; }
+
+    .scroll { overflow-x: auto; margin: 26px 0 0; border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); }
+    table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14.5px; }
+    caption { text-align: left; padding: 14px 18px 4px; color: var(--light); font-weight: 700; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 18px; border-top: 1px solid var(--rim-soft); color: var(--label); }
+    thead th { color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; border-top: 0; }
+    tbody th { color: var(--light); font-weight: 600; }
+    td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .steps { list-style: none; counter-reset: s; margin: 28px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); }
+    .steps li { counter-increment: s; position: relative; padding: 14px 16px 14px 48px; border: 1px solid var(--rim-soft); border-radius: 12px; background: var(--glass); font-size: 13.5px; color: var(--label); }
+    .steps li::before { content: counter(s); position: absolute; left: 14px; top: 14px; width: 23px; height: 23px; border-radius: 50%; border: 1px solid var(--rim); color: var(--light); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+    .steps b { display: block; color: var(--light); font-size: 14.5px; }
+    .steps .heavy { border-color: rgba(207, 155, 176, .55); }
+    .steps li.last { background: var(--onyx); grid-column: 1 / -1; }
+    .steps li.last::before { content: "\25D0"; }
+
+    .rule { border-left: 2px solid var(--accent); padding: 4px 0 4px 18px; margin: 28px 0 0; color: var(--ink); font-size: clamp(16px, 2.3vw, 19px); max-width: 64ch; }
+    ul.plain { list-style: none; padding: 0; margin: 22px 0 0; max-width: 84ch; }
+    ul.plain li { padding: 10px 0 10px 24px; position: relative; color: var(--label); font-size: 15px; border-bottom: 1px solid var(--rim-soft); }
+    ul.plain li::before { content: "\25B8"; position: absolute; left: 0; color: var(--dim); }
+    ul.plain b { color: var(--light); font-weight: 600; }
+    .ramp { background-origin: border-box; background-repeat: no-repeat; height: 74px; border-radius: 12px; border: 1px solid var(--rim); }
+    .stops { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+    .stops i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; border: 1px solid var(--rim); vertical-align: -1px; }
+    .gallery { display: grid; gap: 18px 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 28px; }
+    .gallery figure { margin: 0; }
+    .gallery figcaption { margin-top: 8px; font-size: 13.5px; }
+    .src { font-size: 14px; color: var(--dim); margin: 26px 0 0; }
+    code, kbd { font-family: var(--font-mono); font-size: .9em; overflow-wrap: anywhere; }
+    kbd { border: 1px solid var(--rim); border-radius: 6px; padding: 2px 7px; background: var(--plum); color: var(--light); font-size: 12px; white-space: nowrap; }
+    .nexts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .next { display: block; text-decoration: none; padding: 18px 20px; border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); }
+    .next:hover { border-color: var(--accent); }
+    .next b { display: block; color: var(--light); }
+    .next span { color: var(--dim); font-size: 14px; }
+    footer { padding: 40px 0 70px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--rim-soft); }
+    footer p { margin: 0 0 10px; max-width: 90ch; }
+    footer a { color: var(--label); }
+    /* on a wide screen the words use the width: the title left, what it means right, and lists in two columns */
+    @media (min-width: 980px) {
+      section > .wrap { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
+      section > .wrap > * { grid-column: 1 / -1; min-width: 0; }
+      section > .wrap > h2:has(+ .sub) { grid-column: 1; }
+      section > .wrap > h2 + .sub { grid-column: 2; align-self: end; margin: 0 0 14px; }
+      section > .wrap > h3 + .sub:has(+ .sub) { grid-column: 1; }
+      section > .wrap > h3 + .sub + .sub { grid-column: 2; }
+      ul.plain { max-width: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
+      ul.plain li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      nav .wrap { gap: 12px; }
+      table { min-width: 0; font-size: 14px; }
+      th, td { padding: 9px 12px; }
+      thead th { letter-spacing: .06em; }
+      .diagram { padding: 12px; }
+      .diagram svg { min-width: 780px; }
+      .diagram::after { content: "Swipe sideways to see all of it"; display: block; position: sticky; left: 0; width: max-content; padding-top: 6px; color: var(--dim); font-size: 12.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .clip { display: none; } }
+    @media print { nav { display: none; } html, body { background: #fff; color: #000; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Behind the glass">
+  <div class="wrap">
+    <a class="back" href="../">&larr; Showcase</a>
+    <div class="links"><a href="glass-and-swirls.html">Glass and swirls</a><a href="living-sky-and-4k.html">Living sky and 4K</a><a href="window-craft-and-settings.html" aria-current="page">Windows and Settings</a><a href="safety-and-architecture.html">Safety and architecture</a></div>
+  </div>
+</nav>
+
+<header class="hero plain">
+
+  <div class="veil"></div>
+  <div class="copy wrap">
+    <p class="mark">Behind the glass &middot; 3 of 4 &middot; Windows and Settings</p>
+    <h1>The parts you only notice when they fail</h1>
+    <p class="lede">Nobody buys a desktop for its Alt+Tab. You only feel it when it is slow, or wrong, or loses your place. This is the work on the everyday parts.</p>
+    <ul class="ids" aria-label="At a glance"><li>Keys handled inside the shell</li><li>6 snap layouts</li><li>One Quick Look everywhere</li><li>58 Settings pages</li></ul>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+  <ol class="toc" aria-label="On this page"><li><a href="#switching">Alt+Tab</a></li><li><a href="#snapping">Snapping</a></li><li><a href="#search">Search and preview</a></li><li><a href="#settings">Settings</a></li></ol>
+</div>
+
+<section id="switching">
+  <div class="wrap">
+    <p class="eyebrow">Switching windows</p>
+    <h2>Alt+Tab with nothing in the way</h2>
+    <p class="sub">The switcher used to wait for a small program to start on every press. Now the compositor hands the key straight to the shell that is already
+      running, through a <code>GlobalShortcut</code>. Snapping, Start, Task View, the side panel and the power menu take the same road. If the shell is ever down, each key
+      still has its old command behind it.</p>
+    <div class="card diagram" style="margin-top:28px"><svg viewBox="0 0 760 208" role="img" aria-label="Two paths from a key press to the switcher. Before: the compositor starts a program, which calls the shell. Now: the compositor tells the running shell directly.">
+<g fill="#12060c" stroke="rgba(255,255,255,.2)"><rect x="10" y="34" width="120" height="44" rx="10"/><rect x="180" y="34" width="150" height="44" rx="10" stroke-dasharray="4 4"/><rect x="380" y="34" width="150" height="44" rx="10" stroke-dasharray="4 4"/><rect x="580" y="34" width="170" height="44" rx="10"/><rect x="10" y="138" width="120" height="44" rx="10"/></g><rect x="580" y="138" width="170" height="44" rx="10" fill="#630e3c" stroke="rgba(255,255,255,.4)"/>
+<g stroke="#c6bec3" fill="none"><path d="M130 56h42m-7-5 7 5-7 5M330 56h42m-7-5 7 5-7 5M530 56h42m-7-5 7 5-7 5"/></g><path d="M130 160h442m-9-6 9 6-9 6" stroke="#fff" stroke-width="2" fill="none"/>
+<g text-anchor="middle"><text x="70" y="61">Alt + Tab</text><text x="255" y="61">start a program</text><text x="455" y="61">it asks the shell</text><text x="665" y="61">the switcher</text><text x="70" y="165">Alt + Tab</text><text x="665" y="165" class="b">the switcher</text><text x="350" y="150" class="s">the compositor tells the running shell directly</text></g>
+<text x="10" y="20" class="s">BEFORE</text><text x="10" y="124" class="s">NOW</text></svg></div>
+    <div class="scroll"><table><caption>In the switcher</caption><tbody>
+      <tr><th><kbd>Alt</kbd> + <kbd>Tab</kbd></th><td>A live picture of every window, latest first. Let go to jump there. A quick tap switches without showing the cards.</td></tr>
+      <tr><th><kbd>Alt</kbd> + <kbd>`</kbd></th><td>The same, for the windows of the app you are in.</td></tr>
+      <tr><th><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Tab</kbd></th><td>It stays open after you let go. Use the arrows, <kbd>Enter</kbd> and <kbd>Esc</kbd>.</td></tr>
+      <tr><th><kbd>Delete</kbd></th><td>Closes the selected window without leaving the switcher.</td></tr>
+    </tbody></table></div>
+  </div>
+</section>
+
+<section id="snapping">
+  <div class="wrap">
+    <p class="eyebrow">Snapping</p>
+    <h2>Windows that remember they belong together</h2>
+    <p class="sub"><kbd>Super</kbd> and an arrow key snaps a window to a half, or drag it to an edge. Rest the pointer on the maximise button to
+      choose from six layouts.</p>
+    <div class="card diagram" style="margin-top:28px"><svg viewBox="0 0 770 116" role="img" aria-label="The six snap layouts: two halves, two thirds and a third, three thirds, a half with two quarters, four quarters, and a wide centre with two sides."><g transform="translate(10 12)"><rect x="1.5" y="1.5" width="52.0" height="67.0" rx="5" fill="#630e3c" stroke="rgba(255,255,255,.22)"/><rect x="56.5" y="1.5" width="52.0" height="67.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><text x="55" y="92" text-anchor="middle" class="s">Two halves</text></g><g transform="translate(136 12)"><rect x="1.5" y="1.5" width="70.3" height="67.0" rx="5" fill="#630e3c" stroke="rgba(255,255,255,.22)"/><rect x="74.8" y="1.5" width="33.7" height="67.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><text x="55" y="92" text-anchor="middle" class="s">Two thirds</text></g><g transform="translate(262 12)"><rect x="1.5" y="1.5" width="33.7" height="67.0" rx="5" fill="#630e3c" stroke="rgba(255,255,255,.22)"/><rect x="38.2" y="1.5" width="33.7" height="67.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><rect x="74.8" y="1.5" width="33.7" height="67.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><text x="55" y="92" text-anchor="middle" class="s">Three thirds</text></g><g transform="translate(388 12)"><rect x="1.5" y="1.5" width="52.0" height="67.0" rx="5" fill="#630e3c" stroke="rgba(255,255,255,.22)"/><rect x="56.5" y="1.5" width="52.0" height="32.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><rect x="56.5" y="36.5" width="52.0" height="32.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><text x="55" y="92" text-anchor="middle" class="s">Half and quarters</text></g><g transform="translate(514 12)"><rect x="1.5" y="1.5" width="52.0" height="32.0" rx="5" fill="#630e3c" stroke="rgba(255,255,255,.22)"/><rect x="56.5" y="1.5" width="52.0" height="32.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><rect x="1.5" y="36.5" width="52.0" height="32.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><rect x="56.5" y="36.5" width="52.0" height="32.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><text x="55" y="92" text-anchor="middle" class="s">Four quarters</text></g><g transform="translate(640 12)"><rect x="1.5" y="1.5" width="24.5" height="67.0" rx="5" fill="#630e3c" stroke="rgba(255,255,255,.22)"/><rect x="29.0" y="1.5" width="52.0" height="67.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><rect x="84.0" y="1.5" width="24.5" height="67.0" rx="5" fill="#1c0a12" stroke="rgba(255,255,255,.22)"/><text x="55" y="92" text-anchor="middle" class="s">Centre stage</text></g></svg></div>
+    <ul class="plain">
+      <li><b>Snap Assist.</b> Snap one window and your others are offered for the space that is left, with their pictures, until the layout is full.</li>
+      <li><b>Snap Groups.</b> Windows snapped side by side are a group until you move one away. Go to one with Alt+Tab and the rest come with it. Task View shows them as one card.</li>
+      <li><b>Good manners.</b> After a drag, Snap Assist leaves the keyboard alone, so what you were typing still goes where it should.</li>
+      <li><b>The old size comes back.</b> Un-snap a window and it returns to the size it had.</li>
+      <li><b>All of it is optional.</b> Assist, groups, layouts and edge-dragging each have their own setting.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="search">
+  <div class="wrap">
+    <p class="eyebrow">Search and preview</p>
+    <h2>Find it, then look before you open it</h2>
+    <div class="two">
+      <div class="card"><h3>Search in Start</h3>
+        <p>A resident index listens for new and moved files and has them ready a second or two later, without rebuilding. It forgives a typing mistake, finds an app
+          by its first letters, and can look inside text documents. <code>50 usd in gbp</code> is answered from rates already on the machine, with their source and date.</p>
+        <p>It can learn what you open often. That is off until you turn it on, and one click forgets it.</p></div>
+      <div class="card"><h3>Quick Look, one for everywhere</h3>
+        <p>Press <kbd>Space</kbd> on a file in Files, in an Open or Save window, in Start, or on the desktop. Pictures, moving GIFs, every page of a PDF, text, music and video
+          show at once. It is one preview with one set of keys, not four that nearly match.</p>
+        <p>A PDF page is drawn by a separate process, so a bad file cannot take the shell down with it.</p></div>
+    </div>
+    <h3>The clipboard</h3>
+    <p class="sub"><kbd>Super</kbd> + <kbd>V</kbd> opens the history, and a click pastes into the window you came from. <b>Pause</b> means pause: the choice is written down
+      before the recorder stops, so it survives a restart until you turn it back on. Clearing the history clears its picture previews too.</p>
+  </div>
+</section>
+
+<section id="settings">
+  <div class="wrap">
+    <p class="eyebrow">Settings</p>
+    <h2>A switch that does nothing is a small lie</h2>
+    <p class="sub">Settings has 58 pages. In December, 36 of them were corrected against the code that reads them. Labels that promised the wrong thing were rewritten. Rows
+      that did nothing under the current look were hidden, with their saved values kept.</p>
+    <p class="rule">The rule is now a test: every setting that a page offers must have something, outside that page, that reads it.</p>
+    <ul class="plain">
+      <li><b>Storage</b> says when a disk's health could not be read. It does not guess.</li>
+      <li><b>Firewall</b> no longer calls a blocked program reachable.</li>
+      <li><b>Updates</b> counts only the firmware that has a release to install.</li>
+      <li><b>File sharing</b> asks this machine what is installed. It used to trust a list from the installer.</li>
+    </ul>
+    <h3>One page for everything behind your windows</h3>
+    <p class="sub">The live sky, your picture and the screensaver used to live on three pages. They are all on <b>Settings &rarr; Wallpaper</b> now. Resetting the wallpaper does not
+      touch the lock timer: the two are kept apart even though they share a file.</p>
+    <figure>
+      <div class="frame"><img src="../assets/shot-settings-wallpaper.jpg" width="1600" height="1000" loading="lazy"
+        alt="The Wallpaper page of Settings. A large card shows the live sky and its name, Starlight, with a strip of small pictures along its lower edge. Below it are a line that the live sky is your wallpaper, the number of pictures, 17, and a Surprise me button." /></div>
+      <figcaption><strong>Settings &rarr; Wallpaper.</strong> The top of the page, with the live sky on the desktop. The sky picker, the screensaver card and the rest of the pictures are further down.</figcaption>
+    </figure>
+    <p class="src">In the source: <code>quickshell/AltTab.qml</code>, <code>SnapLayouts.qml</code>, <code>WinCtl.qml</code>, <code>startfind.py</code>, <code>QuickLook.qml</code> and
+      <code>tests/test_settings_truth_audit.py</code>.</p>
+  </div>
+</section>
+
+<section id="more">
+  <div class="wrap">
+    <p class="eyebrow">Keep going</p>
+    <h2>The other three</h2>
+    <div class="nexts"><a class="next" href="glass-and-swirls.html"><b>Glass and swirls</b><span>Black glass, the little wine in it and the smoke in the bar</span></a><a class="next" href="living-sky-and-4k.html"><b>Living sky and 4K</b><span>The black starfield, screensavers, twelve wallpapers</span></a><a class="next" href="safety-and-architecture.html"><b>Safety and architecture</b><span>Snapshots, guards, permissions and three checks</span></a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>What this page describes.</strong> Nyxus Suxyn 2.0. Version 1.0 is older. It has Alt+Tab, the snap layouts and the clipboard history. Snap Assist, Snap Groups, the faster keys, the new search and the corrected Settings pages came with 2.0.</p>
+    <p>This page runs no script and loads nothing from another site. Made by Joseph Anthony, with the help of AI. Nyxus Suxyn is open under the GPL-3.0-or-later licence. Source:
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.</p>
+    <p><a href="../">Back to the showcase</a> &middot; <a href="../#craft">Behind the glass</a> &middot;
+      <a href="../control-hub/">Control Hub</a> &middot; <a href="../pocket/">Pocket</a></p>
+  </div>
+</footer>
+</body>
+</html>

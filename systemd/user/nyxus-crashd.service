@@ -1,0 +1,45 @@
+[Unit]
+Description=NYXUS crash watcher (follows systemd-coredump events)
+# Ordering only. If anything ever DOES push graphical-session.target this
+# orders us behind it; while nothing pushes it (see [Install]) systemd
+# ignores an After= on a target that is not in the transaction, so these
+# two lines are inert today and correct tomorrow. They are NOT what
+# starts this unit — [Install] is.
+After=graphical-session.target
+PartOf=graphical-session.target
+ConditionPathExists=!%h/.config/nyxus/crashd.disabled
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/nyxus/nyxus_crashd.py
+Restart=on-failure
+RestartSec=10
+StandardOutput=null
+StandardError=journal
+
+[Install]
+# ⚠ default.target, NOT graphical-session.target. WIP-529 / GAP-943.
+#
+# Nothing on this build ever pushes graphical-session.target: Hyprland is
+# launched DIRECTLY (hyprland-uwsm.desktop is NoExtract'd in pacman.conf on
+# purpose) and nyxus-shell-supervisor states it outright in its own header.
+# A user unit WantedBy that target is installed and never started — which is
+# exactly what this unit did on every ISO ever baked, with no wants-symlink
+# either, while its sibling nyxus-update-check.timer worked because it wants
+# timers.target instead.
+#
+# default.target is the SERVICE analogue of that working precedent: the user
+# manager reaches it at login on its own, with no help from the compositor
+# config. The already-shipping nyxus-power-autoswitch.service (written by
+# nyxus_settings_pages_system.py) uses the same target for the same reason.
+#
+# Safe for THIS unit specifically because it needs no Wayland handle — it
+# follows coredump events and speaks to notify-send over the session bus,
+# which the user manager already has. Do not copy this target onto a unit
+# that needs WAYLAND_DISPLAY: that variable only reaches the manager later,
+# from hyprland.conf's dbus-update-activation-environment line.
+#
+# Enabled by a committed wants-symlink in the skel
+# (.config/systemd/user/default.target.wants/), because the bake cannot
+# `systemctl --user enable` against a user manager that does not exist yet.
+WantedBy=default.target

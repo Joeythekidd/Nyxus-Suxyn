@@ -1,0 +1,20 @@
+The Earth on the lock screen (LockEarth.qml, shaders/lockearth.frag) draws from these sources.
+None needs an account or a key; all are fetched by plain HTTPS GET by `nyxus-lock-weather`.
+
+Shipped in this folder
+  earth-day.jpg, earth-night.jpg   NASA Blue Marble / Black Marble (NASA Earth Observatory). NASA imagery, free to use.
+
+Fetched while the screen is locked, kept in ~/.cache/nyxus/lockearth
+  geo.jpg   GOES-East full-disc GeoColor, every 10 minutes.
+            NOAA / NESDIS / STAR  (https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/).
+            NOAA: "This imagery is not copyrighted." Credit: NOAA.
+            Fallback when that is unreachable: the same product through NASA GIBS (below), 40+ minutes older.
+  ir.jpg    Clean-infrared composite of Himawari, GOES-West and GOES-East.
+            We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS),
+            part of NASA's Earth Science Data and Information System (ESDIS).
+  rad.png   NEXRAD base-reflectivity composite of the United States, every 5 minutes, reduced to a small grey picture.
+            Iowa Environmental Mesonet, Iowa State University (https://mesonet.agron.iastate.edu/).
+            IEM: "The materials found on this website are in the public domain and may be used freely by anyone for
+            any lawful purpose. Attributing the Iowa Environmental Mesonet of Iowa State University would be appreciated."
+
+Terms as read on 2026-12-12; the quotations are from each provider's own pages.

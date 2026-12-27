@@ -1,0 +1,13 @@
+#%PAM-1.0
+# NYXUS: the lock screen's fingerprint, and nothing else (T-0056). Installed to /etc/pam.d/nyxus-fingerprint.
+# Asked only by quickshell/LockQuick.qml, and only when fprintd reports a reader with a saved finger. It runs beside
+# the password, in its own conversation: a reader that hangs keeps nobody out.
+#
+# timeout=-1: it listens for as long as the screen is locked. max-tries=5: then only the password (or PIN) is left
+# until the next lock. A good finger still needs an account that may sign in: the lock asks PAM for `auth` only, so
+# `passwd -l` and an expired account are checked here, by the root helper.
+auth      requisite    pam_fprintd.so max-tries=5 timeout=-1
+auth      required     pam_exec.so quiet /usr/bin/pkexec /usr/local/libexec/nyxus-pin-helper account
+account   required     pam_deny.so
+password  required     pam_deny.so
+session   required     pam_deny.so

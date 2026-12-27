@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Living sky and 4K: behind the glass of Nyxus Suxyn</title>
+  <meta name="description" content="How the Nyxus Suxyn starfield keeps exact black, how its two screensavers stay dark, and twelve 3840 by 2400 wallpapers made by code." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Living sky and 4K: behind the glass of Nyxus Suxyn" />
+  <meta property="og:description" content="How the Nyxus Suxyn starfield keeps exact black, how its two screensavers stay dark, and twelve 3840 by 2400 wallpapers made by code." />
+  <meta property="og:url" content="https://nyxussuxyn.com/craft/living-sky-and-4k.html" />
+
+  <!-- One file and no script at all. The policy above lets the page load its own pictures and clips
+       and nothing else. Every number here is read back from the source by
+       tests/test_show_page_craft.py on every run. -->
+  <style>
+    :root {
+      /* the showcase page's own tokens: black pools in dark plum glass, white as the light */
+      --void: #030203; --onyx: #000000; --plum: #12060c; --plum-lit: #2a0a1c; --wine: #630e3c;
+      --ink: #f5f2f4; --label: #e2dce0; --dim: #c6bec3; --light: #ffffff; --accent: #ffffff; --violet: #cf9bb0;
+      --rim: rgba(255, 255, 255, .14); --rim-soft: rgba(255, 255, 255, .07);
+      --glass: linear-gradient(180deg, rgba(42, 10, 28, .62) 0%, rgba(12, 4, 11, .82) 100%);
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      --pad: clamp(16px, 4vw, 40px);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 66px; -webkit-text-size-adjust: 100%; }
+    html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-body); }
+    body {
+      line-height: 1.6; overflow-x: hidden;
+      background:
+        radial-gradient(1100px 620px at 86% 12%, rgba(99, 14, 60, .22), transparent 62%),
+        radial-gradient(900px 560px at 8% 46%, rgba(42, 10, 28, .55), transparent 64%),
+        radial-gradient(1000px 700px at 70% 82%, rgba(99, 14, 60, .14), transparent 60%),
+        var(--void);
+    }
+    a { color: var(--light); text-decoration: underline; text-decoration-color: var(--rim); text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--accent); }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+    .skip { position: absolute; left: -9999px; top: 0; background: var(--light); color: var(--onyx); padding: 12px 18px; font-weight: 700; z-index: 100; }
+    .skip:focus { left: 0; }
+    img, video, svg { max-width: 100%; height: auto; display: block; }
+    .wrap { width: min(1160px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px); background: rgba(3,2,3,.86); border-bottom: 1px solid var(--rim-soft); }
+    nav .wrap { display: flex; align-items: center; gap: 18px; padding: 11px 0; font-size: 13px; }
+    nav a { color: var(--dim); white-space: nowrap; text-decoration: none; padding: 4px 0; }
+    nav a:hover, nav a[aria-current] { color: var(--light); }
+    nav a[aria-current] { box-shadow: 0 1px 0 var(--accent); }
+    nav .back { flex: none; color: var(--light); font-weight: 600; padding: 4px 12px; border: 1px solid var(--rim); border-radius: 999px; background: rgba(42, 10, 28, .48); }
+    nav .back:hover { border-color: var(--accent); }
+    nav .links { flex: 1 1 auto; min-width: 0; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 2px 28px 2px 2px;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    nav .links::-webkit-scrollbar { display: none; }
+
+    header.hero { position: relative; min-height: 74vh; min-height: 74svh; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+    header.hero.plain { min-height: 0; padding-top: clamp(40px, 10vh, 110px); }
+    header.hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    header.hero .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,2,3,.10) 0%, rgba(3,2,3,.45) 45%, rgba(3,2,3,.7) 100%); -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    header.hero.plain .veil { display: none; }
+    header.hero .copy { position: relative; padding: 40px 0 clamp(28px, 6vh, 52px); }
+    .mark { letter-spacing: .2em; font-size: clamp(10px, 2.4vw, 12px); color: var(--label); text-transform: uppercase; font-weight: 600; margin: 0; }
+    h1 { font-size: clamp(34px, 7.4vw, 64px); font-weight: 700; color: var(--light); margin: 10px 0 16px; letter-spacing: -.015em; line-height: 1.05; max-width: 17ch; text-wrap: balance; }
+    .lede { max-width: 64ch; color: var(--label); font-size: clamp(16px, 2.2vw, 19px); margin: 0; }
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .ids li { border: 1px solid var(--rim); background: var(--glass); padding: 6px 11px; border-radius: 999px; font-size: 12px; color: var(--label); }
+
+    .toc { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; counter-reset: t; margin: 0; padding: 20px 0 26px; font-size: 14px; }
+    .toc li { counter-increment: t; color: var(--dim); }
+    .toc li::before { content: counter(t) "\00a0\00a0"; color: var(--violet); font-variant-numeric: tabular-nums; }
+    .toc a { color: var(--label); text-decoration: none; }
+    .toc a:hover { color: var(--light); text-decoration: underline; }
+
+    section { padding: clamp(46px, 8vw, 76px) 0; border-top: 1px solid var(--rim-soft); }
+    .eyebrow { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin: 0 0 10px; }
+    h2 { font-size: clamp(24px, 4.4vw, 32px); font-weight: 700; margin: 0 0 14px; color: var(--light); letter-spacing: -.01em; line-height: 1.18; text-wrap: balance; }
+    h3 { font-size: clamp(15px, 2.6vw, 17px); font-weight: 700; margin: 34px 0 8px; color: var(--light); }
+    p { margin: 0 0 16px; }
+    .sub { color: var(--label); max-width: 74ch; font-size: clamp(15px, 2vw, 16.5px); }
+    figure { margin: 30px 0 0; }
+    .frame { border: 1px solid var(--rim); border-radius: 14px; overflow: hidden; background: var(--onyx); box-shadow: 0 24px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(99,14,60,.25); }
+    .frame img, .frame video { width: 100%; }
+    figcaption { margin-top: 12px; color: var(--dim); font-size: 14px; max-width: 78ch; }
+    figcaption strong { color: var(--ink); font-weight: 600; }
+    .two { display: grid; gap: 28px; }
+    @media (min-width: 860px) { .two { grid-template-columns: 1fr 1fr; } }
+    .two > * { min-width: 0; margin-top: 30px; }
+
+    .card { border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); padding: 20px 22px; }
+    .card h3 { margin-top: 0; }
+    .card p:last-child { margin-bottom: 0; }
+    .card p { color: var(--label); font-size: 15px; }
+    .diagram { padding: 18px; overflow-x: auto; }
+    .diagram svg { width: 100%; min-width: 620px; }
+    svg text { font-family: var(--font-body); fill: #e2dce0; font-size: 13px; }
+    svg text.s { fill: #c6bec3; font-size: 11.5px; }
+    svg text.b { fill: #ffffff; font-weight: 700; }
+
+    .scroll { overflow-x: auto; margin: 26px 0 0; border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); }
+    table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14.5px; }
+    caption { text-align: left; padding: 14px 18px 4px; color: var(--light); font-weight: 700; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 18px; border-top: 1px solid var(--rim-soft); color: var(--label); }
+    thead th { color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; border-top: 0; }
+    tbody th { color: var(--light); font-weight: 600; }
+    td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .steps { list-style: none; counter-reset: s; margin: 28px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); }
+    .steps li { counter-increment: s; position: relative; padding: 14px 16px 14px 48px; border: 1px solid var(--rim-soft); border-radius: 12px; background: var(--glass); font-size: 13.5px; color: var(--label); }
+    .steps li::before { content: counter(s); position: absolute; left: 14px; top: 14px; width: 23px; height: 23px; border-radius: 50%; border: 1px solid var(--rim); color: var(--light); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+    .steps b { display: block; color: var(--light); font-size: 14.5px; }
+    .steps .heavy { border-color: rgba(207, 155, 176, .55); }
+    .steps li.last { background: var(--onyx); grid-column: 1 / -1; }
+    .steps li.last::before { content: "\25D0"; }
+
+    .rule { border-left: 2px solid var(--accent); padding: 4px 0 4px 18px; margin: 28px 0 0; color: var(--ink); font-size: clamp(16px, 2.3vw, 19px); max-width: 64ch; }
+    ul.plain { list-style: none; padding: 0; margin: 22px 0 0; max-width: 84ch; }
+    ul.plain li { padding: 10px 0 10px 24px; position: relative; color: var(--label); font-size: 15px; border-bottom: 1px solid var(--rim-soft); }
+    ul.plain li::before { content: "\25B8"; position: absolute; left: 0; color: var(--dim); }
+    ul.plain b { color: var(--light); font-weight: 600; }
+    .ramp { background-origin: border-box; background-repeat: no-repeat; height: 74px; border-radius: 12px; border: 1px solid var(--rim); }
+    .stops { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+    .stops i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; border: 1px solid var(--rim); vertical-align: -1px; }
+    .gallery { display: grid; gap: 18px 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 28px; }
+    .gallery figure { margin: 0; }
+    .gallery figcaption { margin-top: 8px; font-size: 13.5px; }
+    .src { font-size: 14px; color: var(--dim); margin: 26px 0 0; }
+    code, kbd { font-family: var(--font-mono); font-size: .9em; overflow-wrap: anywhere; }
+    kbd { border: 1px solid var(--rim); border-radius: 6px; padding: 2px 7px; background: var(--plum); color: var(--light); font-size: 12px; white-space: nowrap; }
+    .nexts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .next { display: block; text-decoration: none; padding: 18px 20px; border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); }
+    .next:hover { border-color: var(--accent); }
+    .next b { display: block; color: var(--light); }
+    .next span { color: var(--dim); font-size: 14px; }
+    footer { padding: 40px 0 70px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--rim-soft); }
+    footer p { margin: 0 0 10px; max-width: 90ch; }
+    footer a { color: var(--label); }
+    /* on a wide screen the words use the width: the title left, what it means right, and lists in two columns */
+    @media (min-width: 980px) {
+      section > .wrap { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
+      section > .wrap > * { grid-column: 1 / -1; min-width: 0; }
+      section > .wrap > h2:has(+ .sub) { grid-column: 1; }
+      section > .wrap > h2 + .sub { grid-column: 2; align-self: end; margin: 0 0 14px; }
+      section > .wrap > h3 + .sub:has(+ .sub) { grid-column: 1; }
+      section > .wrap > h3 + .sub + .sub { grid-column: 2; }
+      ul.plain { max-width: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
+      ul.plain li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      nav .wrap { gap: 12px; }
+      table { min-width: 0; font-size: 14px; }
+      th, td { padding: 9px 12px; }
+      thead th { letter-spacing: .06em; }
+      .diagram { padding: 12px; }
+      .diagram svg { min-width: 780px; }
+      .diagram::after { content: "Swipe sideways to see all of it"; display: block; position: sticky; left: 0; width: max-content; padding-top: 6px; color: var(--dim); font-size: 12.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .clip { display: none; } }
+    @media print { nav { display: none; } html, body { background: #fff; color: #000; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Behind the glass">
+  <div class="wrap">
+    <a class="back" href="../">&larr; Showcase</a>
+    <div class="links"><a href="glass-and-swirls.html">Glass and swirls</a><a href="living-sky-and-4k.html" aria-current="page">Living sky and 4K</a><a href="window-craft-and-settings.html">Windows and Settings</a><a href="safety-and-architecture.html">Safety and architecture</a></div>
+  </div>
+</nav>
+
+<header class="hero">
+  <img src="../assets/craft-wall-black-hole.jpg" alt="The Black Hole wallpaper: a thin ring of pale light bent around nothing, on a black sky of faint stars." width="960" height="600" fetchpriority="high" />
+  <div class="veil"></div>
+  <div class="copy wrap">
+    <p class="mark">Behind the glass &middot; 2 of 4 &middot; Living sky and 4K</p>
+    <h1>A sky that starts at zero</h1>
+    <p class="lede">The night sky on this desktop is drawn live, and its black is real black. Here is how the stars, the two screensavers and the twelve 4K wallpapers are made.</p>
+    <ul class="ids" aria-label="At a glance"><li>Exact 0, 0, 0 black</li><li>2 screensavers</li><li>12 wallpapers at 3840 &times; 2400</li><li>No photographs</li></ul>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+  <ol class="toc" aria-label="On this page"><li><a href="#stars">The starfield</a></li><li><a href="#savers">The screensavers</a></li><li><a href="#bands">No bands</a></li><li><a href="#wallpapers">The wallpapers</a></li></ol>
+</div>
+
+<section id="stars">
+  <div class="wrap">
+    <p class="eyebrow">The starfield</p>
+    <h2>Nothing is painted between the stars</h2>
+    <p class="sub">Most starfields begin with a dark blue background and add a glow. <code>headliner.frag</code> begins with zero. A pixel
+      with no star in it leaves the shader as exactly 0,&nbsp;0,&nbsp;0. There is no haze, no vignette and no noise. On an OLED screen that
+      pixel is off.</p>
+    <p class="rule">Of the 8.3 million pixels in one 4K frame of this shader, 99.8% are exactly black.</p>
+    <figure>
+      <div class="frame"><img src="../assets/craft-star-zoom.png" width="1280" height="400" loading="lazy" style="image-rendering:pixelated"
+        alt="Two enlarged pieces of the starfield. On the left, at 1080p, each star is one square white pixel. On the right, at 4K, each star is a small round disc with a soft one-pixel edge. Everything between them is black." /></div>
+      <figcaption><strong>Eight times life size.</strong> Left, the shader at 1080p: a star is one pixel. Right, at 4K: a star is a
+        round disc, with one pixel of smooth edge. It is not a block and it is not a blur.</figcaption>
+    </figure>
+    <h3>Seven layers, none of them a grid</h3>
+    <ul class="plain">
+      <li><b>Scattered, not tiled.</b> Five layers of stars sit on lattices of different pitch, each turned by its own angle and mostly empty. Two dim layers of dust lie behind them.</li>
+      <li><b>Brighter, never bigger.</b> Within a layer, all the stars are the same size. Only the light changes.</li>
+      <li><b>No shared pulse.</b> Every star has its own pace: two waves whose rhythms never line up, so it does not repeat like clockwork.</li>
+      <li><b>Gentle on the machine.</b> The sky redraws at most 15 times a second, because a twinkle needs no more. Under Reduce motion it holds still.</li>
+    </ul>
+    <p class="sub" style="margin-top:22px">On the desktop, the stars stand on plain black. A sheet of layered glass can lie under them, with a wine glow at its edges; it is off unless it is set. That glow has
+      <a href="glass-and-swirls.html#plum">its own way of fading to true black</a>.</p>
+  </div>
+</section>
+
+<section id="savers">
+  <div class="wrap">
+    <p class="eyebrow">Screensavers</p>
+    <h2>Two, and both of them dark</h2>
+    <p class="sub">A screensaver may be up for hours, so neither of these is a video and neither fills the screen with light.</p>
+    <ul class="plain">
+      <li><b>Classic Headliner Sky.</b> The starfield above, a little quieter than on the desktop, with three real constellations in it and the time in the middle.</li>
+      <li><b>OLED Obsidian Clock.</b> Only the time and the date. Every other pixel is off. The clock moves a little every minute, so nothing is worn into the panel, and between two moves nothing is redrawn.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="bands">
+  <div class="wrap">
+    <p class="eyebrow">No bands</p>
+    <h2>How a dim glow stays smooth</h2>
+    <p class="sub">The glow of the layered glass is the hardest thing to show on a screen: very wide, very dim, and spread across a few dozen levels. Left alone
+      it breaks into contour lines. So every pixel of it gets triangular noise of at most one level before it is written. The steps turn into a
+      texture too fine to see.</p>
+    <div class="card diagram" style="margin-top:28px"><svg viewBox="0 0 760 236" role="img" aria-label="Two graphs of a slow fade to black. On the left the fade falls in visible steps. On the right, small noise around each step makes the average follow the smooth line.">
+<g stroke="rgba(255,255,255,.18)"><path d="M20 190H360M400 190H740"/></g>
+<path d="M20 50L360 190M400 50L740 190" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 5" fill="none"/>
+<path d="M20 50H54V78H122V106H190V134H258V162H326V190H360" stroke="#cf9bb0" stroke-width="2.5" fill="none"/>
+<path d="M400 50H403V50H406V50H409V50H412V78H415V78H418V50H421V78H424V50H427V78H430V50H433V50H436V50H439V78H442V78H445V78H448V50H451V50H454V78H457V78H460V78H463V78H466V78H469V78H472V78H475V78H478V50H481V106H484V106H487V106H490V78H493V78H496V78H499V78H502V106H505V106H508V106H511V106H514V78H517V106H520V106H523V106H526V134H529V106H532V106H535V106H538V106H541V106H544V106H547V134H550V78H553V106H556V134H559V106H562V134H565V134H568V106H571V134H574V106H577V106H580V134H583V134H586V134H589V134H592V134H595V134H598V134H601V134H604V162H607V134H610V134H613V134H616V134H619V134H622V134H625V134H628V134H631V162H634V134H637V134H640V162H643V134H646V162H649V162H652V162H655V162H658V162H661V162H664V162H667V162H670V162H673V162H676V162H679V162H682V162H685V162H688V162H691V162H694V162H697V162H700V162H703V190H706V162H709V162H712V190H715V190H718V162H721V190H724V190H727V190H730V190H733V190H736V190H739V190H740" stroke="#ffffff" stroke-width="1.3" fill="none"/>
+<text x="20" y="30" class="b">Without it: five edges you can see</text><text x="400" y="30" class="b">With it: the average is the true line</text>
+<text x="20" y="216" class="s">brightness falls to black, one 8-bit level at a time</text><text x="400" y="216" class="s">each pixel lands on a level beside the line, and black stays black</text>
+</svg></div>
+    <ul class="plain">
+      <li><b>Triangular, not flat.</b> Two random numbers in place of one. Flat noise only moves the steps. This kind removes them.</li>
+      <li><b>Fixed to the pixel.</b> There is no clock in the noise, so it does not shimmer.</li>
+      <li><b>Never more than the light.</b> Where there is no light there is no noise, and the black stays at zero.</li>
+      <li><b>Not on the stars.</b> The desktop starfield has no gradient, so it has no noise either.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="wallpapers">
+  <div class="wrap">
+    <p class="eyebrow">Wallpapers</p>
+    <h2>Twelve scenes with no camera and no stock art</h2>
+    <p class="sub">Seventeen wallpapers come with the source. Twelve of them are 4K pictures, 3840 by 2400, and every one was made by code: GLSL and Python,
+      with stars from the desktop's own starfield shader. No photograph was used and nothing was downloaded.</p>
+    <div class="gallery"><figure><div class="frame"><img src="../assets/craft-wall-signature.jpg" width="960" height="600" loading="lazy" alt="The Signature wallpaper. A ringed planet and its moon in dark wine light." /></div><figcaption><strong>Signature.</strong> A ringed planet and its moon in dark wine light.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-twin-moons.jpg" width="960" height="600" loading="lazy" alt="The Twin Moons wallpaper. Three grey worlds over a dark wine haze." /></div><figcaption><strong>Twin Moons.</strong> Three grey worlds over a dark wine haze.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-velvet-nebula.jpg" width="960" height="600" loading="lazy" alt="The Velvet Nebula wallpaper. A small eclipse in drifting wine cloud." /></div><figcaption><strong>Velvet Nebula.</strong> A small eclipse in drifting wine cloud.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-horizon-crescent.jpg" width="960" height="600" loading="lazy" alt="The Horizon Crescent wallpaper. One bright limb at the corner of the sky." /></div><figcaption><strong>Horizon Crescent.</strong> One bright limb at the corner of the sky.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-pillars.jpg" width="960" height="600" loading="lazy" alt="The Pillars wallpaper. Towers of dust, lit from behind." /></div><figcaption><strong>Pillars.</strong> Towers of dust, lit from behind.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-black-hole.jpg" width="960" height="600" loading="lazy" alt="The Black Hole wallpaper. Light bent into a ring around nothing." /></div><figcaption><strong>Black Hole.</strong> Light bent into a ring around nothing.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-spiral-galaxy.jpg" width="960" height="600" loading="lazy" alt="The Spiral Galaxy wallpaper. A tilted disc of fine grain." /></div><figcaption><strong>Spiral Galaxy.</strong> A tilted disc of fine grain.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-supernova-veil.jpg" width="960" height="600" loading="lazy" alt="The Supernova Veil wallpaper. Thousands of silver threads in one arc." /></div><figcaption><strong>Supernova Veil.</strong> Thousands of silver threads in one arc.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-cosmos-v2.jpg" width="960" height="600" loading="lazy" alt="The Cosmos wallpaper. A meteor shower in copper and wine." /></div><figcaption><strong>Cosmos.</strong> A meteor shower in copper and wine.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-banded-giant.jpg" width="960" height="600" loading="lazy" alt="The Banded Giant wallpaper. A striped planet, close up." /></div><figcaption><strong>Banded Giant.</strong> A striped planet, close up.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-glass-bridge.jpg" width="960" height="600" loading="lazy" alt="The Glass Bridge wallpaper. A road of glass to the vanishing point." /></div><figcaption><strong>Glass Bridge.</strong> A road of glass to the vanishing point.</figcaption></figure><figure><div class="frame"><img src="../assets/craft-wall-ringed-eclipse.jpg" width="960" height="600" loading="lazy" alt="The Ringed Eclipse wallpaper. A star just clearing the edge of a planet." /></div><figcaption><strong>Ringed Eclipse.</strong> A star just clearing the edge of a planet.</figcaption></figure></div>
+    <p class="src">Small copies, a quarter of the width. The full pictures are in <code>hypr/walls/</code>. The programs that made the scenes are kept
+      outside the repository, so these twelve cannot be rebuilt from the source alone.</p>
+    <h3>And the first five</h3>
+    <p class="sub">Concrete Rose, Liquid Horizon, Tatra Nocturne, Twin Moons and Urban Astronaut came first and are still in the set, at 1920 by 1080.
+      All seventeen are on one page, <b>Settings &rarr; Wallpaper</b>, with the live sky and the screensaver.</p>
+  </div>
+</section>
+
+<section id="more">
+  <div class="wrap">
+    <p class="eyebrow">Keep going</p>
+    <h2>The other three</h2>
+    <div class="nexts"><a class="next" href="glass-and-swirls.html"><b>Glass and swirls</b><span>Black glass, the little wine in it and the smoke in the bar</span></a><a class="next" href="window-craft-and-settings.html"><b>Windows and Settings</b><span>Alt+Tab, snapping, search, the clipboard and one Settings app</span></a><a class="next" href="safety-and-architecture.html"><b>Safety and architecture</b><span>Snapshots, guards, permissions and three checks</span></a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>What this page describes.</strong> Nyxus Suxyn 2.0. Version 1.0 is older. It has the live starfield and five wallpapers. The clock screensaver, the twelve 4K pictures and the finer 4K stars came with 2.0.</p>
+    <p>This page runs no script and loads nothing from another site. Made by Joseph Anthony, with the help of AI. Nyxus Suxyn is open under the GPL-3.0-or-later licence. Source:
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.</p>
+    <p><a href="../">Back to the showcase</a> &middot; <a href="../#craft">Behind the glass</a> &middot;
+      <a href="../control-hub/">Control Hub</a> &middot; <a href="../pocket/">Pocket</a></p>
+  </div>
+</footer>
+</body>
+</html>

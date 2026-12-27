@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>microphone-sensitivity-muted-symbolic</title>
+<path d="M32 5A8 8 0 0 0 24 13V27A8 8 0 0 0 32 35H32A8 8 0 0 0 40 27V13A8 8 0 0 0 32 5Z" fill="#FFFFFF" opacity="0.42"/>
+<path d="M14.5 27A17.5 17.5 0 0 0 49.5 27A2.5 2.5 0 0 0 44.5 27A12.5 12.5 0 0 1 19.5 27A2.5 2.5 0 0 0 14.5 27ZM29.5 42L29.5 54A2.5 2.5 0 0 0 34.5 54L34.5 42A2.5 2.5 0 0 0 29.5 42ZM23 58L41 58A2.5 2.5 0 0 0 41 53L23 53A2.5 2.5 0 0 0 23 58Z" fill="#FFFFFF" opacity="0.42"/>
+<path d="M9.15 10.69L51.15 56.69A2.5 2.5 0 0 0 54.85 53.31L12.85 7.31A2.5 2.5 0 0 0 9.15 10.69Z" fill="#FFFFFF" class="error"/>
+</svg>

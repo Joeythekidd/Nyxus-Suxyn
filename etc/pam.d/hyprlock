@@ -1,0 +1,12 @@
+#%PAM-1.0
+# NYXUS: hyprlock, the FALLBACK lock (nyxus-lock-guard starts it when the Nyxus lock screen cannot run).
+# Installed to /etc/pam.d/hyprlock.
+#
+# The password only (T-0056). This file used to ask pam_fprintd first. PAM asks one module at a time, so with a finger
+# saved, or with a hung fprintd, a password that was typed correctly waited for the reader. The fallback has to work
+# when other things do not. The Nyxus lock screen has the fingerprint, in a conversation of its own
+# (/etc/pam.d/nyxus-fingerprint).
+auth      include      system-auth
+account   include      system-auth
+password  include      system-auth
+session   include      system-auth

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# nyxus-resolve-home-paths -- audit m-25: resolve @NYXUS_HOME@ in THIS account's config files.
+#
+# dunst, qt5ct and qt6ct take only literal absolute paths, so the skel copies carry @NYXUS_HOME@. The
+# first-boot script (etc/nyxus-firstboot.d/06-config-home-paths.sh) only handles accounts that exist at
+# first boot; an account added later (Settings > Users, useradd -m) kept the raw placeholder and dunst /
+# Qt silently fell back to defaults. nyxus-session-start runs this at every login for the signed-in
+# user, so every account is resolved, whenever it was created. Idempotent: a file with no placeholder is
+# not touched. Runs as the user (never root); exit is always 0 so it can never block a login.
+# Test lever: NYXUS_RESOLVE_HOME overrides $HOME (and NYXUS_RESOLVE_CONFIG the config dir).
+set -u
+H="${NYXUS_RESOLVE_HOME:-${HOME:-}}"
+[ -n "$H" ] && [ -d "$H" ] || exit 0
+case "$H" in *'#'*|*$'\n'*|*'&'*|*'\'*) exit 0 ;; esac   # sed-hostile path: leave the file alone rather than corrupt it
+C="${NYXUS_RESOLVE_CONFIG:-$H/.config}"
+n=0
+for d in dunst qt5ct qt6ct; do
+  [ -d "$C/$d" ] || continue
+  while IFS= read -r f; do
+    [ -f "$f" ] && [ ! -L "$f" ] && [ -w "$f" ] || continue
+    sed -i "s#@NYXUS_HOME@#${H}#g" "$f" && n=$((n+1))
+  done < <(grep -rIl '@NYXUS_HOME@' "$C/$d" 2>/dev/null || true)
+done
+[ "$n" -gt 0 ] && printf 'nyxus-resolve-home-paths: resolved @NYXUS_HOME@ in %d file(s)\n' "$n"
+exit 0

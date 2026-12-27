@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-wall-next   ·   rev 2026-07-07 r1 (Signature)
+#
+# Cycle to a random wallpaper (never the current one) with the swww
+# grow-from-cursor ripple; the accent follows automatically when
+# accent.json has "follow_wallpaper": true. Bound to SUPER+ALT+W —
+# each press is a full one-keystroke desktop re-theme.
+#
+# Pool: what Settings > Wallpaper offers (`nyxus-wallpaper-ctl list`): the
+# wallpaper set plus the user's own pictures. Until T-0052 it walked the
+# folders itself and could land on the sign-in wall, a tile or a -fg half.
+#
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export PATH="${HOME}/.local/bin:${PATH}"
+
+CONF="${CONFIG_HOME}/nyxus/wallpaper.conf"
+CURRENT=""
+[[ -r "${CONF}" ]] && CURRENT="$(grep -m1 '^WALLPAPER_PATH=' "${CONF}" | cut -d'"' -f2)"
+
+# the picker's helper: the copy beside this script first, then PATH
+WALLCTL="$(dirname "$(readlink -f "$0")")/nyxus-wallpaper-ctl"
+[[ -x "${WALLCTL}" ]] || WALLCTL="nyxus-wallpaper-ctl"
+
+mapfile -t POOL < <(
+  "${WALLCTL}" list 2>/dev/null | cut -f2 | grep -vxF "${CURRENT}"
+)
+
+if [[ ${#POOL[@]} -eq 0 ]]; then
+  notify-send -u critical "NYXUS Wallpaper" "No wallpapers found to cycle to" 2>/dev/null
+  exit 1
+fi
+
+PICK="${POOL[RANDOM % ${#POOL[@]}]}"
+exec nyxus-set-wallpaper "${PICK}"

@@ -1,0 +1,123 @@
+/* NYXUS — power menu
+ * Black glass, white letters and a little dark wine: the colours of the right-click menu (bin/nyxus-context-menu.sh).
+ * nyxus-apply-accent puts another accent in the place of the wine when one is chosen. */
+
+* {
+    bg:         #050407;
+    bar-bg:     rgba(5, 4, 7, 0.94);
+    widget-bg:  rgba(11, 9, 13, 0.94);
+    active:     #f4f1f6;
+    inactive:   rgba(168, 164, 172, 0.70);
+    wine:       #9d3a6f;
+    quiet:      #a8a4ac;
+    text:       #f4f1f6;
+    clock:      #f4f1f6;
+    urgent:     #ff5c7a;
+    sep:        rgba(157, 58, 111, 0.70);
+    selected-bg:rgba(112, 24, 72, 0.45);
+    glass-line: rgba(244, 241, 246, 0.18);
+
+    font:                   "JetBrainsMono Nerd Font 13";
+    background-color:       transparent;
+    text-color:             @text;
+}
+
+window {
+    background-color:       @bar-bg;
+    border:                 2px;
+    border-color:           @glass-line;
+    border-radius:          16px;
+    width:                  220px;
+    padding:                12px;
+    location:               center;
+    anchor:                 center;
+}
+
+mainbox {
+    background-color:       transparent;
+    spacing:                8px;
+    padding:                4px;
+    children:               [ inputbar, listview ];
+}
+
+inputbar {
+    background-color:       transparent;
+    children:               [ prompt ];
+    spacing:                0;
+    padding:                0 0 8px 0;
+}
+
+prompt {
+    background-color:       transparent;
+    text-color:             @quiet;
+    font:                   "JetBrainsMono Nerd Font Bold 11";
+    horizontal-align:       0.5;
+    padding:                4px 0;
+}
+
+listview {
+    background-color:       transparent;
+    columns:                1;
+    lines:                  4;
+    spacing:                4px;
+    scrollbar:              false;
+    border:                 0;
+}
+
+element {
+    background-color:       transparent;
+    text-color:             @text;
+    border-radius:          10px;
+    padding:                10px 16px;
+    cursor:                 pointer;
+    orientation:            horizontal;
+    spacing:                12px;
+}
+
+element-icon {
+    background-color:       transparent;
+    size:                   18px;
+}
+
+element-text {
+    background-color:       transparent;
+    text-color:             inherit;
+    vertical-align:         0.5;
+    horizontal-align:       0.0;
+}
+
+element normal.normal {
+    background-color:       transparent;
+    text-color:             @text;
+}
+
+element selected.normal {
+    background-color:       @selected-bg;
+    text-color:             @active;
+    border:                 1px;
+    border-color:           @sep;
+}
+
+element alternate.normal {
+    background-color:       transparent;
+    text-color:             @text;
+}
+
+element normal.urgent {
+    background-color:       transparent;
+    text-color:             @urgent;
+}
+
+element selected.urgent {
+    background-color:       @selected-bg;
+    text-color:             @urgent;
+    border:                 1px;
+    border-color:           @urgent;
+}
+
+scrollbar {
+    background-color:       @widget-bg;
+    handle-color:           @wine;
+    handle-width:           4px;
+    border-radius:          2px;
+}

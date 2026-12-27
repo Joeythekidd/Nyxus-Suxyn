@@ -1,0 +1,761 @@
+{
+  "_comment": "NYXUS SUXYN — the galaxy palette. Sampled from the six nebula references the owner supplied 2026-08-02. NOTHING HERE IS A FLAT COLOUR. Every accent is a RAMP of three related tones that bleed into each other wherever the accent is used, and the whole palette is a SWEEP from teal through indigo into plum. That is what reads as 'galaxy' — every reference image is a hue sweep, not a colour — and it also means every element gets a gradient body for free instead of relying on someone remembering to add one. The single-value keys below exist only because some consumers can accept one hex; they are the midpoint of their ramp, never the intent. Apply with: nyxus-apply-accent galaxy",
+  "active": "galaxy",
+  "presets": {
+    "galaxy": {
+      "primary": "#ae206c",
+      "secondary": "#521e72",
+      "warn": "#9b621b",
+      "ok": "#2cf597"
+    },
+    "urban-neon": {
+      "_comment": "The previous teal+amber direction, kept so the original mockups can still be reproduced for comparison. Not active.",
+      "primary": "#2ee6d6",
+      "secondary": "#ff9d2e",
+      "warn": "#ff9d2e",
+      "ok": "#39ff14"
+    },
+    "nyxus-galaxy-tp": {
+      "_comment": "NYXUS Galaxy TP (teal & purple), owner-named 2026-08-23. Sampled from suxyn-starlight-galaxy.png -- the branded wallpaper (floating alien in NYXUS streetwear, 'NYXUS' graffiti in the neon void). This is the LIVING-PAINT accent ONLY: it colours the swirls (bottom bar + power menu), the toggle ON-states, the SwirlChip buttons, and the paint filaments. GLACIER stays the interface chrome (text, panels, structure). The sweep runs teal -> indigo -> purple, with magenta as the hottest glow. Deep ground #201060. Reverses the 2026-08-19 glacier-only paint ruling at the owner's 2026-08-23 request. Apply: nyxus-apply-accent nyxus-galaxy-tp",
+      "primary": "#9b1ede",
+      "secondary": "#069bd2",
+      "warn": "#9b621b",
+      "ok": "#2cf597"
+    }
+  },
+  "follow_wallpaper": false,
+  "_palette_fixed": {
+    "_comment": "Hue-pinned to suxyn-concrete-rose.png on 2026-08-06 -- see _rose_provenance. Each band has a glow (light, for edges and text) and a deep (dark, for shadow and pressed states). `gold` keeps its KEY for compatibility with every consumer that reads it, but its VALUE is now the rose's burnt amber at hue 33, not the old yellow-gold at 43. `coral` is new: the rose carries a warm spark at hue 4 that the galaxy palette had no equivalent for.",
+    "teal": "#0aa2d6",
+    "teal_glow": "#5cc6ea",
+    "teal_deep": "#026282",
+    "indigo": "#1e03ad",
+    "indigo_glow": "#7a63f0",
+    "indigo_deep": "#0e0153",
+    "violet": "#521e72",
+    "violet_glow": "#aa6ece",
+    "violet_deep": "#280c3a",
+    "gold": "#9b621b",
+    "gold_glow": "#d8a464",
+    "gold_deep": "#50310b",
+    "void": "#020506",
+    "surface": "#040b0e",
+    "elevated": "#071318",
+    "_text_ladder_2026_08_09": "LIFTED (WIP-232), on the owner's report against the Start menu: 'where it says files terminal web browser ETC ... those parts we need to make brighter so those parts can be seen more.' Measured, he was right — text_dim was 4.67:1 on the void, which only scrapes WCAG AA for BODY text while every one of those labels is caption-size, and Launcher.qml paints 15 of them. Both rungs lifted HUE-LOCKED (only lightness moved) so it is the same colour read more easily, not a new colour: text_dim #6c76a8 -> #9299bf (4.67 -> 7.33:1, +57%), text_muted #a9b3d9 -> #b8c0e0 (9.87 -> 11.35:1). The ladder is now evenly spaced at 18.1 / 11.4 / 7.3 on the void — lifting only the dim rung would have collapsed it into muted and cost the hierarchy.",
+    "_text_ladder_2026_08_09b": "LIFTED AGAIN (WIP-250), same report repeated by the owner on the live desktop the same night — the WIP-232 lift was real but not enough for his eye on those caption-size labels. Same discipline: hue-locked, lightness only, both rungs so the hierarchy survives: text_dim #9299bf -> #a8aecc (7.33 -> 9.34:1), text_muted #b8c0e0 -> #c9d0e8 (11.35 -> 13.31:1). Ladder now 18.1 / 13.3 / 9.3 on the void. Systemwide by construction: every mirror regenerates from these two values and shell/Theme.qml's hand mirror moved in the same commit.",
+    "text": "#edf1ff",
+    "text_muted": "#c9d0e8",
+    "text_dim": "#a8aecc",
+    "red": "#ff2d55",
+    "green": "#2cf597",
+    "plum": "#ae206c",
+    "orchid": "#521e72",
+    "blue_violet": "#064f95",
+    "mustard": "#50310b",
+    "rich_gold": "#d8a464",
+    "plum_glow": "#d765a2",
+    "plum_deep": "#630e3c",
+    "coral": "#cd5e56",
+    "coral_glow": "#e0ada9",
+    "coral_deep": "#a03028",
+    "azure": "#064f95",
+    "azure_glow": "#52a0ea",
+    "azure_deep": "#01203e"
+  },
+  "_ramps": {
+    "_comment": "⛔ THE CORE RULE: no flat fills anywhere in the chrome. An accent is never one hex — it is these three tones bleeding into each other across whatever they fill. Direction is dark-to-light for gold, cool-to-warm for purple. A pill, a slider track, a toggle, an icon glow: all of them run their ramp rather than picking a stop out of it.",
+    "teal": [
+      "#5cc6ea",
+      "#0aa2d6",
+      "#026282"
+    ],
+    "indigo": [
+      "#7a63f0",
+      "#1e03ad",
+      "#0e0153"
+    ],
+    "purple": [
+      "#aa6ece",
+      "#521e72",
+      "#ae206c"
+    ],
+    "_purple_note": "blue-violet → orchid → plum. Ends on the red side of purple, which is where the warmth comes from.",
+    "gold": [
+      "#50310b",
+      "#9b621b",
+      "#d8a464"
+    ],
+    "_gold_note": "mustard → amber gold → rich gold. Reads as mustard at the shoulders and bright at the core, which is the 'almost mustard but somehow bright' the owner asked for. Still only ever points of light, never a filled area.",
+    "coral": [
+      "#e0ada9",
+      "#cd5e56",
+      "#a03028"
+    ]
+  },
+  "_gradient": {
+    "_comment": "THE SIGNATURE SWEEP. Panel borders, glow edges, progress fills, focus rings and active indicators run the whole thing rather than a flat accent. Five stops so the purple half is itself a ramp — teal, indigo, then blue-violet through orchid into plum. Angle is clockwise from east.",
+    "sweep": [
+      "#0aa2d6",
+      "#064f95",
+      "#1e03ad",
+      "#521e72",
+      "#891955"
+    ],
+    "sweep_angle": 45,
+    "_sweep_soft_note": "RE-PINNED TO THE ROSE 2026-08-09 (WIP-240). These four were still rgba(31,227,214) / (107,123,255) / (155,77,202) / (166,63,161) — the pre-rose _swirl.mid set — so every soft edge in the build glowed in a palette the product had left behind on 2026-08-06, while the solids beside them were rose. That is the mechanism behind 'it looks mix matched': the glow and the fill disagreed by a whole generation. They are now the GLOW ends of the rose ladder, which is what 'soft' means — light coming off the mark, never the mark itself.",
+    "sweep_soft": [
+      "rgba(92, 198, 234, 0.55)",
+      "rgba(122, 99, 240, 0.45)",
+      "rgba(170, 110, 206, 0.48)",
+      "rgba(215, 101, 162, 0.55)"
+    ],
+    "spark": [
+      "#50310b",
+      "#9b621b",
+      "#d8a464"
+    ]
+  },
+  "_glass": {
+    "_comment": "Frosted glass + corner-bleed. Corner-bleed is a required signature: panel corners fade to transparent so the nebula reads through the chrome. Delivered with compositor layer blur plus widget alpha, NOT per-widget CSS blur. The fill stays dark and nearly opaque behind text — moving or saturated colour directly under a label is what makes a theme look amateur. Colour lives in the border, the glow and the swirl, never in the text bed.",
+    "_repin_2026_08_09": "RE-PINNED TO THE ROSE (WIP-240). fill/fill_strong were rgba(8,10,22) — a blue-GREY ground at hue 236°, nothing to do with the rose and banned outright by HORIZON §3.5 — and border/glow/glow_violet were the pre-rose _swirl.mid stops. So the glass fill, its rim and its bloom were all a generation behind the solids they sat next to. Now: fill = _palette_fixed.surface, scrim = .void, border = .indigo_glow, glow = .teal_glow, glow_violet = .violet_glow, at the alphas they already carried.",
+    "fill": "rgba(4, 11, 14, 0.58)",
+    "fill_strong": "rgba(4, 11, 14, 0.76)",
+    "scrim": "rgba(2, 5, 6, 0.72)",
+    "border": "rgba(122, 99, 240, 0.45)",
+    "glow": "rgba(92, 198, 234, 0.28)",
+    "glow_violet": "rgba(170, 110, 206, 0.26)",
+    "corner_radius": 18,
+    "corner_radius_sm": 12,
+    "glow_blur": 22,
+    "void": null
+  },
+  "_chrome": {
+    "_comment": "THE APP LAYER'S OWN LADDER, promoted into this file on 2026-08-09 (WIP-240). Every value below was ALREADY live in etc/skel/.config/gtk-4.0/gtk.css and nyxus_chrome.py; it just lived nowhere that a gate could read, so 'the theme' and 'the apps' were two documents that agreed by hand — and hands drift. Recording them here makes gate 13q11 possible and makes the build one document.",
+    "_rule": "SOLID CHROME IS THE MARK DARKENED, NOT A NEUTRAL. Every rung is hue-locked to plum #ae206c (327.89 deg); measured 2026-08-09 the live rungs already sat at 327.5-330.9, so this is a record of intent, not a repaint — only `shade` moved (2/255 on one channel) and `border` was unified onto the sweep's own plum end. That is what 'everything flows together' is at the pixel level: a headerbar, a sidebar, a divider and a selection are ONE colour at five depths, so the eye reads depth instead of reading different colours.",
+    "_hue_lock": "327.89 deg (plum) +/- 0.5 — re-derive with the L and S of each rung held and H forced to the mark; a rung that moves more than 2/255 is drift, not intent",
+    "_greys_are_banned": "HORIZON 3.5 — a dark in this palette is a SATURATED colour. Nothing in the chrome may fall below saturation 0.18. This is the rule the 2026-08-09 sweep enforced across 74 sites (WIP-241).",
+    "deep": "#16030d",
+    "dark": "#1b0310",
+    "shade": "#250416",
+    "body": "#2e051b",
+    "edge": "#630e3c",
+    "border": "#891955",
+    "mark": "#ae206c",
+    "mark_soft": "#c25891",
+    "glow": "#d765a2",
+    "rim_light": "#a9b3d9",
+    "rim_dim": "#6c76a8",
+    "_rim_note": "These two are the OLD text_muted / text_dim values, kept under their real role. They light an EDGE — the Hyprland window rim gradient and nyxus_chrome's sheen table — and an edge is not a glyph, so they deliberately did NOT follow the 2026-08-09 text lift (WIP-232). Recording them here is what lets the text ladder move without dragging the window border with it, and keeps both canonical for gate 13q11.",
+    "red_soft": "#ff5c7a",
+    "_red_soft_note": "The lifted TEXT tier of _palette_fixed.red, exactly parallel to mark_soft: `red` #ff2d55 is the FILL (destructive_bg_color), `red_soft` is the glyph on the ground (error_color). Hue 349.0 against red's 348.6 — hue-true, so this is one colour at two weights, not two reds. It collapses four near-duplicates the build was carrying: #ff5470, #ff6464 (hue 0.0, the actual outlier) and #ff8b9e.",
+    "_contrast_measured_2026_08_09": "#edf1ff over deep 17.69:1 · dark 17.46:1 · shade 16.82:1 · body 16.15:1 · edge 11.24:1 · border 7.98:1. mark_soft #c25891 reads 4.81:1 on the window ground #040b0e — it is the mark lifted for use AS a glyph/text colour; the FILL is always `mark`. Recorded because a derived value that lives only in a CSS comment is a value that drifts.",
+    "_border_unified": "was #891654 in 13 places; the sweep's plum end is #891955 and the two were meant to be the same colour. Unified 2026-08-09 — contrast moved 8.08:1 -> 7.98:1, which is nothing, and the build lost a near-duplicate."
+  },
+  "_terminal": {
+    "_comment": "THE 16 ANSI COLOURS, recorded 2026-08-09 (WIP-243). The terminal is a full-screen surface the owner looks at all day, and it was the last place in the build still keeping a private palette: `normal` was already canonical, but `bright` and `dim` carried ten colours that existed nowhere else. Alacritty and kitty now read this table, so a terminal is part of the system instead of a guest in it.",
+    "_derivation": "Every rung is its `normal` stop hue-locked, with only lightness moved — so bright/dim are the SAME colour at another weight, never a second colour. Where a canonical stop already filled the slot it was used verbatim (gold_glow, indigo_glow, plum_glow, teal_glow for bright; the _emission ladder BODY stops for dim). Four values had no canonical stop and are derived here, hue delta 0.00 in each case.",
+    "_contrast_note": "Measured on the terminal ground #020506. bright.black is the slot most editors use for COMMENTS, and it was #3a4152 — saturation 0.17, which HORIZON §3.5 bans, at 2.00:1, which is not readable. It is now #505987: saturation 0.26 at 3.04:1, and still below dim.white's 4.67:1 so the slot ordering the 16-colour model expects is preserved. That is a legibility fix that happened to arrive with a palette fix.",
+    "normal": {
+      "black": "#020506",
+      "red": "#ff2d55",
+      "green": "#2cf597",
+      "yellow": "#e6923f",
+      "blue": "#7a63f0",
+      "magenta": "#d765a2",
+      "cyan": "#0aa2d6",
+      "white": "#edf1ff"
+    },
+    "bright": {
+      "black": "#6c76a8",
+      "red": "#ff5c7a",
+      "green": "#77f9bc",
+      "yellow": "#d8a464",
+      "blue": "#6b7bff",
+      "magenta": "#ffb3d9",
+      "cyan": "#5cc6ea",
+      "white": "#ffffff"
+    },
+    "dim": {
+      "black": "#000000",
+      "red": "#d10028",
+      "green": "#09c36c",
+      "yellow": "#a66514",
+      "blue": "#145ea6",
+      "magenta": "#ae206c",
+      "cyan": "#1481a6",
+      "white": "#a8aecc"
+    },
+    "_replaced": "bright: black #3a4152 (grey), red #ff5470, green #6ffcb8, magenta #f391fa (hue 296 — a purple that belongs to no ramp here). dim: red #b3203c, green #1fae6b, yellow #a67c02, blue #2014a6, magenta #9c14a6, cyan #14a69c. Ten strays, gone.",
+    "_contrast_fix_0817": "THE BLUE COLUMN AND normal.yellow, against the rev 3 §1.3 text floor of 4.5:1 on #020506. normal.blue was #1e03ad at 1.63:1 — the worst slot in the palette and the one `ls` paints directories with. The ceiling was the problem, not the floor: bright.blue #7a63f0 measured only 4.74:1, so normal could not clear 4.5 beneath it. So blue shifts as a COLUMN, the pattern a0edcfb used for magenta: normal.blue takes indigo_glow #7a63f0 (4.74:1) and bright.blue moves up to _swirl.mid.indigo #6b7bff (5.75:1). normal.yellow was #9b621b at 4.05:1 and becomes _paint_ember.stops.5 #e6923f (8.32:1), under bright.yellow gold_glow #d8a464 at 9.17:1. Ordering dim<normal<bright survives in luminance in both columns: blue 1.71 < 4.74 < 5.75, yellow 4.38 < 8.32 < 9.17. TWO COSTS, both reported not hidden. (1) Separation: blue normal->bright is 1.01 and yellow 0.85, the two narrowest in the palette (red 1.27, green 1.41, cyan 3.48, magenta 6.26), so bold blue and especially bold yellow separate less than before. A yellow COLUMN shift — normal #d8a464 9.17:1, bright _paint_layers.magma.0 #f7a83b 10.34:1 — would restore 1.17 and hue-lock to 0.2 deg, but it moves bright.yellow, which was outside the mandate. Unruled. (2) Hue: the _derivation above wants each rung hue-locked to its normal stop. bright.blue #6b7bff is hue 233.5 against normal.blue's 249.8, delta 16.3 — the largest in the table, accepted because it is the only canonical stop above 4.74:1 that the palette actually NAMES indigo and it holds saturation 0.58 against #7a63f0's 0.59, so it is the same weight of colour. The measured indigo core #8e91e9 (7.18:1, hue delta 11.8) would be the better hue AND the better separation, and it was the proposed value — it is rejected on canonicality, and the reasoning matters because it is not what it first looks like. #8e91e9 lives only inside the _measured PROSE string, and 13q11's canon set holds whole-string hex VALUES only, so the palette does not structurally name it. But 13q11 would NOT have stopped it: gate 13q41 pins the walker as a generic values() recursion in which 'a new block's hexes become canonical by being present', and _terminal is walked like any other block — so writing #8e91e9 into bright.blue would have made it canonical and the gate would have passed on a value the palette named for the first time in that same edit. That is a self-satisfying check, i.e. no check, which makes the value invented by fiat rather than chosen from the palette. #6b7bff is canonical INDEPENDENTLY of _terminal (_swirl.mid.indigo), so 13q11 remains a real constraint on this table. Same reasoning rejects #a67c02 (5.36:1, hue 44.6, delta 11.3 — noticeably olive), which _replaced above additionally records as one of the ten retired strays. normal.yellow #e6923f is hue 29.8 against gold 33.3, delta 3.5. bright.black is untouched: it is the comment slot and the owner rules on it separately against the 3:1 component floor.",
+    "_dim_tier_unruled_0817": "THE dim TIER IS NOT FIXED HERE, BY DESIGN. dim is a de-emphasis tier, and the owner has already accepted for bright.black that a de-emphasis slot judged against the TEXT floor loses the de-emphasis that makes it useful; the same argument covers the whole tier. So dim is measured against the 3:1 COMPONENT floor instead and left for the owner. Against 3:1: dim.red #d10028 3.64:1 and dim.yellow #a66514 4.38:1 already clear it — no change wanted. dim.magenta #a61462 2.82:1 fails, and has a clean canonical fix: _palette_fixed.plum #ae206c at 3.14:1, hue 327.9, exactly normal.magenta's hue, sitting well under normal.magenta's 6.11:1. NOT APPLIED — the owner rules on the tier. dim.black #000000 1.03:1 and dim.blue #2b14a6 1.71:1 are BLOCKED, not merely unruled. dim.black must sit under bright.black #505987 at 3.04:1 and over 3.00:1, a window of 0.04 that contains no colour; #000000 is also exempted from 13q11 by name as 'not a palette decision', so the black column should simply be exempt from both floors. dim.blue must sit in [3.00, 4.74) at indigo hue ~249.5 and the palette names nothing there: the only canonical stops in that window are #505987 (already bright.black) and #6c76a8 (already dim.white), and the rest are off-hue (#145ea6 azure 209.6, #a63fa1 plum 302.9). dim.blue needs either a new indigo stop near 3.5:1 added to the palette, or the tier exemption."
+  },
+  "_swirl": {
+    "_comment": "Reactive living light INSIDE the panels, not a fullscreen wallpaper shader. Runs as a Quickshell ShaderEffect on the panel background, behind the scrim, with cursor position as a uniform. Idle cost is the point: still until the pointer arrives, winds under it, settles back over settle_ms. Not implemented yet — item 5 in AUDIT-PLAN.md. scripts/prototype-filaments.py is the reference the shader gets written against.",
+    "_technique": "FILAMENTS, NOT CLOUDS. Four attempts at domain-warped noise all looked dull, and measuring the owner's references said why: 28-60% of every reference is NEAR-BLACK, 4-9% is blazing above 180, saturation peaks in the MID-tones, and the hot cores DESATURATE toward white (#ed9bf7 at sat 0.37, over a #6b23a9 mid at sat 0.79). A mid-value medium-saturation wash is the definition of dull no matter how it is tuned. So: anisotropic ridged noise for long directional filaments, a black -> saturated -> near-white ramp, heavy multi-radius additive bloom, and a low-frequency density mask so most of the surface stays empty.",
+    "_rules": [
+      "Grounds stay near-black. The 2026-08-03 references measure 3-26% under value 0.18 and their darkest pixels are #000000-#000007; the old '~50% near-black' figure came from a different, calmer reference set and made the paint too sparse.",
+      "Saturation stays HIGH ALL THE WAY DOWN. In the references saturation RISES as value falls (haze .95, deep .92, body .88). There is no such thing as a dull dark: a shadow is a deeply saturated violet, never a grey.",
+      "Only the top 1-3% goes near-white, and it gets there by DESATURATING. Hot cores are small and blazing; a large warm core is just a washed-out stroke.",
+      "Bloom is ADDITIVE and multi-radius, and RESTRAINED at each radius (three taps at 0.10/0.14/0.12, not two at 0.26/0.30). Fat taps are a luminance smear, not a bloom, and they are what forced exposure down in the first port.",
+      "Gold is additive points only. Blurring gold over purple gives olive, which wrecked attempt 3.",
+      "Text always sits on a scrim; colour may move, legibility may not."
+    ],
+    "_emission": {
+      "_comment": "THE EMISSION LADDER — measured 2026-08-03 from the owner's four nebula banners (197k pixels, all four images), after he said: 'i need the colors to look how these do how the almost glow there not dull and boring there fun and exciting'. This block is Agent B's half of accent.json and is the SPECIFICATION the rest of the build should adopt; see _handoff below for the exact keys that still need it.",
+      "_measured": "Per hue band, top-quartile-by-saturation, in five value bands. azure haze #031c3e deep #083769 body #15609e glow #388ac8 core #74b9ea | indigo haze #080433 deep #161165 body #32329b glow #5a62c8 core #8e91e9 | violet haze #120139 deep #2b0469 body #55109d glow #852cc9 core #b05beb | magenta haze #2c0832 deep #551665 body #8111ab glow #a928ce core #d356ec. Hue share: violet 39%, azure 23%, indigo 21%, magenta 10%. Value: 14-24% of every image is above 0.72.",
+      "_model": "(V,S) per band, which is the shape all of the above agree on: haze .22/.95 · deep .45/.92 · body .65/.88 · accent .90/.83 · glow .98/.42. Hue is ours, the ladder is measured. Generate a band with hsv(hue, S, V).",
+      "sweep": [
+        "#0aa2d6",
+        "#064f95",
+        "#1e03ad",
+        "#521e72",
+        "#ae206c"
+      ],
+      "_sweep_note": "The accent band of five hues, HUE-PINNED TO THE ROSE 2026-08-06 (see _rose_provenance). teal 195 (was 176 -- the old value was a mint/green-cyan the rose does not contain anywhere), azure 209 (was 204), indigo 250 (was 245), violet 277 (was 277 -- already exact), plum 328 (was 296 -- the old value was magenta; the rose's warm end is a pink-crimson, which is what a rose actually is). The (V,S) ladder model above is unchanged: only hue moved, so every relationship the emission study established still holds.",
+      "ladders": {
+        "teal": {
+          "haze": "#032b38",
+          "deep": "#026282",
+          "body": "#1481a6",
+          "accent": "#0aa2d6",
+          "glow": "#5cc6ea"
+        },
+        "azure": {
+          "haze": "#031e38",
+          "deep": "#01203e",
+          "body": "#145ea6",
+          "accent": "#064f95",
+          "glow": "#52a0ea"
+        },
+        "indigo": {
+          "haze": "#0b0338",
+          "deep": "#0e0153",
+          "body": "#2b14a6",
+          "accent": "#1e03ad",
+          "glow": "#7a63f0"
+        },
+        "violet": {
+          "haze": "#240338",
+          "deep": "#280c3a",
+          "body": "#6e14a6",
+          "accent": "#521e72",
+          "glow": "#aa6ece"
+        },
+        "plum": {
+          "haze": "#38031f",
+          "deep": "#630e3c",
+          "body": "#a61462",
+          "accent": "#ae206c",
+          "glow": "#d765a2"
+        },
+        "gold": {
+          "haze": "#382003",
+          "deep": "#50310b",
+          "body": "#a66514",
+          "accent": "#9b621b",
+          "glow": "#d8a464"
+        },
+        "coral": {
+          "haze": "#380603",
+          "deep": "#a03028",
+          "body": "#a61e14",
+          "accent": "#cd5e56",
+          "glow": "#e0ada9"
+        }
+      },
+      "base": {
+        "void": "#03040c",
+        "surface": "#07091a",
+        "elevated": "#0b102a"
+      },
+      "_base_note": "`elevated` was #141a30 — a blue-GREY at saturation 0.58, the muddiest colour in the build, and it sat behind every hover state in the shell. Nothing in the references is grey. Same darkness, real chroma.",
+      "text": {
+        "text": "#edf1ff",
+        "muted": "#a9b3d9",
+        "dim": "#6c76a8"
+      },
+      "_live_in": "shell/Theme.qml (the shell reads this today), shell/shaders/swirl_paint.frag S0..S4, shell/shaders/pane.frag S0..S4, design/swirl-live.html SWEEP.",
+      "_handoff": "APPLIED 2026-08-04 into accent.json _palette_fixed / _ramps / _gradient.sweep and presets.galaxy.secondary+ok; mirrored into nyxus_glass.py ramps; theme/hyprlock-accent.conf + theme/regreet.css retuned to emission teal/violet. nyxus_palette.py still carries alien-era constants for FORBIDDEN checks — do not reintroduce those hexes into UI fills."
+    },
+    "_port": "SUPERSEDED 2026-08-05 — do not follow the 2026-08-03 strategy this key used to carry. It said ShaderEffect is single-pass so do NOT port the solver, and to substitute an analytic divergence-free curl-noise flow. That was wrong twice over. (1) It is not single-pass: a chain of ShaderEffectSource layers is updated in scene-graph preprocess order WITHIN one frame, proven with an 8-deep copy chain carrying a per-frame counter that arrived at the tail in the frame it was written. Declare layers in dependency order; feedback edges read a layer earlier in that order than they write. (2) A stream-function flow has no vorticity confinement and nothing for dye to pile up against, so it yields smooth bands BY CONSTRUCTION and no constant can recover filaments from it — which is why months of eyeball-and-tweak never converged. The reference solver is now ported literally: splat, curl, vorticity, divergence, clear, 22x Jacobi pressure, gradient subtract, advect velocity, advect dye, display. Every target must be RGBA16F — velocity reaches the hundreds and pressure/divergence go negative, so 8-bit does not band, it destroys the field. Qt has no RG16F/R16F; use RGBA16F and waste the channels. The dye layer needs mips or the display bloom's three textureLod taps silently degrade to a 1.36x multiply. Dye is unbounded — do not clamp it. Tune in design/swirl-live.html first; qsb has no hot reload.",
+    "enabled": false,
+    "mid": {
+      "plum": "#a63fa1",
+      "indigo": "#6b7bff",
+      "teal": "#1fe3d6"
+    },
+    "core": {
+      "plum": "#ed9bf7",
+      "indigo": "#c9cbeb",
+      "teal": "#d8fffb"
+    },
+    "angle_deg": -34,
+    "scrim": 0.55,
+    "radius_px": 220,
+    "settle_ms": 1800,
+    "idle_animation": false,
+    "_port_status": "Rewritten 2026-08-05 as the real solver — shell/Swirl.qml drives ten passes, shell/shaders/swirl_{splat,curl,vorticity,divergence,clear,pressure,gradient,advect,view}.frag. swirl_paint.frag is DELETED; references to it elsewhere are stale. Matches the reference within 6% mean luminance at matched sim times, against a reference whose own run-to-run spread is 1.6-60%. Known open: the port carries slightly more dye density (peak chroma 0.18 vs 0.27, source not found); only bench-tested at 1360x88, never at the real bar aspect; never measured with all five shell instances live. Below is the superseded 2026-08-03 record. Shipped 2026-08-03 — the two-pass recursive-ShaderEffectSource plan. Hue = sweep position + per-splat jitter + slow drift so colours fold into each other (owner rejected one-colour-per-side). Beat feed: shell/Beat.qml, one persistent cava, MPRIS-gated. Settings: swirl_* keys, live via shell/Prefs.qml. Measured: 0.10% CPU asleep, ~6.4% one core awake.",
+    "_demo_parity_2026_08_03": "The owner asked for the panels to look like design/swirl-live.html, so the port was diffed against it NUMERICALLY rather than by eye. Five gaps were found and closed: (1) DYE DECAY — the demo dissipates at 0.34/s, the port ran 0.80/s, a 2.7x shorter paint half-life, so ribbons died before they could fold into each other; now 0.36, paired with injection 5.0 -> 3.0 so peaks match and only persistence changes. (2) BLOOM — the demo takes three restrained mip taps (0.10 @1.5, 0.14 @3.0, 0.12 @5.0 = 0.36); the port took two fat ones (0.26 @2, 0.30 @4 = 0.56), which is a luminance smear and is what had blown cores out to white and forced exposure down. Now the demo's set. (3) EXPOSURE — 1.55 -> 2.05, the demo's, safe now that the bloom is not smearing. (4) WHITE-CORE THRESHOLD — smoothstep(1.9,3.8)*0.35 -> the demo's smoothstep(1.4,3.2)*0.45, plus a TIGHTER injected core (radius factor 0.05 -> 0.035, strength 0.30 -> 0.42): small and blazing rather than large and warm. (5) ALPHA WEIGHTING — the port set the panel's alpha from Rec.601 luminance, which weights blue at 0.114, so a deep violet ribbon (the most common colour in this palette) was handed alpha ~0.2 and barely appeared; it now blends 75% toward the channel max. That last one is why the violet half of the sweep used to read weaker than the teal half. Saturation is 1.40 against the demo's 1.22 on purpose — the answer to 'dull' is chroma, not luminance."
+  },
+  "_paint_layers": {
+    "_comment": "THE FOUR SWIRL RAMPS. Moved here from shell/Theme.qml on 2026-08-17 (WIP-744) so that the palette file actually contains the palette. Before this, Theme.qml defined all 28 stops, accent.json named none of them, and gate 13q11 -- which validates every colour in the tree against THIS FILE -- could not see shell/ at all. So the palette document was a downstream copy asserting authority over a source it could not read, which is why the owner's own rose[6] (#ffb3d9) showed up in a residue scan as an unnamed colour.",
+    "_owner_veto": "THE SWIRLS ARE NEVER TOUCHED. This was a MOVE, not a repaint: every stop below is byte-identical to what Theme.qml carried, and none may change. A change here recolours the paint the owner has said, verbatim, always stays.",
+    "_ladder": "BRIGHT / dark / dark / dark / mid / bright / BRIGHT. The alternating lightness IS what makes a swirl read as a swirl -- swirl_splat.frag documents at length why a bright stop opposite a dark one drags the layer's contrast out from under it. Index 4, the mid, is the DULLEST rung (rose[4] #891955 measures 2.27:1 on the void) and is demoted to 1px hairlines only; index 0 and 5 are where the interface takes its accents.",
+    "_interface_source": "glacier. Owner ruling 2026-08-19 ~20:42 UTC-4 SUPERSEDES Ruling 1 (2026-08-17) for CHROME: glacier/ice is the chrome accent; they do not want old rose in the repo or bleeding through after reboot or the ISO bake. Hover glacier[5] #b7e6f2, focus glacier[0] #7fe8ff, no second family. Selecting magma/violet/rose still recolours the PAINT only (_swirl / Bar filaments). Chrome stays one ramp -- glacier -- so COMPLETION_SPEC section 3 is still one palette to verify, not four.",
+    "_selected_by": "shell/Prefs.qml swirlLayer -> Theme.paintRamp",
+    "rose": [
+      "#0aa2d6",
+      "#064f95",
+      "#1e03ad",
+      "#521e72",
+      "#891955",
+      "#d765a2",
+      "#ffb3d9"
+    ],
+    "magma": [
+      "#f7a83b",
+      "#7a1e0c",
+      "#58100f",
+      "#6d1a30",
+      "#a33214",
+      "#ff7847",
+      "#ffd9a8"
+    ],
+    "glacier": [
+      "#7fe8ff",
+      "#123a5e",
+      "#0c1f66",
+      "#274b7a",
+      "#4f7fa6",
+      "#b7e6f2",
+      "#eefcff"
+    ],
+    "violet": [
+      "#b06cff",
+      "#2a1157",
+      "#3b0f6e",
+      "#55127a",
+      "#a63fa1",
+      "#ed9bf7",
+      "#f3d1ff"
+    ]
+  },
+  "_swirl_tiers": {
+    "_comment": "THE QUALITY LADDER. Degrade the material, never disable it: every tier still runs the ported Navier-Stokes solver, the seven-stop ramp and the display pass, so every tier reads as the SAME material. shell/Theme.qml carries a MIRROR of `tiers`/`order`/`default` because QML needs them at load and there is no generator yet; gate 13q44 fails if the two disagree, the same arrangement _paint_layers has with 13q42.",
+    "_authority": "NYXUS_SUXYN_COMPLETION_SPEC.md section 3.3 for the frame-rate ladder ('60 cap; 30 on Saver profile; 0 on reduced motion') and section 3.6 plus NYXUS_GLASS_DESIGN_LANGUAGE.md section 1.9 for the floor ('a still frame, not a paused animation mid-motion').",
+    "_measured": "GPU cost, RTX 3060 Laptop, driver 610.43.03, surfaceless EGL, GL_TIME_ELAPSED, instrument self-tested for non-zero + scaling-on-doubling before any figure was taken. Solver one full step: bar 2560x72 0.405 ms, wallpaper 2560x1600 0.258 ms, launcher 640x900 0.239 ms. Display pass swirl_view: 0.213 ms at 2560x1600 into RGBA8, 0.033 ms at 640x900. Solver cost is per INSTANCE and the shell instantiates Swirl 8 times: measured 1/2/4/8 concurrent = 0.47/0.73/1.45/3.16 ms per step, i.e. linear.",
+    "_levers_that_work": "STEP RATE is a linear multiplier on solver cost and nothing else. DYE RESOLUTION is the other real lever: dyeCap 2304->1024 on the bar measured 1.54x cheaper per step (0.350 -> 0.227 ms) and dyeShort 224->68 on the wallpaper 1.67x (0.286 -> 0.172 ms), both with vorticity confinement KEPT, and a half-resolution dye field still renders the full ramp travel, the near-black ground and the filament silhouettes.",
+    "_levers_rejected": {
+      "vorticity_confinement": "REJECTED as a tier lever. Dropping it plus one pressure iteration measured only 1.10x cheaper (0.369 -> 0.336 ms per step on the bar) and the rendered frame lost the ramp travel entirely -- teal-through-rose collapsed to one indigo mass, much dimmer. That is the lightness ladder, which _technique and the four failed cloud-noise attempts say IS the identity. A 9% saving is not worth the material, so vorticity and pressure_iterations are absent from every tier below on purpose.",
+      "rim_as_shader_mask": "REJECTED. Sampling only within N px of the edge via an early return inside the fragment shader measured just 1.64x on a 2560x1600 surface where the 46px band is 9.1% of the area -- because every interior fragment is still launched, still evaluates the SDF, and still WRITES to the framebuffer, and the write is the dominant cost. Drawn instead as real geometry (four band quads, interior never rasterised) the same band measured 10.04x. If rim is ever wanted, it is a geometry change, not a shader flag.",
+      "dye_resolution_for_the_display_pass": "REJECTED for the display pass specifically, though it works for the solver. Holding output size fixed and taking dyeShort from 224 to 56 moved swirl_view by less than measurement noise (0.195 / 0.185 / 0.197 ms), because the display pass is bound by the framebuffer WRITE at output resolution, not by the dye texture read."
+    },
+    "_display_pass_floor": "The irreducible cost every tier pays, including the frozen floor, because a frozen solve still runs the display pass on every frame. Ablated at 2560x1600 into RGBA8, baseline 0.213 ms: the constant-colour write floor is 0.055 ms (26%), all seven dye fetches together 0.048 ms (23%), the tone-map chain 0.044 ms (20%), and the remaining coordinate/mask/alpha arithmetic 0.066 ms (31%). NO single component dominates and the shares hold at 640x900, so the pass is area-bound end to end. The consequence for tiering: the only lever that reduces the display pass is FEWER OUTPUT PIXELS -- step rate cannot touch it and neither can dye resolution.",
+    "_boundaries_are_provisional": "Every step_hz below is PROVISIONAL, not measured. GPU cost says what a tier costs; it does not say whether a tier feels smooth, and pacing decides usability. Frame pacing and wall-clock were NOT measured because the host compositor is burning ~95.9% of a core on an aquamarine version skew (built-against 0.12.0 vs system 0.12.1) and retrying failed atomic DRM commits, which makes wall-clock frame timing on this machine untrustworthy. The boundaries stay provisional until pacing confirms them on a quiet compositor.",
+    "order": [
+      "full",
+      "high",
+      "medium",
+      "low",
+      "floor"
+    ],
+    "default": "full",
+    "battery_step_down": 1,
+    "_default_note": "`full` is the default because it is EXACTLY today's shipped behaviour (maxStepHz 60, dyeShort 224, dyeCap 2304), so installing this ladder changes no surface until something selects another rung. `battery_step_down` 1 extends the existing `_saving` policy in the direction it already moves -- unplugged does less work -- and lands on `high` at 30 Hz, which is section 3.3's 'Saver profile' number exactly.",
+    "tiers": {
+      "full": {
+        "step_hz": 60,
+        "dye_short": 224,
+        "dye_cap": 2304,
+        "freeze": false
+      },
+      "high": {
+        "step_hz": 30,
+        "dye_short": 224,
+        "dye_cap": 2304,
+        "freeze": false
+      },
+      "medium": {
+        "step_hz": 30,
+        "dye_short": 160,
+        "dye_cap": 1536,
+        "freeze": false
+      },
+      "low": {
+        "step_hz": 15,
+        "dye_short": 112,
+        "dye_cap": 1024,
+        "freeze": false
+      },
+      "floor": {
+        "step_hz": 15,
+        "dye_short": 112,
+        "dye_cap": 1024,
+        "freeze": true
+      }
+    },
+    "_floor_note": "`freeze` solves once on open and then stops stepping forever, holding the last computed field. It is NOT a static gradient: a gradient loses the filament structure and the lightness ladder, which _technique records as the thing four cloud-noise attempts failed to produce, so a gradient would be those failures with a nicer palette. A frozen solve is the material with motion removed, which is what section 3.6 and section 1.9 ask reduced motion to be -- a still frame, not a paused animation mid-motion. `step_hz` is retained rather than zeroed because Swirl.qml reads maxStepHz 0 as 'follow the panel', i.e. UNCAPPED, so 0 would mean the opposite of freezing."
+  },
+  "_glass_material": {
+    "_comment": "THE GLASS MATERIAL -- the filament layer and the focus sweep, as DATA. This block is the definition only; it draws nothing. shell/Theme.qml carries a MIRROR of `field`, `filament`, `sweep` and `decouple` because QML needs the values at load and there is no generator yet, and gate 13q45 fails the bake if the two disagree -- the same arrangement _paint_layers has with 13q42 and _swirl_tiers with 13q44.",
+    "_authority": "design/GLASS-SPEC.md sections 3-6, commit 9b5d4a1a on branch worktree-glass-specular-mechanism (as `worktree-glass-specular-mockup`), which is the consolidated form of nine study commits. Owner direction, 2026-08-17: 'Bring the glass I approved into the build: Filament, grazing streak, ridge extraction, plus the focus sweep with an intensity-desaturated highlight, decouple, screen-position offset.'",
+    "_this_block_is_a_definition_not_a_surface": "Landing these numbers changes NO PIXEL by itself. The consuming surfaces -- bar, flyouts, Start menu, buttons, toggles, scrollbars -- are a separate pass, deliberately not touched here, because three agents editing one material definition at once is how a shared definition forks. A reader who sets these values and sees no change on screen is seeing the intended behaviour, not a bug.",
+    "_the_swirls_are_not_touched": "STANDING OWNER VETO, verbatim: 'SWIRLS DONT GET TOUCHED THEY ALWAYS STAY'. Nothing in this block is a swirl value and nothing here edits one. `field` below does not redefine the paint -- it records the settings at which the EXISTING field is EVALUATED by a second consumer, so the material and the wallpaper agree about where the light is. Not one _paint_layers stop, not one _swirl.mid/core value and not one _swirl._emission ladder rung moves for this material. If a future edit to this block would require changing one, that edit is refused and referred to the owner.",
+    "field": {
+      "_comment": "ONE definition of the field, EVALUATED FROM SCREEN POSITION rather than sampled. Quickshell cannot read the pixels behind a window (there is no backdrop-filter equivalent) and every nyxus-* layer has blur off by mandate, so anything needing what is underneath is dead on arrival. A surface that knows its own screen position can evaluate the same function at its own coordinates and line up with every other surface, because mathematically it is the same field.",
+      "flow": 0.13,
+      "_flow_note": "The shipped 0.014 measured at mean delta-L 0.0001 over six seconds, i.e. motionless. 0.130 is the rate at which the field visibly drifts without reading as animation.",
+      "activity": 0.55,
+      "_activity_note": "0.22 near-still, 0.55 mid, 1.00 peak. ACTIVITY SCALES DRIFT, NEVER CONTRAST. Collapsing the field toward a constant at low activity flattens the marbling out of existence AND removes the motion, because a flat field has nothing left to move.",
+      "bias": 1.55,
+      "_bias_note": "Where the field sits on the ramp, teal <-> rose. Past roughly 2.2 the teals take the frame.",
+      "crush_floor": 0.022,
+      "crush_lo": 0.3,
+      "crush_hi": 0.92,
+      "_crush_note": "value = crush_floor + (1 - crush_floor) * smoothstep(crush_lo, crush_hi, v). Holds the frame near-black so the deep teals read, which is _swirl._rules rule 1 ('grounds stay near-black') applied to this consumer.",
+      "warp_levels": 2,
+      "_warp_note": "TWO LEVELS OF DOMAIN WARP IS THE LIQUID. One warp gives soft blobs; warping the warp folds the field through itself. Deleting the second level is what made it stop reading as fluid, and that regression happened once already -- it is a number here so it cannot be dropped silently.",
+      "coordinate_space": "global layout coordinates, logical units",
+      "_coordinate_note": "Output-local coordinates restart the field per monitor and seam at the boundary; device pixels change the marbling SIZE between monitors under fractional scaling. Both are multi-monitor faults invisible on a single-head dev host, which is why the space is written down rather than left to the caller.",
+      "clock": "CLOCK_MONOTONIC",
+      "_clock_note": "No IPC. Every process computes the same t independently from a shared clock origin; the field drifts slowly enough that millisecond skew is invisible."
+    },
+    "filament": {
+      "_comment": "LAYER 1 -- the material. Present focused AND unfocused, so it is NOT a state. That is what keeps it clear of the glow rule: an idle control never glows, and a material identical across idle/hover/active cannot be read as state.",
+      "_colour_is_not_a_decision_here": "OWNER RULING 2026-08-17: 'Filaments extract from the active swirl layer. They follow rose, magma, glacier and violet automatically. No colour decision exists here and none is to be introduced.' The filament's colour IS the field's colour at the sampled point -- rampAt(v) of whichever _paint_layers layer is active -- so switching layer switches the material with no material edit, and there is no filament colour token to set, tune or get wrong. IF AN IMPLEMENTATION FINDS ITSELF PICKING A FILAMENT COLOUR, IT HAS TAKEN A WRONG TURN. This is also the other half of why sweep.highlight is the only non-swirl colour in the material: everything else derives.",
+      "rim_px": 46,
+      "_rim_note": "PIXELS, NOT A FRACTION. A rim is a physical width -- the same argument the edge ladder runs on -- and a fractional band made the expensive call run over the whole face while still being described as rim-only. It is also the number _swirl_tiers._levers_rejected.rim_as_shader_mask measures against, so the two blocks agree on one band.",
+      "strength": 0.74,
+      "_strength_note": "0.74, by owner ruling 2026-08-17, superseding the 0.34 the study measured. It is more than double the light, so it is also the number that decides whether a state edge still clears its floor on the bed this material makes -- see _measured_beds, which measures that rather than assuming it.",
+      "falloff_pow": 2.4,
+      "_falloff_note": "colour += fieldColour * fil * strength * pow(rimT, falloff_pow), where rimT is 1 at the edge and 0 at rim_px inward.",
+      "band_centre": 0.56,
+      "band_sigma": 0.055,
+      "shoulder_lo": 0.5,
+      "shoulder_hi": 0.17,
+      "extraction": "ridge",
+      "_extraction_note": "RIDGE, NOT PLATEAU. Filaments are where the field CROSSES a level, not where it EXCEEDS one: fil = exp(-((v - band_centre)/band_sigma)^2) * smoothstep(band_centre - shoulder_lo, band_centre - shoulder_hi, v). A VALUE FLOOR KEEPS THE BRIGHT CORES, AND THOSE ARE BLOBS -- that is the failure four cloud attempts produced, recorded in _swirl._technique from the other direction.",
+      "_ridge_always": "OWNER RULING 2026-08-17: 'Ridge always. Plateau fills with colour and buries text. If plateau is ever exposed in Settings it sits behind an advanced disclosure, never as an equal choice.' So `extraction` is not a preference with two good values; gate 13q45 asserts it stays `ridge`. Note the vocabulary trap this ruling closes: the level 0.56 is sometimes called the filament FLOOR, and `band_centre` below IS that 0.56 -- but naming the level a floor does not make the extraction a floor. A floor is the plateau failure this ruling forbids; the ridge is a band CENTRED on the same number.",
+      "tangent_compress": 0.34,
+      "_grazing_note": "THE GRAZING STREAK. Compress the sample along the local tangent so filaments stretch into streaks running with the edge rather than crossing it, and let the grazing weight keep the face dark enough to read text on. tg = perpendicular of the normalised SDF gradient; sample = centre + g*dot(rel,g) + tg*(dot(rel,tg)*tangent_compress).",
+      "pointer_offset": 0.18,
+      "early_out": 0.02,
+      "_early_out_note": "if rimT <= early_out the fragment returns before evaluating the field. THE EARLY-OUT IS THE BUDGET -- but see _swirl_tiers._levers_rejected.rim_as_shader_mask: as a shader flag it measured 1.64x where the area said 10x, because every interior fragment still launches and still writes. The band must be real geometry for the early-out to mean anything.",
+      "band_centre_does_not_transfer": "Values read off the study's earlier UI DO NOT TRANSFER: that scene's band centre was activity-tracked as mix(0.40, 0.72, activity), so a slider reading 0.56 was not the threshold in use. Match the look, not the number."
+    },
+    "sweep": {
+      "_comment": "LAYER 2 -- the focus sweep. Light moving across the material itself, as though the pane were tilting. It SAMPLES NOTHING, so it has no layer restriction and works on app windows, dialogs and settings exactly as well as on the bar and the flyouts.",
+      "motion": "oscillation",
+      "_motion_note": "OSCILLATION, NOT A LOOP. A unidirectional repeating wipe is the skeleton-loading idiom; it would say 'busy', not 'focused'. This is the difference between a progress cue and a surface cue and it is not a taste call.",
+      "period_ms": 6200,
+      "_period_note": "Eased at both ends. Well over the 400 ms minimum-cycle floor.",
+      "transition_ms": 150,
+      "transition_curve": "curveMove",
+      "_transition_note": "durQuick, so the change of focus feels CAUSED BY THE CLICK rather than noticed afterwards.",
+      "amp_focused": 0.46,
+      "amp_unfocused": 0.17,
+      "_amp_note": "UNFOCUSED IS STILL, NOT ABSENT: the band parks at its rest position rather than vanishing. Absent would make focus a presence/absence flag; parked makes it an amplitude, which is what a tilting surface does.",
+      "band_width": 0.21,
+      "glint_frac": 0.26,
+      "_band_note": "A broad soft band reads as something glowing behind the pane; the glint is the narrow core inside it, at glint_frac OF the band width.",
+      "screen_offset_local": 0.62,
+      "screen_offset_pane": 1.35,
+      "_screen_offset_note": "ONE LIGHT SOURCE IN THE ROOM, NOT ONE PER PANE. Derived from local UV alone, EVERY window catches the highlight in the identical place, which reads as a decal stamped on each rather than as light. axis = dot(localUV, dir) * screen_offset_local + dot(paneCentre/resolution - 0.5, dir) * screen_offset_pane, so a window on the left meets the light at a different point than one on the right. Only visible with two surfaces in frame, which is why one-pane review missed it.",
+      "desat_pow": 1.35,
+      "desat_max": 0.78,
+      "_desat_note": "INTENSITY DESATURATION IS REQUIRED, not a refinement. A cool highlight held at full tint over warm filaments reads as a SECOND LIGHT SOURCE. Real highlights desaturate as they brighten: hot = clamp(lightAmount/amplitude, 0, 1); rendered = mix(highlight, white, pow(hot, desat_pow) * desat_max). The TOKEN stays the named colour while the rendered core goes near-white. This is not an exemption invented for this material -- it is _swirl._rules rule 3, 'only the top 1-3% goes near-white, and it gets there by DESATURATING', applied to a specular instead of to a dye core.",
+      "peak_luminance_clamp": 0.45,
+      "_peak_note": "_tokens.ambient.peak_luminance_max, clamped on the shader's OWN OUTPUT. _tokens.ambient._enforcement records that this number is enforced NOWHERE today; carrying it here does not enforce it either, and the clamp is owed by whichever shader lands, not by this block.",
+      "_the_clamp_covers_BOTH_layers_not_just_the_highlight": "MEASURED 2026-08-17 ON A REAL FRAME, and it is a trap worth one sentence because the obvious implementation gets it wrong. The clamp must bound THE MATERIAL'S WHOLE ADDITIVE OUTPUT -- filament plus sweep -- and not merely the sweep's highlight term. A proof harness that clamped only the highlight, exactly as the study's snippet is written, still produced a composite peak of relative luminance 0.4726 inside a focused pane, 5.0% OVER the 0.45 cap, because the FILAMENT's own additive term (fieldColour * ridge * strength) is unbounded and strength is now 0.74. The highlight was correctly clamped and the material still breached the cap, which is the same shape of failure as a correct declaration being overruled from another file: the check ran, passed, and did not cover the thing that broke. So the clamp goes on the summed additive contribution, after both layers, before compositing onto the bed.",
+      "modulates": "seam",
+      "_modulates_note": "THE SEAM IS THE SWEEP -- the hairline's brightness is the same value, so the edge brightens as the light passes it. SEAM ONLY. A STATE RIM MUST NEVER BE MODULATED BY A FIELD, or 'is this hovered?' becomes a question about the wallpaper. This is the two-ladder model (_tokens.edges) stated as a constraint on this material: ladder A is in the sweep's reach, ladder B is not, and note seams.idle._role -- a resting interactive control's edge is STILL A SEAM, so the sweep may touch it; only the hover/focus/checked variant is out of reach.",
+      "highlight": {
+        "_the_named_constant": "THE ONE PLACE THE HIGHLIGHT IS DEFINED, mirrored as shell/Theme.qml `glassSweepHighlight`. It is a single named constant on purpose: the highlight is the only colour decision in this material, so it gets exactly one seam where it is set rather than a hex repeated into a shader. Gate 13q45 checks the mirror, the token name and the resolved value together.",
+        "token": "teal_glow",
+        "value": "#5cc6ea",
+        "source": "_palette_fixed.teal_glow",
+        "saturation": 0.6068,
+        "saturation_floor": 0.18,
+        "saturation_headroom_pct": 237.1,
+        "contrast_on_ground": 10.4398,
+        "luminance": 0.486,
+        "_measured": "Measured 2026-08-17 with the WCAG relative-luminance transform used by scripts/measure-glass-contrast.py: rgb(92, 198, 234), HSV saturation 0.6068, relative luminance 0.4860, 10.4398:1 over _tokens.edges.ground.value #020506.",
+        "_why_this_one": "It is the canonical highlight: an EXISTING token, so it adds no vocabulary, and it is what the approved mockups actually render. It clears the 0.18 saturation floor OUTRIGHT, on the plain reading of the rule, so it needs no exemption argument and no precedent argument -- nothing is carved out for it and there is nothing here for a later reader to re-litigate. The intensity desaturation is what stops it reading as a tint: the token stays saturated while the rendered core goes near-white.",
+        "_a_paler_candidate_was_proposed_and_refused": "RULED, 2026-08-17, and recorded so it is not proposed a fourth time. A paler cool highlight was the study's option C, justified as 'the build's existing Crown colour'. IT WAS NOT, AND NEVER WAS: the Crown is Theme.driftAt() slices of the live sweep (shell/Bar.qml, the crownLine gradient stops), so the Crown has no single colour to be anyone's precedent, and the proposed value appeared in NO css, qml, python, json or conf file in this tree. The study additionally cited a gate as already checking its saturation; NO GATE in scripts/audit.sh or iso-builder/verify-profile.sh computes saturation at all, so that check did not exist either. The owner briefly ruled the value in and then revoked it in his own words -- 'My ruling was made against the claim it was the build's existing Crown colour. It isn't and never was -- that's my error, and a stop shouldn't be added to accent.json to satisfy a mistaken premise.' So the value is NOT in _palette_fixed, and its saturation is NOT recorded here as a floor precedent, because a precedent attached to a colour that does not exist is not a precedent. THAT IS THE THIRD PROSE-ONLY COLOUR ON THIS PROJECT, after #2e0819, #5c0f38 and #3d0a22 lived in this file for months inside prose while _unruled_darks said in words that they were in no ramp. The value is deliberately not written anywhere in this file as a bare hex string: doing so would enter it into the provenance oracle that scripts/audit.sh item 21 and gate 13q45 both run, and silently make it a legal stop tree-wide. Gate 13q45's own provenance check is the gate the owner asked for on the back of this -- it fails if this material ever declares a colour that is not already vocabulary somewhere else in accent.json, which is the machine form of 'check a proposed hex exists before ruling on it'.",
+        "_it_is_the_only_colour_in_the_material": "Everything else in the material DERIVES: the filament is rampAt() of the active swirl layer (see filament._colour_is_not_a_decision_here) and the seam is the sweep's own value. So this is the one place a colour decision exists, which is why it is one token and why gate 13q45 asserts the material declares exactly one hex value and that it is this one.",
+        "_the_luminance_is_the_real_constraint": "MEASURED AND IT IS THE POINT OF sweep.peak_luminance_clamp. Relative luminance 0.4860 against _tokens.ambient.peak_luminance_max of 0.45 is OVER BY 8.0%, and the intensity desaturation deliberately drives the rendered core further up still, toward white at 1.0, so the rendered peak is far over even though the token is only a little over. This is the same class as _tokens.edges._findings.peak_luminance_breach, recorded there for #ffb3d9 at 0.585, and it resolves the same way: SAFE as a glyph or a 1 px core, UNSAFE as a bloom colour or any filled area. Two consequences, and neither is optional. (1) The glint must stay a narrow core inside a broad band -- glint_frac is 0.26 OF band_width 0.21 -- because as a filled area this colour breaches the clamp by construction. (2) THE CLAMP MUST BE APPLIED IN THE MATERIAL'S OWN SHADER AND THE TOKEN MUST NOT BE TRUSTED, which is owner ruling 6 of 2026-08-17 in exactly these words: 'The 0.45 luminance clamp applies to the material and is currently unenforced. Clamp in the shader; do not trust the token.' _tokens.ambient._enforcement independently records that peak_luminance_max is enforced NOWHERE in this tree today, so a reader who assumes the token protects them is wrong on the record. THE CLAMP IS THIS MATERIAL'S, NOT THE SWIRLS'. _swirl._rules rule 3 requires the field's top 1-3% to go near-white, around 0.9, which collides with 0.45 only if the clamp is read as covering the paint. It does not: it covers the material. A previous reader found that collision and correctly STOPPED rather than guessing; the resolution is scope, not a moved number. The swirls stay untouched under the standing veto.",
+        "_the_clamp_applies_to_THIS_material_and_not_to_the_swirls": "READ THIS BEFORE 'FIXING' AN APPARENT CONTRADICTION. _swirl._rules rule 3 requires the field's top 1-3% to go near-white, around luminance 0.9, while the ambient clamp caps at 0.45 -- and a previous reader found that collision and correctly STOPPED rather than guessing. The owner's ruling resolves it by scope, not by moving a number: THE CLAMP APPLIES TO THE MATERIAL, meaning this glass, NOT to the swirls. The swirl passes stay exactly as they are under the standing veto, 'SWIRLS DONT GET TOUCHED THEY ALWAYS STAY'. So: clamp the filament and sweep output in the material's own shader, and change nothing about any swirl pass and no _paint_layers stop. If an implementation finds itself editing a swirl shader to satisfy this clamp, it must stop and report instead."
+      }
+    },
+    "decouple": {
+      "_comment": "UNFOCUSED IS THE MAJORITY STATE. One window is focused; everything else is not. So unfocused is tuned FIRST, on its own merits, with the sweep as what focus ADDS rather than what unfocus loses. Owner: 'unfocused is the majority state ... if quiet reads as flat, most of my desktop is flat most of the time.'",
+      "material_kept": 0.78,
+      "smoke": 0.84,
+      "_they_are_named_states_not_two_points_on_one_axis": "`material_kept` and `smoke` are TWO DIFFERENT QUANTITIES describing the one unfocused state, not a low and a high setting of the same knob. `material_kept` 0.78 is how much of the filament material an unfocused pane RETAINS; `smoke` 0.84 is the absorption laid over it. Reading them as two values on one axis is the specific misreading to avoid, because it makes 'the decouple' sound like a single slider with two positions when it is a pair.",
+      "_judged": "Judged with NO focused window in shot: kept 0.00 / smoke 0.94 is a dark card with an outline, the failure case; 0.58 / 0.88 holds identity but is borderline; 0.78 / 0.84 keeps a face visibly catching light unaided. The generous end wins over the floor.",
+      "_smoke_is_not_a_fill_rung": "The smoke is ABSORPTION BY FOCUS -- the distinction Hyprland already draws at active/inactive opacity. It is NOT a fourth fill rung, and _tokens.edges.hover_is_a_delta's 'three fill levels, a fourth is a defect' is not in play here.",
+      "_ruled_and_not_to_be_reopened": "0.78 / 0.84 is the owner's ruling of 2026-08-17 and it is settled. One earlier disagreement is recorded here only so nobody re-derives it as a fresh finding: design/GLASS-SPEC.md section 6 (commit 9b5d4a1a) carried smoke at 0.90, having moved it from 0.84 on the grounds that the field was corrected in between (the second warp level was restored in commit 16bda006) and that against the brighter, busier backdrop 0.84 read as a tint over paint. The owner has since ruled 0.84, which is where the study he judged (commit 19c3e62c) had it. He is the one whose eye the number answers to, so 0.84 stands and GLASS-SPEC section 6 is stale on this one figure. `material_kept` 0.78 was never in dispute.",
+      "_unfocused_is_tuned_first": "OWNER RULING 2026-08-17: 'Unfocused is the majority state and must read as glass on its own merits. Focused is what is added, not what unfocused is missing. Tune unfocused first and judge it alone.' That is a review PROCEDURE as much as a value: the unfocused pane is judged with no focused window in shot, so it cannot be flattered by comparison with something brighter next to it."
+    },
+    "architecture": {
+      "_comment": "FOCUSED-ONLY, and it is a design decision that happens to also be the performance answer rather than a mitigation of one. The sweep exists so the active window is alive and everything else is quiet; if quiet also means not paying, the aesthetic choice and the cost answer are ONE choice, and cost stops scaling with window count.",
+      "_there_is_no_shell_app_split": "OWNER RULING 2026-08-17: 'The field renders per-surface from screen coordinates, never sampled. Nothing has to be behind a window for the material to work -- therefore there is no shell/app split, and you should not build one.' Every surface evaluates the same function at its own screen coordinates, so a shell panel and an application window are the same case and get the same material by the same route. DO NOT BUILD A SEPARATE PATH FOR EITHER. The focused-only split below is a FOCUSED/UNFOCUSED distinction and nothing else; `material_on` naming the shell alongside the focused window is about which surfaces are ALIVE at a given moment, not about two kinds of surface with two implementations.",
+      "material_on": "the focused window plus the shell",
+      "rim_only": true,
+      "_measured": "Intel Xe -- the GPU Hyprland actually composites on; the discrete RTX 3060 would have flattered every figure. Twelve windows: baseline 2.300 ms batched, rim-only 4.315, full-face 6.329, i.e. rim +2.02 ms and full-face +4.03 ms, which is 62% and 91% of a 144 Hz frame. The same material on the focused window plus the shell only measures +0.14 ms.",
+      "_full_face_is_60hz_only": "On a MAXIMISED focused window full-face costs +2.53 ms (4.869 total, 70% of a 144 Hz frame) against rim-only's 2.735 (39%). People maximise windows, so rim-only is the architecture rather than a fallback.",
+      "unfocused_draws_once": "Freezing the field's time saves NOTHING -- measured at 0.2% difference, because a frozen t is the same instruction count. An unfocused window must therefore DRAW ONCE AND BE CACHED, redrawn only when its geometry changes. Because the field is screen-space, moving a window genuinely does change its patch of it, so cost becomes proportional to movement events rather than to frame rate.",
+      "_what_is_left_to_tier": "The WALLPAPER, not windows: once windows stop scaling cost the only continuous cost is the desktop field. Resolution is the dominant lever (half-res 0.622 ms against full-res five-octave 2.340, saving 1.72 ms) and beats octave reduction by more than double (four octaves 1.909, three 1.495). HALF-RES HAS NOT BEEN SHOWN TO THE OWNER and is a look call, so the ladder full-res-5 -> full-res-3 -> half-res -> frozen is provisional past its second rung. This paragraph is measurement, not a second quality ladder: _swirl_tiers is the ladder, and nothing here overrides it."
+    },
+    "_measured_beds": {
+      "_comment": "THE BEDS THIS MATERIAL ACTUALLY MAKES, measured off GPU frames rather than assumed against the void. Rendered 2026-08-17 at 1600x900 through a Qt 6 ShaderEffect under headless cage on the real GPU, driven by THESE token values read out of this file at run time. The wallpaper bed is a stand-in (see _bed_fidelity), so the medians are the load-bearing figures and the bright-tail figures are an upper bound.",
+      "_method": "WCAG relative luminance, the same transform scripts/measure-glass-contrast.py uses, taken over the 46 px rim band of each pane and over the inner face separately, because those are different beds and a control can sit on either.",
+      "rim_band_median_L_focused": 0.01247,
+      "rim_band_median_L_unfocused": 0.00431,
+      "inner_face_median_L_focused": 0.0092,
+      "wallpaper_bed_median_L": 0.014,
+      "_the_budget_is_the_useful_form": "Solving the 3:1 floor for the BED rather than for the edge gives each state rung a hard luminance budget -- L_bed <= (L_edge + 0.05)/3 - 0.05 -- and that budget does not depend on any render's fidelity, because it is a property of the rung and the floor alone. Computed: hover #ae206c may sit on a bed no brighter than L 0.00371, active #d765a2 on 0.05454, focus #0aa2d6 on 0.06920. Against the void at L 0.001346, hover's ENTIRE light budget is 0.00237 -- which is the quantified form of the ~4.6% headroom _tokens.edges.state.hover._headroom states in words.",
+      "hover_fails_on_this_material_and_the_ruling_applies": "MEASURED AND ACTED ON. The rim band's median luminance is 0.01247 focused and 0.00431 unfocused, against hover's budget of 0.00371 -- so #ae206c is over budget on BOTH, by 3.4x focused and 1.2x unfocused, at the MEDIAN and not merely in a bright corner. This is the same failure a sibling agent measured independently as #ae206c at 2.86:1 on a glass-over-art bed, and the owner's ruling covers it: WHERE THAT HAPPENS, HOVER MOVES TO #d765a2 AND FOCUS STAYS #0aa2d6 -- two hues, so the requirement that keyboard focus be a different hue from hover is still satisfied structurally. Both replacements clear their budget on this material's beds at the median, and on an unfocused pane they clear it at the 90th percentile too. NOTE WHAT WAS *NOT* DONE: the ground was not darkened and the material was not weakened to rescue the pinned stop. 'Do not darken a generator to rescue a pinned stop' -- owner ruling; the bed was measured and the rung was moved.",
+      "the_residual_that_is_not_resolved": "ON A FOCUSED PANE'S BRIGHT TAIL, NO RUNG IN THE LADDER CLEARS 3:1. At the 90th percentile of the focused rim band, L 0.12306, even #d765a2 (budget 0.05454) and #0aa2d6 (budget 0.06920) fail. This is NOT presented as settled, for one honest reason: it is the figure most sensitive to the bed being a stand-in (see _bed_fidelity), and the stand-in is brighter than the reference it should match. The median findings above are robust to that; this one is not. It needs re-measuring against the shipped solver before anything is decided, and until then a state edge should not be placed inside the 46 px rim band of a focused pane. Filed as a dependency for the controls pass rather than answered here.",
+      "_bed_fidelity": "STATED PLAINLY BECAUSE IT BOUNDS EVERY FIGURE ABOVE. The wallpaper bed in the proof frames is a two-level-domain-warp fbm field -- faithful to `field` in this block -- but the SHIPPED wallpaper is the ported Navier-Stokes solver (_swirl._technique), and an fbm field is precisely the 'cloud' result those four failed attempts produced. Measured against the reference statistic _swirl._rules records, the stand-in bed is 23.1% under HSV value 0.18 where the references measure a third to two thirds, and 1.7% blazing above 180/255 where they measure 4.5-9.0%. So the stand-in is BRIGHTER in the mid-tones and less filamentary than the real ground: every contrast figure above is therefore PESSIMISTIC, and the bright-tail figures most of all. The material layers themselves -- ridge extraction, grazing streak, sweep, desaturation, clamp -- are the spec's own formulas and are not affected by this."
+    },
+    "_hard_rules_this_material_obeys": {
+      "no_shadows": "No shadows, inset or drop. Qt Quick has no inner-shadow primitive and shell/Pane.qml bans drop shadows outright. Depth here is a brighter hairline and a wider bloom -- light on edges, never dark under them.",
+      "no_backdrop_blur": "No backdrop blur on any nyxus-* layer; nyxus-hyprland-layerblur.conf says so, and the bar, Start menu, widgets and flyouts were never blurred. This is also WHY the field is evaluated rather than sampled.",
+      "no_greys": "Saturation floor 0.18, and white at low alpha over a dark ground IS a grey. The intensity desaturation above is the one place this material approaches white, and it does so at the top of an intensity curve on a 1 px core rather than as a filled area.",
+      "glow_is_state": "An idle control never glows. The filament material is identical across idle, hover and active precisely so it cannot be read as state.",
+      "gradients_are_shadereffect": "Radial and conic gradients are ShaderEffect; Qt Quick's Gradient is linear only and Qt5Compat is a dependency this shell refuses."
+    },
+    "_traps_already_paid_for": {
+      "hidden_source": "MultiEffect.source on a hidden Item does not work -- `visible` is EFFECTIVE visibility in Qt Quick, so hiding the wrapper stops the child animating. Use layer.effect directly. The first attempt photographed as a clean, plausible dark border, which is why it survived review.",
+      "raf_measures_vsync": "A perf harness returned 6.9 ms for every configuration including twelve windows against zero. 6.9 ms is 144 Hz -- it was measuring vsync, not work.",
+      "glfinish_on_angle": "gl.finish() does not block on ANGLE; the same harness then returned 0.000 ms for everything, timing command submission. readPixels forces the sync.",
+      "duplicated_shader_source": "The field existed TWICE in one file; an edit anchored on a line present in both matched the wrong copy and referenced an undeclared uniform, and one scene shipped showing its WebGL fallback. ONE COPY means the failure cannot be expressed -- which is the same reason this block is the single definition and Theme.qml is a checked mirror rather than a second source."
+    }
+  },
+  "_tokens": {
+    "_generated": "THE DERIVED VIEW -- the block scripts/build-theme.sh reads. Humans edit the blocks it derives FROM (_paint_layers, _palette_fixed); nothing here is a new colour. Task 0, 2026-08-17.",
+    "_authority": "NYXUS_GLASS_DESIGN_LANGUAGE.md rev 3 for token NAMES, ROLES and the contrast floors. VALUES are glacier (_paint_layers.glacier), by owner ruling 2026-08-19 (chrome is ice; rose is no longer the interface source). HORIZON (docs/DESIGN_LANGUAGE_HORIZON_2026-08-03.md) owns radii, spacing and motion and delegates them to shell/Theme.qml -- this block deliberately does NOT restate them, because a second copy of a scale is how a scale drifts.",
+    "_why_indices_not_values": "The derivation is recorded BELOW AS DATA (a stop INDEX per token) so the generator COMPUTES each token from _paint_layers[_derivation.source_layer] rather than reading a lookup table. `resolved` is a human-readable mirror of that computation and the generator ASSERTS it matches; a disagreement is drift and stops the run. The point of the exercise is the derivation path, not the output values.",
+    "_derivation": {
+      "source_block": "_paint_layers",
+      "source_layer": "glacier",
+      "source_shape": "seven stops on the BRIGHT/dark/dark/dark/mid/bright/BRIGHT ladder -- see _paint_layers._ladder",
+      "from_stop": {
+        "accent-interactive": 0,
+        "accent-deep": 3,
+        "accent-hairline": 4,
+        "accent-primary": 5,
+        "accent-peak": 6
+      },
+      "_roles": {
+        "accent-interactive": "rev 3 section 1.2 PRIMARY INTERACTIVE -- focus, on-state, active edge, progress fill. The only accent allowed on an ordinary control.",
+        "accent-primary": "rev 3 section 1.2 SELECTION / IDENTITY -- text selection, active workspace, brand marks, ambient bloom. At most twice per screen. glacier[5] #b7e6f2 measures 15.21:1 on the void (rose[5] was 6.11:1).",
+        "accent-peak": "the top of the glow ladder (rev 3 section 1.5) and the focus-visible ring hue, which section 3 requires be a DIFFERENT hue from hover.",
+        "accent-hairline": "DEMOTED. 1px dividers only, NEVER a fill. Index 4 is the mid/dull rung of the ladder. glacier[4] #4f7fa6 measures 4.79:1 on the void (rose[4] was 2.27:1). The ROLE is still a seam, never a fill -- membership is not the violated property.",
+        "accent-deep": "the pressed / selected ground -- an accent tint dark enough to carry #edf1ff text at 7.85:1. ⚠ CORRECTED 2026-08-22 (TRK-2101): this said 16:1, and the measured figure is 7.85:1 -- still comfortably over the 4.5:1 body-text floor, so the token is fine, but a designer budgeting headroom against 16:1 was out by a factor of two. Gate 13u2 recomputes this claim."
+      },
+      "_unruled_darks": "THE ACTIVE WINDOW BORDER CANNOT BE GENERATED YET. general:col.active_border carries #2e0819, #5c0f38 and #3d0a22, none of which is a stop in this file and none of which is derivable from rose. They are invisible to gate 13q11 because Hyprland's rgba() literal has no '#'. build-theme.sh therefore emits col.INACTIVE_border only and leaves col.active_border hand-written. Naming or replacing those three is an owner ruling this task did not have."
+    },
+    "resolved": {
+      "_comment": "COMPUTED, not authored. build-theme.sh recomputes every entry from _derivation.from_stop and fails if any disagrees.",
+      "accent-interactive": "#7fe8ff",
+      "accent-primary": "#b7e6f2",
+      "accent-peak": "#eefcff",
+      "accent-hairline": "#4f7fa6",
+      "accent-deep": "#274b7a"
+    },
+    "pinned": {
+      "_comment": "PINNING IS LEGITIMATE -- owner ruling 2026-08-17. Derivation is not a requirement; CONSISTENCY is. A pinned token is declared here rather than smuggled in as a fake derivation.",
+      "accent-pinned": "#ae206c",
+      "_pinned_source": "_palette_fixed.plum (also presets.galaxy.primary, _chrome.mark, _swirl._emission.ladders.plum.accent) -- canonical INDEPENDENTLY of this block, so gate 13q11 stays a real constraint on it.",
+      "_pinned_not_derivable": "NOT derivable from rose. Solving mix(rose[4], rose[5]) per channel gives t = 0.474 (R) / 0.092 (G) / 0.299 (B) -- three different t, so no single mix produces it. Anything claiming otherwise is rounding.",
+      "_pinned_contrast": 3.14,
+      "_pinned_contrast_rule": "3.14:1 on the void. CLEARS the 3:1 floor for UI components, borders and fills (rev 3 section 1.3). FAILS the 4.5:1 floor for body text. THEREFORE IT MAY NOT CARRY TEXT -- a text site wearing it moves to accent-primary; edge and fill sites keep it."
+    },
+    "edges": {
+      "_ruling": "THE EDGE MODEL, owner ruling 2026-08-17 (the Slab glass direction). THERE ARE TWO LADDERS, NOT ONE. Study: commit e964a85 on worktree-glass-specular-mockup, design/glass-direction-study.html.",
+      "_supersedes": "SUPERSEDES THE SINGLE EDGE LADDER. An earlier report said three of four edge rungs FAIL the 3:1 border floor. The owner's resolution is that the report measured the right numbers against the WRONG MODEL: the four steps were never doing one job. Splitting them into SEAMS and STATE makes three of those four 'failures' correct by construction and the fourth a solid stop that passes outright. Do not re-merge these two ladders; the merge is what produced the false failure.",
+      "_why_two": "A boundary that DIVIDES SURFACES and a boundary that REPORTS STATE are different jobs with different rules. One ladder cannot serve both: the contrast a state edge needs makes a seam shout, and the quiet a seam needs makes a state edge invisible. That conflict is not tunable -- see _findings.teal_alpha_bisection, which proves quiet and >=3:1 are mutually exclusive for an alpha ladder on this ground.",
+      "ground": {
+        "_comment": "THE GROUND IS PART OF EVERY EDGE ASSERTION. It is a NAMED TOKEN so that changing it TRIPS THE CHECK instead of silently invalidating every contrast figure below. scripts/build-theme.sh reads `token` out of _palette_fixed and recomputes the whole STATE ladder against it.",
+        "token": "void",
+        "value": "#020506",
+        "luminance": 0.001346,
+        "_why_named": "Owner instruction 1, 2026-08-17: GATE THE GROUND ALONGSIDE THE COLOUR. accent-pinned #ae206c clears the 3:1 component floor by 4.6% and it holds ONLY because the ground is pinned near-black. A LIGHTER BACKDROP BREAKS IT SILENTLY -- measured: on #020506 it is 3.14:1 (pass) and on _palette_fixed.surface #040b0e still 3.04:1 (pass), but on #08161c it is 2.82:1 (FAIL) with nothing in the tree to say so. So the assertion covers the PAIR, colour AND ground, and never the value alone."
+      },
+      "seams": {
+        "_ladder": "A -- SEAMS. Decorative boundaries: alpha, teal, EXEMPT FROM THE CONTRAST FLOOR.",
+        "_exemption": "WCAG 1.4.11 (Non-text Contrast) applies to boundaries REQUIRED TO IDENTIFY a control or its state. A seam does neither: it divides surfaces, carries no state, and is not what identifies any control -- FILL, LABEL AND POSITION do that. 1.4.11 therefore EXEMPTS these, so 1.0-1.3:1 IS CORRECT, NOT A FAILURE.",
+        "_do_not_fix": "READ THE LINE ABOVE BEFORE 'FIXING' THESE NUMBERS. A future reader measuring 1.06:1 against a 3:1 floor will conclude the seams are broken and lift them. THEY ARE NOT BROKEN. Raising a seam to 3:1 requires alpha >= 0.593 (see _findings.teal_alpha_bisection), at which point it is a bright teal line drawn around everything in the build. That change has been costed and REJECTED. If you believe it should be lifted, it is an owner ruling, not a gate fix.",
+        "structural": {
+          "value": "rgba(10, 162, 214, 0.07)",
+          "source": "_palette_fixed.teal #0aa2d6 at alpha 0.07",
+          "contrast_on_ground": 1.06,
+          "_measured": "1.0593:1 over #020506.",
+          "_role": "The dividing seam: panel, popover, tooltip, menu and card boundaries, table and header rules. The quietest boundary the build draws."
+        },
+        "idle": {
+          "value": "rgba(10, 162, 214, 0.22)",
+          "source": "_palette_fixed.teal #0aa2d6 at alpha 0.22",
+          "contrast_on_ground": 1.32,
+          "_measured": "1.3159:1 over #020506.",
+          "_role": "The resting edge of an interactive control -- a switch, check, radio, entry or button that is doing nothing. Still a seam: it says 'here is the boundary of a thing', not 'this thing is in a state'."
+        }
+      },
+      "state": {
+        "_ladder": "B -- STATE. Solid palette stops, NO ALPHA. All three PASS the 3:1 component floor.",
+        "_why_solid": "Solid REMOVES THE GROUND FROM THE EQUATION for the value itself, which is what makes each stop exactly gate-checkable rather than a composite that has to be recomputed per surface. (The ground still gates the RATIO -- see `ground` -- which is why the assertion covers the pair.)",
+        "_why_hue_coded": "HUE-CODED, NOT ALPHA-CODED, and that is the whole point. An alpha ladder can only make focus a BRIGHTER hover; it cannot make it a DIFFERENT one. Rev 3 section 3 requires focus-visible be distinguishable from hover, which a brightness step does not satisfy for anyone who cannot compare two intensities of the same colour side by side. Hue-coding is the accessibility requirement the old single ladder structurally could not meet.",
+        "hover": {
+          "value": "#ae206c",
+          "source": "_palette_fixed.plum (= _tokens.pinned.accent-pinned)",
+          "contrast_on_ground": 3.14,
+          "_measured": "3.1384:1 over #020506.",
+          "_headroom": "~4.6% over the 3:1 floor. THE THINNEST MARGIN IN THIS BLOCK. See `ground` -- it holds only because the ground is near-black."
+        },
+        "active": {
+          "value": "#d765a2",
+          "source": "_palette_fixed.plum_glow. ⚠ THE CROSS-REFERENCE THAT USED TO STAND HERE IS STALE AND WAS REMOVED 2026-08-22 (TRK-2101). It read \"= _tokens[resolved][accent-primary]\", which was TRUE under the 2026-08-17 rose lock and became FALSE the moment the 2026-08-19 glacier ruling re-pinned that token to #b7e6f2. The VALUE here did not move and is not being moved: the STATE ladder is still rose, the interface chrome is glacier, and whether that split is intended is an OWNER RULING, filed as TRK-2105 -- not a thing to reconcile locally. Gate 13u2 now recomputes every source reference and every ratio in this block, so a stale equality cannot sit here unnoticed again.",
+          "contrast_on_ground": 6.11,
+          "_measured": "6.1082:1 over #020506."
+        },
+        "focus": {
+          "value": "#0aa2d6",
+          "source": "_palette_fixed.teal. ⚠ Same stale cross-reference removed 2026-08-22 (TRK-2101): it read \"= _tokens[resolved][accent-interactive]\", true under the rose lock, false since the glacier re-pin made that token #7fe8ff. Value unchanged; see the note on `active` and TRK-2105.",
+          "contrast_on_ground": 6.96,
+          "_measured": "6.9646:1 over #020506.",
+          "_role": "focus-visible. A DIFFERENT HUE from hover, not a brighter one -- see _why_hue_coded."
+        },
+        "disabled": {
+          "_rule": "DISABLED DROPS TO seams.structural AND NEVER GLOWS. It is not a fourth state colour: a control that cannot be operated has no state to report, so it falls back to being a mere boundary."
+        }
+      },
+      "hover_is_a_delta": {
+        "_rule": "HOVER IS A DELTA, NOT A RUNG. It LIFTS HALFWAY TOWARD THE NEXT FILL LEVEL rather than occupying a level of its own.",
+        "_what_it_resolves": "This is what reconciles rev 3's 'THREE FILL LEVELS ONLY' with the requirement for 'three levels PLUS a hover step' -- WITHOUT A FOURTH LEVEL. A rung would have been a fourth level and would have broken the rev 3 constraint; a delta is an operation ON the three, so the count is still three.",
+        "_properties": "Because it is computed from the level below it, hover is ALWAYS ORDERED and CAN NEVER COLLIDE with the level above -- there is no tuning at which hover and the next level become the same value.",
+        "missing_middle": "control at 0.56",
+        "_missing_middle_note": "The gap the delta interpolates across. `control` sits at alpha 0.56, evenly spaced between the two fill levels that ship, and measures 2.78:1 on the ground. It is the MIDDLE of the fill ladder, not a seam and not a state stop -- listed here because a delta needs a defined destination or 'halfway' has no meaning."
+      },
+      "_deleted_vocabulary": {
+        "_rule": "WHITE-AT-LOW-ALPHA IS DELETED FROM THE EDGE VOCABULARY. Neither pure white nor near-white #edf1ff may appear in any border, border-color or outline declaration. Seams are teal AT THE SAME ALPHA.",
+        "_why": "White at 1-10% alpha over a dark ground IS A GREY, which HORIZON section 3.5 bans outright: a dark here is a SATURATED colour, never a neutral. Both spellings fail the 0.18 saturation floor -- white measures 0.00 and #edf1ff measures 0.07, against teal #0aa2d6 at 0.95.",
+        "_how_they_survived": "Gate 13us enforces the 0.18 saturation floor on NAMED colours (@define-color values) and DOES NOT LOOK INSIDE RULE BODIES. Every one of these edges is written directly in a rule body, so the gate never saw them. THAT GAP IS STILL OPEN -- see _owed.",
+        "_cost": "structural goes 1.13:1 -> 1.06:1, because teal at 0.07 is marginally dimmer than white at 0.07. EXEMPT EITHER WAY (see seams._exemption), so there is NO LEGIBILITY CHANGE. The second cost is aesthetic and intended: every boundary in the build is now faintly cool rather than neutral, which is what the rose palette already demands of its darks.",
+        "_substitution": "ONE SUBSTITUTION, applied uniformly: the RGB triplet 255,255,255 or 237,241,255 becomes 10,162,214 and THE ALPHA IS PRESERVED UNCHANGED. No alpha was retuned, so no contrast relationship moved except the hue.",
+        "_counts_2026_08_17": "76 achromatic edge declarations replaced across the three sheets that dress the app layer (104 counting the nyxus_chrome.py twin): gtk-3.0/gtk.css 25 (5 pure white + 20 near-white), gtk-4.0/gtk.css 23 (4 + 19), nyxus_chrome.py 28 (26 + 2) in BOTH trees. Count after: 0.",
+        "_count_discrepancy": "HONEST DISCREPANCY, RECORDED RATHER THAN ROUNDED. The study counted '36 pure-white edges plus 2 at #edf1ff' = 38. A declaration-level re-scan (comments stripped, selector stack tracked, CHROME_CSS block only) finds 35 pure-white and 41 near-white = 76. The 2 near-white agree exactly -- they are nyxus_chrome.py's `check, radio` pair -- so the study appears to have counted near-white ONLY in nyxus_chrome.py and to have missed the 39 in the two GTK sheets, and to be one over on pure white. The RULE is unaffected by which count is right; it is applied to all 76.",
+        "_state_edges_not_migrated": "SCOPE, SAID OUT LOUD. Of the 76, those on a state selector (:hover, :focus, :active, :checked, :disabled, .suggested-action, .destructive-action) received the SAME one substitution -- teal at their existing alpha -- and were NOT converted to the solid hue-coded stops in `state` above. That conversion is a separate change: it alters what those edges look like rather than only which hue they are, it touches ~40 selectors, and many of the declarations are already overridden downstream by a later rule (the WIP-745 / gate 13q43 backlog of 36 dead declarations), so converting them would change the file without changing the screen. `state` is recorded here as the AUTHORITY; migrating the alpha-bearing state edges onto it IS OWED and is not claimed as done."
+      },
+      "_findings": {
+        "_comment": "TWO FINDINGS THE OWNER WANTS KEPT because they are numbers a gate can hold. Neither is enforced today; both are recorded so that enforcing them is a change to a gate rather than a rediscovery.",
+        "teal_alpha_bisection": {
+          "finding": "Teal #0aa2d6 needs alpha >= 0.593 over the ground #020506 to reach 3:1.",
+          "alpha": 0.593338,
+          "crosses": 3.0,
+          "on_ground": "#020506",
+          "_method": "RECOVERED from the study (commit e964a85 states '>= 0.593') AND recomputed independently here to confirm it: 80-round bisection on alpha in [0, 1], compositing #0aa2d6 over #020506 with the standard source-over `fg*a + bg*(1-a)` per channel, then WCAG 2.x relative luminance (sRGB inverse-companded at the 0.04045 knee, 0.2126/0.7152/0.0722 weights) and (Lhi+0.05)/(Llo+0.05). Converged to alpha 0.593338, which composites to exactly 3.0000:1. NOT GUESSED, and not read off a table.",
+          "_why_it_matters": "This is the number that PROVES the two ladders are necessary rather than merely tidy. At alpha 0.593 the seam is a bright teal line around every surface in the build -- so 'quiet' and '>=3:1' ARE MUTUALLY EXCLUSIVE for an alpha ladder on this ground, and NO RETUNE FIXES IT. The requirements are in direct conflict, which is why the state ladder had to leave alpha behind and go solid instead."
+        },
+        "peak_luminance_breach": {
+          "finding": "accent-peak #ffb3d9 measures relative luminance 0.585 against ambient.peak_luminance_max 0.45 -- 30% OVER THE CLAMP.",
+          "colour": "#ffb3d9",
+          "measured_luminance": 0.5851,
+          "clamp": 0.45,
+          "over_by": "30%",
+          "safe_as": "a GLYPH, or a 1px core -- a line or a letterform, where the eye integrates almost no area.",
+          "unsafe_as": "ANY FILLED AREA. Bloom, glow, a pool, a panel wash, a progress fill -- anything with area.",
+          "_status": "UNENFORCED. Nothing in the build stops #ffb3d9 being used as bloom today, which is exactly how a peak colour becomes a filled area by accident.",
+          "_where_the_clamp_must_land": "NYXUS_SUXYN_COMPLETION_SPEC section 3.3 requires the clamp be IN THE SHADER, not applied afterward by lowering opacity -- lowering opacity dims the whole effect including the parts that were already legal, and it does not bound peak luminance, it only scales it. shell/shaders/swirl_view.frag already clamps SATURATION and ALPHA and has NO LUMINANCE CLAMP; that is the site. NOT DONE HERE: every .frag is under a standing owner veto, so this is RECORDED AS OWED rather than edited. See _owed."
+        }
+      },
+      "_owed": {
+        "_comment": "Filed here because a rule nobody verifies gets skipped, and because both items sit in files this task was not allowed to touch.",
+        "gate_13us_rule_body_gap": "STILL OWED. Gate 13us enforces the 0.18 saturation floor on @define-color values only and does not scan rule bodies, which is how 76 achromatic edges survived it. The 76 are now fixed, but THE GAP THAT LET THEM IN IS NOT: nothing stops the next hand-edit reintroducing `border: 1px solid rgba(255,255,255,0.07)`. Closing it means extending 13us's grey test over border/border-color/outline declarations inside rule bodies. 13us lives in iso-builder/verify-profile.sh, which another agent holds, so this is REPORTED, NOT EDITED.",
+        "shader_luminance_clamp": "STILL OWED. ambient.peak_luminance_max 0.45 is enforced nowhere. It must land in shell/shaders/swirl_view.frag per COMPLETION_SPEC section 3.3 (in the shader, not as an opacity reduction). Every .frag is under a standing owner veto, so no shader was touched.",
+        "state_edge_migration": "STILL OWED -- see _deleted_vocabulary._state_edges_not_migrated. The alpha-bearing state edges wear teal at their old alpha; the ruling's solid hue-coded stops are recorded in `state` but not yet applied to those selectors."
+      }
+    },
+    "ambient": {
+      "_authority": "NYXUS_SUXYN_COMPLETION_SPEC.md section 3, and owner Ruling 2, 2026-08-17: THE AMBIENT CLAMP IS NOT VOID. These are a legibility floor, not a preference, and they are carried here as real tokens so an emitter can read them. Pre-existing effects are retrofitted under task 11, not grandfathered.",
+      "scrim": "rgba(5, 6, 10, 0.55)",
+      "_scrim_note": "section 3.2 -- fixed, not optional, not per-effect tunable. Sits at z1, between the effect canvas and the glass.",
+      "peak_luminance_max": 0.45,
+      "saturation_max": 0.7,
+      "focus_defer_opacity": 0.4,
+      "_focus_defer_note": "section 3.5 -- when a flyout, menu or notification opens the effect dims to 40% over t-surface and its motion halves.",
+      "_enforcement": "peak_luminance_max is ENFORCED NOWHERE today. shell/shaders/swirl_view.frag clamps saturation and alpha but not luminance. Recording the number is not enforcing it; the clamp lands with the shader-uniform output, which is NOT part of task 0."
+    },
+    "follow": {
+      "_status": "STUBBED -- PRESENT, NOT WIRED. Reading this changes nothing today. It exists so that enabling follow later is a SWITCH, not a rewrite: the generator already resolves _derivation.source_layer through this block, so flipping `enabled` and pointing `layer` elsewhere is the entire change.",
+      "_locked_note": "Owner ruling 2026-08-19: the INTERFACE derives from glacier and is LOCKED. The user may still select any layer for the PAINT (shell/Prefs.qml swirlLayer); that selection does not repaint the interface. Following the active layer would put all four ramps under COMPLETION_SPEC section 3's contrast floor independently -- four palettes to verify instead of one. 08-17 Ruling 1 (rose lock) is superseded for chrome.",
+      "enabled": false,
+      "source": "static",
+      "layer": "glacier",
+      "debounce_ms": 400
+    }
+  },
+  "_paint_ember": {
+    "_comment": "The load-lean ramp (WIP-700). PaintMood.qml leans the selected layer toward this by up to 30% as load average climbs; at rest the layer is untouched. Moved here with _paint_layers, same verbatim-move rule.",
+    "_not_a_layer": "It is NOT a fifth selectable layer and must never appear in _paint_layers -- gate 13q37 checks the layer count stays exactly four. Every hex is already elsewhere in this build: it is BorderPulse.qml's heavyStops, the owner-approved 'this machine is working hard' colour, re-laid on the seven-stop ladder the ramp law demands.",
+    "stops": [
+      "#ff9e6b",
+      "#5c2a0f",
+      "#3d1608",
+      "#2e0f08",
+      "#894216",
+      "#e6923f",
+      "#ffcf9e"
+    ]
+  },
+  "_rose_provenance": {
+    "_comment": "WHY THESE HUES. On 2026-08-06 the owner picked the black-rose wallpaper as the reference and asked to 'match the colors of the rose and the style too ... pin those exact colours'. So they were measured off the shipped art rather than eyeballed off a photograph of a screen.",
+    "source": "iso-builder/nyx-profile/airootfs/usr/share/backgrounds/nyxus/suxyn-concrete-rose.png (1920x1080)",
+    "method": "Downsampled to 960x540, every pixel converted to HLS, binned by hue. Each band's representative is the mean of its most-saturated decile with sat>0.25 and lum>0.20. Ground and frost from luminance percentiles.",
+    "measured_bands": {
+      "teal/cyan 165-199": "0.162% #0aa2d6",
+      "azure 200-219": "2.552% #064f95",
+      "blue 220-239": "2.203% #0d2490",
+      "indigo 240-264": "0.733% #1e03ad",
+      "violet 265-289": "0.152% #521e72",
+      "magenta 290-319": "0.096% #711667",
+      "plum/pink 320-344": "0.061% #891955",
+      "coral/red 345-14": "0.026% #cd5e56",
+      "amber 15-44": "0.250% #9b621b"
+    },
+    "ground": "40% of the image is #010101. Brightest 1% is #6a7892 -- a cool blue-grey, NOT white. The build's void/surface/elevated are deliberately NOT changed to match: those are the Nyxus Glass material ground and were settled separately. Note the rose's frost #6a7892 lands within three points of the existing text_dim #6c76a8, which is a free confirmation.",
+    "finding": "The galaxy palette's TOPOLOGY was already right -- the rose is itself a hue sweep running teal through azure, indigo and violet into plum, with warm sparks. Violet was already exact to 0.3 degrees and azure and indigo were within 5. Only three things were actually wrong: teal was too green, plum was too magenta, and the spark was yellow-gold where the rose is burnt amber. This was a re-anchoring, not a rewrite.",
+    "deliberately_not_applied": "The rose's own LUMINANCES (0.26-0.35) are photographic rim-light, not UI values. Accents stay on the emission ladder's (V,S) model so contrast against the near-black ground does not regress. The style the owner asked for -- deep, with light only on the edges -- is carried by the `deep` stop and by Nyxus Glass's edge stack, which already says edges do the work, not cloudiness.",
+    "_applied_2026_08_07": "The sweep is now the art's EXACT colours, and it is deliberately no longer the same values as _palette_fixed. The sweep drives the glass rim, the swirl dye and the gradients -- decorative light over near-black, where the rose's own depth is the point. The base rungs carry foreground (gold: PowerMenu armed text; teal: Frame border; plum: Flyout power glyph and Launcher icon) and so are held to a 3:1 contrast floor against surface. Only plum needed lifting for that; azure, indigo and violet have no base-rung use anywhere in shell/ and stay art-exact. The previous ladder put all seven bands at L 0.53 / S 0.79, and that uniformity is what read as flat."
+  },
+  "_success": {
+    "_comment": "THE FOURTH FAMILY -- success / positive. Owner ruling 2026-08-24 (TRK-2930): the build needed 'one other color to mix up with the build', and he chose a success role over widening violet -- 'connected, secure, backed up, done'. FUNCTIONALLY SCOPED LIKE danger, NOT DECORATIVE. It is a state language, not a paint layer.",
+    "_why_not_violet": "Because the repository contradicted itself and a lane cannot settle that. HANDOFF.md's palette row says 'violet is still unread/DND'; AGENTS_TRACKING.md ruling 2 says attention/busy is a pip and 'never a second hue -- that is the door the purple came in'. Widening violet from unread into success would have walked straight through that ambiguity, which is the exact shape that got TRK-2925's commit withdrawn the same day. A new, functionally-scoped family does not touch either ruling.",
+    "_not_a_paint_layer": "It must NEVER appear in _paint_layers. Gate 13q37 asserts the swirl layer count stays exactly four (rose / magma / glacier / violet) and this is not a fifth. The paint has no opinion about whether a backup finished.",
+    "_derivation": "DERIVED, NOT PICKED -- there is no green anywhere in _paint_layers, so a hand-chosen green would have been an invented hue, which AGENTS.md forbids ('Derive, never invent'). The build already owns exactly one green and it is canonical, measured and hue-locked: the _terminal green COLUMN, recorded 2026-08-09 (WIP-243). Every rung below is that column VERBATIM -- dim.green, normal.green, bright.green -- with no new hex introduced anywhere. This is the same move _paint_ember made when it took BorderPulse.qml's heavyStops rather than inventing a hot palette: reuse a family the build already wears so the machine reads as one system. It also means the terminal and the interface say 'ok' in literally the same colour.",
+    "_hue_lock": "H 151.9 / 151.9 / 151.8 -- spread 0.1 degrees, which is the _terminal block's own construction rule ('every rung is its normal stop hue-locked, with only lightness moved') holding automatically, because the rungs ARE that column. NO COLLISION: magma spans H 1-35 (warn/gold sits at H 29.8), glacier H 191-227, violet H 261-303, rose H 195-330 on the pink end. H 152 is unoccupied in this palette.",
+    "_contrast": "MEASURED against Theme.elevated #071318, the plate body a state mark actually sits on, and reported for all three grounds rather than only the one that passes. The MARK rung is `body`. Floor for a non-text UI mark is 3:1 (COMPLETION_SPEC section 3). elevated / surface #040b0e / void #020506: dim 8.10 / 8.53 / 8.80 ; body 13.10 / 13.80 / 14.23 ; bright 14.40 / 15.16 / 15.64. Every rung clears 3:1 on every ground, the mark rung by 4.4x the floor.",
+    "_fill_rule": "A GREEN FILL TAKES DARK TEXT, NEVER LIGHT. Measured: Theme.text #edf1ff on body #2cf597 is 1.27:1 -- unreadable. void #020506 on body is 14.23:1. This is the same trap #891955 fell into (a divider rung used as a fill); recorded here so the next lane does not have to rediscover it.",
+    "_ground_rung_deliberately_absent": "There is no dark ground/tint rung. One would have to be mixed rather than taken, and nothing needs it yet. If a filled success chip is ever asked for, derive it the way tokenAccentGround was derived -- a mix BETWEEN two existing stops, measured, with the ratio recorded -- and add the rung here first.",
+    "_role": {
+      "dim": "resting / at-rest confirmation that is true but not news -- a persistent 'secure' or 'up to date' marker. The quiet rung.",
+      "body": "THE MARK. The one rung a success state uses by default: connected, backed up, done, verified. Equivalent in weight and scope to danger #ff2d55.",
+      "bright": "momentary -- the flash on the transition INTO success, and hover. Never a resting state, for the same reason danger has no resting bright."
+    },
+    "_scope": "connected, secure, backed up, up to date, done, verified. NOT: focus, selection, hover on a neutral control, progress, or anything decorative. If it is not reporting that something SUCCEEDED, it is not this colour. Same discipline as danger's 'errors ONLY, never focus'.",
+    "_applied": "NOT APPLIED ANYWHERE AS OF 2026-08-24. This ruling DEFINES the role and records the derivation; wiring it into controls is a separate pass and a separate row. Nothing in the shell renders differently because this block exists. Theme.qml mirrors it as `success` -- see the mirror rule that governs paintLayers/_paint_layers.",
+    "_source": "_terminal.dim.green / _terminal.normal.green / _terminal.bright.green, verbatim",
+    "stops": {
+      "dim": "#09c36c",
+      "body": "#2cf597",
+      "bright": "#77f9bc"
+    }
+  },
+  "_stone_2026_08_28": {
+    "_comment": "TRK-3366 - THE STONE grounds, registered 2026-08-28 under the owner's 'all nyxus apps follow the widget look' ruling. DERIVED, not invented: sRGB lerps of stops this file already names, spelled out because CSS sheets cannot mix at paint time the way Theme.qml can. rest = elevated #071318 -> glacier[0] #7fe8ff at 0.16 (the QML stone lensBox's own soften(iceFocus, 0.16) over the plate); hover = the same mix at 0.24; selected = elevated 22% toward glacier[3] #274b7a - byte-equal to shell/SetIceFace.qml iceGround, which computes it at runtime. Roles: grounds for primary/checked controls in the GTK sheets (gtk-3.0/gtk-4.0 gtk.css + nyxus_chrome.py CHROME_CSS). Text over any of the three is glacier[6] #eefcff; the ring is glacier[0]. Never a large decorative fill - these exist so a control ground is DARK and the light lives in the ring and the text, the widget vocabulary.",
+    "stone_rest": "#1a353d",
+    "stone_hover": "#234650",
+    "stone_selected": "#0e1f2e"
+  }
+}

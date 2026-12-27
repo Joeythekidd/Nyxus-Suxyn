@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>weather-showers</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="S" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#31A6FF"/><stop offset="1" stop-color="#31A6FF"/></linearGradient>
+</defs>
+<path d="M18 41a10 10 0 0 1 -1.2 -19.9a14 14 0 0 1 26.6 -2.6A11.5 11.5 0 0 1 43 41Z" fill="url(#P)"/>
+<path d="M18.63 46.21L15.63 55.21A2.5 2.5 0 0 0 20.37 56.79L23.37 47.79A2.5 2.5 0 0 0 18.63 46.21ZM30.63 46.21L27.63 55.21A2.5 2.5 0 0 0 32.37 56.79L35.37 47.79A2.5 2.5 0 0 0 30.63 46.21ZM42.63 46.21L39.63 55.21A2.5 2.5 0 0 0 44.37 56.79L47.37 47.79A2.5 2.5 0 0 0 42.63 46.21Z" fill="url(#S)"/>
+</svg>

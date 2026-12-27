@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>notifications-disabled</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="R" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FF5793"/><stop offset="1" stop-color="#FF5793"/></linearGradient>
+</defs>
+<path d="M32 7a4 4 0 0 1 4 4v1.2c7.6 1.8 13 8.6 13 16.8v9l4.4 6.6a2.6 2.6 0 0 1-2.2 4H12.8a2.6 2.6 0 0 1-2.2-4L15 38v-9c0-8.2 5.4-15 13-16.8V11a4 4 0 0 1 4-4z" fill="url(#P)" opacity="0.4"/>
+<path d="M25 51.5h14a7 7 0 0 1-14 0z" fill="url(#P)" opacity="0.2"/>
+<path d="M7.23 10.77L53.23 56.77A2.5 2.5 0 0 0 56.77 53.23L10.77 7.23A2.5 2.5 0 0 0 7.23 10.77Z" fill="url(#R)"/>
+</svg>

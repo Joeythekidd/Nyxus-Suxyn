@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS locale polkit policy   rev 2026-12-18 (P1-8 part B, T-0035)
+
+     Every action here names ONE program, the fixed-verb root helper
+     /usr/local/libexec/nyxus-locale-helper,
+     and ONE verb of it (org.freedesktop.policykit.exec.argv1). Each is
+     auth_admin: one password is good for one change, never kept for five minutes.
+
+     Before T-0035, Settings, Language ran pkexec tee on /etc/locale.gen (one
+     password appended any text to a root file) and then pkexec locale-gen. The
+     helper now enables one locale listed in SUPPORTED and runs locale-gen, once.
+
+     Element order is the DTD's: description, message, icon_name, defaults,
+     annotate. (No double hyphen anywhere in this comment: XML forbids it.)
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="com.nyxus.locale.add">
+    <description>Add a language to this computer</description>
+    <message>Authentication is required to add a language to this computer</message>
+    <icon_name>preferences-desktop-locale</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-locale-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">add</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

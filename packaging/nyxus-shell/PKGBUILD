@@ -1,0 +1,63 @@
+# Nyxus OS — the Quickshell desktop, as a system default.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+# Layout
+#   /usr/share/nyxus/quickshell        the desktop (shell.qml + everything)
+#   /etc/xdg/quickshell -> ^           so a bare `qs` finds it
+#   /usr/bin/nyxus-first-scale         a readable size for a dense screen; a new account's nyxus-monitors.conf starts
+#                                      it (T-0137). Images have the same file in /usr/local/bin, which no package
+#                                      owns; systems installed from an older image do not have it at all
+#   /usr/share/nyxus/chromium-{theme,newtab}   the browser's black theme and new-tab page, where the images have them
+#                                      (T-0234). The browser policies in /etc/chromium are not in any package
+#   /etc/xdg/autostart/nyxus-browser-look.desktop   gives them to the browser at sign-in. An account that is older
+#                                      than this keeps its own Hyprland files, and those do not do it
+#
+# How a user ends up running it: Quickshell registers
+# <xdg dir>/quickshell/shell.qml as the "default" config and searches
+# $XDG_CONFIG_HOME before $XDG_CONFIG_DIRS (default /etc/xdg). So:
+#   ~/.config/quickshell/shell.qml exists  -> the user's own copy runs,
+#                                            untouched (legacy full copies,
+#                                            people who customise)
+#   it does not                           -> the packaged desktop runs and
+#                                            follows every update
+# `qs ipc call nyxus ...` resolves the same way, so the hyprland.conf binds
+# keep working in both modes. This package never writes under /home.
+# `nyxus-shell-mode` (nyxus-tools) switches a user between the two.
+#
+# iso-builder/build-iso.sh runs package() below to put the desktop on the image,
+# so it may use nothing of makepkg but startdir, srcdir and pkgdir.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-shell
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS desktop shell (Quickshell config) installed as the system default'
+arch=(any)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+license=('GPL-3.0-or-later')
+depends=(quickshell python nyxus-tools)
+optdepends=('nyxus-apps: the GTK application suite the shell opens')
+install=nyxus-shell.install
+changelog=nyxus-shell.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+package() {
+  nyxus_copy_tree quickshell "${pkgdir}/usr/share/nyxus/quickshell"
+  # The translator's C++ source is a build input, and the test suite and the archived page are for this repository.
+  rm -rf "${pkgdir}/usr/share/nyxus/quickshell/"{i18n/loader,tests,archive}
+  install -d "${pkgdir}/etc/xdg"
+  ln -s /usr/share/nyxus/quickshell "${pkgdir}/etc/xdg/quickshell"
+  install -Dm755 "${srcdir}/nyxus/iso-builder/profile/airootfs/usr/local/bin/nyxus-first-scale" \
+    "${pkgdir}/usr/bin/nyxus-first-scale"
+  # The same files as build-iso.sh copies to the same places after it ran this: all but the scripts.
+  local _part
+  for _part in theme newtab; do
+    nyxus_copy_tree "chromium/${_part}" "${pkgdir}/usr/share/nyxus/chromium-${_part}"
+    find "${pkgdir}/usr/share/nyxus/chromium-${_part}" -name '*.sh' -delete
+  done
+  install -Dm644 "${srcdir}/nyxus/packaging/nyxus-shell/nyxus-browser-look.desktop" \
+    "${pkgdir}/etc/xdg/autostart/nyxus-browser-look.desktop"
+  nyxus_license
+}

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <radialGradient id="body" cx="50%" cy="34%" r="72%"><stop offset="0" stop-color="#121014"/><stop offset="1" stop-color="#040304"/></radialGradient>
+    <linearGradient id="rim" x1="4%" y1="0%" x2="96%" y2="100%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.14"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.2"/></linearGradient>
+    <linearGradient id="glaze" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.05"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+    <linearGradient id="face" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+    <linearGradient id="back" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.5"/></linearGradient>
+    <linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#08070A" stop-opacity="0"/><stop offset="1" stop-color="#08070A" stop-opacity="0.1"/></linearGradient>
+    <clipPath id="disc"><circle cx="32" cy="32" r="28.4"/></clipPath>
+  </defs>
+
+  <!-- the pane -->
+  <circle cx="32" cy="32" r="28.4" fill="url(#body)"/>
+  <g clip-path="url(#disc)">
+    <!-- the Glaze: light standing inside the pane -->
+    <circle cx="32" cy="32" r="28.4" fill="url(#glaze)"/>
+    <!-- the Sheen: a broad faint wash on the upper face -->
+    <ellipse cx="32" cy="12" rx="26" ry="13" fill="#FFFFFF" opacity="0.055"/>
+    <!-- the Crown, and the Lip beneath it -->
+    <path d="M8 20 Q32 5 56 20" fill="none" stroke="#FFFFFF"
+          stroke-opacity="0.10" stroke-width="1.4"/>
+    <path d="M8 22.4 Q32 7.4 56 22.4" fill="none" stroke="#08070A"
+          stroke-opacity="0.34" stroke-width="1.8"/>
+  </g>
+  <circle cx="32" cy="32" r="28.4" fill="none" stroke="url(#rim)"
+          stroke-width="2.1"/>
+  <circle cx="32" cy="32" r="26.6" fill="none" stroke="#FFFFFF"
+          stroke-opacity="0.20" stroke-width="1"/>
+  <circle cx="32" cy="32" r="15.6" fill="#FFFFFF" fill-opacity="0.14"/>
+  <path d="M26.4 26.6 Q26.4 20.6 32 20.6 Q37.8 20.6 37.8 26.2 Q37.8 30.4 33.4 32.6 Q32 33.4 32 36" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="42.4" r="3" fill="#FFFFFF"/>
+</svg>

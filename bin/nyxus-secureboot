@@ -1,0 +1,347 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-secureboot · Secure Boot with your own keys (docs/SECURE-BOOT.md)
+#
+#   nyxus-secureboot [--status]       what this computer has now. Reads only,
+#                                     needs no password.
+#   nyxus-secureboot --json           the same, for programs.
+#   nyxus-secureboot --setup          show every step the setup would take.
+#                                     Changes nothing.
+#   sudo nyxus-secureboot --setup --apply
+#                                     do it: make keys, rebuild GRUB as one
+#                                     signed file, sign the kernels, check
+#                                     every signature, then put the keys in
+#                                     the firmware.
+#       --bootloader-id NAME          which EFI/NAME folder is ours, when it
+#                                     cannot be told by itself
+#       --esp DIR                     where the EFI partition is mounted
+#
+# --setup only goes ahead while the firmware is in Setup Mode (its own keys
+# cleared, done in the firmware's setup screen). It never turns Secure Boot
+# on: that is a switch in the firmware, for a person to flip afterwards.
+#
+# Exit: 0 done / report made · 1 a step failed · 2 bad usage · 3 not possible
+# as this computer is now (the reason is printed).
+#
+# Four things this has to get right (each one tried in a VM, T-0009):
+#   1. With Secure Boot on, GRUB will not load a module from the disk ("verification requested but nobody
+#      cares"), not even normal.mod. Every module it needs is therefore built INTO the signed grubx64.efi: the
+#      list below plus every `insmod` in the present grub.cfg.
+#   2. Keys go into the firmware LAST, after every signature has been checked. Stopping before that leaves a
+#      computer that starts exactly as before.
+#   3. Microsoft's certificates are always enrolled too. A graphics card or network card may carry firmware
+#      signed only by Microsoft; without them such a machine can come up with no picture.
+#   4. The computer needs a security chip (TPM) that is switched on. GRUB asks its own checkers about every kernel
+#      before the firmware sees it, and without Microsoft's shim the only one that answers is its tpm module, which
+#      stays out when there is no TPM. Even a correctly signed kernel is then refused, so --setup says no beforehand.
+#
+# NYXUS_SECUREBOOT_ROOT=DIR is for the tests: every path is taken under DIR and
+# root is not asked for. It is refused when this runs as root.
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -uo pipefail
+
+R="${NYXUS_SECUREBOOT_ROOT:-}"
+if [[ -n "$R" && $EUID -eq 0 ]]; then
+  printf 'nyxus-secureboot: NYXUS_SECUREBOOT_ROOT is for the tests and is not accepted as root\n' >&2; exit 2
+fi
+EFI="$R/sys/firmware/efi"
+VARS="$EFI/efivars"
+GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
+BOOT="$R/boot"
+GRUB_CFG="$BOOT/grub/grub.cfg"
+GRUB_LIB="$R/usr/lib/grub/x86_64-efi"
+KEYDIR="$R/var/lib/sbctl/keys"
+SAVE="$R/var/lib/nyxus/secureboot"
+
+# Without these it does not start at all: missing one is an error.
+NEED=(normal linux boot configfile part_gpt fat search search_fs_uuid test echo tpm)
+# What grub-mkconfig, the Nyxus theme, snapshots and an encrypted disk use. One this GRUB does not have is left out.
+WANT=(all_video video font gfxterm gfxterm_background gfxmenu gettext png jpeg loadenv ls cat help halt reboot sleep true
+      regexp probe keystatus minicmd efifwsetup chain smbios cpuid search_fs_file search_label part_msdos part_apple
+      btrfs ext2 xfs f2fs iso9660 loopback gzio xzio zstd lvm diskfilter mdraid09 mdraid1x
+      cryptodisk luks luks2 pbkdf2 argon2 gcry_rijndael gcry_sha1 gcry_sha256 gcry_sha512 gcry_whirlpool
+      password_pbkdf2)
+
+say()  { printf '%s\n' "$*"; }
+err()  { printf 'nyxus-secureboot: %s\n' "$*" >&2; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# ── reading ────────────────────────────────────────────────────────────
+# An EFI variable is 4 bytes of attributes and then the value: prints 0 or 1, or "unknown".
+efivar() {
+  local f="$VARS/$1-$GUID" v
+  [[ -r "$f" ]] || { printf unknown; return; }
+  v="$(od -An -tu1 -j4 -N1 "$f" | tr -d ' \n')"
+  case "$v" in 0|1) printf '%s' "$v" ;; *) printf unknown ;; esac
+}
+le() { od -An -tu"$3" -j"$2" -N"$3" "$1" | tr -d ' \n'; }   # FILE OFFSET SIZE, little-endian number
+# Does an EFI program carry a signature? yes / no / unknown. (WHOSE it is only `sbctl verify` can say, as root.)
+pe_signed() {
+  local f="$1" pe magic size
+  [[ -r "$f" ]] || { printf unknown; return; }
+  [[ "$(head -c2 "$f" | tr -d '\0')" == MZ ]] || { printf unknown; return; }
+  pe="$(le "$f" 60 4)"; [[ "$pe" =~ ^[0-9]+$ ]] || { printf unknown; return; }
+  magic="$(le "$f" $((pe + 24)) 2)"
+  [[ "$magic" == 523 ]] || { printf unknown; return; }          # PE32+, the 64-bit kind
+  size="$(le "$f" $((pe + 24 + 112 + 4 * 8 + 4)) 4)"
+  [[ "$size" =~ ^[0-9]+$ ]] || { printf unknown; return; }
+  (( size > 0 )) && printf yes || printf no
+}
+kernels() { local k; for k in "$BOOT"/vmlinuz-*; do [[ -f "$k" ]] && printf '%s\n' "$k"; done; }
+
+ESP=""; ESP_ARG=""; BID=""; BID_ARG=""; BID_WHY=""
+find_esp() {
+  local d
+  if [[ -n "$ESP_ARG" ]]; then ESP="$R$ESP_ARG"; [[ -d "$ESP" ]]; return; fi
+  for d in /boot/efi /efi /boot; do
+    [[ -n "$R" || "$(findmnt -no FSTYPE -M "$d")" == vfat ]] || continue
+    [[ -d "$R$d/EFI" || ! -r "$R$d" ]] && { ESP="$R$d"; return 0; }
+  done
+  return 1
+}
+# Which EFI/<folder> is this system's GRUB? The only one there, or else the one the firmware started.
+find_bid() {
+  local f booted n=0 only=""
+  if [[ -n "$BID_ARG" ]]; then
+    [[ -f "$ESP/EFI/$BID_ARG/grubx64.efi" ]] && { BID="$BID_ARG"; return 0; }
+    BID_WHY="there is no grubx64.efi in EFI/$BID_ARG on the EFI partition"; return 1
+  fi
+  [[ -r "$ESP/EFI" ]] || { BID_WHY="the EFI partition can only be read as root"; return 1; }
+  for f in "$ESP"/EFI/*/grubx64.efi; do
+    [[ -f "$f" ]] || continue
+    f="${f%/grubx64.efi}"; only="${f##*/}"; n=$((n + 1))
+  done
+  (( n == 1 )) && { BID="$only"; return 0; }
+  (( n == 0 )) && { BID_WHY="there is no GRUB (EFI/*/grubx64.efi) on the EFI partition"; return 1; }
+  booted="$(have efibootmgr && efibootmgr -v | awk '/^BootCurrent:/ { c = $2 } c != "" && index($0, "Boot" c) == 1')"
+  booted="$(sed -nE 's/.*\\EFI\\([^\\]+)\\grubx64\.efi.*/\1/Ip' <<<"$booted" | head -1)"
+  for f in "$ESP"/EFI/*/grubx64.efi; do
+    f="${f%/grubx64.efi}"; f="${f##*/}"
+    [[ -n "$booted" && "${f,,}" == "${booted,,}" ]] && { BID="$f"; return 0; }
+  done
+  BID_WHY="there are $n copies of GRUB on the EFI partition; say which is this system's with --bootloader-id NAME"
+  return 1
+}
+
+UEFI=no; SB=unknown; SM=unknown; KEYS=unknown; TPM=no; GRUB_SIGNED=unknown
+measure() {
+  [[ -d "$EFI" ]] && UEFI=yes
+  [[ -e "$R/sys/class/tpm/tpm0" ]] && TPM=yes
+  if [[ "$UEFI" == yes ]]; then SB="$(efivar SecureBoot)"; SM="$(efivar SetupMode)"; fi
+  if [[ -r "$KEYDIR/db/db.key" || -e "$KEYDIR/db/db.pem" ]]; then KEYS=yes
+  elif [[ ! -e "$R/var/lib/sbctl" ]]; then KEYS=no
+  elif [[ -r "$KEYDIR" || $EUID -eq 0 ]]; then KEYS=no; fi
+  if [[ "$UEFI" == yes ]] && find_esp && find_bid; then GRUB_SIGNED="$(pe_signed "$ESP/EFI/$BID/grubx64.efi")"; fi
+}
+# Why --setup cannot go ahead now; nothing = it can.
+why_not() {
+  [[ "$UEFI" == yes ]] || { say "this computer started in legacy BIOS mode, which has no Secure Boot"; return; }
+  [[ -n "$R" || ! -e /run/archiso ]] || { say "this is the live USB: install first, then run this on the installed system"; return; }
+  have sbctl || { say "sbctl is not installed (sudo pacman -S sbctl)"; return; }
+  have grub-install || { say "grub-install is missing: this system does not start with GRUB"; return; }
+  # Before Setup Mode, so that nobody clears the firmware's keys for nothing.
+  [[ "$TPM" == yes || "$SB" == 1 ]] || { say "there is no security chip (TPM), or it is switched off in the firmware: with Secure Boot on, GRUB would refuse every kernel"; return; }
+  case "$SM" in
+    1) ;;
+    0) [[ "$SB" == 1 ]] && say "Secure Boot is already on and the firmware holds its keys" \
+         || say "the firmware is not in Setup Mode: clear its Secure Boot keys in the firmware setup screen first (docs/SECURE-BOOT.md)"
+       return ;;
+    *) say "the firmware does not say whether it is in Setup Mode"; return ;;
+  esac
+  [[ -n "$ESP" ]] || { say "the EFI partition is not mounted at /boot/efi, /efi or /boot (say where with --esp DIR)"; return; }
+  [[ -n "$BID" ]] || { say "$BID_WHY"; return; }
+  [[ -n "$(kernels)" ]] || { say "there is no kernel (vmlinuz-*) in /boot"; return; }
+  return 0
+}
+
+word() { case "$1" in 1) printf on ;; 0) printf off ;; *) printf 'cannot be read' ;; esac; }
+do_status() {
+  local k why
+  measure; why="$(why_not)"
+  say "Started with     : $([[ "$UEFI" == yes ]] && echo UEFI || echo 'legacy BIOS (no Secure Boot)')"
+  if [[ "$UEFI" == yes ]]; then
+    say "Secure Boot      : $(word "$SB")"
+    say "Setup Mode       : $(word "$SM")"
+    say "Security chip    : $([[ "$TPM" == yes ]] && echo yes || echo 'no TPM found')"
+    say "Own keys         : ${KEYS/unknown/can only be seen as root}"
+    if [[ -n "$BID" ]]; then say "Boot loader      : EFI/$BID/grubx64.efi, signed: $GRUB_SIGNED"
+    else say "Boot loader      : ${BID_WHY:-no EFI partition found}"; fi
+    while IFS= read -r k; do [[ -n "$k" ]] && say "Kernel           : ${k#"$R"}, signed: $(pe_signed "$k")"; done < <(kernels)
+  fi
+  if [[ -z "$why" ]]; then say "Setup            : possible now (nyxus-secureboot --setup shows the steps)"
+  else say "Setup            : not now: $why"; fi
+}
+jstr() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf '"%s"' "${s//[$'\x01'-$'\x1f']/ }"; }
+jbool() { case "$1" in 1|yes) printf true ;; 0|no) printf false ;; *) printf null ;; esac; }
+do_json() {
+  local k why list="" ok
+  measure; why="$(why_not)"; [[ -z "$why" ]] && ok=yes || ok=no
+  while IFS= read -r k; do
+    [[ -n "$k" ]] && list+="${list:+,}{\"path\":$(jstr "${k#"$R"}"),\"signed\":$(jbool "$(pe_signed "$k")")}"
+  done < <(kernels)
+  printf '{"uefi":%s,"secure_boot":%s,"setup_mode":%s,"tpm":%s,"own_keys":%s,"bootloader":%s,"bootloader_signed":%s,"kernels":[%s],"setup_possible":%s,"reason":%s}\n' \
+    "$(jbool "$UEFI")" "$(jbool "$SB")" "$(jbool "$SM")" "$(jbool "$TPM")" "$(jbool "$KEYS")" \
+    "$([[ -n "$BID" ]] && jstr "EFI/$BID/grubx64.efi" || printf null)" "$(jbool "$GRUB_SIGNED")" "$list" \
+    "$(jbool "$ok")" "$([[ -n "$why" ]] && jstr "$why" || printf null)"
+}
+
+# ── --setup ────────────────────────────────────────────────────────────
+MODS=()
+pick_modules() {
+  local m miss=() from=()
+  declare -A seen=()
+  MODS=()
+  [[ -d "$GRUB_LIB" ]] || { err "GRUB's 64-bit EFI files are missing (${GRUB_LIB#"$R"})"; return 1; }
+  if [[ -e "$GRUB_CFG" ]]; then
+    [[ -r "$GRUB_CFG" ]] && mapfile -t from < <(sed -nE 's/^[[:space:]]*insmod[[:space:]]+([A-Za-z0-9_]+).*/\1/p' "$GRUB_CFG" | sort -u)
+  fi
+  for m in "${NEED[@]}"; do [[ -f "$GRUB_LIB/$m.mod" ]] || miss+=("$m"); done
+  (( ${#miss[@]} == 0 )) || { err "this GRUB has no module: ${miss[*]}"; return 1; }
+  for m in "${NEED[@]}" "${WANT[@]}" "${from[@]}"; do
+    [[ -n "${seen[$m]:-}" || ! -f "$GRUB_LIB/$m.mod" ]] && continue
+    seen[$m]=1; MODS+=("$m")
+  done
+}
+APPLY=0
+run() {
+  if (( ! APPLY )); then printf '  would run: '; printf '%q ' "$@"; printf '\n'; return 0; fi
+  printf '  running: '; printf '%q ' "$@"; printf '\n'
+  "$@"
+}
+IMG=""; KEPT=""; FB=""; FB_KEPT=""
+# Replaces a file without ever leaving half of one: a full EFI partition fails the copy, not the file.
+copy_over() { cp -- "$1" "$2.new" && sync -- "$2.new" && mv -f -- "$2.new" "$2" && sync; }
+# The old image, the old spare copy (EFI/BOOT/BOOTX64.EFI) AND the old module folder: grub-install replaces the image and
+# the folder, step 3 the spare copy, and an old image with newer modules does not start.
+put_back() {
+  [[ -n "$KEPT" && -f "$KEPT" ]] || return 0
+  [[ -z "$FB" ]] || rm -f -- "$FB.new"
+  if copy_over "$KEPT" "$IMG" \
+     && { [[ -z "$FB_KEPT" ]] || cmp -s -- "$FB_KEPT" "$FB" || copy_over "$FB_KEPT" "$FB"; } \
+     && { [[ ! -d "$SAVE/x86_64-efi.before" ]] || cp -a -- "$SAVE/x86_64-efi.before/." "$BOOT/grub/x86_64-efi/"; } && sync
+  then err "the boot loader from before is back in place"
+  else err "the boot loader could not be put back. Before you restart, copy $KEPT over $IMG,${FB_KEPT:+ $FB_KEPT over $FB,} and $SAVE/x86_64-efi.before/ over $BOOT/grub/x86_64-efi/"; return 1; fi
+}
+stop() {
+  err "$1"
+  if put_back; then err "nothing was put in the firmware; this computer starts as it did before"
+  else err "nothing was put in the firmware, but do the copying above before you restart"; fi
+  exit 1
+}
+# sbctl's own check that FILE carries OUR signature. `sbctl verify FILE` exits 0 even for an unsigned file or someone
+# else's signature (sbctl 0.18); only its JSON says which: "is_signed": 1.
+sbctl_says_signed() {
+  local out
+  out="$(sbctl --json verify "$1")" || return 1
+  grep -Eq '"is_signed"[[:space:]]*:[[:space:]]*1([^0-9]|$)' <<<"$out"
+}
+# The spare copy the firmware starts when its own list is lost (Calamares puts one there). It is ours when it is the same
+# file as our GRUB, or the very file this tool left there last time (GRUB may have been reinstalled or signed again
+# since; a signature carries its time, so two signed copies of one file differ). Anything else there is another
+# system's loader and is left alone.
+fallback_is_ours() {
+  local was now
+  [[ -f "$FB" ]] || return 1
+  cmp -s -- "$IMG" "$FB" && return 0
+  [[ -r "$SAVE/BOOTX64.EFI.sha256" ]] || return 1
+  was="$(<"$SAVE/BOOTX64.EFI.sha256")"; now="$(sha256sum < "$FB")" || return 1
+  [[ -n "$was" && "${now%% *}" == "$was" ]]
+}
+do_setup() {
+  local why k h files=()
+  if (( APPLY )) && [[ $EUID -ne 0 && -z "$R" ]]; then err "--apply needs root: sudo nyxus-secureboot --setup --apply"; exit 2; fi
+  measure; why="$(why_not)"
+  if [[ -n "$why" ]]; then err "not possible now: $why"; exit 3; fi
+  pick_modules || exit 1
+  IMG="$ESP/EFI/$BID/grubx64.efi"
+  mapfile -t files < <(kernels)
+  files=("$IMG" "${files[@]}")
+  FB="$ESP/EFI/BOOT/BOOTX64.EFI"
+  fallback_is_ours || FB=""
+
+  say "1. Keys of your own"
+  if [[ "$KEYS" == yes ]]; then say "  already there (${KEYDIR#"$R"}), used as they are"
+  else run sbctl create-keys || stop "the keys could not be made"; fi
+
+  say "2. GRUB as one file, with its ${#MODS[@]} modules inside"
+  if (( APPLY )); then
+    mkdir -p -- "$SAVE" && rm -rf -- "$SAVE/x86_64-efi.before" "$SAVE/grubx64.efi.before" "$SAVE/BOOTX64.EFI.before" && cp -- "$IMG" "$SAVE/grubx64.efi.before" \
+      && { [[ -z "$FB" ]] || cp -- "$FB" "$SAVE/BOOTX64.EFI.before"; } \
+      && { [[ ! -d "$BOOT/grub/x86_64-efi" ]] || cp -a -- "$BOOT/grub/x86_64-efi" "$SAVE/x86_64-efi.before"; } && sync \
+      || stop "the present boot loader could not be copied to ${SAVE#"$R"}"
+    KEPT="$SAVE/grubx64.efi.before"; [[ -z "$FB" ]] || FB_KEPT="$SAVE/BOOTX64.EFI.before"
+  else say "  would copy ${IMG#"$R"}${FB:+, ${FB#"$R"}} and ${BOOT#"$R"}/grub/x86_64-efi to ${SAVE#"$R"}/"; fi
+  # --no-nvram: the firmware's boot entry already points at this file and stays as it is.
+  run grub-install --target=x86_64-efi --efi-directory="$ESP" --boot-directory="$BOOT" --bootloader-id="$BID" \
+      --modules="${MODS[*]}" --disable-shim-lock --no-nvram || stop "grub-install failed"
+  if [[ -n "$FB" ]]; then
+    # Before signing, so that sbctl signs AND remembers the copy: given a file that is signed already, `sbctl sign -s`
+    # only says so and leaves it out of its list (sbctl 0.18), and `sign-all` would then never renew it.
+    if (( APPLY )); then say "  copying the new ${IMG#"$R"} over ${FB#"$R"}"; copy_over "$IMG" "$FB" || stop "the spare boot loader ${FB#"$R"} could not be updated"
+    else say "  would copy the new ${IMG#"$R"} over ${FB#"$R"}"; fi
+    files+=("$FB")
+  fi
+
+  say "3. Signatures (sbctl remembers these files and signs them again after every update)"
+  for k in "${files[@]}"; do run sbctl sign -s "$k" || stop "${k#"$R"} could not be signed"; done
+  if [[ -n "$FB" ]]; then
+    # And now the SIGNED GRUB over it: one file in two places, so the next run knows the copy at sight.
+    if (( APPLY )); then copy_over "$IMG" "$FB" || stop "the spare boot loader ${FB#"$R"} could not be updated"
+    else say "  would copy the signed ${IMG#"$R"} over ${FB#"$R"}, so that both are one file"; fi
+  fi
+
+  say "4. Check every signature"
+  if (( APPLY )); then
+    for k in "${files[@]}"; do
+      [[ "$(pe_signed "$k")" == yes ]] && sbctl_says_signed "$k" || stop "${k#"$R"} is not signed with your keys"
+    done
+    if [[ -n "$FB" ]]; then
+      { h="$(sha256sum < "$FB")" && printf '%s\n' "${h%% *}" > "$SAVE/BOOTX64.EFI.sha256"; } \
+        || err "could not note which ${FB#"$R"} is ours; a later run may leave it alone"
+    fi
+  else for k in "${files[@]}"; do say "  would check: ${k#"$R"}"; done; fi
+
+  say "5. Put the keys in the firmware, with Microsoft's beside them"
+  if ! run sbctl enroll-keys --microsoft; then
+    # The signed boot loader stays: it starts just as well with Secure Boot off.
+    err "the firmware did not take the keys (see the message above)"
+    [[ "$(efivar SetupMode)" == 1 ]] && err "it is still in Setup Mode, so this computer starts as before; you can run this again" \
+      || err "it is no longer in Setup Mode: leave Secure Boot off until 'nyxus-secureboot' and 'sudo sbctl status' look right"
+    exit 1
+  fi
+
+  if (( APPLY )); then
+    say ""
+    say "Done. Restart, open the firmware's setup screen, and turn Secure Boot on there."
+    say "Then check with: nyxus-secureboot"
+    say "If it does not start: turn Secure Boot off in the same screen. Nothing else is needed."
+  else
+    say ""
+    say "Nothing was changed. To do this: sudo nyxus-secureboot --setup --apply"
+  fi
+}
+
+usage() { sed -n '5,23p' "$0" | sed 's/^# \{0,1\}//'; }
+MODE=status
+while (( $# )); do
+  case "$1" in
+    --status) MODE=status ;;
+    --json) MODE=json ;;
+    --setup) MODE=setup ;;
+    --apply) APPLY=1 ;;
+    --dry-run) APPLY=0 ;;
+    --bootloader-id) [[ -n "${2:-}" ]] || { err "--bootloader-id needs a name"; exit 2; }; BID_ARG="$2"; shift ;;
+    --esp) [[ "${2:-}" == /* ]] || { err "--esp needs a full path"; exit 2; }; ESP_ARG="${2%/}"; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) err "unknown option $1 (try --help)"; exit 2 ;;
+  esac
+  shift
+done
+[[ "$BID_ARG" == */* || "$BID_ARG" == .* ]] && { err "--bootloader-id is a folder name, not a path"; exit 2; }
+if (( APPLY )) && [[ "$MODE" != setup ]]; then err "--apply goes with --setup"; exit 2; fi
+case "$MODE" in
+  status) do_status ;;
+  json) do_json ;;
+  setup) do_setup ;;
+esac

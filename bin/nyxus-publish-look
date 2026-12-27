@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# ============================================================
+#  NYXUS — publish the active look where the GREETER can read it
+# ============================================================
+# TRK-4231. This build has two complete looks, ICE and MAGMA, switched like
+# light/dark, and the greeter has a full MAGMA lane of its own. None of it had
+# ever rendered, because the greeter could not find out which look was active:
+#
+#   • the look lives in ~/.config/nyxus/settings.json
+#   • the greeter runs as `greeter`, HOME=/var/lib/greetd
+#   • that file is mode 0600 inside a 0700 home -- correct, and unreadable to
+#     any other user, so no amount of path-guessing in the greeter can work
+#
+# So the session PUBLISHES the look instead of the greeter going looking for
+# it. One line, one value, in a file the greeter can read and any logged-in
+# user can ask for, via a root helper (m-21):
+#
+#   /var/lib/nyxus/look   root:root 0644, written only by libexec/nyxus-look-helper (m-21)
+#
+# Nothing secret goes in it -- it is the same fact anyone can get by looking
+# at the screen -- and the greeter validates the contents rather than trusting
+# them, so the worst a local user can do by writing to it is change the colour
+# of their own login screen.
+#
+# Callers: Prefs.qml applyHyprLook() on every switch, and nyxus-session-start
+# at login so a machine that has never switched still publishes a correct value.
+#
+# Usage: nyxus-publish-look ice|magma
+# Exit:  0 published or nothing to do   2 bad argument
+set -u
+
+LOOK="${1:-}"
+case "$LOOK" in
+  ice|magma) ;;
+  *)
+    printf 'nyxus-publish-look: expected "ice" or "magma", got %s\n' \
+      "${LOOK:-<nothing>}" >&2
+    exit 2
+    ;;
+esac
+
+STATE="${NYXUS_LOOK_FILE:-/var/lib/nyxus/look}"
+STATE_DIR="${STATE%/*}"
+
+# Not a Nyxus system, or tmpfiles has not run yet. Not an error: the greeter
+# falls back to its stored look, which is the documented behaviour.
+[ -d "$STATE_DIR" ] || exit 0
+
+# m-21 (12-11): the file is root:root 0644 and ONLY the root helper writes it. Ask the helper over
+# its socket (nyxus-look.socket -> nyxus-look@.service -> libexec/nyxus-look-helper); it accepts
+# nothing but `ice` or `magma`. No password, no polkit. NYXUS_LOOK_SOCK is for tests.
+SOCK="${NYXUS_LOOK_SOCK:-/run/nyxus-look.sock}"
+if [ -S "$SOCK" ] && command -v python3 >/dev/null 2>&1; then
+  _r="$(python3 -I -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(5)
+s.connect(sys.argv[1]); s.sendall((sys.argv[2] + "\n").encode()); s.shutdown(socket.SHUT_WR)
+sys.stdout.write(s.recv(256).decode("utf-8", "replace"))
+' "$SOCK" "$LOOK" 2>&1)" || _r="error"
+  case "$_r" in ok*) exit 0 ;; esac
+  printf 'nyxus-publish-look: helper said %s\n' "${_r:-nothing}" >&2
+fi
+
+# Older installs (before the helper is installed) still have the group-writable file. Truncate in
+# place rather than write-and-rename so ownership never changes. On a hardened install the file is
+# root:root 0644, -w is false for a user, and this branch is skipped.
+if [ -w "$STATE" ] && printf '%s\n' "$LOOK" >"$STATE" 2>/dev/null; then
+  exit 0
+fi
+
+# Say why, once, on stderr. A silent failure here is invisible until someone
+# notices their login screen is the wrong colour months later, which is exactly
+# how the original bug survived.
+printf 'nyxus-publish-look: cannot write %s — greeter will keep its stored look\n' \
+  "$STATE" >&2
+exit 0

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=nm-applet
+Exec=/bin/true
+Hidden=true
+X-NYXUS-Note=The shell has its own Wi-Fi and Bluetooth panels. Settings > Startup switches this back on.

@@ -1,0 +1,51 @@
+[Unit]
+Description=NYXUS post-update self-check surfacing (offers the rollback)
+Documentation=file:///usr/local/bin/nyxus-selfcheck
+# CS-1053 / TRK-1315. If the last recorded self-check verdict failed
+# (/var/lib/nyxus/update/last.json, written by the pacman hook or an
+# elevated `nyxus update --selfcheck`), tell the person at the next login
+# and offer `nyxus-update --rollback` as a notification action. The script
+# exits 0 immediately when the verdict is OK, already rolled back, or
+# already shown for this verdict (boot-critical verdicts re-notify every
+# login — a machine that may not boot is not a toast to show once).
+#
+# Ordering only, and inert today for the reason nyxus-portal-watch.service
+# records: nothing on this build pushes graphical-session.target. What
+# actually delays the toast until a daemon exists is the script itself — it
+# waits for org.freedesktop.Notifications on the session bus rather than
+# letting notify-send D-Bus-activate whichever daemon is installed.
+After=graphical-session.target
+# No verdict recorded → nothing to say → do not even start.
+ConditionPathExists=/var/lib/nyxus/update/last.json
+# Off switch that needs no Settings page and no admin password.
+ConditionPathExists=!%h/.config/nyxus/selfcheck-notify.disabled
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nyxus-selfcheck --notify
+# notify-send -A implies --wait: the process stays alive until the person
+# dismisses or clicks (that is what makes "Roll back" work without a DBus
+# main loop here) — so no start timeout may apply. The same reason
+# nyxus-update-check.service carries this.
+TimeoutStartSec=infinity
+Nice=10
+StandardOutput=null
+StandardError=journal
+# The once-per-verdict marker lives under $XDG_CACHE_HOME/nyxus; systemd
+# creates and grants it (the nyxus-portal-watch.service lesson — a
+# ReadWritePaths pair that has to be right is worse than CacheDirectory=).
+CacheDirectory=nyxus
+
+[Install]
+# ⚠ default.target, NOT graphical-session.target — WIP-529 / GAP-943, the
+# nyxus-crashd.service precedent. Nothing on this build ever pushes
+# graphical-session.target; the user manager reaches default.target at
+# login unaided. Safe for THIS unit because it needs no Wayland handle:
+# one file read and notify-send on the session bus.
+#
+# Enabled by a committed RELATIVE wants-symlink in the skel
+# (default.target.wants/), because the bake cannot `systemctl --user
+# enable` against a user manager that does not exist yet, and an absolute
+# symlink resolves against the BUILD HOST from inside the profile tree and
+# ships dangling (13q34's lesson; gate 13s30 carries the same -e check).
+WantedBy=default.target

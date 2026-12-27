@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>security-medium</title>
+<defs>
+<linearGradient id="A" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFBB12"/><stop offset="1" stop-color="#FFBB12"/></linearGradient>
+</defs>
+<path d="M32 5l22 8v17c0 14-9 24-22 29-13-5-22-15-22-29V13zM32 10.6l16.8 6.1V30c0 11.2-6.9 19.4-16.8 23.6z" fill="url(#A)" fill-rule="evenodd"/>
+</svg>

@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-mail — open native Mail in the desktop shell (`quickshell/Mail.qml`)
+#
+# Usage:
+#   nyxus-mail                           open Mail in the shell
+#   nyxus-mail mailto:USER@HOST[?...]    open composer populated from mailto: URI
+#   nyxus-mail FILE.eml | file:///...    open a saved message (message/rfc822)
+#   nyxus-mail --compose [ADDR|MAILTO]   open a new message composer
+#   nyxus-mail --version                 print version information
+#   nyxus-mail -h, --help                show this help
+#
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: nyxus-mail [OPTION] [--] [MAILTO_URI|FILE.eml]
+  (default)        open Mail in the desktop shell
+  --compose [URI]  open a new message composer (optionally prefilled with URI/address)
+  --version        show version information
+  -h, --help       show this help
+EOF
+}
+
+decode_file_uri() {
+    local s="${1#file://}"
+    if [[ "${s}" == localhost/* ]]; then
+        s="${s#localhost}"
+    fi
+    local out="" ch=""
+    while [[ "${s}" =~ ^([^%]*)%([0-9A-Fa-f]{2})(.*)$ ]]; do
+        out+="${BASH_REMATCH[1]}"
+        printf -v ch '%b' "\\x${BASH_REMATCH[2]}"
+        out+="${ch}"
+        s="${BASH_REMATCH[3]}"
+    done
+    printf '%s\n' "${out}${s}"
+}
+
+resolve_path() {
+    local raw="$1"
+    if [[ "${raw}" == file://* ]]; then
+        raw="$(decode_file_uri "${raw}")"
+    fi
+    if command -v realpath >/dev/null; then
+        realpath -m -- "${raw}"
+    elif [[ "${raw}" == /* ]]; then
+        printf '%s\n' "${raw}"
+    else
+        printf '%s/%s\n' "${PWD}" "${raw}"
+    fi
+}
+
+call_mail_ipc() {
+    local out rc=0
+    out="$(qs ipc call -- mail "$@" 2>&1)" || rc=$?
+    if [[ "${out}" == "Target not found."* ]]; then
+        echo "nyxus-mail: the shell is running but has no 'mail' target." >&2
+        printf '%s\n' "${out}" >&2
+        exit 2
+    fi
+    if [[ "${rc}" -ne 0 ]]; then
+        printf '%s\n' "${out}" >&2
+        exit "${rc}"
+    fi
+    if [[ -n "${out}" ]]; then
+        printf '%s\n' "${out}"
+    fi
+}
+
+compose_mode=0
+case "${1:-}" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    --version)
+        echo "nyxus-mail 1.0 (shell)"
+        exit 0
+        ;;
+    --compose)
+        compose_mode=1
+        shift
+        ;;
+    --)
+        shift
+        ;;
+    -*)
+        echo "nyxus-mail: unknown option: $1" >&2
+        usage >&2
+        exit 2
+        ;;
+esac
+
+if [[ "${compose_mode}" -eq 1 && "${1:-}" == "--" ]]; then
+    shift
+fi
+
+command -v qs >/dev/null || { echo "nyxus-mail: the shell (qs) is not running." >&2; exit 2; }
+
+if [[ "${compose_mode}" -eq 1 ]]; then
+    call_mail_ipc compose "${1:-}"
+    exit 0
+fi
+
+arg="${1:-}"
+if [[ -z "${arg}" ]]; then
+    call_mail_ipc engage
+    exit 0
+fi
+
+# MailLogic.js parses RFC 6068 mailto: URIs directly; pass the full URI intact.
+if [[ "${arg,,}" == mailto:* ]]; then
+    call_mail_ipc compose "${arg}"
+    exit 0
+fi
+
+# Existing local file or file:// URI -> resolve to absolute path and open .eml.
+if [[ "${arg}" == file://* || -e "${arg}" ]]; then
+    resolved="$(resolve_path "${arg}")"
+    if [[ -f "${resolved}" ]]; then
+        call_mail_ipc openeml "${resolved}"
+        exit 0
+    fi
+    echo "nyxus-mail: no such file: ${arg}" >&2
+    exit 1
+fi
+
+# Bare email address (no path separators) -> open composer addressed to it.
+if [[ "${arg}" == *@* && "${arg}" != */* ]]; then
+    call_mail_ipc compose "${arg}"
+    exit 0
+fi
+
+echo "nyxus-mail: no such file: ${arg}" >&2
+exit 1

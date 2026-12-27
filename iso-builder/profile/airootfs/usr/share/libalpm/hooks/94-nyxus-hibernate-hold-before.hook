@@ -1,0 +1,16 @@
+# Nyxus Suxyn - the first half of 95-nyxus-hibernate-hold.hook: hibernating stops before the first file of a kernel
+# package changes, so that an update that is killed or loses power halfway leaves the door closed too (T-0137, VER-0322).
+# The other half opens it again when the running kernel is still the installed one. Exits 0 always.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+Target = usr/lib/modules/*/pkgbase
+
+[Action]
+Description = No hibernating while the kernel is being replaced...
+When = PreTransaction
+Depends = bash
+Exec = /usr/local/bin/nyxus-hibernate-hold --before

@@ -1,0 +1,6 @@
+/* nyxus accent — Welcome */
+* {
+  nyxus-accent: #9d3a6f;
+  selected-normal-background: #701848;
+  active-foreground: #f4f1f6;
+}

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS virus definitions polkit policy   2026-12-22 (audit D7)
+     One action per verb of the fixed root helper; it never names freshclam or systemctl, which do far more. -->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+  <icon_name>security-high</icon_name>
+  <action id="com.nyxus.hemera.defs-refresh">
+    <description>Download the virus definitions</description>
+    <message>Downloading the virus definitions needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hemera-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">defs-refresh</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.hemera.defs-auto-on">
+    <description>Keep the virus definitions up to date</description>
+    <message>Downloading new virus definitions every day needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hemera-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">defs-auto-on</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+  <action id="com.nyxus.hemera.defs-auto-off">
+    <description>Stop updating the virus definitions</description>
+    <message>Stopping the daily virus definitions download needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hemera-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">defs-auto-off</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

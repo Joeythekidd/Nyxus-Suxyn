@@ -1,0 +1,2506 @@
+#!/usr/bin/env python3
+"""
+nyxus-backup — a backup a person can take OFF this disk, and bring back.
+
+    nyxus-backup [--gtk]                 open Backup in Settings (or legacy GTK with --gtk)
+    nyxus-backup target add <name> --path DIR | --label LABEL | --ssh HOST:DIR
+    nyxus-backup target list [--json]
+    nyxus-backup target remove <name>
+    nyxus-backup run [--target NAME] [--set SET] [--dry-run] [--max-delete N] [--json] [--notify]
+    nyxus-backup list [--from NAME|DIR] [--machine NAME] [--json]
+    nyxus-backup restore <what> [--from NAME|DIR] [--machine NAME] [--snapshot ID]
+                                [--to DIR | --in-place] [--mirror] [--yes] [--dry-run] [--json]
+    nyxus-backup undo [ID] [--list] [--dry-run] [--json]
+    nyxus-backup status [--json]
+    nyxus-backup schedule on|off|show [--json]
+    nyxus-backup sets [--json]
+    nyxus-backup offer --label LABEL | --path DIR     (the USB-arrival toast)
+
+Snapper keeps snapshots ON this disk; they die with the drive. This tool
+writes to a place that is not this disk — a mounted folder (a second drive,
+a network mount) or a USB stick named by its filesystem LABEL — and can read
+the same place back on any machine, including a fresh install.
+
+What goes off-disk is the person's own state, in SETS (`nyxus-backup sets`):
+
+    home       everything under $HOME except caches, trash, game libraries
+               and the other things listed in EXCLUDES_HOME — documents,
+               pictures, music, downloads, dotfiles, the lot
+    settings   the desktop itself: ~/.config/nyxus (every NYXUS preference,
+               rooms, accent, widgets), ~/.config/hypr, the user units,
+               ~/.local/share/nyxus*, ~/.nyxus (data files; the *.py links
+               are skipped — they are the build's, not the person's)
+    extra      folders OUTSIDE $HOME named in config `extra_sources` (e.g.
+               /var/lib/someapp), copied read-only into <set>/<stamp>/<name>/
+    packages   a manifest, not files: `pacman -Qqe` (what was installed on
+               purpose) + the hostname, written as packages.txt / host.json
+               so a restore on a fresh machine knows what to put back
+
+Engine: rsync (ships in packages.x86_64; borg/restic are NOT used — a
+person must be able to open the stick in any file manager and see folders).
+On a target filesystem with hardlinks (ext4, btrfs, xfs, f2fs) each run is a
+new dated folder that shares unchanged files with the previous one via
+--link-dest, so ten runs cost little more than one. On FAT / exFAT / NTFS
+(what most sticks come formatted as) there are no hardlinks, owners or
+permissions, so the tool keeps ONE mirror folder per set, updated in place,
+and says so — `nyxus-backup target list` shows the mode per target. What a run
+takes off that one copy, or writes over, is held in <set>/.deleted/<stamp>/ for
+30 days, and a run that would take off more than 100 files or 10 % of the copy
+(whichever is more) stops before it starts: `run --max-delete N` lets it through.
+
+Which drive: `target add` writes down the filesystem UUID and leaves an id in the
+marker on the drive. A drive is found by that UUID, not by its label, and one that
+does not match is refused: "This is not the drive you set up".
+
+Layout on the target:
+
+    <target>/NyxusBackup/<host>-<user>/<set>/<YYYYmmdd-HHMMSS>/   (history mode)
+    <target>/NyxusBackup/<host>-<user>/<set>/mirror/              (mirror mode)
+    <target>/NyxusBackup/<host>-<user>/<set>/.deleted/<stamp>/    what a run took off the mirror
+    <target>/NyxusBackup/<host>-<user>/<set>/<stamp>.complete     written last: this one finished
+    <target>/NyxusBackup/<host>-<user>/<set>/latest.txt           name of the newest
+    <target>/NyxusBackup/.nyxus-backup-target                     marker (json)
+
+Remote targets: `target add NAME --ssh HOST:DIR` backs up over ssh (key login,
+BatchMode) with rsync -e ssh and the same layout and --link-dest history, so a
+second machine's disk is "off this disk". Optional per-target keys in
+backup.json: "bwlimit" (KiB/s) and "prune": true. With prune on, after a good
+run the tool deletes ONLY its own dated version folders
+(<set>/YYYYmmdd-HHMMSS) that fall outside the newest 7 days plus 4 weeks, never
+the one named in latest.txt, and logs each removal.
+
+What is mounted INSIDE the source is never copied: a network drive, a USB disk
+or an unlocked vault under $HOME is another disk, with its own rules (a vault
+copied from its mount point would land on the target unencrypted). rsync runs
+with --one-file-system, and every mount point findmnt lists is excluded by
+name as well. A folder on another disk that SHOULD be backed up is named in
+config `extra_sources`; naming it is the only way in.
+
+A version counts only once <stamp>.complete exists beside it. A stopped or
+failed run is never linked against, never restored from by default, never
+counted by prune and never removed by it. Versions from before this marker:
+the one latest.txt names is complete (it was only written after a good run).
+
+Before copying, rsync's own dry run says how much would be sent. If that plus
+15 % does not fit on the target the set is refused, logged and pinged.
+
+Restore puts files into a NEW folder, ~/Restored <date>, and touches nothing else.
+`--to DIR` names the folder. `--in-place` puts them back where they came from: it
+counts the files here that are newer than the backup and stops unless --yes is given,
+and keeps every file it replaces for 30 days (`undo` puts them back). `--mirror` also
+takes away files of that set that the snapshot does not have. It is only for a finished
+version with history, needs --dry-run or --yes, and never reaches a file the set does
+not cover. A backup made by another computer is read with --machine NAME (see `list`).
+
+Config:  ~/.config/nyxus/backup.json      {targets, excludes_extra, sets, max_delete}
+State:   ~/.local/state/nyxus/backup.json  {last_run, runs[]}  (About/Health read this)
+         ~/.local/state/nyxus/restore-undo/<id>/  what a restore replaced, and its journal
+Log:     ~/.cache/nyxus/backup.log
+
+Nothing here needs root. Nothing here writes outside $HOME, the target, and
+(for `restore --to`) the folder named. `--json` on every verb prints one
+JSON object on stdout and nothing else, for the Settings face (TRK-1090).
+
+Exit: 0 ok · 1 something failed (the JSON says what) · 2 bad usage.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import errno
+import fcntl
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+
+VERSION = "2026.12.22"
+HOME = Path.home()
+XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
+XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
+CONFIG_FILE = XDG_CONFIG / "nyxus" / "backup.json"
+STATE_FILE = XDG_STATE / "nyxus" / "backup.json"
+LOG_FILE = XDG_CACHE / "nyxus" / "backup.log"
+LOCK_FILE = XDG_STATE / "nyxus" / "backup.lock"
+# what an in-place restore replaced or removed, one folder per restore (see `undo`)
+UNDO_DIR = XDG_STATE / "nyxus" / "restore-undo"
+# Settings runs updates, backups and restores as jobs and keeps their output here
+JOBS_DIR = XDG_STATE / "nyxus" / "jobs"
+DEV_DISK = Path("/dev/disk")
+TIMER_UNIT = "nyxus-backup.timer"
+ROOT_DIRNAME = "NyxusBackup"
+MARKER = ".nyxus-backup-target"
+GUI_APP = "nyxus_backup.py"
+
+# Filesystems where rsync can keep owners, modes, symlinks and hardlinks.
+HISTORY_FSTYPES = {"ext2", "ext3", "ext4", "btrfs", "xfs", "f2fs", "jfs",
+                   "zfs", "nfs", "nfs4", "cifs", "fuse.sshfs", "reiserfs"}
+# Filesystems with none of that: one mirror folder per set, updated in place.
+MIRROR_FSTYPES = {"vfat", "exfat", "msdos", "fat", "ntfs", "ntfs3",
+                  "fuseblk", "ntfs-3g", "hfsplus"}
+
+# What `home` leaves behind. Paths are relative to $HOME, rsync pattern
+# syntax. Caches and trash regenerate; game libraries and package caches
+# are re-downloadable and huge; sockets and lock files are not files.
+EXCLUDES_HOME = [
+    ".cache/", ".local/share/Trash/", ".local/share/Steam/", ".steam/",
+    ".local/share/lutris/runners/", ".local/share/bottles/",
+    ".var/app/*/cache/", ".var/app/*/.cache/",
+    ".npm/", ".cargo/registry/", ".cargo/git/", ".rustup/", ".gradle/",
+    ".m2/repository/", ".local/share/containers/", ".docker/",
+    ".local/share/flatpak/repo/", ".mozilla/firefox/*/cache2/",
+    ".config/chromium/*/Service Worker/CacheStorage/",
+    "node_modules/", "__pycache__/", "*.pyc", ".thumbnails/", ".gvfs/",
+    ".Xauthority", ".ICEauthority", "*.sock", "*.lock", ".dbus/",
+    "snap/*/common/.cache/", ".local/share/baloo/",
+    # the mirrors of the build's own Python that the skel links into ~/.nyxus
+    ".nyxus/*.py",
+]
+
+# The desktop itself, as rsync include rules under $HOME. Everything not
+# matched is excluded (the closing "- *" is added by the engine).
+SETTINGS_PATHS = [
+    ".config/nyxus/",
+    ".config/hypr/",
+    ".config/systemd/user/",
+    ".config/quickshell/",
+    ".config/gtk-3.0/", ".config/gtk-4.0/",
+    ".config/qt5ct/", ".config/qt6ct/",
+    ".config/kitty/", ".config/ghostty/", ".config/alacritty/",
+    ".local/share/nyxus/",
+    ".local/share/applications/",
+    ".local/share/icons/",
+    ".local/share/backgrounds/",
+    ".nyxus/",
+    ".face", ".face.icon",
+]
+
+SETS = {
+    "home": "everything under $HOME except caches, trash, game and package stores",
+    "settings": "the desktop: ~/.config/nyxus, hypr, user units, nyxus data, ~/.nyxus",
+    "extra": "folders outside $HOME listed in config extra_sources (read-only copy)",
+    "packages": "a manifest: pacman -Qqe + hostname (packages.txt, host.json)",
+}
+DEFAULT_SETS = ["home", "packages"]
+
+# How long a mirror copy holds what a run took away or replaced, and an in-place
+# restore what it replaced.
+HOLD_DAYS = 30
+HELD = ".deleted"
+# A mirror run that would take away more than this from the only copy stops before
+# it starts (`run --max-delete N` or "max_delete" in backup.json says otherwise).
+MAX_DELETE_FLOOR = 100
+MAX_DELETE_PCT = 10
+NOT_YOUR_DRIVE = "This is not the drive you set up"
+
+
+# ── small helpers ─────────────────────────────────────────────────────────
+def log(msg: str) -> None:
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        # backslashreplace: a file name need not be valid UTF-8
+        with LOG_FILE.open("a", encoding="utf-8", errors="backslashreplace") as fh:
+            fh.write(f"{datetime.now().isoformat(timespec='seconds')} {msg}\n")
+    except OSError:
+        pass
+
+
+def sh(cmd, timeout=30, **kw):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=timeout, **kw)
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(cmd, 127, "", f"{cmd[0]}: not found")
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]}: timed out")
+
+
+def have(cmd: str) -> bool:
+    return shutil.which(cmd) is not None
+
+
+def emit(obj, as_json: bool, text: str = "") -> None:
+    if as_json:
+        # with --progress the report is ONE line: it lands in a job's log, after the event lines
+        print(json.dumps(obj, indent=None if PROGRESS else 2, sort_keys=True))
+    elif text:
+        print(text)
+
+
+PROGRESS = False
+
+
+def step(event: str, **info) -> None:
+    """One JSON line on stderr about what is happening now (`--progress`). The report
+    stays alone on stdout; a job's log holds both, and the page reads both."""
+    if PROGRESS:
+        print(json.dumps({"event": event, **info}), file=sys.stderr, flush=True)
+
+
+class RunLock:
+    """One backup, restore or undo at a time. A run outlives the window that started it,
+    so the daily timer or a second click can meet one that is still going."""
+    BUSY = "another backup or restore is still running"
+
+    def __init__(self):
+        self.fh = None
+
+    def __enter__(self) -> bool:
+        try:
+            LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+            self.fh = LOCK_FILE.open("a+")
+        except OSError as e:            # a full disk is no reason to skip the backup
+            log(f"no lock: {e}")
+            return True
+        try:
+            fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.fh.close()
+            self.fh = None
+            return False
+        return True
+
+    def __exit__(self, *exc) -> None:
+        if self.fh:
+            self.fh.close()
+
+
+def read_json(path: Path, default):
+    try:
+        with path.open() as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path: Path, obj) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    with tmp.open("w") as fh:
+        json.dump(obj, fh, indent=2, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, path)
+
+
+def load_config() -> dict:
+    cfg = read_json(CONFIG_FILE, {})
+    cfg.setdefault("targets", {})
+    cfg.setdefault("excludes_extra", [])
+    cfg.setdefault("sets", list(DEFAULT_SETS))
+    return cfg
+
+
+def load_state() -> dict:
+    st = read_json(STATE_FILE, {})
+    st.setdefault("runs", [])
+    st.setdefault("last_run", None)
+    return st
+
+
+DAYS_KEPT = 60          # calendar days the per-day tally in the state file reaches back
+DAYS_SHOWN = 14         # ... and how many of them `status` gives
+
+
+def _day_add(days: dict, run: dict) -> None:
+    """Count one run on its calendar day: how many ran, how many finished, how many did not, the most one of them
+    carried, and whether the day's newest run finished."""
+    when = str((run or {}).get("when") or "")
+    if len(when) < 10:
+        return
+    fresh = {"runs": 0, "done": 0, "failed": 0, "bytes": 0, "ok": None, "last": ""}
+    d = days.get(when[:10])
+    if not isinstance(d, dict):                 # a damaged row (hand-edited): begun again, the run still counts
+        d = dict(fresh)
+    for key in ("runs", "done", "failed"):
+        try:
+            d[key] = max(0, int(d.get(key) or 0))
+        except (TypeError, ValueError):
+            d[key] = 0
+    days[when[:10]] = d
+    d["runs"] += 1
+    d["done" if run.get("ok") else "failed"] += 1
+    try:
+        d["bytes"] = max(int(d.get("bytes") or 0), int(run.get("bytes") or 0))
+    except (TypeError, ValueError):
+        pass
+    if when >= str(d.get("last") or ""):
+        d["last"], d["ok"] = when, bool(run.get("ok"))
+
+
+def days_tally(st: dict, span: int = DAYS_SHOWN) -> list:
+    """The last `span` calendar days that have a record, oldest first, one row a day. The state file's own per-day
+    tally is whole (every run since it began is in it); for the days before it began, the kept runs are counted.
+    A day with no run has no row: the reader shows it as a day without a backup."""
+    from_runs: dict = {}
+    for r in st.get("runs") or []:
+        if isinstance(r, dict):
+            _day_add(from_runs, r)
+    kept = st.get("days") if isinstance(st.get("days"), dict) else {}
+    first = (datetime.now().date() - timedelta(days=span - 1)).isoformat()
+    out = []
+    for day in sorted(set(from_runs) | set(kept)):
+        if day < first:
+            continue
+        a, b = kept.get(day), from_runs.get(day)
+        d = a if isinstance(a, dict) and (b is None or int(a.get("runs") or 0) >= b["runs"]) else b
+        if not isinstance(d, dict):
+            continue
+        out.append({"day": day, "runs": int(d.get("runs") or 0), "done": int(d.get("done") or 0),
+                    "failed": int(d.get("failed") or 0), "bytes": int(d.get("bytes") or 0), "ok": bool(d.get("ok"))})
+    return out
+
+
+def human(n) -> str:
+    if n is None:
+        return "?"
+    n = float(n)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n < 1024 or unit == "TiB":
+            return f"{n:.1f} {unit}" if unit != "B" else f"{int(n)} B"
+        n /= 1024
+    return f"{n:.1f} TiB"
+
+
+def host_user() -> str:
+    return f"{socket.gethostname()}-{os.environ.get('USER') or Path.home().name}"
+
+
+# ── which drive is this? ──────────────────────────────────────────────────
+# A label is a name anybody can give any stick. `target add` writes down the
+# filesystem UUID of the drive and a random id kept in the marker on it, and
+# nothing is copied to (or read from) a drive that does not answer to both.
+def findmnt(path_or_dev: str, field: str) -> str:
+    r = sh(["findmnt", "-no", field, "--", path_or_dev])
+    # a device mounted in two places prints two lines: the first is enough
+    return r.stdout.strip().split("\n")[0].strip() if r.returncode == 0 else ""
+
+
+def holder(path, field: str) -> str:
+    """`field` of the filesystem that holds `path`."""
+    r = sh(["findmnt", "-no", field, "-T", str(path)])
+    return r.stdout.strip().split("\n")[0].strip() if r.returncode == 0 else ""
+
+
+def fs_of(path: Path) -> str:
+    # the filesystem that actually holds `path` (walk up to a mounted parent)
+    p = path
+    while True:
+        got = holder(p, "FSTYPE")
+        if got:
+            return got
+        if p.parent == p:
+            return ""
+        p = p.parent
+
+
+def udev_name(link: str) -> str:
+    """The label or UUID a /dev/disk/by-* link stands for: udev writes a space, and any
+    other byte it does not like in a file name, as \\xHH."""
+    raw = re.sub(rb"\\x([0-9a-fA-F]{2})", lambda m: bytes([int(m[1], 16)]), os.fsencode(link))
+    return os.fsdecode(raw)
+
+
+def udev_squeezed(label: str) -> str:
+    """`label` as the USB watcher hears it (udev's ID_FS_LABEL): every run of white space,
+    and every ASCII character udev does not allow, is an underscore."""
+    s = re.sub(r"\s+", "_", label.strip())
+    return re.sub(r"[^\w#+\-.:=@/$%?,\u0080-\U0010ffff]", "_", s)
+
+
+def disk_link(kind: str, value: str) -> str:
+    """The device behind /dev/disk/by-<kind> for this label or UUID; "" = not plugged in."""
+    d = DEV_DISK / f"by-{kind}"
+    try:
+        links = os.listdir(d)
+    except OSError:
+        return ""
+    for n in links:
+        if udev_name(n) == value:
+            return os.path.realpath(d / n)
+    return ""
+
+
+def device_uuid(dev: str) -> str:
+    """The filesystem UUID of a device node, "" when it has none."""
+    d = DEV_DISK / "by-uuid"
+    try:
+        links = os.listdir(d)
+    except OSError:
+        return ""
+    for n in links:
+        if os.path.realpath(d / n) == dev:
+            return udev_name(n)
+    return ""
+
+
+def fs_uuid(path) -> str:
+    """UUID of the filesystem that holds `path`; "" when it has none (a network share)."""
+    got = holder(path, "UUID")
+    if got:
+        return got
+    dev = re.sub(r"\[.*\]$", "", holder(path, "SOURCE"))
+    return device_uuid(os.path.realpath(dev)) if dev.startswith("/dev/") else ""
+
+
+def drives_labelled(label: str) -> int:
+    """How many filesystems plugged in right now carry this label (0 = could not tell)."""
+    r = sh(["lsblk", "-J", "-o", "NAME,LABEL,UUID"])
+    try:
+        tree = json.loads(r.stdout).get("blockdevices", [])
+    except (ValueError, AttributeError):
+        return 0
+    seen = set()
+
+    def walk(nodes):
+        for d in nodes or []:
+            if d.get("label") == label:
+                seen.add(d.get("uuid") or d.get("name"))
+            walk(d.get("children"))
+    walk(tree)
+    return len(seen)
+
+
+def mount_device(dev: str, name: str, mount: bool) -> tuple:
+    """(mount point, why not). Mounted by udisks (no root: udisks2 lets an active local
+    session mount removable media), never by this tool's own privilege."""
+    mp = findmnt(dev, "TARGET")
+    if mp or not mount or not have("udisksctl"):
+        return mp, ""
+    r = sh(["udisksctl", "mount", "-b", dev, "--no-user-interaction"], timeout=60)
+    if r.returncode != 0:
+        return "", (r.stderr or r.stdout).strip()[:200]
+    mp = findmnt(dev, "TARGET")
+    log(f"mounted {name} at {mp}")
+    return mp, ""
+
+
+def not_the_drive(tname: str, tdef: dict, seen: str, marker: dict | None) -> str:
+    """"" when this is the drive `target add` wrote down (or none was written down yet),
+    else why it is not. `marker` is {} when there is none and None when it is unreadable."""
+    want, mid = tdef.get("uuid") or "", tdef.get("marker_id") or ""
+    again = f" If you changed or formatted the drive, add {tname} again."
+    if want and not seen:
+        return "could not check which drive this is, so nothing was touched"
+    if want and seen != want:
+        return f"{NOT_YOUR_DRIVE}: another drive is in its place.{again}"
+    have_id = str((marker or {}).get("id") or "")
+    if mid and have_id and have_id != mid:
+        return f"{NOT_YOUR_DRIVE}: it belongs to another backup.{again}"
+    if mid and not have_id and not want:
+        # a network share or an empty mount point: the marker is all there is to go by
+        return f"{NOT_YOUR_DRIVE}: its marker is missing. Is the drive or network folder connected?{again}"
+    return ""
+
+
+SSH_OPTS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10",
+            "-o", "ServerAliveInterval=30"]
+SNAP_RE = re.compile(r"^\d{8}-\d{6}$")
+
+
+def ssh_argv(host: str) -> list:
+    return ["ssh"] + SSH_OPTS + [host]
+
+
+def rsync_e() -> list:
+    return ["-e", "ssh " + " ".join(SSH_OPTS)]
+
+
+def rexec(host: str, script: str, timeout=60, **kw):
+    return sh(ssh_argv(host) + [script], timeout=timeout, **kw)
+
+
+# destination primitives: the same call works on a folder or on host:folder
+def d_isdir(t: dict, path: str) -> bool:
+    if t.get("remote"):
+        return rexec(t["host"], f"test -d {shlex.quote(path)}").returncode == 0
+    return Path(path).is_dir()
+
+
+def d_mkdir(t: dict, path: str) -> None:
+    if t.get("remote"):
+        r = rexec(t["host"], f"mkdir -p {shlex.quote(path)}")
+        if r.returncode != 0:
+            raise OSError((r.stderr or "mkdir failed").strip())
+    else:
+        Path(path).mkdir(parents=True, exist_ok=True)
+
+
+def d_read(t: dict, path: str) -> str:
+    if t.get("remote"):
+        r = rexec(t["host"], f"cat {shlex.quote(path)}")
+        if r.returncode != 0:
+            raise OSError(r.stderr.strip() or "read failed")
+        return r.stdout
+    return Path(path).read_text()
+
+
+def d_write(t: dict, path: str, text: str) -> None:
+    if t.get("remote"):
+        q, tmp = shlex.quote(path), shlex.quote(path + ".tmp")
+        r = rexec(t["host"], f"cat > {tmp} && mv -f -- {tmp} {q}", input=text)
+        if r.returncode != 0:
+            raise OSError((r.stderr or "write failed").strip())
+    else:
+        # beside it first, then over it: a drive pulled mid-write keeps the old one whole
+        tmp = path + ".tmp"
+        Path(tmp).write_text(text)
+        os.replace(tmp, path)
+
+
+def d_listdir(t: dict, path: str) -> list:
+    """Names of sub-folders of `path` (empty when it is not there)."""
+    if t.get("remote"):
+        r = rexec(t["host"], f"ls -1 -- {shlex.quote(path)}")
+        names = r.stdout.split("\n") if r.returncode == 0 else []
+        # a name is a folder if it is a snapshot-shaped name or "mirror";
+        # callers filter further, so no per-name stat round trip is needed.
+        return [n for n in names if n]
+    p = Path(path)
+    return sorted(x.name for x in p.iterdir() if x.is_dir()) if p.is_dir() else []
+
+
+def d_names(t: dict, path: str) -> list:
+    """Every name in `path`; [] when the folder is not there. Raises OSError
+    when it could not look: "could not check" must not read as "nothing there"."""
+    if t.get("remote"):
+        q = shlex.quote(path)
+        r = rexec(t["host"], f"if test -d {q}; then ls -1A -- {q}; else echo absent >&2; exit 44; fi")
+        if r.returncode == 44:
+            return []
+        if r.returncode != 0:
+            raise OSError(f"cannot list {path}: {(r.stderr or 'ssh failed').strip()[-200:]}")
+        return [n for n in r.stdout.split("\n") if n]
+    return sorted(os.listdir(path)) if os.path.isdir(path) else []
+
+
+def d_hold(t: dict, path: str, held: str) -> None:
+    """Move one file aside on the target instead of writing over it."""
+    if t.get("remote"):
+        q = shlex.quote
+        r = rexec(t["host"], f"mkdir -p {q(os.path.dirname(held))} && mv -f -- {q(path)} {q(held)}")
+        if r.returncode != 0:
+            raise OSError((r.stderr or "move failed").strip())
+    else:
+        os.makedirs(os.path.dirname(held), exist_ok=True)
+        os.replace(path, held)
+
+
+def d_rmtree(t: dict, path: str) -> bool:
+    """Remove one of this tool's own dated folders. Callers check the name first."""
+    if t.get("remote"):
+        q = shlex.quote(path)
+        return rexec(t["host"], f"{{ chmod -R u+w -- {q}; rm -rf -- {q}; }}", timeout=3600).returncode == 0
+    try:
+        for dp, _dns, _fns in os.walk(path):
+            with contextlib.suppress(OSError):      # FAT has no modes to change
+                os.chmod(dp, 0o700)
+        shutil.rmtree(path)
+        return True
+    except OSError as e:
+        log(f"could not remove {path}: {e}")
+        return False
+
+
+def target_free(t: dict) -> int | None:
+    """Bytes free on the target right now, None when it cannot be read."""
+    if t.get("remote"):
+        r = rexec(t["host"], f"df -PB1 {shlex.quote(t['base'])} | tail -1 | awk '{{print $4}}'")
+        out = r.stdout.strip()
+        return int(out) if r.returncode == 0 and out.isdigit() else None
+    try:
+        stv = os.statvfs(t["mountpoint"])
+    except OSError:
+        return None
+    return stv.f_bavail * stv.f_frsize
+
+
+def target_root(tname: str, tdef: dict, mount: bool = True) -> dict:
+    """Where this target is right now. mountpoint == '' means unreachable; `mismatch`
+    means something IS there, and it is not the drive that was set up."""
+    kind = tdef.get("kind")
+    out = {"name": tname, "kind": kind, "mountpoint": "", "reachable": False, "fstype": "",
+           "mode": "", "free_bytes": None, "why": "", "mismatch": False, "uuid": "",
+           "confirmed": bool(tdef.get("uuid") or tdef.get("marker_id")),
+           "prune": bool(tdef.get("prune")), "bwlimit": tdef.get("bwlimit")}
+
+    def refuse(why: str) -> dict:
+        out.update(why=why, mismatch=why.startswith(NOT_YOUR_DRIVE), mountpoint="", reachable=False)
+        return out
+
+    if kind == "ssh":
+        host, base = tdef["host"], tdef["path"]
+        out.update({"host": host, "remote": True, "path": f"{host}:{base}"})
+        q, m = shlex.quote(base), shlex.quote(f"{base}/{ROOT_DIRNAME}/{MARKER}")
+        r = rexec(host, f"test -d {q} || exit 44; echo free=$(df -PB1 {q} | tail -1 | awk '{{print $4}}'); "
+                        f"echo fstype=$(findmnt -no FSTYPE -T {q} || echo ext4); "
+                        f"echo uuid=$(findmnt -no UUID -T {q}); "
+                        f"if test -e {m}; then printf 'marker=%s\\n' \"$(tr -d '\\n' < {m} || echo unreadable)\"; fi", timeout=30)
+        if r.returncode != 0:
+            out["why"] = (f"{host} is not reachable over ssh, or {base} does not exist there"
+                          + (f" ({r.stderr.strip()[:120]})" if r.stderr.strip() else ""))
+            return out
+        got = dict(ln.partition("=")[::2] for ln in r.stdout.splitlines() if "=" in ln)
+        out["fstype"] = got.get("fstype", "").split(" ")[0]
+        out["uuid"] = got.get("uuid", "").split(" ")[0]
+        out["marker"] = {}
+        if "marker" in got:
+            try:
+                out["marker"] = json.loads(got["marker"])
+            except ValueError:
+                out["marker"] = None
+        why = not_the_drive(tname, tdef, out["uuid"], out["marker"])
+        if why:
+            return refuse(why)
+        out["mode"] = "mirror" if out["fstype"] in MIRROR_FSTYPES else "history"
+        out["free_bytes"] = int(got["free"]) if got.get("free", "").isdigit() else None
+        out["mountpoint"] = out["path"]
+        out["base"] = base
+        out["store"] = f"{base}/{ROOT_DIRNAME}"
+        out["root"] = f"{out['store']}/{host_user()}"
+        out["reachable"] = True
+        return out
+    if kind == "label":
+        label, want = tdef["label"], tdef.get("uuid") or ""
+        out["label"] = label
+        # by UUID once it is known; the label only finds a drive that was never written down
+        dev = disk_link("uuid", want) if want else disk_link("label", label)
+        if not dev:
+            if want and disk_link("label", label):
+                return refuse(f"{NOT_YOUR_DRIVE}: another drive called {label} is plugged in. "
+                              f"If you changed or formatted the drive, add {tname} again.")
+            out["why"] = f"no drive labelled {label} is plugged in"
+            return out
+        out["device"] = dev
+        mp, err = mount_device(dev, label, mount)
+        if not mp:
+            out["why"] = err or "drive present but not mounted"
+            return out
+        base = Path(mp)
+        out["uuid"] = want or device_uuid(dev) or fs_uuid(base)
+    else:
+        base = Path(tdef["path"])
+        out["path"] = str(base)
+        if not base.is_dir():
+            out["why"] = f"{base} is not a folder that exists right now"
+            return out
+        out["uuid"] = fs_uuid(base)
+    out["store"] = str(base / ROOT_DIRNAME)
+    out["marker"] = read_marker(out)
+    why = not_the_drive(tname, tdef, out["uuid"], out["marker"])
+    if why and kind != "label" and (same_device(base, HOME) or same_device(base, Path("/"))):
+        # its mount point, empty: the drive is away, which is an ordinary day
+        out["why"] = f"nothing is connected at {base} right now"
+        return out
+    if why:
+        return refuse(why)
+    # A folder on the same filesystem as $HOME is ON this disk — the
+    # thing this tool exists to escape. A second partition or a network
+    # mount has its own st_dev and passes; a plain ~/backups does not,
+    # unless the target was added with --on-disk (testing).
+    if kind != "label" and same_device(base, HOME) and not tdef.get("allow_on_disk"):
+        out["why"] = (f"{base} is on the same filesystem as your home — "
+                      "that is not off this disk (add with --on-disk to allow)")
+        return out
+    fstype = fs_of(base)
+    out["fstype"] = fstype
+    out["mode"] = "history" if fstype in HISTORY_FSTYPES else \
+        ("mirror" if fstype in MIRROR_FSTYPES else "history")
+    try:
+        stv = os.statvfs(base)
+        out["free_bytes"] = stv.f_bavail * stv.f_frsize
+    except OSError:
+        pass
+    out["mountpoint"] = out["base"] = str(base)
+    out["root"] = f"{out['store']}/{host_user()}"
+    out["reachable"] = True
+    return out
+
+
+def same_device(a: Path, b: Path) -> bool:
+    try:
+        return os.stat(a).st_dev == os.stat(b).st_dev
+    except OSError:
+        return False
+
+
+def read_marker(t: dict) -> dict | None:
+    """The marker on a mounted drive: {} when there is none, None when it cannot be read."""
+    m = Path(t["store"]) / MARKER
+    try:
+        body = json.loads(m.read_text())
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def write_marker(t: dict, mid: str = "") -> str:
+    """Make sure the drive carries a marker with an id, and return that id. An id that is
+    already there is kept: another computer may know the drive by it."""
+    cur = t.get("marker") or {}
+    if cur.get("id"):
+        return str(cur["id"])
+    body = {"created": datetime.now().isoformat(timespec="seconds"),
+            "host": socket.gethostname(), "tool": "nyxus-backup", "version": VERSION,
+            **cur, "id": mid or uuid.uuid4().hex}
+    d_mkdir(t, t["store"])
+    d_write(t, f"{t['store']}/{MARKER}", json.dumps(body, indent=2, sort_keys=True) + "\n")
+    t["marker"] = body
+    return body["id"]
+
+
+def claim_drive(t: dict, cfg: dict) -> str:
+    """Before the first byte is written: "" = go, else why nothing may be written here.
+    A target from before drives were written down is taken on only when the drive itself
+    shows it was ours; a bare label never was proof of that."""
+    name, tdef = t["name"], cfg["targets"][t["name"]]
+    if not t["confirmed"]:
+        ours = bool(t["marker"]) and (t["marker"].get("host") == socket.gethostname()
+                                      or d_isdir(t, t["root"]))
+        ran = any(name in (r.get("targets") or []) for r in load_state()["runs"])
+        if not ours and (tdef.get("kind") == "label" or ran):
+            return (f"cannot tell whether this is the drive you set up as {name}: it holds no "
+                    f"backup from this computer. Add {name} again to confirm it")
+    try:
+        mid = write_marker(t, tdef.get("marker_id") or "")
+    except OSError as e:
+        return f"cannot write there: {e}"
+    note = {"marker_id": mid, **({"uuid": t["uuid"]} if t["uuid"] else {})}
+    if any(tdef.get(k) != v for k, v in note.items()):
+        tdef.update(note)
+        now = load_config()         # Settings may have changed another target meanwhile
+        if name in now["targets"]:
+            now["targets"][name].update(note)
+            write_json(CONFIG_FILE, now)
+        log(f"target {name}: remembered as uuid={t['uuid'] or 'none'} id={mid}")
+    return ""
+
+
+# ── rsync plumbing ────────────────────────────────────────────────────────
+def rsync_base(mode: str) -> list:
+    if mode == "mirror":
+        # FAT/exFAT/NTFS: no owners, modes, symlinks or hardlinks. -rtD keeps
+        # times (2 s window for FAT) and special files are skipped by rsync.
+        return ["rsync", "-rt", "--no-h", "--modify-window=2", "--no-perms", "--no-owner",
+                "--no-group", "--no-links", "--omit-dir-times", "--delete",
+                "--delete-excluded", "--one-file-system"]
+    return ["rsync", "-a", "--no-h", "--hard-links", "--delete", "--delete-excluded",
+            "--one-file-system"]
+
+
+def rsync_literal(path: str) -> str:
+    """`path` as an rsync pattern that matches only itself. rsync reads a
+    backslash as an escape only when the pattern holds a wildcard, so a name
+    with none must be left alone."""
+    if not re.search(r"[*?\[]", path):
+        return path
+    return re.sub(r"([*?\[\\])", r"\\\1", path)
+
+
+def mounts_under(root) -> list:
+    """Mount points below `root`, relative to it. Raises OSError when the
+    mount table cannot be read: not knowing is not the same as none."""
+    try:
+        r = subprocess.run(["findmnt", "-rn", "-o", "TARGET"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise OSError(f"cannot read the mount table: {e}") from e
+    if r.returncode != 0 or not r.stdout.strip():
+        raise OSError(f"cannot read the mount table: findmnt exit {r.returncode}")
+    top = os.path.realpath(root).rstrip("/") + "/"
+    found = set()
+    for line in r.stdout.splitlines():
+        # -r writes a space, a backslash and other unsafe bytes as \xHH
+        raw = re.sub(rb"\\x([0-9a-fA-F]{2})", lambda m: bytes([int(m[1], 16)]), line)
+        path = os.fsdecode(raw)
+        if path.startswith(top) and len(path) > len(top):
+            found.add(path[len(top):])
+    return sorted(found)
+
+
+def own_state_rules() -> list:
+    """This tool's safety copies, its record of runs and the job logs are about THIS
+    computer, not the person's files: never copied, and never touched by a restore."""
+    rules = []
+    for p, end in ((UNDO_DIR, "/"), (JOBS_DIR, "/"), (STATE_FILE, "")):
+        with contextlib.suppress(ValueError):
+            rel = Path(os.path.realpath(p)).relative_to(os.path.realpath(HOME))
+            rules += ["--exclude", "/" + rsync_literal(str(rel)) + end]
+    return rules
+
+
+def set_rules(setname: str, cfg: dict) -> list:
+    if setname == "home":
+        rules = own_state_rules()
+        for ex in EXCLUDES_HOME + list(cfg.get("excludes_extra", [])):
+            rules += ["--exclude", ex]
+        return rules
+    if setname == "settings":
+        rules = []
+        for inc in SETTINGS_PATHS:
+            # include every parent dir so the leaf can be reached, then the leaf
+            parts = Path(inc.rstrip("/")).parts
+            for i in range(1, len(parts)):
+                rules += ["--include", "/" + "/".join(parts[:i]) + "/"]
+            if inc.endswith("/"):
+                rules += ["--include", "/" + inc.rstrip("/") + "/***"]
+            else:
+                rules += ["--include", "/" + inc]
+        rules += ["--exclude", ".nyxus/*.py", "--exclude", "*"]
+        return rules
+    return []
+
+
+def snapshots_in(setdir, t: dict | None = None) -> list:
+    t = t or {}
+    names = d_listdir(t, str(setdir))
+    out = sorted(n for n in names if SNAP_RE.match(n))
+    if "mirror" in names:
+        out.append("mirror")
+    return out
+
+
+COMPLETE = ".complete"
+
+
+def complete_in(setdir, t: dict | None = None) -> list:
+    """The dated versions that finished, oldest first (see the module notes).
+    Raises OSError when the target could not be read."""
+    t = t or {}
+    names = set(d_names(t, str(setdir)))
+    done = {n for n in names if SNAP_RE.match(n) and n + COMPLETE in names}
+    if "latest.txt" in names:
+        n = d_read(t, f"{setdir}/latest.txt").strip()
+        if SNAP_RE.match(n) and n in names:
+            done.add(n)
+    return sorted(done)
+
+
+def mark_complete(t: dict, setdir: str, snap: str, info: dict) -> None:
+    body = {"finished": datetime.now().isoformat(timespec="seconds"), "version": VERSION}
+    d_write(t, f"{setdir}/{snap}{COMPLETE}", json.dumps({**body, **info}, sort_keys=True) + "\n")
+
+
+def latest_of(setdir, t: dict | None = None) -> str:
+    """The newest version that finished, "mirror" on a mirror target, or ""."""
+    t = t or {}
+    try:
+        names = d_names(t, str(setdir))
+        if "mirror" in names and ("latest.txt" not in names or
+                                  d_read(t, f"{setdir}/latest.txt").strip() == "mirror"):
+            return "mirror"
+        done = complete_in(setdir, t)
+    except OSError as e:
+        log(f"latest_of {setdir}: {e}")
+        return ""
+    return done[-1] if done else ""
+
+
+def prune_plan(snaps: list, latest: str, daily: int = 7, weekly: int = 4) -> list:
+    """Which dated version folders to remove: keep the newest snapshot of each
+    of the `daily` most recent days, then the newest of each of the `weekly`
+    most recent ISO weeks older than that window. Never `latest`, never a
+    name that is not YYYYmmdd-HHMMSS."""
+    dated = sorted(n for n in snaps if SNAP_RE.match(n))
+    keep = {latest}
+    by_day: dict = {}
+    for n in dated:
+        by_day[n[:8]] = n            # sorted, so the last write is the newest
+    days = sorted(by_day)[-daily:]
+    keep.update(by_day[d] for d in days)
+    window_start = days[0] if days else ""
+    by_week: dict = {}
+    for n in dated:
+        if n[:8] >= window_start:
+            continue
+        iso = datetime.strptime(n[:8], "%Y%m%d").isocalendar()
+        by_week[(iso[0], iso[1])] = n
+    for wk in sorted(by_week)[-weekly:]:
+        keep.add(by_week[wk])
+    return [n for n in dated if n not in keep]
+
+
+def prune_set(t: dict, setname: str, dry: bool = False) -> list:
+    """Remove this tool's own old version folders. Returns what was removed."""
+    base = f"{t['root']}/{setname}"
+    # Only versions that finished are counted, so a broken run can neither
+    # take a good one's place in the plan nor be removed by it.
+    snaps = complete_in(base, t)
+    try:
+        latest = d_read(t, f"{base}/latest.txt").strip()
+    except OSError:
+        latest = ""
+    if not latest or latest not in snaps:
+        return []                    # unsure which is current: remove nothing
+    gone = []
+    for n in prune_plan(snaps, latest):
+        if not SNAP_RE.match(n) or n == latest:
+            continue
+        path = f"{base}/{n}"
+        if dry:
+            gone.append(n)
+            continue
+        # the marker goes first: a version removed halfway is not complete
+        if t.get("remote"):
+            ok = rexec(t["host"], f"rm -f -- {shlex.quote(path + COMPLETE)}").returncode == 0
+        else:
+            try:
+                Path(path + COMPLETE).unlink(missing_ok=True)
+                ok = True
+            except OSError:
+                ok = False
+        ok = ok and d_rmtree(t, path)
+        log(f"PRUNE set={setname} target={t['name']} removed={path} ok={ok}")
+        if ok:
+            gone.append(n)
+    return gone
+
+
+def held_in(setdir, t: dict | None = None) -> list:
+    """What a mirror copy is holding: one dated folder per run that took files away or
+    wrote over them, oldest first."""
+    return [n for n in d_names(t or {}, f"{setdir}/{HELD}") if SNAP_RE.match(n)]
+
+
+def older_than_hold(stamp: str) -> bool:
+    try:
+        return datetime.strptime(stamp, "%Y%m%d-%H%M%S") < datetime.now() - timedelta(days=HOLD_DAYS)
+    except ValueError:
+        return False
+
+
+def prune_held(t: dict, setdir: str) -> list:
+    """Let go of what a mirror copy has held for longer than HOLD_DAYS."""
+    gone = []
+    for n in held_in(setdir, t):
+        if older_than_hold(n) and d_rmtree(t, f"{setdir}/{HELD}/{n}"):
+            log(f"HELD {HOLD_DAYS} days, removed: {setdir}/{HELD}/{n} target={t['name']}")
+            gone.append(n)
+    return gone
+
+
+def delete_gate(res: dict, stats: dict, max_delete: int | None) -> str:
+    """A mirror keeps ONE copy, so a home folder that suddenly looks empty (a failed disk,
+    a fresh install, the wrong user) would empty the copy too. Count first: more than the
+    limit and the run stops before it has touched anything. "" = go."""
+    gone = stats.get("files_deleted", 0)
+    there = max(0, stats.get("files_total", 0) - stats.get("files_created", 0)) + gone
+    limit = max(MAX_DELETE_FLOOR, there * MAX_DELETE_PCT // 100) if max_delete is None else max_delete
+    res["deletes"], res["delete_limit"] = gone, limit
+    if gone <= limit:
+        return ""
+    res["gate"] = {"kind": "max-delete", "deletes": gone, "limit": limit, "files": there}
+    return (f"this would take {gone} of {there} files off the only copy on {res['target']} "
+            f"(the limit is {limit}). Nothing was changed. If that is right, run it again with --max-delete {gone}")
+
+
+def parse_stats(stdout: str) -> dict:
+    st = {}
+    for line in stdout.splitlines():
+        if line.startswith("Number of regular files transferred:"):
+            st["files_transferred"] = int(line.split(":")[1].strip().replace(",", ""))
+        elif line.startswith(("Number of created files:", "Number of deleted files:")):
+            key = "files_" + line.split(" ")[2]
+            st[key] = int(line.split(":")[1].split("(")[0].strip().replace(",", ""))
+        elif line.startswith("Number of files:"):
+            st["files_total"] = int(line.split(":")[1].split("(")[0].strip().replace(",", ""))
+        elif line.startswith("Total transferred file size:"):
+            st["bytes_transferred"] = int(line.split(":")[1].split("bytes")[0].strip().replace(",", ""))
+        elif line.startswith("Total file size:"):
+            st["bytes_total"] = int(line.split(":")[1].split("bytes")[0].strip().replace(",", ""))
+    return st
+
+
+def rsync_jobs(setname: str, cfg: dict) -> list:
+    """[(source, subfolder, rules)] — what to copy for one rsync-type set."""
+    if setname == "extra":
+        jobs = []
+        for src in cfg.get("extra_sources", []):
+            src = str(src).rstrip("/")
+            if src.startswith("/") and Path(src).exists():
+                jobs.append((src + "/", Path(src).name, []))
+        return jobs
+    return [(str(HOME) + "/", "", set_rules(setname, cfg))]
+
+
+SPACE_MARGIN_PCT = 15
+
+
+def preflight(troot: dict, dry_cmds: list, res: dict) -> str:
+    """Ask rsync (dry run) how much it would send and compare that, plus the
+    margin, with what is free on the target. "" = go, else why not."""
+    need = 0
+    res["planned"] = {}
+    for cmd in dry_cmds:
+        r = sh(cmd, timeout=None)
+        st = parse_stats(r.stdout)
+        for k, v in st.items():
+            res["planned"][k] = res["planned"].get(k, 0) + v
+        n = st.get("bytes_transferred")
+        if r.returncode not in (0, 23, 24) or n is None:
+            return (f"could not work out the size first: rsync exit {r.returncode}: "
+                    + (r.stderr or r.stdout).strip()[-300:])
+        need += n
+    free = target_free(troot)
+    res["preflight"] = {"need_bytes": need, "free_bytes": free, "margin_pct": SPACE_MARGIN_PCT}
+    if free is None:
+        return f"could not read the free space on {troot['name']}"
+    log(f"preflight set={res['set']} target={troot['name']} need={human(need)} "
+        f"free={human(free)} margin={SPACE_MARGIN_PCT}%")
+    if need * (100 + SPACE_MARGIN_PCT) > free * 100:
+        return (f"not enough room on {troot['name']}: {human(need)} to copy plus "
+                f"{SPACE_MARGIN_PCT}% needs {human(need * (100 + SPACE_MARGIN_PCT) // 100)}, {human(free)} free")
+    return ""
+
+
+def rsync_live(cmd: list, need: int, **info):
+    """A real copy. With --progress on, rsync's own byte counter is passed on as a
+    percentage of what the dry run said would be copied."""
+    if not PROGRESS or need <= 0:
+        r = subprocess.run(cmd, capture_output=True)
+        return subprocess.CompletedProcess(cmd, r.returncode, os.fsdecode(r.stdout), os.fsdecode(r.stderr))
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd[:1] + ["--info=progress2", "--outbuf=N"] + cmd[1:],
+                             stdout=subprocess.PIPE, stderr=err)
+        keep, rest, last = [], b"", -1
+        while chunk := os.read(p.stdout.fileno(), 65536):
+            *lines, rest = re.split(rb"[\r\n]", rest + chunk)
+            for ln in lines:
+                m = re.match(rb"\s*([\d,.]+)\s+\d+%", ln)
+                if not m:
+                    keep.append(ln)
+                    continue
+                pct = min(99, int(re.sub(rb"[,.]", b"", m[1])) * 100 // need)
+                if pct > last:
+                    last = pct
+                    step("progress", pct=pct, **info)
+        p.stdout.close()
+        rc = p.wait()
+        err.seek(0)
+        return subprocess.CompletedProcess(cmd, rc, os.fsdecode(b"\n".join(keep + [rest])),
+                                           os.fsdecode(err.read()))
+
+
+def _refuse(res: dict, why: str, dry: bool) -> dict:
+    """Nothing was copied. Say so in the log and, for a real run, out loud."""
+    res["error"] = "refused: " + why
+    log(f"REFUSED set={res['set']} target={res['target']} dry={dry}: {why}")
+    if not dry and have("nyxus-ping"):
+        # the ping leaves the house: sizes only, never rsync's words (file names)
+        say = why if why.startswith("not enough room") else "details are in the backup log"
+        r = sh(["nyxus-ping", f"Backup of '{res['set']}' did NOT run: {say}"], timeout=30)
+        if r.returncode != 0:
+            log(f"nyxus-ping rc={r.returncode} {r.stderr.strip()[:200]}")
+    return res
+
+
+def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool,
+            max_delete: int | None = None) -> dict:
+    """One set -> one target (a folder or host:folder). Never raises."""
+    res = {"set": setname, "target": troot["name"], "ok": False, "dry_run": dry,
+           "snapshot": "", "dest": "", "stats": {}, "error": ""}
+    remote = bool(troot.get("remote"))
+    host = troot.get("host", "")
+    base = f"{troot['root']}/{setname}"
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    if setname == "packages":
+        dest = f"{base}/" + ("mirror" if troot["mode"] == "mirror" else stamp)
+        res["dest"] = (f"{host}:" if remote else "") + dest
+        res["snapshot"] = os.path.basename(dest)
+        pk = sh(["pacman", "-Qqe"], timeout=60)
+        manifest = pk.stdout if pk.returncode == 0 else ""
+        hostj = {"hostname": socket.gethostname(), "user": os.environ.get("USER", ""),
+                 "taken": datetime.now().isoformat(timespec="seconds"),
+                 "os_release": read_os_release(), "packages": len(manifest.split())}
+        res["stats"] = {"files_transferred": 2, "packages": hostj["packages"]}
+        if dry:
+            res["ok"] = True
+            return res
+        step("copy", set=setname, target=troot["name"])
+        try:
+            d_mkdir(troot, dest)
+            if troot["mode"] == "mirror":
+                # one copy here too: the list from before a reinstall must not be written over
+                try:
+                    old = d_read(troot, f"{dest}/packages.txt")
+                except OSError:
+                    old = ""
+                if old.split() and old.split() != manifest.split():
+                    for f in ("packages.txt", "host.json"):
+                        with contextlib.suppress(OSError):
+                            d_hold(troot, f"{dest}/{f}", f"{base}/{HELD}/{stamp}/{f}")
+                prune_held(troot, base)
+            d_write(troot, f"{dest}/packages.txt", manifest)
+            d_write(troot, f"{dest}/host.json", json.dumps(hostj, indent=2, sort_keys=True) + "\n")
+            if troot["mode"] != "mirror":
+                mark_complete(troot, base, stamp, {})
+            d_write(troot, f"{base}/latest.txt", os.path.basename(dest) + "\n")
+            res["ok"] = True
+        except OSError as e:
+            res["error"] = str(e)
+        _maybe_prune(troot, setname, res, dry)
+        return res
+
+    jobs = rsync_jobs(setname, cfg)
+    if not jobs:
+        res["ok"] = True
+        res["warning"] = "nothing configured for this set"
+        return res
+    mirror = troot["mode"] == "mirror"
+    dest = f"{base}/mirror" if mirror else f"{base}/{stamp}"
+    res["dest"] = (f"{host}:" if remote else "") + dest
+    res["snapshot"] = os.path.basename(dest)
+    try:
+        names = [] if mirror else d_names(troot, base)
+        done = [] if mirror else complete_in(base, troot)
+        skips = {src: mounts_under(src) for src, _, _ in jobs}
+    except OSError as e:
+        return _refuse(res, str(e), dry)
+    prev = done[-1] if done else ""
+    res["linked_to"] = prev
+    res["incomplete"] = [n for n in names if SNAP_RE.match(n) and n not in done]
+    res["skipped_mounts"] = [src + m for src, ms in skips.items() for m in ms]
+    for m in res["skipped_mounts"]:
+        log(f"set={setname}: not copied, another disk is mounted there: {m}")
+    if res["incomplete"]:
+        log(f"set={setname}: unfinished versions on {troot['name']}, not used and not removed: "
+            + " ".join(res["incomplete"]))
+    if not mirror:
+        log(f"set={setname}: " + (f"linking unchanged files to {prev}" if prev
+                                  else "no finished version there yet, this is a full copy"))
+
+    limit = max_delete if max_delete is not None else cfg.get("max_delete")
+    limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0 else None
+
+    def filters(src, sub, rules):
+        out = []
+        for m in skips[src]:         # first match wins, so ahead of every other rule
+            out += ["--exclude", "/" + rsync_literal(m)]
+        out += rules
+        if not remote and not sub:
+            # never back the target into itself when it lives under $HOME
+            with contextlib.suppress(ValueError):
+                rel = Path(troot["mountpoint"]).resolve().relative_to(HOME.resolve())
+                out += ["--exclude", "/" + rsync_literal(str(rel)) + "/"]
+        return out
+
+    def rsync_cmd(src, sub, rules, dry_run):
+        cmd = rsync_base(troot["mode"])
+        cmd += filters(src, sub, rules) + ["--stats"]
+        if mirror:
+            # one copy: whatever this run takes away or writes over is moved aside, not lost
+            cmd += ["--backup", f"--backup-dir={base}/{HELD}/{stamp}" + (f"/{sub}" if sub else "")]
+            if not dry_run:
+                cmd += [f"--max-delete={res['delete_limit']}"]
+        if troot.get("bwlimit"):
+            cmd += [f"--bwlimit={int(troot['bwlimit'])}"]
+        if remote:
+            cmd += rsync_e()
+        if prev:
+            cmd += ["--link-dest", f"{base}/{prev}" + (f"/{sub}" if sub else "")]
+        if dry_run:
+            cmd += ["--dry-run"]
+        jdest = f"{dest}/{sub}" if sub else dest
+        return cmd + [src, (f"{host}:" if remote else "") + jdest + "/"]
+
+    if not dry:
+        step("size", set=setname, target=troot["name"])
+        why = preflight(troot, [rsync_cmd(*j, True) for j in jobs], res)
+        if mirror and not why:
+            why = delete_gate(res, res["planned"], limit)
+        if why:
+            return _refuse(res, why, dry)
+        need = res["preflight"]["need_bytes"]
+        step("copy", set=setname, target=troot["name"], bytes=need)
+        try:
+            # a base from before the markers is named only by latest.txt, which
+            # moves on after this run: mark it now so it stays a finished one
+            if prev and prev + COMPLETE not in names:
+                mark_complete(troot, base, prev, {"adopted_from": "latest.txt"})
+            d_mkdir(troot, dest)
+        except OSError as e:
+            res["error"] = str(e)
+            return res
+    elif remote:
+        try:
+            d_mkdir(troot, base)
+        except OSError:
+            pass
+    t0 = time.time()
+    totals: dict = {}
+    worst = 0
+    errtxt = ""
+    partial = False
+    for src, sub, rules in jobs:
+        jdest = f"{dest}/{sub}" if sub else dest
+        if remote and sub and not dry:
+            try:
+                d_mkdir(troot, jdest)
+            except OSError:
+                pass
+        elif not remote and sub and not dry:
+            Path(jdest).mkdir(parents=True, exist_ok=True)
+        cmd = rsync_cmd(src, sub, rules, dry)
+        r = sh(cmd, timeout=None) if dry else rsync_live(cmd, need if len(jobs) == 1 else 0,
+                                                         set=setname, target=troot["name"])
+        for k, v in parse_stats(r.stdout).items():
+            totals[k] = totals.get(k, 0) + v
+        if r.returncode not in (0, 23, 24):
+            worst = r.returncode
+            # the end, not the start: rsync names the fatal error last
+            errtxt = (r.stderr or r.stdout).strip()[-400:]
+            if r.returncode == 25:
+                errtxt = f"it stopped at the limit of {res['delete_limit']} files taken off the copy"
+        elif r.returncode:
+            partial = True
+            res["warning"] = f"rsync exit {r.returncode}: some files were skipped (see log)"
+        if not quiet and not dry and r.stderr.strip():
+            log("rsync stderr: " + r.stderr.strip()[:2000])
+    res["seconds"] = round(time.time() - t0, 1)
+    res["stats"] = totals
+    if dry and mirror and not worst:
+        why = delete_gate(res, totals, limit)
+        if why:
+            res["warning"] = why
+    # rsync 23/24 = some files vanished or could not be read (a browser cache
+    # mid-write, a socket) - the copy is still good; anything else is a fail.
+    if not worst and not dry and not mirror:
+        try:
+            # what it left out goes in with it: a restore --mirror must not remove here what
+            # this version never had
+            src, sub, rules = jobs[0]
+            mark_complete(troot, base, stamp, {"stats": totals, "partial": partial,
+                                               **({} if sub else {"rules": filters(src, sub, rules)})})
+        except OSError as e:
+            worst, errtxt = -1, f"copied, but could not be marked finished: {e}"
+    if not worst:
+        res["ok"] = True
+        if not dry:
+            try:
+                d_write(troot, f"{base}/latest.txt", os.path.basename(dest) + "\n")
+                if mirror:
+                    prune_held(troot, base)
+            except OSError as e:
+                log(f"set={setname} target={troot['name']}: {e}")
+    else:
+        res["error"] = errtxt if worst == -1 else f"rsync exit {worst}: {errtxt}"
+    log(f"run set={setname} target={troot['name']} dry={dry} ok={res['ok']} "
+        f"dest={res['dest']} stats={res['stats']} {res['error']}")
+    _maybe_prune(troot, setname, res, dry)
+    return res
+
+
+def _maybe_prune(troot: dict, setname: str, res: dict, dry: bool) -> None:
+    if dry or not res["ok"] or not troot.get("prune") or troot["mode"] == "mirror":
+        return
+    try:
+        gone = prune_set(troot, setname)
+    except Exception as e:      # pruning must never fail a backup
+        log(f"PRUNE error set={setname} target={troot['name']}: {e}")
+        return
+    if gone:
+        res["pruned"] = gone
+
+
+def read_os_release() -> dict:
+    out = {}
+    try:
+        for line in Path("/etc/os-release").read_text().splitlines():
+            if "=" in line:
+                k, _, v = line.partition("=")
+                out[k] = v.strip().strip('"')
+    except OSError:
+        pass
+    return {k: out.get(k, "") for k in ("NAME", "VERSION_ID", "BUILD_ID", "ID")}
+
+
+def notify(summary: str, body: str, actions: dict | None = None, icon="drive-removable-media") -> str:
+    """notify-send is the shipped notifier (usb-watch and update-check use it
+    too). With actions it waits (max 120 s) for the toast and prints the key."""
+    if not have("notify-send"):
+        return ""
+    cmd = ["notify-send", "-a", "NYXUS", "-i", icon]
+    for key, label in (actions or {}).items():
+        cmd += ["-A", f"{key}={label}"]
+    cmd += [summary, body]
+    # 2026-11-19: was timeout=None, which blocked the caller until the toast
+    # was answered. Cap it; an offer left unanswered for 2 min lapses
+    # (sh() turns the timeout into rc 124 / empty stdout = "no").
+    r = sh(cmd, timeout=120 if actions else 5)
+    return (r.stdout or "").strip()
+
+
+# ── verbs ─────────────────────────────────────────────────────────────────
+def shown(t: dict) -> dict:
+    """A target as `--json` prints it (the marker's id is nobody else's business)."""
+    return {k: v for k, v in t.items() if k != "marker"}
+
+
+def cmd_target(a) -> int:
+    cfg = load_config()
+    if a.action == "list":
+        rows = []
+        for name, tdef in sorted(cfg["targets"].items()):
+            rows.append(shown(target_root(name, tdef, mount=False)))
+        emit({"targets": rows, "config": str(CONFIG_FILE)}, a.json)
+        if not a.json:
+            if not rows:
+                print("No backup targets yet.  Add one:\n"
+                      "  nyxus-backup target add stick --label MYSTICK\n"
+                      "  nyxus-backup target add drive --path /run/media/$USER/Backup")
+            for t in rows:
+                where = t.get("label") and f"label {t['label']}" or t.get("path", "")
+                state = "reachable" if t["reachable"] else f"unreachable ({t['why']})"
+                extra = f" · {t['fstype']} · {t['mode']} mode · {human(t['free_bytes'])} free" if t["reachable"] else ""
+                print(f"  {t['name']:<14} {where:<36} {state}{extra}")
+        return 0
+    if a.action == "add":
+        if not a.name or not a.name.replace("-", "").replace("_", "").isalnum():
+            emit({"error": "name must be letters, digits, - or _"}, a.json,
+                 "target name must be letters, digits, - or _")
+            return 2
+        if [bool(a.path), bool(a.label), bool(a.ssh)].count(True) != 1:
+            emit({"error": "give exactly one of --path, --label or --ssh"}, a.json,
+                 "give exactly one of --path DIR, --label LABEL or --ssh HOST:DIR")
+            return 2
+        if a.ssh:
+            host, sep, rpath = a.ssh.partition(":")
+            if not sep or not host or not rpath.startswith("/"):
+                emit({"error": "--ssh wants HOST:/absolute/dir"}, a.json,
+                     "--ssh wants HOST:/absolute/dir")
+                return 2
+            tdef = {"kind": "ssh", "host": host, "path": rpath.rstrip("/") or "/"}
+            if a.bwlimit:
+                tdef["bwlimit"] = a.bwlimit
+            if a.prune:
+                tdef["prune"] = True
+        elif a.path:
+            p = Path(a.path).expanduser()
+            tdef = {"kind": "path", "path": str(p), "allow_on_disk": bool(a.on_disk)}
+        else:
+            # a label says nothing about WHICH drive it is, so the drive has to be here to be
+            # written down: its filesystem UUID now, and an id in the marker on it below
+            dev = disk_link("label", a.label)
+            why = ""
+            if not dev:
+                why = (f"no drive labelled {a.label} is plugged in. Plug it in first: "
+                       "this computer remembers the exact drive, not only its label")
+            elif drives_labelled(a.label) > 1:
+                why = f"more than one drive labelled {a.label} is plugged in. Unplug the others first"
+            if why:
+                emit({"error": why}, a.json, why)
+                return 1
+            tdef = {"kind": "label", "label": a.label, "uuid": device_uuid(dev)}
+        tdef["added"] = datetime.now().isoformat(timespec="seconds")
+        probe = target_root(a.name, tdef, mount=bool(a.label))
+        warning = ""
+        if probe["reachable"]:
+            try:
+                tdef["marker_id"] = write_marker(probe)
+            except OSError as e:
+                warning = f"nothing can be written there yet: {e}"
+            if probe["uuid"]:
+                tdef["uuid"] = probe["uuid"]
+            probe["confirmed"] = bool(tdef.get("uuid") or tdef.get("marker_id"))
+        cfg = load_config()
+        cfg["targets"][a.name] = tdef
+        write_json(CONFIG_FILE, cfg)
+        log(f"target add {a.name} {tdef} {warning}")
+        emit({"added": a.name, "target": shown(probe), "warning": warning}, a.json,
+             f"added {a.name}: " + ("reachable now (%s, %s mode)" % (probe["fstype"], probe["mode"])
+                                    if probe["reachable"] else f"not reachable right now — {probe['why']}")
+             + (f"\n{warning}" if warning else ""))
+        return 0
+    if a.action == "remove":
+        if a.name not in cfg["targets"]:
+            emit({"error": f"no target {a.name}"}, a.json, f"no target named {a.name}")
+            return 1
+        del cfg["targets"][a.name]
+        write_json(CONFIG_FILE, cfg)
+        log(f"target remove {a.name}")
+        emit({"removed": a.name}, a.json, f"removed {a.name} (the files on it are untouched)")
+        return 0
+    return 2
+
+
+def pick_targets(cfg: dict, name: str | None, mount=True) -> list:
+    if name:
+        if name not in cfg["targets"]:
+            return []
+        return [target_root(name, cfg["targets"][name], mount)]
+    return [target_root(n, t, mount) for n, t in sorted(cfg["targets"].items())]
+
+
+def cmd_run(a) -> int:
+    if a.dry_run:
+        return run_all(a)
+    with RunLock() as free:
+        if free:
+            rc = run_all(a)
+    if free:
+        missed_notice(a)            # after the lock is given back: its button waits for an answer
+        return rc
+    # to the timer that is an ordinary hour: the run that is going does the work
+    emit({"error": RunLock.BUSY, "busy": True, "ran": [], "ok": bool(a.if_reachable)}, a.json,
+         RunLock.BUSY + "; it finishes by itself")
+    return 0 if a.if_reachable else 1
+
+
+MISSED_DAYS = 3
+
+
+def note_missed(st: dict, report: dict, now: datetime | None = None) -> str:
+    """Keep count of the nights without a good backup in `st`. Returns what to say, once per such stretch, when the
+    last good one is MISSED_DAYS days old or older and this is not the first or second night missed (the backup was off, or
+    the computer: the last good one is old then, but nothing is wrong yet); "" on any other night."""
+    now = now or datetime.now()
+    if report["ran"] and report["ok"]:
+        st.pop("missed", None)
+        return ""
+    missed = st.setdefault("missed", {"since": now.isoformat(timespec="seconds"), "told": False})
+    good = [r["when"] for r in st.get("runs") or [] if r.get("ok") and r.get("when")]
+    try:
+        # by the calendar: the timer starts anywhere in the first half hour, so three nights can be a few minutes under 72 hours
+        days = (now.date() - datetime.fromisoformat(good[-1] if good else missed["since"]).date()).days
+        nights = (now.date() - datetime.fromisoformat(missed["since"]).date()).days
+    except ValueError:
+        days = nights = 0
+    if missed["told"] or days < MISSED_DAYS or nights < MISSED_DAYS - 1:
+        return ""
+    missed["told"] = True
+    why = [f"{r['target']}: {r['error']}" for r in report["ran"] if r["error"]] + \
+          [f"{s['target']}: {s['why']}" for s in report["skipped"]]
+    return f"The last good one is {days} days old. " + ("; ".join(why)[:200] or "The reason is in Settings > Backup.")
+
+
+def missed_notice(a) -> None:
+    """One quiet notice from the nightly run. By hand, or with --notify, the person sees the outcome anyway."""
+    if a.if_reachable and not a.notify and getattr(a, "missed", ""):
+        if notify("The nightly backup is not working", a.missed, {"open": "Open Backup"}) == "open":
+            open_native_settings("backup")
+
+
+def run_all(a) -> int:
+    cfg = load_config()
+    if not cfg["targets"]:
+        # From the timer (--if-reachable) an unconfigured machine is an
+        # ordinary day, not a failed unit; by hand it is an error.
+        emit({"error": "no targets", "ran": [], "ok": bool(a.if_reachable)}, a.json,
+             "No backup target configured. nyxus-backup target add <name> --label LABEL | --path DIR")
+        return 0 if a.if_reachable else 1
+    targets = pick_targets(cfg, a.target)
+    if a.target and not targets:
+        emit({"error": f"no target {a.target}"}, a.json, f"no target named {a.target}")
+        return 1
+    sets = [a.set] if a.set else list(cfg["sets"])
+    for s in sets:
+        if s not in SETS:
+            emit({"error": f"unknown set {s}"}, a.json, f"unknown set {s} (see nyxus-backup sets)")
+            return 2
+    report = {"started": datetime.now().isoformat(timespec="seconds"), "dry_run": a.dry_run,
+              "ran": [], "skipped": [], "ok": True}
+    for t in targets:
+        # away is an ordinary day; the wrong drive, or one that cannot be written, is not
+        why = t["why"] if not t["reachable"] else "" if a.dry_run else claim_drive(t, cfg)
+        if why:
+            refused = t["reachable"] or t["mismatch"]
+            report["skipped"].append({"target": t["name"], "why": why, "refused": refused})
+            if refused:
+                report["ok"] = False
+                report["error"] = f"{t['name']}: {why}"
+                log(f"REFUSED target={t['name']}: {why}")
+            continue
+        for s in sets:
+            res = run_set(s, t, cfg, a.dry_run, a.quiet, a.max_delete)
+            report["ran"].append(res)
+            if not res["ok"]:
+                report["ok"] = False
+    if not report["ran"] and report["ok"]:
+        # Nothing reachable. From the timer that is an ordinary day (the
+        # stick lives in a drawer): --if-reachable keeps the unit green.
+        report["ok"] = bool(a.if_reachable)
+        report["nothing_reachable"] = True
+    if report["ran"]:
+        report.pop("error", None)       # said per target in `skipped`; the page reads `ran` first
+    report["finished"] = datetime.now().isoformat(timespec="seconds")
+    if not a.dry_run:
+        st = load_state()
+        summary = {"when": report["finished"], "ok": report["ok"],
+                   "targets": sorted({r["target"] for r in report["ran"]}),
+                   "sets": sorted({r["set"] for r in report["ran"]}),
+                   "files": sum(r["stats"].get("files_transferred", 0) for r in report["ran"]),
+                   "bytes": sum(r["stats"].get("bytes_transferred", 0) for r in report["ran"]),
+                   "skipped": report["skipped"]}
+        if report["ran"]:
+            st["last_run"] = summary
+            st["runs"] = (st["runs"] + [summary])[-30:]
+            days = st.get("days") if isinstance(st.get("days"), dict) else {}
+            _day_add(days, summary)
+            st["days"] = {k: days[k] for k in sorted(days)[-DAYS_KEPT:]}
+        a.missed = note_missed(st, report) if a.if_reachable or report["ran"] and report["ok"] else ""
+        if report["ran"] or a.missed or a.if_reachable:
+            write_json(STATE_FILE, st)
+    if a.notify:
+        if report["ran"] and report["ok"]:
+            n = sum(r["stats"].get("files_transferred", 0) for r in report["ran"])
+            notify("Backup finished", f"{n} files copied to " + ", ".join(sorted({r['target'] for r in report['ran']})))
+        elif report["ran"] or report.get("error"):
+            why = [r["error"] for r in report["ran"] if r["error"]] + \
+                  [f"{s['target']}: {s['why']}" for s in report["skipped"] if s["refused"]]
+            notify("Backup had a problem", "; ".join(why)[:200] or "see ~/.cache/nyxus/backup.log", icon="dialog-warning")
+        else:
+            notify("Backup skipped", "; ".join(f"{s['target']}: {s['why']}" for s in report["skipped"])[:200], icon="dialog-information")
+    emit(report, a.json)
+    if not a.json:
+        for r in report["ran"]:
+            st_ = r["stats"]
+            what = f"{st_.get('files_transferred', '?')} files, {human(st_.get('bytes_transferred'))}"
+            print(f"  {'DRY ' if a.dry_run else ''}{r['set']:<9} → {r['target']:<12} "
+                  f"{'ok' if r['ok'] else 'FAILED'}  {what}  {r['dest']}  {r.get('warning', '')}{r['error']}")
+        for s in report["skipped"]:
+            print(f"  {'REFUSED' if s['refused'] else 'skipped'} {s['target']}: {s['why']}")
+        if not report["ran"]:
+            print("Nothing ran.")
+    return 0 if report["ok"] else 1
+
+
+def machines_on(t: dict) -> list:
+    """Every computer with a backup on this drive, newest first: one <host>-<user> folder
+    each, with the sets in it and when the last one finished."""
+    store = t["store"]
+    if t.get("remote"):
+        # one round trip: "<epoch> <folder>/<set>/latest.txt" lines, then every folder
+        q = shlex.quote(store)
+        r = rexec(t["host"], f"cd {q} || exit 44; for f in */*/latest.txt; do "
+                             "test -f \"$f\" && stat -c '%Y %n' -- \"$f\"; done; "
+                             "for d in */; do test -d \"$d\" && echo \"0 $d\"; done; true")
+        if r.returncode != 0:
+            return []
+        lines = r.stdout.splitlines()
+    else:
+        lines = []
+        for d in d_listdir(t, store):
+            lines.append(f"0 {d}/")
+            for sname in d_listdir(t, f"{store}/{d}"):
+                with contextlib.suppress(OSError):
+                    lines.append(f"{int(os.stat(f'{store}/{d}/{sname}/latest.txt').st_mtime)} {d}/{sname}/latest.txt")
+    found: dict = {}
+    for ln in lines:
+        at, _, rel = ln.partition(" ")
+        name, _, rest = rel.partition("/")
+        if not name or name.startswith("."):
+            continue
+        m = found.setdefault(name, {"name": name, "own": name == host_user(), "sets": [], "when": 0})
+        if rest.split("/")[0] in SETS:
+            m["sets"].append(rest.split("/")[0])
+            m["when"] = max(m["when"], int(at) if at.isdigit() else 0)
+    for m in found.values():
+        m["sets"].sort()
+        m["when"] = datetime.fromtimestamp(m["when"]).isoformat(timespec="seconds") if m["when"] else ""
+        if not t.get("remote"):
+            sd = f"{store}/{m['name']}/packages"
+            hostj = read_json(Path(f"{sd}/{latest_of(sd)}/host.json"), {})
+            m["host"], m["user"] = hostj.get("hostname", ""), hostj.get("user", "")
+    return sorted(found.values(), key=lambda m: (m["when"], m["name"]), reverse=True)
+
+
+def pick_machine(t: dict, machine: str) -> dict:
+    """Whose backups to read: this computer's own, or the one named with --machine. Another
+    computer's folder is never taken just because this one has none."""
+    if machine:
+        # a folder NAME on the drive, never a path out of it
+        if "/" in machine or machine.startswith(".") or not d_isdir(t, f"{t['store']}/{machine}"):
+            return {**t, "reachable": False, "why": f"there is no backup called {machine} on {t['name']}"}
+        t["root"] = f"{t['store']}/{machine}"
+    t["machine"] = os.path.basename(str(t["root"]))
+    t["own"] = t["machine"] == host_user()
+    return t
+
+
+def source_root(cfg: dict, frm: str | None, mount=True, machine: str = "") -> dict:
+    """--from is a target name or a directory (a stick plugged into a fresh
+    machine has no target entry yet — the folder itself is enough)."""
+    if frm and frm in cfg["targets"]:
+        tr = target_root(frm, cfg["targets"][frm], mount)
+        return pick_machine(tr, machine) if tr["reachable"] else tr
+    if frm:
+        p = Path(frm).expanduser()
+        if (p / ROOT_DIRNAME).is_dir():
+            base = p / ROOT_DIRNAME
+        elif p.name == ROOT_DIRNAME and p.is_dir():
+            base = p
+        elif p.is_dir() and (p / MARKER).exists():
+            base = p
+        else:
+            return {"reachable": False, "why": f"{p} is not a NyxusBackup folder", "name": frm}
+        fstype = fs_of(p)
+        t = {"reachable": True, "name": str(p), "store": str(base), "root": f"{base}/{host_user()}",
+             "mountpoint": str(p), "fstype": fstype, "why": "",
+             "mode": "history" if fstype in HISTORY_FSTYPES else "mirror"}
+        cands = [m["name"] for m in machines_on(t)]
+        if not cands:
+            return {"reachable": False, "why": f"{base} holds no backups", "name": frm}
+        t["candidates"] = cands
+        # a fresh machine has no folder of its own here: the only one there is needs no asking
+        if not machine and host_user() not in cands and len(cands) == 1:
+            t["guessed"] = True
+            machine = cands[0]
+        return pick_machine(t, machine)
+    # no --from: the first reachable target
+    wrong = ""
+    for n, tdef in sorted(cfg["targets"].items()):
+        tr = target_root(n, tdef, mount)
+        if tr["reachable"]:
+            return pick_machine(tr, machine)
+        if tr["mismatch"]:
+            wrong = f"{n}: {tr['why']}"
+    return {"reachable": False, "why": wrong or "no reachable target (plug the drive in, or pass --from DIR)", "name": ""}
+
+
+def cmd_list(a) -> int:
+    cfg = load_config()
+    src = source_root(cfg, a.frm, machine=a.machine or "")
+    if not src["reachable"]:
+        emit({"error": src["why"]}, a.json, src["why"])
+        return 1
+    root = str(src["root"])
+    machines = machines_on(src)
+    out = {"source": src["name"], "root": root, "mode": src["mode"], "sets": {},
+           "machine": src["machine"], "own": src["own"],
+           # a new or renamed computer, or another user: its backups sit in a folder of their own
+           "own_missing": not any(m["own"] and m["sets"] for m in machines),
+           "others": [m for m in machines if not m["own"]]}
+    for s in SETS:
+        sd = f"{root}/{s}"
+        found = snapshots_in(sd, src)
+        try:
+            done = complete_in(sd, src) if found else []
+            held = held_in(sd, src) if "mirror" in found else []
+        except OSError as e:
+            emit({"error": str(e)}, a.json, str(e))
+            return 1
+        snaps = [n for n in found if n in done or n == "mirror"]
+        out["sets"][s] = {"snapshots": snaps, "latest": latest_of(sd, src) if snaps else "",
+                          "incomplete": [n for n in found if n not in snaps], "held": held}
+    emit(out, a.json)
+    if not a.json:
+        print(f"{root}  ({src['mode']} mode)")
+        for s, v in out["sets"].items():
+            print(f"  {s:<9} {len(v['snapshots'])} snapshot(s)" + (f", latest {v['latest']}" if v["latest"] else ""))
+            for n in v["snapshots"][-5:]:
+                print(f"             {n}")
+            for n in v["held"]:
+                print(f"             {n}  (files that run took away or replaced, held {HOLD_DAYS} days)")
+            for n in v["incomplete"]:
+                print(f"             {n}  (not marked finished)")
+        if out["others"]:
+            print("Backups from other computers (read one with --machine NAME):")
+            for m in out["others"]:
+                print(f"  {m['name']:<24} {', '.join(m['sets']) or 'nothing finished'}  {m['when']}")
+    return 0
+
+
+# ── restore ───────────────────────────────────────────────────────────────
+# rsync says what it would do as  <what>|<when the backed-up file was changed>|<size>|<name>
+ITEM_FMT = "%i|%M|%l|%n"
+ITEM_RE = re.compile(r"^(\*deleting  |[<>ch.][fdLDS].{9})\|([^|]*)\|(\d*)\|(.*)$")
+SHOW = 500
+
+
+def fresh_folder() -> Path:
+    """~/Restored <now>, one that is not there yet."""
+    base = HOME / f"Restored {datetime.now().strftime('%Y-%m-%d %H%M')}"
+    p, n = base, 2
+    while os.path.lexists(p):
+        p, n = Path(f"{base} ({n})"), n + 1
+    return p
+
+
+def rsync_name(text: str) -> str:
+    """A name as rsync prints it (a control byte is \\#ooo) -> the name."""
+    raw = re.sub(rb"\\#([0-7]{3})", lambda m: bytes([int(m[1], 8)]), os.fsencode(text))
+    return os.fsdecode(raw)
+
+
+def mirror_filters(setname: str, cfg: dict, keep: list, then: list) -> list:
+    """What `restore --mirror` may take away, as rsync filter rules: only what this set
+    covers AND what that version could have held (`then`: the rules it was made with).
+    Everything else is protected, so an include-style set such as `settings` can never
+    reach the rest of the home folder."""
+    now = set_rules(setname, cfg)
+
+    def of(rules, flag):
+        return [p.removeprefix("- ") for f, p in zip(rules[::2], rules[1::2]) if f == flag]
+    out = ["P /" + rsync_literal(m) for m in keep]
+    out += [f"P {p}" for p in dict.fromkeys(of(then, "--exclude") + of(now, "--exclude")) if p != "*"]
+    if setname != "home":
+        mine = set(of(now, "--include"))
+        out += [f"R {p}" for p in of(then, "--include") if p in mine] + ["P *"]
+    return [x for rule in out for x in ("--filter", rule)]
+
+
+def restore_plan(cmd: list, dest: Path, window: int, keep_all: bool) -> tuple:
+    """rsync's own dry run, read back as it comes: (rsync result, stats, counts, [entries]).
+    An entry is {path, dir, kind, newer, was, put} with kind created | replaced | deleted |
+    attrs. A new folder has nothing to undo, so there only the first SHOW entries are kept."""
+    out, tail = [], []
+    counts = dict.fromkeys(("created", "replaced", "deleted", "newer"), 0)
+    links: list = []        # links here that become folders: what is behind them is not touched
+    with tempfile.TemporaryFile() as err:
+        p = subprocess.Popen(cmd[:1] + ["--dry-run", "-8", f"--out-format={ITEM_FMT}"] + cmd[1:],
+                             stdout=subprocess.PIPE, stderr=err)
+        for raw in p.stdout:
+            ln = os.fsdecode(raw).rstrip("\n")
+            m = ITEM_RE.match(ln)
+            if not m:
+                tail = (tail + [ln])[-40:]
+                continue
+            flags, when, size, name = m[1], m[2], m[3], rsync_name(m[4])
+            path = name.rstrip("/")
+            if path in ("", "."):
+                continue
+            is_dir = name.endswith("/")
+            here = None
+            if not any(path.startswith(x + "/") for x in links):
+                with contextlib.suppress(OSError):
+                    here = os.lstat(dest / path)
+            e = {"path": path, "dir": is_dir, "newer": False,
+                 "was": [here.st_mode & 0o7777, here.st_mtime_ns] if here else None}
+            if flags.startswith("*deleting"):
+                e["kind"] = "deleted"
+            elif here is None:
+                e["kind"] = "created"
+            elif not is_dir and stat.S_ISDIR(here.st_mode):
+                # a folder here makes way for a file or link: what was in it is listed as deleted
+                e["kind"], e["was"] = "created", None
+                out.append({"path": path, "dir": True, "newer": False, "was": None, "kind": "deleted"})
+            elif is_dir and not stat.S_ISDIR(here.st_mode):
+                e["kind"], e["was"] = "replaced", None
+                links.append(path)
+            elif is_dir or flags[0] == ".":
+                e["kind"] = "attrs"
+            else:
+                e["kind"] = "replaced"
+                # both in local time, to the second; FAT keeps times in steps of two
+                e["newer"] = time.strftime("%Y/%m/%d-%H:%M:%S", time.localtime(here.st_mtime - window)) > when
+            if e["kind"] in ("created", "replaced"):
+                e["put"] = [when, int(size or 0)]
+            if e["kind"] in counts and (not is_dir or e["kind"] == "replaced"):
+                counts[e["kind"]] += 1
+                counts["newer"] += e["newer"]
+            if keep_all or len(out) < SHOW:
+                out.append(e)
+        p.stdout.close()
+        rc = p.wait()
+        err.seek(0)
+        r = subprocess.CompletedProcess(cmd, rc, "\n".join(tail), os.fsdecode(err.read()))
+    return r, parse_stats(r.stdout), counts, out
+
+
+def restore_refused(a, res: dict, why: str) -> int:
+    res["error"], res["refused"] = why, True
+    log(f"restore what={res['what']} REFUSED: {why}")
+    emit(res, a.json, why)
+    return 1
+
+
+def cmd_restore(a) -> int:
+    if a.dry_run:
+        return restore(a)
+    with RunLock() as free:
+        if free:
+            return restore(a)
+    emit({"error": RunLock.BUSY, "busy": True, "ok": False}, a.json, RunLock.BUSY + "; wait for it to finish")
+    return 1
+
+
+def restore(a) -> int:
+    cfg = load_config()
+    src = source_root(cfg, a.frm, machine=a.machine or "")
+    if not src["reachable"]:
+        emit({"error": src["why"]}, a.json, src["why"])
+        return 1
+    root = str(src["root"])
+    remote = bool(src.get("remote"))
+    rhost = src.get("host", "")
+    what = a.what
+    # <what> is a set name, or a path inside the home set (Documents/x)
+    setname = what if what in SETS else "home"
+    subpath = ""
+    if what not in SETS:
+        path = os.path.expanduser(what)
+        subpath = os.path.relpath(path, HOME) if os.path.isabs(path) else os.path.normpath(path)
+        if subpath in (".", "..") or subpath.startswith(("../", "/")):
+            emit({"error": f"{what} is not a file or folder inside your home"}, a.json,
+                 f"{what} is not a file or folder inside your home")
+            return 2
+    sd = f"{root}/{setname}"
+    snap = a.snapshot or latest_of(sd, src)
+    held = False
+    ok_name = bool(snap) and (snap == "mirror" or SNAP_RE.match(snap))
+    if ok_name and snap != "mirror" and not d_isdir(src, f"{sd}/{snap}") and d_isdir(src, f"{sd}/{HELD}/{snap}"):
+        held = True         # what one run took off a mirror copy
+    if not ok_name or not held and not d_isdir(src, f"{sd}/{snap}"):
+        why = f"no {setname} snapshot on {src['name']}" + (f" named {a.snapshot}" if a.snapshot else "")
+        if not src["own"] or not a.snapshot:
+            others = [m["name"] for m in machines_on(src) if not m["own"] and m["sets"]]
+            if src["own"] and others:
+                why = (f"there is no {setname} backup from this computer on {src['name']}. It has backups from "
+                       f"other computers: {', '.join(others)}. Choose one with --machine NAME")
+        emit({"error": why}, a.json, why)
+        return 1
+    srcdir = Path(f"{sd}/{HELD}/{snap}" if held else f"{sd}/{snap}")
+    res = {"what": what, "set": setname, "snapshot": snap, "source": src["name"], "machine": src["machine"],
+           "from": (f"{rhost}:" if remote else "") + str(srcdir), "held": held,
+           "dry_run": a.dry_run, "mirror": a.mirror, "ok": False, "stats": {}, "error": ""}
+    if setname == "packages":
+        if a.mirror or a.in_place:
+            return restore_refused(a, res, "packages is a list, not files: there is nothing to put back in place")
+        try:
+            pkgs = d_read(src, f"{srcdir}/packages.txt").split()
+        except OSError:
+            pkgs = []
+        try:
+            hostj = json.loads(d_read(src, f"{srcdir}/host.json"))
+        except (OSError, ValueError):
+            hostj = {}
+        installed = set(sh(["pacman", "-Qq"], timeout=60).stdout.split()) if have("pacman") else set()
+        missing = [p for p in pkgs if p not in installed]
+        res.update({"ok": True, "packages": len(pkgs), "missing": missing, "host": hostj,
+                    "note": "packages are a manifest; install the missing ones with the Store or "
+                            "`sudo pacman -S --needed` — this tool never runs pacman as root"})
+        if a.to:
+            out = Path(a.to).expanduser() / "packages.txt"
+            if not a.dry_run:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                if out.exists() and out.read_text().split() != pkgs and not a.yes:
+                    return restore_refused(a, res, f"{out} is already there and is different. Nothing was changed. "
+                                                   "Choose another folder, or run it again with --yes")
+                out.write_text("\n".join(pkgs) + "\n")
+            res["written"] = str(out)
+        emit(res, a.json)
+        if not a.json:
+            print(f"{len(pkgs)} packages in the manifest, {len(missing)} not installed here")
+            for p in missing[:40]:
+                print("   " + p)
+        return 0
+
+    src_path = srcdir / subpath if subpath else srcdir
+    exists = (rexec(rhost, f"test -e {shlex.quote(str(src_path))}").returncode == 0
+              if remote else os.path.lexists(src_path))
+    if not exists:
+        emit({"error": f"{subpath} is not in snapshot {snap}"}, a.json, f"{subpath} is not in snapshot {snap}")
+        return 1
+
+    # where to. A new folder unless the person says otherwise: nothing there can be lost.
+    home = Path(os.path.realpath(HOME))
+    if a.to:
+        dest = Path(os.path.abspath(os.path.expanduser(a.to)))
+    else:
+        dest = HOME if a.in_place or a.mirror else fresh_folder()
+    in_place = os.path.realpath(dest) == str(home)
+    try:
+        fresh = not in_place and not (dest.is_dir() and any(dest.iterdir()))
+    except OSError as e:
+        return restore_refused(a, res, f"cannot look into {dest} ({e.strerror}). Nothing was changed")
+    one_copy = snap == "mirror" or held
+    res.update({"to": str(dest / subpath if subpath else dest), "folder": str(dest),
+                "fresh": fresh, "in_place": in_place})
+    if in_place or a.mirror:
+        if setname == "extra":
+            return restore_refused(a, res, "these folders come from outside your home, so they only go into a "
+                                           "separate folder: leave out --in-place and --mirror")
+        if src.get("guessed") or not src["own"] and not a.machine:
+            return restore_refused(a, res, f"this backup is from another computer ({src['machine']}). "
+                                           "Name it with --machine to put it over your own files")
+    keep, then = [], []
+    if a.mirror:
+        # The version has to be whole and a true copy: whatever it lacks for any other
+        # reason than "it was not there" would be taken away here.
+        try:
+            if held:
+                raise OSError("this holds only the files one run took away, not a whole copy")
+            if snap == "mirror":
+                raise OSError("a copy on a USB stick or Windows drive leaves out links and some names; "
+                              "--mirror would delete them here")
+            if snap not in complete_in(sd, src):
+                raise OSError(f"{snap} is not marked finished; --mirror would delete what it is missing")
+            try:
+                info = json.loads(d_read(src, f"{sd}/{snap}{COMPLETE}"))
+            except (OSError, ValueError):
+                info = {}
+            then = info.get("rules") or []
+            if not then:
+                raise OSError(f"{snap} is from before this tool wrote down what a version leaves out; "
+                              "--mirror could delete files it never had")
+            if info.get("partial"):
+                raise OSError(f"some files could not be read when {snap} was made; --mirror would delete them here")
+            if not (a.dry_run or a.yes):
+                raise OSError("--mirror takes files away. Look first with --dry-run, then run it with --yes")
+            keep = mounts_under(dest)
+        except OSError as e:
+            return restore_refused(a, res, f"refused: {e}")
+
+    # -R with /./ keeps a file or folder at the same place under the destination, and
+    # anchors every filter rule at the home folder whatever part is being restored
+    cmd = ["rsync", "-rt", "--modify-window=2"] if one_copy else ["rsync", "-a", "--hard-links"]
+    cmd += ["--no-h", "-R", "--stats"]
+    if not fresh:
+        cmd += ["--no-implied-dirs", "--omit-dir-times"]
+    if in_place:
+        cmd += own_state_rules()
+    if a.mirror:
+        cmd += ["--delete", "--one-file-system"] + mirror_filters(setname, cfg, keep, then)
+    if remote:
+        cmd += rsync_e()
+    is_dir = d_isdir(src, str(src_path))
+    ends = [(f"{rhost}:" if remote else "") + f"{srcdir}/./" + (subpath + ("/" if is_dir else "") if subpath else ""),
+            str(dest) + "/"]
+
+    step("size", set=setname)
+    r, stats, counts, plan = restore_plan(cmd + ends, dest, 2 if one_copy else 0, not fresh)
+    if r.returncode not in (0, 23, 24):
+        res["error"] = f"rsync exit {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"
+        log(f"restore what={what} snap={snap} to={dest} dry run failed: {res['error']}")
+        emit(res, a.json, res["error"])
+        return 1
+    listed = [e for e in plan if e["kind"] != "attrs" and (not e["dir"] or e["kind"] == "replaced")]
+    newer, gone = counts["newer"], counts["deleted"]
+    links = [e["path"] for e in listed if e["dir"]]
+    order = {"deleted": 1, "replaced": 2, "created": 3}
+    res.update({"counts": counts, "stats": stats, "newer_files": [e["path"] for e in listed if e["newer"]][:SHOW],
+                "changes": [{"path": e["path"], "kind": "newer" if e["newer"] else e["kind"]}
+                            for e in sorted(listed, key=lambda e: (not e["newer"], order[e["kind"]]))][:SHOW]})
+    say = []
+    if newer:
+        say.append(f"{newer} of your files are newer than this backup and would be replaced by the older copy")
+    if links:
+        say.append(f"{len(links)} links to another place would become ordinary folders ({', '.join(links[:3])})")
+    res["warning"] = "; ".join(say)
+    res["needs_yes"] = bool(say or a.mirror and gone)
+    if a.dry_run:
+        res["would_change"] = [f"{c['kind']} {c['path']}" for c in res["changes"]]
+        res["ok"] = True
+        log(f"restore what={what} snap={snap} to={dest} dry=True counts={res['counts']}")
+        emit(res, a.json)
+        if not a.json:
+            print(f"would restore {what} from {snap} → {res['to']}: {res['counts']['created']} new, "
+                  f"{res['counts']['replaced']} replaced ({newer} of them newer than the backup), "
+                  f"{gone} taken away, {human(stats.get('bytes_transferred'))}")
+            for c in res["changes"][:25]:
+                print(f"   {c['kind']:<9} {c['path']}")
+        return 0
+    if say and not a.yes:
+        return restore_refused(a, res, res["warning"] + ". Nothing was changed. Run it again with --yes to replace them "
+                                       "(they are kept for undo), or without --in-place to restore into a new folder")
+    up = dest
+    while not up.exists():
+        up = up.parent
+    need = stats.get("bytes_transferred", 0)
+    stv = os.statvfs(up)
+    if need * (100 + SPACE_MARGIN_PCT) > stv.f_bavail * stv.f_frsize * 100:
+        return restore_refused(a, res, f"not enough room in {up}: {human(need)} to copy, "
+                                       f"{human(stv.f_bavail * stv.f_frsize)} free. Nothing was changed")
+
+    j = None
+    try:
+        if fresh:
+            dest.mkdir(parents=True, exist_ok=True, mode=0o700)
+        else:
+            j = undo_open(res, plan)
+            res["undo"] = j["id"]
+            cmd += ["--backup", f"--backup-dir={UNDO_DIR / j['id'] / 'files'}"]
+    except OSError as e:
+        return restore_refused(a, res, f"could not make the safety copy folder, so nothing was changed: {e}")
+    # the top folder keeps its own mode: a copy on a network drive may say "open to everyone"
+    mode = stat.S_IMODE(dest.stat().st_mode)
+    step("copy", set=setname, bytes=need)
+    r = rsync_live(cmd + ends, need, set=setname)
+    with contextlib.suppress(OSError):
+        os.chmod(dest, mode)
+    res["stats"] = parse_stats(r.stdout)
+    if r.returncode in (0, 23, 24):
+        res["ok"] = True
+        if r.returncode:
+            res["warning"] = f"rsync exit {r.returncode}: some files were skipped: {r.stderr.strip()[-300:]}"
+    else:
+        res["error"] = f"rsync exit {r.returncode}: {(r.stderr or r.stdout).strip()[-400:]}"
+    if j:
+        undo_close(j, "done" if res["ok"] else "failed")
+        undo_prune()
+    log(f"restore what={what} snap={snap} to={dest} ok={res['ok']} counts={res['counts']} "
+        f"undo={res.get('undo', '')} {res['error']}")
+    emit(res, a.json)
+    if not a.json:
+        print(f"{'restored' if res['ok'] else 'FAILED to restore'} {what} from {snap} → {res['to']}: "
+              f"{res['stats'].get('files_transferred', '?')} files, {human(res['stats'].get('bytes_transferred'))}"
+              + (f"  {res['error']}" if res["error"] else ""))
+        if j:
+            print(f"Every file it replaced or took away is kept for {HOLD_DAYS} days: nyxus-backup undo {j['id']}")
+        if in_place and setname in ("home", "settings") and res["ok"]:
+            print("Log out and back in (or restart the shell) so the desktop reads its settings again.")
+    return 0 if res["ok"] else 1
+
+
+# ── undo ──────────────────────────────────────────────────────────────────
+# One folder per restore over existing files: files/ holds what rsync replaced or took
+# away (its --backup-dir), journal.json what the restore was going to do. The journal is
+# written BEFORE the first file moves, so a restore that was cut short can be undone too.
+UNDO_ID_RE = re.compile(r"^\d{8}-\d{6}-[a-z]+(-\d+)?$")
+
+
+def undo_open(res: dict, plan: list) -> dict:
+    base = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{res['set']}"
+    uid, n = base, 2
+    UNDO_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    while (UNDO_DIR / uid).exists():
+        uid, n = f"{base}-{n}", n + 1
+    (UNDO_DIR / uid / "files").mkdir(parents=True, mode=0o700)
+    j = {"id": uid, "state": "running", "when": datetime.now().isoformat(timespec="seconds"),
+         "to": res["folder"], "entries": [{k: v for k, v in e.items() if k != "newer"} for e in plan],
+         **{k: res[k] for k in ("what", "set", "snapshot", "source", "machine", "counts", "mirror")}}
+    undo_save(j)
+    return j
+
+
+def undo_save(j: dict) -> None:
+    write_json(UNDO_DIR / j["id"] / "journal.json", j)
+
+
+def undo_close(j: dict, state: str) -> None:
+    j["state"] = state
+    try:
+        undo_save(j)
+    except OSError as e:
+        log(f"undo {j['id']}: {e}")
+
+
+def undo_list() -> list:
+    """The restores that can still be taken back, newest first (without their file lists)."""
+    out = []
+    names = sorted(os.listdir(UNDO_DIR), reverse=True) if UNDO_DIR.is_dir() else []
+    for n in names:
+        j = read_json(UNDO_DIR / n / "journal.json", {}) if UNDO_ID_RE.match(n) else {}
+        if j.get("id") == n:
+            out.append({k: v for k, v in j.items() if k != "entries"})
+    return out
+
+
+def undo_prune() -> None:
+    for n in os.listdir(UNDO_DIR):
+        if UNDO_ID_RE.match(n) and older_than_hold(n[:15]) and d_rmtree({}, str(UNDO_DIR / n)):
+            log(f"UNDO held {HOLD_DAYS} days, removed: {UNDO_DIR / n}")
+
+
+def cmd_undo(a) -> int:
+    rows = undo_list()
+    if a.list:
+        emit({"undo": rows, "ok": True}, a.json)
+        if not a.json:
+            for j in rows:
+                print(f"  {j['id']:<28} {j['what']} → {j['to']}  {j['state']}")
+            if not rows:
+                print("No restore to undo.")
+        return 0
+    ready = [j for j in rows if j["state"] != "undone" and a.id in (None, j["id"])]
+    if not ready:
+        why = f"there is no restore {a.id} to undo" if a.id else "there is no restore to undo"
+        emit({"error": why, "ok": False}, a.json, why)
+        return 1
+    if a.dry_run:
+        return undo(a, ready[0]["id"])
+    with RunLock() as free:
+        if free:
+            return undo(a, ready[0]["id"])
+    emit({"error": RunLock.BUSY, "busy": True, "ok": False}, a.json, RunLock.BUSY + "; wait for it to finish")
+    return 1
+
+
+def undo(a, uid: str) -> int:
+    """Put back what a restore replaced or took away, and take out what it added. A file
+    changed since the restore is left as it is and named: undo never costs newer work."""
+    here = UNDO_DIR / uid
+    j = read_json(here / "journal.json", {})
+    dest = Path(j["to"])
+    done = {"put_back": 0, "taken_out": 0}
+    kept, errors = [], []
+
+    def untouched(e) -> bool:
+        """Is what is there now what the restore put there?"""
+        try:
+            st = os.lstat(dest / e["path"])
+        except FileNotFoundError:
+            return True
+        when, size = e["put"]
+        return time.strftime("%Y/%m/%d-%H:%M:%S", time.localtime(st.st_mtime)) == when and \
+            (st.st_size == size or not os.path.isfile(dest / e["path"]))
+
+    def move(frm: Path, to: Path) -> None:
+        if a.dry_run:
+            return
+        to.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.replace(frm, to)         # a link at `to` is replaced, never followed
+        except OSError as e:
+            if e.errno != errno.EXDEV:
+                raise
+            tmp = to.with_name(f".{to.name[:200]}.undo")
+            shutil.copy2(frm, tmp, follow_symlinks=False)
+            os.replace(tmp, to)
+            os.unlink(frm)
+
+    def tried(e, act) -> None:
+        try:
+            act(dest / e["path"], here / "files" / e["path"])
+        except OSError as err:
+            errors.append(f"{e['path']}: {err}")
+
+    def take_out(e):
+        def act(live, _safe):
+            if os.path.lexists(live) and not untouched(e):
+                kept.append(e["path"])
+            elif os.path.lexists(live):
+                move(live, here / "restored" / e["path"])
+                done["taken_out"] += 1
+        return act
+
+    def put_back(e):
+        def act(live, safe):
+            if not os.path.lexists(safe):
+                return                      # the restore never got to it
+            if e["dir"]:                    # a link that had become a folder; it is empty again by now
+                if not a.dry_run and os.path.isdir(live) and not os.path.islink(live):
+                    os.rmdir(live)
+            elif os.path.lexists(live) if e["kind"] == "deleted" else not untouched(e):
+                kept.append(e["path"])
+                return
+            move(safe, live)
+            done["put_back"] += 1
+        return act
+
+    def folders(kind):
+        """Deepest first."""
+        return sorted((e for e in j["entries"] if e["dir"] and e["kind"] == kind), key=lambda e: -e["path"].count("/"))
+
+    # what it added goes first, so that nothing below is ever put back through a link it made
+    for e in j["entries"]:
+        if e["kind"] == "created" and not e["dir"]:
+            tried(e, take_out(e))
+    if not a.dry_run:
+        for e in folders("created"):        # only folders the restore made, and only once they are empty
+            with contextlib.suppress(OSError):
+                os.rmdir(dest / e["path"])
+    for e in folders("replaced"):
+        tried(e, put_back(e))
+    for e in j["entries"]:
+        if e["kind"] in ("replaced", "deleted") and not e["dir"]:
+            tried(e, put_back(e))
+    if not a.dry_run:
+        for e in reversed(folders("deleted")):
+            tried(e, lambda live, _safe: live.mkdir(parents=True, exist_ok=True))
+        left = set(kept)
+        for e in reversed(j["entries"]):
+            if e["was"] and e["path"] not in left and not os.path.islink(dest / e["path"]):
+                with contextlib.suppress(OSError):
+                    os.chmod(dest / e["path"], e["was"][0])
+                    os.utime(dest / e["path"], ns=(e["was"][1], e["was"][1]))
+        if not errors:
+            undo_close(j, "undone")
+    res = {"id": uid, "what": j["what"], "to": j["to"], "dry_run": a.dry_run, "ok": not errors, **done,
+           "kept": kept[:SHOW], "kept_count": len(kept), "error": "; ".join(errors)[:400],
+           "folder": str(here)}
+    log(f"undo {uid} dry={a.dry_run} {done} kept={len(kept)} errors={len(errors)} {res['error']}")
+    say = (f"{'would put' if a.dry_run else 'put'} back {done['put_back']} files and "
+           f"take out {done['taken_out']} the restore added")
+    if kept:
+        say += f"\n{len(kept)} changed since the restore and were left alone; the earlier copies are in {here}"
+    emit(res, a.json, say + (f"\n{res['error']}" if errors else ""))
+    return 1 if errors else 0
+
+
+def schedule_state() -> dict:
+    out = {"unit": TIMER_UNIT, "enabled": False, "active": False, "next": ""}
+    r = sh(["systemctl", "--user", "is-enabled", TIMER_UNIT])
+    out["enabled"] = r.stdout.strip() == "enabled"
+    r = sh(["systemctl", "--user", "is-active", TIMER_UNIT])
+    out["active"] = r.stdout.strip() == "active"
+    r = sh(["systemctl", "--user", "show", TIMER_UNIT, "-p", "NextElapseUSecRealtime", "--value"])
+    out["next"] = r.stdout.strip() if r.returncode == 0 else ""
+    return out
+
+
+def cmd_schedule(a) -> int:
+    if a.action in ("on", "off"):
+        verb = "enable" if a.action == "on" else "disable"
+        r = sh(["systemctl", "--user", verb, "--now", TIMER_UNIT], timeout=30)
+        ok = r.returncode == 0
+        log(f"schedule {a.action} rc={r.returncode} {r.stderr.strip()[:200]}")
+        st = schedule_state()
+        st["ok"] = ok
+        st["error"] = "" if ok else (r.stderr or r.stdout).strip()[:300]
+        emit(st, a.json, (f"daily backup {'on' if a.action == 'on' else 'off'}" if ok
+                          else f"could not {verb} {TIMER_UNIT}: {st['error']}"))
+        return 0 if ok else 1
+    st = schedule_state()
+    emit(st, a.json, f"{TIMER_UNIT}: {'enabled' if st['enabled'] else 'disabled'}"
+         + (f", next {st['next']}" if st["next"] and st["next"] != "n/a" else ""))
+    return 0
+
+
+def cmd_status(a) -> int:
+    cfg = load_config()
+    st = load_state()
+    targets = [shown(target_root(n, t, mount=False)) for n, t in sorted(cfg["targets"].items())]
+    out = {"generated": datetime.now().isoformat(timespec="seconds"), "version": VERSION,
+           "rsync": have("rsync"), "targets": targets, "sets": cfg["sets"],
+           "last_run": st["last_run"], "runs": st["runs"][-10:], "days": days_tally(st), "schedule": schedule_state(),
+           "config": str(CONFIG_FILE), "state": str(STATE_FILE), "log": str(LOG_FILE),
+           "snapper_on_disk": Path("/.snapshots").is_dir(),
+           "undo": next((j for j in undo_list() if j["state"] != "undone"), None)}
+    out["summary"] = summarize(out)
+    emit(out, a.json)
+    if not a.json:
+        print(out["summary"])
+        for t in targets:
+            where = t.get("label") and f"label {t['label']}" or t.get("path", "")
+            print(f"  target {t['name']:<12} {where:<34} " + ("reachable" if t["reachable"] else f"unreachable — {t['why']}"))
+        if st["last_run"]:
+            lr = st["last_run"]
+            print(f"  last run {lr['when']}  {'ok' if lr['ok'] else 'FAILED'}  {lr['files']} files, {human(lr['bytes'])}  → {', '.join(lr['targets'])}")
+        print(f"  schedule {'on' if out['schedule']['enabled'] else 'off'}  ({TIMER_UNIT})")
+    return 0
+
+
+def summarize(out: dict) -> str:
+    if not out["targets"]:
+        return "No backup destination yet — add a drive or a USB stick."
+    if not out["last_run"]:
+        return "A destination is set; no backup has run yet."
+    lr = out["last_run"]
+    try:
+        age_h = (datetime.now() - datetime.fromisoformat(lr["when"])).total_seconds() / 3600
+    except ValueError:
+        age_h = 0
+    when = "today" if age_h < 24 else f"{int(age_h // 24)} day(s) ago"
+    return (f"Last backup {when}: " + ("ok" if lr["ok"] else "had a problem")
+            + f" ({lr['files']} files to {', '.join(lr['targets'])})")
+
+
+def cmd_sets(a) -> int:
+    cfg = load_config()
+    out = {"sets": SETS, "default": cfg["sets"], "excludes_home": EXCLUDES_HOME,
+           "excludes_extra": cfg["excludes_extra"], "settings_paths": SETTINGS_PATHS}
+    emit(out, a.json)
+    if not a.json:
+        for k, v in SETS.items():
+            print(f"  {k:<9} {v}" + ("   (default)" if k in cfg["sets"] else ""))
+    return 0
+
+
+def cmd_offer(a) -> int:
+    """Called by nyxus_usb_watch.py on a block-device add. Matches the
+    arrival against the registered targets; toasts an offer; on click runs
+    the backup OUT of the watcher's sandbox through systemd-run so the unit's
+    ProtectHome=read-only never applies to the copy. Writes nothing but the
+    log (CacheDirectory is writable there)."""
+    cfg = load_config()
+    hits = []
+    for n, t in cfg["targets"].items():
+        # the watcher passes udev's ID_FS_LABEL, where a space is an underscore
+        if a.label and t.get("kind") == "label" and a.label in (t["label"], udev_squeezed(t["label"])):
+            if t.get("uuid") and (DEV_DISK / "by-uuid").is_dir() and not disk_link("uuid", t["uuid"]):
+                log(f"offer: {a.label} has the name of target {n}, but is another drive")
+                continue
+            hits.append(n)
+        if a.path and t.get("kind") == "path" and Path(t["path"]).resolve() == Path(a.path).resolve():
+            hits.append(n)
+    if not hits:
+        emit({"offered": False, "why": "not a registered backup target"}, a.json)
+        return 0
+    name = hits[0]
+    log(f"offer: {a.label or a.path} matches target {name}")
+    if a.no_toast:
+        emit({"offered": True, "target": name, "toast": False}, a.json)
+        return 0
+    choice = notify(f"Backup drive connected: {name}",
+                    "Back up this machine to it now?", actions={"backup": "Back up now"})
+    if choice == "backup":
+        unit = f"nyxus-backup-run-{int(time.time())}"
+        shipped = Path("/usr/local/bin/nyxus-backup")
+        runner = [str(shipped)] if shipped.exists() else [sys.executable, os.path.abspath(__file__)]
+        cmd = (["systemd-run", "--user", "--collect", "--unit", unit,
+                "--description", f"NYXUS backup to {name} (from the USB toast)"]
+               + runner + ["run", "--target", name, "--notify", "--quiet"])
+        r = sh(cmd, timeout=30)
+        log(f"offer: accepted → {unit} rc={r.returncode} {r.stderr.strip()[:200]}")
+        emit({"offered": True, "target": name, "accepted": True, "unit": unit, "rc": r.returncode}, a.json)
+        return 0 if r.returncode == 0 else 1
+    emit({"offered": True, "target": name, "accepted": False}, a.json)
+    return 0
+
+
+def open_native_settings(key: str = "backup") -> bool:
+    """Open the native Quickshell Settings page over IPC when Quickshell is running."""
+    if not have("qs"):
+        return False
+    # Mirror nyxus-settings: try Settings.qml's qmlsettings door first, then
+    # shell.qml's nyxus.settingsAt (which lazy-loads qmlsettings if needed).
+    # qs ipc can exit 0 while printing "Target not found.", so check both rc and text.
+    r = sh(["qs", "ipc", "call", "qmlsettings", "at", key], timeout=5)
+    out = (r.stdout + "\n" + r.stderr).strip()
+    if r.returncode == 0 and key in out and "Target not found." not in out:
+        log(f"gui: opened native Settings ({key}) via qmlsettings")
+        return True
+    r = sh(["qs", "ipc", "call", "nyxus", "settingsAt", key], timeout=5)
+    out = (r.stdout + "\n" + r.stderr).strip()
+    if r.returncode == 0 and "Target not found." not in out and "No running instances" not in out:
+        log(f"gui: opened native Settings ({key}) via nyxus.settingsAt")
+        return True
+    log(f"gui: native Settings unavailable (rc={r.returncode} {out[:120]!r}); falling back to GTK")
+    return False
+
+
+def launch_gui(force_gtk: bool = False) -> int:
+    # Bare `nyxus-backup` / `nyxus-backup gui` prefers the native Quickshell
+    # Settings Backup page when Quickshell is running, falling back to the
+    # legacy GTK app only if Quickshell is unavailable or `--gtk` is passed.
+    if not force_gtk and open_native_settings("backup"):
+        return 0
+    # NYXUS_APP_DIR lets the preview session run the copy in git instead of
+    # /opt/nyxus; on a real install it is unset.
+    app_dir = os.environ.get("NYXUS_APP_DIR") or "/opt/nyxus"
+    env = dict(os.environ)
+    env["PYTHONPATH"] = app_dir + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    os.execvpe(sys.executable, [sys.executable, os.path.join(app_dir, GUI_APP)], env)
+    return 1
+
+
+VERBS = ("target", "run", "list", "restore", "undo", "status", "schedule", "sets", "offer", "gui")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="nyxus-backup", description=__doc__.split("\n\n")[0],
+                                formatter_class=argparse.RawDescriptionHelpFormatter,
+                                epilog="No verb opens Backup in Settings (use --gtk for the legacy GTK window).")
+    p.add_argument("--version", action="version", version=f"nyxus-backup {VERSION}")
+    p.add_argument("--gtk", action="store_true",
+                   help="open the legacy GTK Backup window instead of native Settings")
+    p.add_argument("--list-verbs", action="store_true", help=argparse.SUPPRESS)
+    sub = p.add_subparsers(dest="verb")
+
+    t = sub.add_parser("target", help="add / list / remove backup destinations")
+    t.add_argument("action", choices=["add", "list", "remove"])
+    t.add_argument("name", nargs="?")
+    t.add_argument("--path", help="a mounted folder (second drive, network mount)")
+    t.add_argument("--label", help="a USB drive by its filesystem label")
+    t.add_argument("--ssh", help="another machine over ssh: HOST:/abs/dir (key login)")
+    t.add_argument("--bwlimit", type=int, help="ssh target: rsync --bwlimit in KiB/s")
+    t.add_argument("--prune", action="store_true",
+                   help="after a good run, remove this tool's own versions older than 7 days + 4 weeks")
+    t.add_argument("--on-disk", action="store_true", help="allow a folder on the home filesystem (testing)")
+    t.add_argument("--json", action="store_true")
+
+    r = sub.add_parser("run", help="back up now")
+    r.add_argument("--target", help="one target (default: every reachable one)")
+    r.add_argument("--set", help="one set (default: the configured sets)")
+    r.add_argument("--dry-run", action="store_true", help="show what would copy; write nothing")
+    r.add_argument("--notify", action="store_true", help="toast when done")
+    r.add_argument("--if-reachable", action="store_true",
+                   help="exit 0 when no target is reachable (the timer's mode)")
+    r.add_argument("--max-delete", type=int, metavar="N",
+                   help="a drive that keeps one copy: let this run take up to N files off it "
+                        f"(default: {MAX_DELETE_FLOOR}, or {MAX_DELETE_PCT}%% of the copy)")
+    r.add_argument("--quiet", action="store_true")
+    r.add_argument("--progress", action="store_true", help="one JSON line per step on stderr")
+    r.add_argument("--json", action="store_true")
+
+    ls = sub.add_parser("list", help="snapshots on a target")
+    ls.add_argument("--from", dest="frm", help="target name or a NyxusBackup folder")
+    ls.add_argument("--machine", help="read another computer's backups (a name from this list)")
+    ls.add_argument("--json", action="store_true")
+
+    rs = sub.add_parser("restore", help="bring files back")
+    rs.add_argument("what", help="home | settings | packages | a path inside home (Documents/x)")
+    rs.add_argument("--from", dest="frm", help="target name or a NyxusBackup folder (a stick on a fresh machine)")
+    rs.add_argument("--machine", help="another computer's backup (a name from `list`)")
+    rs.add_argument("--snapshot", help="snapshot name (default: latest)")
+    where = rs.add_mutually_exclusive_group()
+    where.add_argument("--to", help="restore into this folder (default: a new one, ~/Restored <date>)")
+    where.add_argument("--in-place", action="store_true",
+                       help="put the files back where they came from; what is replaced is kept for `undo`")
+    rs.add_argument("--dry-run", action="store_true", help="show what would change; write nothing")
+    rs.add_argument("--mirror", action="store_true",
+                    help="in place, and also take away files of this set that the snapshot does not have")
+    rs.add_argument("--yes", action="store_true", help="go ahead when newer files would be replaced, or with --mirror")
+    rs.add_argument("--progress", action="store_true", help="one JSON line per step on stderr")
+    rs.add_argument("--json", action="store_true")
+
+    un = sub.add_parser("undo", help="take back a restore that went over existing files")
+    un.add_argument("id", nargs="?", help="which one (default: the latest)")
+    un.add_argument("--list", action="store_true", help="the restores that can be undone")
+    un.add_argument("--dry-run", action="store_true", help="say what would change; write nothing")
+    un.add_argument("--progress", action="store_true", help=argparse.SUPPRESS)      # the report on one line, for a job's log
+    un.add_argument("--json", action="store_true")
+
+    s = sub.add_parser("status", help="targets, last run, schedule")
+    s.add_argument("--json", action="store_true")
+
+    sc = sub.add_parser("schedule", help="the daily timer: on | off | show")
+    sc.add_argument("action", choices=["on", "off", "show"], nargs="?", default="show")
+    sc.add_argument("--json", action="store_true")
+
+    se = sub.add_parser("sets", help="what each set contains")
+    se.add_argument("--json", action="store_true")
+
+    of = sub.add_parser("offer", help="USB-arrival toast (called by nyxus-usb-watch)")
+    of.add_argument("--label")
+    of.add_argument("--path")
+    of.add_argument("--no-toast", action="store_true", help="only say whether it is a target")
+    of.add_argument("--json", action="store_true")
+
+    g = sub.add_parser("gui", help="open Backup in Settings (or legacy GTK with --gtk)")
+    g.add_argument("--gtk", dest="gui_gtk", action="store_true",
+                   help="open the legacy GTK Backup window instead of native Settings")
+    return p
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if not argv:
+        return launch_gui()
+    p = build_parser()
+    a = p.parse_args(argv)
+    global PROGRESS
+    PROGRESS = bool(getattr(a, "progress", False))
+    if a.list_verbs:
+        print("\n".join(VERBS))
+        return 0
+    if a.verb in (None, "gui"):
+        return launch_gui(force_gtk=bool(getattr(a, "gtk", False) or getattr(a, "gui_gtk", False)))
+    if a.verb in ("run", "restore") and not have("rsync"):
+        emit({"error": "rsync is not installed"}, getattr(a, "json", False), "rsync is not installed")
+        return 1
+    return {"target": cmd_target, "run": cmd_run, "list": cmd_list, "restore": cmd_restore,
+            "undo": cmd_undo, "status": cmd_status, "schedule": cmd_schedule, "sets": cmd_sets,
+            "offer": cmd_offer}[a.verb](a)
+
+
+if __name__ == "__main__":
+    # a file name need not be valid UTF-8: print its bytes as they are, not a traceback
+    for stream in filter(None, (sys.stdout, sys.stderr)):
+        stream.reconfigure(errors="surrogateescape")
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

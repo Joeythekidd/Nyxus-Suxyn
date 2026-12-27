@@ -1,0 +1,174 @@
+#!/usr/bin/python3 -I
+"""nyxus-secboot-root -- creates and enrolls sbctl Secure Boot keys, or re-signs the boot files.
+
+Install as root:  /usr/local/libexec/nyxus-secboot-root   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-secboot-root enroll|sign-all
+                  (bin/nyxus-secboot --enroll / --sign-all)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.secboot.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one password
+                  is good for ONE change, never kept for five minutes.
+
+Why it exists (PRP-0028, 2026-12-18): nyxus-secboot ran `pkexec /usr/bin/sh -c` for enroll
+and `pkexec /usr/bin/sbctl sign-all` (one password = the whole sbctl tool, any verb, under the
+generic pkexec action). Now two fixed verbs:
+    enroll     sbctl create-keys; sbctl enroll-keys --microsoft; sbctl sign-all  (stops at the
+               first failure; --microsoft keeps the firmware's option ROMs (GPU) bootable)
+    sign-all   sbctl sign-all
+No option pass-through, no file body and no file path from the caller, no shell; absolute tool
+paths, a fixed minimal environment. -I = no user site, no PYTHON* variables.
+
+Exit: 0 done · 2 refused / bad arguments · 3 sbctl is missing · 6 an sbctl step failed (stderr)
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path with <dir>
+(and the tools run from <dir>/usr/bin); REFUSED for real root (uid 0 in the initial user
+namespace). Under real root this file also refuses to run unless it is root-owned and not
+group/other-writable. The scaffold from _real_root to write_atomic is byte-identical to
+nyxus-usbguard-root's (tests/test_p1_8b_helpers.py checks it).
+"""
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+SBCTL = "/usr/bin/sbctl"
+LOG = "/var/log/nyxus/secboot-root.log"
+STEPS = {
+    "enroll": (["create-keys"], ["enroll-keys", "--microsoft"], ["sign-all"]),
+    "sign-all": (["sign-all"],),
+}
+NAME = 'nyxus-secboot-root'
+
+
+def _real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError as e:
+        sys.stderr.write("%s: log not written: %s\n" % (NAME, e))
+
+
+def die(msg, code=2):
+    sys.stderr.write(NAME + ": " + msg + "\n")
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def self_check():
+    """Real root only: this file must be root's and writable by nobody else."""
+    if not _real_root():
+        return
+    try:
+        st = os.stat(os.path.realpath(__file__))
+    except OSError as e:
+        die("cannot stat myself: %s" % e)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        die("refusing to run as root from a file that is not root-owned or is group/other-writable")
+
+
+def run(argv, capture=False):
+    log("RUN: " + " ".join(argv))
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    try:
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, timeout=120,
+                           stdout=subprocess.PIPE if capture else None, text=True)
+        return p.returncode, (p.stdout if capture else "")
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("%s did not answer within two minutes\n" % argv[0])
+        return 124, ""
+    except OSError as e:
+        sys.stderr.write("%s could not be started: %s\n" % (argv[0], e))
+        return 127, ""
+
+
+def plain_target(path):
+    """The file and its directory exist and are not symlinks; the file is a regular file (or absent)."""
+    d = os.path.dirname(path)
+    try:
+        if stat.S_ISLNK(os.lstat(d).st_mode) or not stat.S_ISDIR(os.stat(d).st_mode):
+            die("%s is a symlink or not a directory" % d[len(ROOT):])
+    except OSError:
+        die("%s is missing" % d[len(ROOT):])
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        die("%s is a symlink or not a regular file" % path[len(ROOT):])
+    return st
+
+
+def write_atomic(path, text, mode, like=None):
+    """Temp file beside PATH (O_EXCL, 0600), fsync, owner/mode, rename over PATH."""
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if _real_root():
+            os.chown(tmp, like.st_uid if like else 0, like.st_gid if like else 0)
+        os.chmod(tmp, mode)
+        os.rename(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        die("could not write %s: %s (nothing replaced)" % (path[len(ROOT):], e), 4)
+
+
+def main(argv):
+    self_check()
+    os.umask(0o022)
+    if len(argv) != 1 or argv[0] not in STEPS:
+        die("usage: %s enroll|sign-all" % NAME)
+    if not os.access(P(SBCTL), os.X_OK):
+        die("missing: " + SBCTL, 3)
+    log("%s pkexec_uid=%s" % (argv[0].upper(), os.environ.get("PKEXEC_UID", "-")))
+    for step in STEPS[argv[0]]:
+        rc, _ = run([P(SBCTL)] + step)
+        if rc != 0:
+            sys.stderr.write("sbctl %s exited %d; stopped there\n" % (" ".join(step), rc))
+            return 6
+    print("sbctl: " + ("keys created + enrolled (incl. Microsoft) + binaries signed"
+                       if argv[0] == "enroll" else "re-signed installed binaries"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

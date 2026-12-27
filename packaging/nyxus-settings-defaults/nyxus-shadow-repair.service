@@ -1,0 +1,13 @@
+# Before the tmpfiles rule for the same files (nyxus-shadow.conf), which closes them without a word: this one also
+# leaves the record that makes nyxus-shadow-notice tell people to change their password. On a system that is right
+# it changes nothing.
+[Unit]
+Description=Limit the stored passwords to root, and remember it when they were not
+DefaultDependencies=no
+After=local-fs.target
+Before=systemd-tmpfiles-setup.service sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/nyxus/repair/nyxus-shadow-repair

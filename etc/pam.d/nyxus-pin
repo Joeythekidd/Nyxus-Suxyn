@@ -1,0 +1,14 @@
+#%PAM-1.0
+# NYXUS: the lock screen's PIN, and nothing else (T-0056). Installed to /etc/pam.d/nyxus-pin.
+# Asked only by quickshell/LockQuick.qml. The password has its own conversation (system-auth) and never comes here,
+# so nothing in this file can keep it out.
+#
+# The lock runs as the user and cannot read a stored PIN. pkexec starts the root helper, which checks the PIN of the
+# account that asked, counts the tries, and refuses a locked or expired account (com.nyxus.pin.policy).
+# `stdout` carries its one-line answer ("refused 3") to the screen; only the exit code decides.
+# No pam_unix and no pam_faillock here: a wrong PIN must not count against the password.
+auth      sufficient   pam_exec.so quiet stdout expose_authtok /usr/bin/pkexec /usr/local/libexec/nyxus-pin-helper verify
+auth      required     pam_deny.so
+account   required     pam_deny.so
+password  required     pam_deny.so
+session   required     pam_deny.so

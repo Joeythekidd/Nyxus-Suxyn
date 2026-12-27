@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Password file notice
+Comment=Tells you once if this computer's password file was readable by other accounts
+Exec=/usr/local/libexec/nyxus-shadow-notice
+TryExec=/usr/local/libexec/nyxus-shadow-notice
+NoDisplay=true

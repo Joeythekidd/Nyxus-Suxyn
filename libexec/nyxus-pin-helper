@@ -1,0 +1,399 @@
+#!/usr/bin/python3 -I
+"""nyxus-pin-helper -- the lock-screen PIN: the only code that ever sees a stored one. Runs as root (T-0056).
+
+Install as root:  /usr/local/libexec/nyxus-pin-helper   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-pin-helper <verb>
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.pin.policy, one action per verb
+
+    status    one line of JSON: is a PIN set, may it be used now, tries left, seconds paused
+    verify    PIN on stdin. Prints accepted | refused <tries left> | paused <seconds> | unavailable
+    account   exit 0 only if this account may sign in at all (the fingerprint stack asks this after a good finger)
+    set       new PIN on stdin (polkit has just asked for the caller's own password)
+    remove    forget the PIN
+
+A PIN is an EXTRA way past the lock screen, never a replacement for the password:
+  * It works for the CALLER's account only (PKEXEC_UID, which pkexec sets itself). No verb takes a user name.
+  * It is kept as a salted scrypt hash in /var/lib/nyxus-pin (0700 root), never as text, never logged, never in argv.
+  * It is tied to the password it was set under. A changed password, `passwd -l`, an expired account or an expired
+    password turns it off. (SECURITY-REVIEW.md findings 1 and 2: the older nyxus-pin-auth had neither rule.)
+  * A try is written down BEFORE it is checked, so killing the check does not give it back. FREE_TRIES wrong ones in a
+    row pause the PIN for 15 minutes, and each further wrong one for longer, up to a day. Only a right PIN, or setting
+    a new one with the password, clears the count. A restart does not.
+  * Nothing here reads or writes pam_faillock, /etc/shadow (read only) or any PAM file: a forgotten, paused or damaged
+    PIN cannot get in the way of the password.
+
+-I = no user site, no PYTHON* variables, no imports from the script's folder.
+Exit: 0 yes / done, 1 wrong PIN, 2 bad use, 3 the PIN cannot be used (none set, account, password changed, damaged),
+4 could not write, 5 paused.
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> puts every path under <dir>, and NYXUS_HELPER_TEST_NOW=<secs>
+sets the clock. Refused for real root, and pkexec clears the environment anyway.
+"""
+import base64
+import fcntl
+import hashlib
+import hmac
+import json
+import os
+import pwd
+import re
+import signal
+import stat
+import sys
+import syslog
+import tempfile
+import time
+
+STORE = "/var/lib/nyxus-pin"
+SHADOW = "/etc/shadow"
+MIN_LEN, MAX_LEN = 6, 12
+FREE_TRIES = 5
+PAUSES = (900, 1800, 3600, 3 * 3600, 24 * 3600)      # after wrong try 5, 6, 7, 8, 9 and every one after
+KDF = {"name": "scrypt", "n": 2 ** 17, "r": 8, "p": 1}  # about 128 MB and a third of a second
+MAXMEM = 256 * 1024 * 1024
+LIMIT_S = 20                                            # nothing here may outlive this, whatever it waits on
+
+
+def _real_root():
+    """uid 0 in the INITIAL user namespace (not `unshare -r` fake root)."""
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def die(msg, code=2):
+    sys.stderr.write("nyxus-pin-helper: " + msg + "\n")
+    sys.exit(code)
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        die("NYXUS_HELPER_TEST_ROOT is refused for real root")
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        die("NYXUS_HELPER_TEST_ROOT must be an existing absolute folder")
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+OWNER = os.geteuid() if ROOT else 0
+
+
+def now():
+    if ROOT and os.environ.get("NYXUS_HELPER_TEST_NOW", "").isdigit():
+        return int(os.environ["NYXUS_HELPER_TEST_NOW"])
+    return int(time.time())
+
+
+def log(msg):
+    if not ROOT:
+        syslog.syslog(syslog.LOG_NOTICE, msg)
+
+
+class Unusable(Exception):
+    """The PIN cannot be used now. str() is one word for the caller: none, account, password, damaged."""
+
+
+# ── who is asking ────────────────────────────────────────────────────────────────────
+def caller():
+    if ROOT:
+        uid = os.getuid()
+    else:
+        v = os.environ.get("PKEXEC_UID", "")
+        if not v.isdigit():
+            die("run this through pkexec")
+        uid = int(v)
+        if not 1000 <= uid < 60000:
+            die("not a person's account: uid %d" % uid)
+    try:
+        return pwd.getpwuid(uid)
+    except KeyError:
+        die("uid %d has no account" % uid)
+
+
+def password_field(name):
+    """This account's hash from /etc/shadow, if the account may sign in with a password today. Else Unusable."""
+    try:
+        with open(ROOT + SHADOW, encoding="utf-8", errors="surrogateescape") as f:
+            rows = [r.rstrip("\n").split(":") for r in f if r.startswith(name + ":")]
+    except OSError:
+        raise Unusable("account") from None
+    if len(rows) != 1 or len(rows[0]) < 8:
+        raise Unusable("account")
+    field, changed, _min, longest, _warn, _inactive, expires = rows[0][1:8]
+    if field[:1] in ("", "!", "*"):             # no password, or locked (passwd -l)
+        raise Unusable("account")
+    today = now() // 86400
+    if expires.isdigit() and today >= int(expires):
+        raise Unusable("account")
+    if changed == "0":                          # must be changed at the next sign-in
+        raise Unusable("account")
+    if changed.isdigit() and longest.isdigit() and today > int(changed) + int(longest):
+        raise Unusable("account")
+    return field
+
+
+# ── the store ────────────────────────────────────────────────────────────────────────
+def store_ok(create=False):
+    """True if the folder is there and root's alone. A folder that is not is never used."""
+    d = ROOT + STORE
+    if create and not os.path.lexists(d):
+        os.mkdir(d, 0o700)
+    try:
+        st = os.lstat(d)
+    except FileNotFoundError:
+        return False
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != OWNER or st.st_mode & 0o077:
+        raise Unusable("damaged")
+    return True
+
+
+def path(uid, what):
+    return "%s%s/%d.%s" % (ROOT, STORE, uid, what)
+
+
+def read_doc(p):
+    """The JSON object in p, or None if there is no such file. Anything else is Unusable."""
+    try:
+        fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None
+    except OSError:
+        raise Unusable("damaged") from None
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != OWNER or st.st_mode & 0o077:
+            raise Unusable("damaged")
+        try:
+            doc = json.loads(f.read(65536))
+        except ValueError:
+            raise Unusable("damaged") from None
+    if not isinstance(doc, dict):
+        raise Unusable("damaged")
+    return doc
+
+
+def write_doc(p, doc):
+    """Whole or not at all, and on the disk before this returns (a counted try must survive a power cut)."""
+    d = os.path.dirname(p)
+    fd, tmp = tempfile.mkstemp(prefix=".new-", dir=d)      # 0600
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(doc, f)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, p)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    dfd = os.open(d, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+
+
+def forget(p):
+    try:
+        os.unlink(p)
+    except FileNotFoundError:
+        pass
+
+
+class Held:
+    """One helper at a time: two checks at once must not both count as the same try."""
+    def __enter__(self):
+        self.fd = os.open(ROOT + STORE, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        fcntl.flock(self.fd, fcntl.LOCK_EX)
+
+    def __exit__(self, *_):
+        os.close(self.fd)
+
+
+# ── the PIN ──────────────────────────────────────────────────────────────────────────
+def derive(pin, salt):
+    return hashlib.scrypt(pin.encode("ascii"), salt=salt, n=KDF["n"], r=KDF["r"], p=KDF["p"], maxmem=MAXMEM, dklen=32)
+
+
+def password_tag(salt, field):
+    return hmac.new(salt, field.encode("utf-8", "surrogateescape"), hashlib.sha256).digest()
+
+
+def b64(doc, key):
+    try:
+        raw = base64.b64decode(doc[key], validate=True)
+    except (KeyError, TypeError, ValueError):
+        raise Unusable("damaged") from None
+    if len(raw) != 32:
+        raise Unusable("damaged")
+    return raw
+
+
+def record(user):
+    """(salt, hash) of this account's PIN, if it may be used at all. Else Unusable."""
+    if not store_ok():
+        raise Unusable("none")
+    doc = read_doc(path(user.pw_uid, "pin"))
+    if doc is None:
+        raise Unusable("none")
+    field = password_field(user.pw_name)
+    if doc.get("version") != 1 or doc.get("user") != user.pw_name or doc.get("kdf") != KDF:
+        raise Unusable("damaged")
+    salt, want = b64(doc, "salt"), b64(doc, "hash")
+    if not hmac.compare_digest(b64(doc, "password_tag"), password_tag(salt, field)):
+        raise Unusable("password")
+    return salt, want
+
+
+def tries(uid):
+    """(wrong tries in a row, seconds the PIN is still paused)"""
+    doc = read_doc(path(uid, "tries"))
+    if doc is None:
+        return 0, 0
+    wrong, at, pause = doc.get("wrong"), doc.get("at"), doc.get("pause")
+    if not all(type(v) is int and v >= 0 for v in (wrong, at, pause)):
+        raise Unusable("damaged")
+    # a clock that was set back starts the pause again; it never shortens it, and never makes it endless
+    gone = now() - at
+    return wrong, pause if gone < 0 else max(0, pause - gone)
+
+
+def count_try(uid, wrong):
+    pause = 0 if wrong < FREE_TRIES else PAUSES[min(wrong - FREE_TRIES, len(PAUSES) - 1)]
+    write_doc(path(uid, "tries"), {"wrong": wrong, "at": now(), "pause": pause})
+    return pause
+
+
+def read_pin():
+    """One line from stdin. pam_exec ends it with a NUL, a pipe with a newline or nothing."""
+    data = b""
+    while len(data) < 256 and not re.search(rb"[\0\n]", data):
+        piece = os.read(0, 256)
+        if not piece:
+            break
+        data += piece
+    line = re.split(rb"[\0\n]", data, maxsplit=1)[0]
+    return line.decode("ascii") if re.fullmatch(rb"[0-9]{%d,%d}" % (MIN_LEN, MAX_LEN), line) else None
+
+
+def too_simple(pin):
+    steps = {(int(b) - int(a)) % 10 for a, b in zip(pin, pin[1:])}
+    return steps in ({0}, {1}, {9})                         # 000000, 123456 / 890123, 654321
+
+
+# ── the verbs ────────────────────────────────────────────────────────────────────────
+def do_status(user):
+    out = {"set": False, "ready": False, "why": "", "left": 0, "paused": 0, "min": MIN_LEN, "max": MAX_LEN}
+    try:
+        record(user)
+        wrong, paused = tries(user.pw_uid)
+        out.update(set=True, ready=paused == 0, why="paused" if paused else "", paused=paused,
+                   left=max(1, FREE_TRIES - wrong) if paused == 0 else 0)
+    except Unusable as e:
+        out.update(set=str(e) != "none", why=str(e))
+    print(json.dumps(out))
+    return 0
+
+
+def do_account(user):
+    try:
+        password_field(user.pw_name)
+    except Unusable:
+        log("uid %d: the account may not sign in" % user.pw_uid)
+        return 3
+    return 0
+
+
+def do_verify(user):
+    pin = read_pin()
+    if pin is None:                                         # cannot be a PIN: not a try
+        print("unavailable")
+        return 2
+    try:
+        if not store_ok():
+            raise Unusable("none")
+        with Held():
+            salt, want = record(user)
+            wrong, paused = tries(user.pw_uid)
+            if paused:
+                print("paused %d" % paused)
+                return 5
+            pause = count_try(user.pw_uid, wrong + 1)       # before the check, on purpose
+            if hmac.compare_digest(derive(pin, salt), want):
+                forget(path(user.pw_uid, "tries"))
+                log("uid %d: PIN accepted" % user.pw_uid)
+                print("accepted")
+                return 0
+    except Unusable as e:
+        log("uid %d: PIN not usable (%s)" % (user.pw_uid, e))
+        print("unavailable")
+        return 3
+    log("uid %d: wrong PIN, %d in a row" % (user.pw_uid, wrong + 1))
+    print("paused %d" % pause if pause else "refused %d" % (FREE_TRIES - wrong - 1))
+    return 5 if pause else 1
+
+
+def do_set(user):
+    pin = read_pin()
+    if pin is None:
+        die("a PIN is %d to %d digits" % (MIN_LEN, MAX_LEN))
+    if too_simple(pin):
+        die("that PIN is too easy to guess")
+    try:
+        field = password_field(user.pw_name)
+    except Unusable:
+        die("this account has no usable password, and a PIN is only an addition to one", 3)
+    try:
+        store_ok(create=True)
+    except Unusable:
+        die("%s is not a private folder of root" % STORE, 4)
+    salt = os.urandom(32)
+    doc = {"version": 1, "user": user.pw_name, "kdf": KDF, "salt": base64.b64encode(salt).decode(),
+           "hash": base64.b64encode(derive(pin, salt)).decode(),
+           "password_tag": base64.b64encode(password_tag(salt, field)).decode()}
+    with Held():
+        write_doc(path(user.pw_uid, "pin"), doc)
+        forget(path(user.pw_uid, "tries"))
+    log("uid %d: PIN set" % user.pw_uid)
+    return 0
+
+
+def do_remove(user):
+    try:
+        if not store_ok():
+            return 0
+    except Unusable:
+        die("%s is not a private folder of root" % STORE, 4)
+    with Held():
+        forget(path(user.pw_uid, "pin"))                    # the tries stay: removing is not a way to get them back
+    log("uid %d: PIN removed" % user.pw_uid)
+    return 0
+
+
+VERBS = {"status": do_status, "verify": do_verify, "account": do_account, "set": do_set, "remove": do_remove}
+
+
+def main(argv):
+    if len(argv) != 2 or argv[1] not in VERBS:
+        die("usage: nyxus-pin-helper " + " | ".join(VERBS))
+    if not ROOT and not _real_root():
+        die("run this through pkexec")
+    os.umask(0o077)
+    signal.alarm(LIMIT_S)
+    syslog.openlog("nyxus-pin-helper", 0, syslog.LOG_AUTHPRIV)
+    user = caller()
+    try:
+        return VERBS[argv[1]](user)
+    except OSError as e:
+        die("could not read or write %s: %s" % (STORE, e.strerror), 4)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

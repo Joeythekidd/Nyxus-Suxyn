@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Help
+GenericName=Help
+Comment=The book — glass Help
+Exec=nyxus-help
+TryExec=nyxus-help
+Icon=nyxus-help
+Terminal=false
+Categories=Utility;
+Keywords=NYXUS;NYX;Help;docs;manual;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=help

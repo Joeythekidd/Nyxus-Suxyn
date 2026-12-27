@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!--
+  NYXUS · Welcome Wizard polkit policy
+  rev 2026.05.11-r9-eww
+
+  rev 2026-12-11 r10 (ship audit M-13 / HF5): auth_admin on every default,
+  NOT auth_admin_keep. This helper sets passwords and runs the secure
+  profile, so one cached password was a root path for five minutes. The
+  wizard itself reaches the helper through `sudo -n` (the live ISO user has
+  NOPASSWD), not through this action; this action only covers a plain
+  pkexec of the helper, which now needs a fresh administrator password.
+
+  Installed to: /usr/share/polkit-1/actions/dev.nyxus.welcome.policy
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="dev.nyxus.welcome.helper">
+    <description>Apply Nyxus Suxyn first-boot setup</description>
+    <message>Nyxus Suxyn setup needs your password to apply system settings</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-welcome-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

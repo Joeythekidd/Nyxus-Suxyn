@@ -1,0 +1,21 @@
+[Icon Theme]
+Name=NYXUS-Magma
+Comment=TRK-4212: MAGMA app-icon overlay. A second full 197-SVG set would be guesswork; this theme recolours the launcher/app icons from existing MAGMA Theme tokens and inherits NYXUS-Dark for neutral actions, places, status, Papirus, Adwaita and hicolor.
+Inherits=NYXUS-Dark,hicolor,Papirus-Dark,Adwaita
+Example=nyxus-settings
+
+Directories=scalable/apps,symbolic/apps
+
+[scalable/apps]
+Size=64
+MinSize=16
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[symbolic/apps]
+Size=16
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Nyxus Suxyn: a glass desktop on Arch Linux</title>
+  <meta name="description" content="Nyxus Suxyn is a desktop operating system built on Arch Linux: the Hyprland compositor, a shell written in Quickshell, its own apps and one Settings app, in one look: black layered glass with a little wine in it, pure white icons and a dark wine accent." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nyxus Suxyn: a glass desktop on Arch Linux" />
+  <meta property="og:description" content="A desktop operating system built on Arch Linux. Hyprland, a Quickshell shell, its own apps, one Settings app. Black layered glass, pure white icons, a dark wine accent." />
+  <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+  <meta property="og:image:alt" content="The Nyxus Suxyn desktop: a starry sky, widgets on the right and the bar along the bottom, with the name Nyxus Suxyn 2.0 over it." />
+  <meta property="og:url" content="https://nyxussuxyn.com/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- The front page shows; details/ explains. No web fonts, no CDN, no analytics, no outside scripts: one small script is
+       written into the page itself, the desktop at the top is live.js, and everything sits next to it on disk. tests/test_show_page.py holds it to that,
+       and to the facts it states. -->
+  <style>
+    /* the desktop's own typeface, a small copy beside the page: fonts/Inter-LICENSE.txt */
+    @font-face { font-family: "Inter Page"; src: url(fonts/inter-latin.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+    @font-face { font-family: "Page Digits"; src: url(fonts/inter-digits.woff2) format("woff2"); font-weight: 200 300; font-display: swap; }
+    @font-face { font-family: "Page Clock"; src: url(fonts/orbitron-clock.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+    :root {
+      --void: #000; --ink: #f5f2f4; --label: #e2dce0; --dim: #c6bec3; --light: #fff; --onyx: #000;
+      --rim: rgba(255, 255, 255, .16); --rim-soft: rgba(255, 255, 255, .08); --line: rgba(112, 24, 72, .9); --accent: #fff;
+      --glass: linear-gradient(180deg, rgba(22, 9, 17, .78) 0%, rgba(6, 3, 5, .92) 100%);
+      --font-body: "Inter Page", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      --pad: clamp(18px, 4vw, 64px);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; scroll-padding-top: 74px; -webkit-text-size-adjust: 100%; }
+    html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-body); }
+    body { line-height: 1.5; overflow-x: hidden; }
+    a { color: var(--light); text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .34); text-underline-offset: 4px; }
+    a:hover { text-decoration-color: var(--light); }
+    a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+    .skip { position: absolute; left: -9999px; top: 0; background: var(--light); color: var(--onyx); padding: 12px 18px; font-weight: 700; z-index: 100; }
+    .skip:focus { left: 0; }
+    img, video { display: block; width: 100%; max-width: 100%; height: auto; }
+    figure { margin: 0; }
+    .wrap { width: min(1680px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    /* the opening */
+    header.open { position: relative; background: #000; }
+    .stage { position: relative; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; background: #000; }
+    .stage .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .stage .still { position: absolute; left: 50%; bottom: 0; width: max(100%, 101svh); max-width: none; height: auto; transform: translateX(-50%); }
+    .stage .copy { position: absolute; left: 0; right: 0; top: 0; height: 80%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; will-change: transform, opacity; }
+    #desktop { position: absolute; left: 0; bottom: 0; }
+    .live header.open { height: 340vh; height: 340svh; } .live .stage { position: sticky; top: 0; } .live .still, .live .rest { display: none; } .live #desktop { bottom: 100vh; bottom: 100svh; }
+    @media (prefers-reduced-motion: no-preference) {
+      .stage .still { animation: rise 1.2s 1.6s both; } .stage h1 { animation: name 1.5s .75s cubic-bezier(.2, .7, .2, 1) both; } .stage .lede { animation: rise 1s 1.35s both; } .stage .cta { animation: rise 1s 1.6s both; }
+      @keyframes rise { from { opacity: 0; } to { opacity: 1; } }
+      @keyframes name { from { opacity: 0; letter-spacing: .02em; } to { opacity: 1; letter-spacing: -.045em; } }
+    }
+    /* the Earth */
+    section.globe { position: relative; padding: 0; min-height: 100vh; min-height: 100svh; display: flex; align-items: center; overflow: hidden; background: #000; }
+    .globe canvas, .globe .set { position: absolute; inset: 0; width: 100%; height: 100%; } .globe canvas { -webkit-mask-image: linear-gradient(transparent, #000 16%); mask-image: linear-gradient(transparent, #000 16%); } .globe .set { object-fit: cover; } .globe.alive .set { display: none; }
+    .globe .wrap { position: relative; } .globe h2 { margin: 0; max-width: 6.4em; }
+    .globe .time { margin: clamp(18px, 2.4vw, 40px) 0 0 -.05em; max-width: none; font: 200 clamp(84px, 11.5vw, 220px)/.9 "Page Digits", "Inter Page", Inter, sans-serif; letter-spacing: -.03em; color: #fff; font-feature-settings: "tnum"; white-space: nowrap; }
+    .globe .time small { font: 400 .16em/1 "Inter Page", Inter, sans-serif; letter-spacing: 0; margin-left: .6em; color: var(--ink); } .globe .time:empty, .globe .date:empty { display: none; }
+    .globe .date { margin: 14px 0 clamp(20px, 2.6vw, 44px); color: var(--light); font-size: clamp(18px, 1.6vw, 28px); }
+    .globe .wrap > p:last-of-type { max-width: 25em; } .globe .wrap > small { display: block; max-width: 34em; margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+    @media (max-width: 799px) { section.globe { align-items: flex-start; min-height: 0; padding: 0; } .globe .set { top: auto; height: 92vw; object-position: 86% 50%; } }
+    /* the desktop itself, in its own measures: one em is ten of its pixels */
+    .desk { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .desk .col { position: absolute; right: 2.4em; top: 0; width: 34.8em; height: 100%; }
+    .desk .w { display: none; } .desk .w.on { display: block; }
+    .desk .card { position: absolute; } .desk .card img, .desk .card svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+    .desk .card svg { overflow: visible; font-family: "Inter Page", Inter, sans-serif; font-feature-settings: "tnum"; fill: #E2DCE0; }
+    .desk .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 8.4em; will-change: transform, opacity; }
+    .desk .bar .glass { position: absolute; inset: 0; border: 0 solid transparent; border-image: url(live/bar-glass.webp) 0 90 0 90 fill / 0 3em 0 3em stretch; }
+    .desk .bar canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; touch-action: pan-y; }
+    .desk .bar img { position: absolute; top: 0; height: 100%; width: auto; max-width: none; mix-blend-mode: screen; } .desk .bar .l { left: 0; } .desk .bar .r { right: 0; }
+    .desk .clk { position: absolute; left: 50%; top: 0; width: 16em; margin-left: -8em; height: 100%; text-align: center; color: #fff; font-feature-settings: "tnum"; }
+    .desk .clk b { position: absolute; left: 0; right: 0; top: 2.703em; font: 500 2em/1 "Page Clock", sans-serif; letter-spacing: 0; white-space: nowrap; margin-top: -1.3515em; }
+    .desk .clk span { position: absolute; left: .14em; right: 0; font-size: 1em; line-height: 1; font-weight: 500; letter-spacing: .14em; color: #C6BEC3; top: 5.1em; white-space: nowrap; }
+    .desk .clk .re { top: 7.1em; transform: scaleY(-1); opacity: .35; -webkit-mask-image: linear-gradient(0deg, #000, transparent 95%); mask-image: linear-gradient(0deg, #000, transparent 95%); }
+    .desk .tell { position: absolute; left: max(var(--pad), 4.2em); bottom: 14em; width: min(62em, 56%); }
+    .desk .tell p { margin: 0; color: var(--light); font-size: clamp(22px, 3em, 58px); font-weight: 600; letter-spacing: -.03em; line-height: 1.12; } .desk .tell p span { color: var(--ink); display: block; }
+    .desk .tell small { display: block; margin-top: 14px; font-size: clamp(14px, 1.5em, 24px); color: var(--ink); line-height: 1.45; }
+    .desk .pick { display: inline-flex; gap: 2px; margin-top: 22px; padding: 4px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 14px; background: #050305; }
+    .desk .pick button { min-height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: 500 16px/1 var(--font-body); cursor: pointer; }
+    .desk .pick button:hover { color: var(--light); } .desk .pick button[aria-pressed="true"] { background: #1A1118; color: #fff; box-shadow: inset 0 0 0 1px rgba(112, 24, 72, .9); }
+    .desk.narrow .col { right: 50%; margin-right: -17.4em; top: -1.4em; } .desk.narrow .big { display: none; }
+    .desk.narrow .bar .l { width: 8.6em; object-fit: cover; object-position: left; } .desk.narrow .bar .r { width: 9.4em; object-fit: cover; object-position: right; }
+    .desk.narrow .tell { left: 0; right: 0; width: auto; bottom: calc(8.4em + 14px); padding: 0 var(--pad); text-align: center; } .desk.narrow .tell p { font-size: 17px; letter-spacing: -.015em; } .desk.narrow .tell small { display: none; } .desk.narrow .pick { margin-top: 10px; }
+    h1 { font-size: clamp(56px, 12.6vw, 216px); font-weight: 600; color: var(--light); margin: 0 0 clamp(10px, 1.1vw, 20px); letter-spacing: -.052em; line-height: 1.04; margin-left: -.045em; }
+    .lede { margin: 0; color: var(--light); font-size: clamp(20px, 2.3vw, 34px); line-height: 1.25; letter-spacing: -.012em; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: clamp(22px, 2.6vw, 36px); }
+    .btn { display: inline-flex; align-items: center; min-height: 54px; padding: 0 28px; border-radius: 999px; border: 1px solid var(--rim); background: rgba(6, 3, 5, .7); color: var(--ink); font-size: 16.5px; font-weight: 600; text-decoration: none; transition: border-color .16s ease; }
+    .btn:hover { border-color: var(--light); }
+    .btn.primary { background: var(--light); border-color: var(--light); color: var(--onyx); }
+
+    /* the menu: the same as on the pages under this one. While the desktop builds itself up it steps aside (live.js) */
+    nav.top { position: sticky; top: 0; z-index: 20; height: 0; font-size: 14.5px; line-height: 1.4; }
+    .top .in { background: #000; border-bottom: 1px solid rgba(255, 255, 255, .1); transition: transform .3s ease, visibility .3s; }
+    .top .wrap { display: flex; align-items: center; gap: 6px 34px; min-height: 60px; }
+    .top a { text-decoration: none; color: var(--dim); white-space: nowrap; } .top a:hover { color: var(--light); }
+    .top .brand { color: var(--light); font-weight: 600; letter-spacing: -.01em; font-size: 16px; }
+    .top .menu { display: flex; gap: 28px; margin-left: auto; } .top .menu a { padding: 19px 0; }
+    .top .now, .top .now:hover { color: var(--onyx); background: var(--light); font-weight: 600; padding: 6px 17px; border-radius: 999px; }
+    .top.away:not(:focus-within) .in { transform: translateY(-101%); visibility: hidden; }
+    @media (max-width: 719px) {
+      .top .wrap { flex-wrap: wrap; padding-top: 10px; min-height: 0; gap: 0 20px; } .top .now { margin: 0 0 9px auto; } .top .brand { margin-bottom: 9px; }
+      .top .menu { order: 3; flex: 0 0 100%; margin: 0; gap: 24px; overflow-x: auto; scrollbar-width: none; } .top .menu::-webkit-scrollbar { display: none; }
+      .top .menu a { padding: 1px 0 11px; } .top.past:not(:focus-within) .menu { display: none; }      /* on the way down only the name and Get it stay */
+    }
+    @media (prefers-reduced-motion: reduce) { .top .in { transition: none; } }
+    footer .menu { display: flex; flex-wrap: wrap; gap: 8px 30px; margin: 0 0 24px; font-size: 16px; } footer .menu a { text-decoration: none; } footer .menu a:hover { color: var(--light); }
+
+    /* a scene: a few large words, then the picture */
+    section { padding: clamp(84px, 13vw, 210px) 0 0; }
+    h2 { font-size: clamp(38px, 6.1vw, 112px); font-weight: 600; margin: 0 0 0 -.04em; color: var(--light); letter-spacing: -.045em; line-height: 1.02; text-wrap: balance; }
+    .say { display: grid; gap: 16px clamp(28px, 5vw, 90px); align-items: end; margin-bottom: clamp(26px, 3.6vw, 60px); }
+    .say p { margin: 0; color: var(--label); font-size: clamp(17px, 1.45vw, 23px); line-height: 1.42; max-width: 44ch; }
+    @media (min-width: 900px) { .say { grid-template-columns: minmax(0, 1fr) minmax(0, 27vw); } }
+    .frame { border: 1px solid var(--rim); border-radius: clamp(10px, 1.2vw, 18px); overflow: hidden; background: #000; }
+    .js section .frame img { cursor: zoom-in; }
+    .js section .frame img:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    figcaption { margin-top: 12px; color: var(--dim); font-size: 15px; }
+    figcaption strong { color: var(--light); font-weight: 600; }
+    .small { color: var(--dim); font-size: 15px; margin: 18px 0 0; }
+    .full { position: relative; }
+    .gap { margin-top: clamp(16px, 2vw, 34px); }
+
+    /* the words stand in the sky of the picture itself */
+    @media (min-width: 900px) {
+      .full.over .say { position: absolute; z-index: 1; left: var(--pad); top: clamp(40px, 5.4vw, 100px); width: 62vw; margin: 0; display: block; }
+      .full.over .say p { margin-top: 22px; }
+    }
+    @media (max-width: 899px) { .full.tall > img { aspect-ratio: 4 / 5; object-fit: cover; object-position: right bottom; } .full.lock > img { aspect-ratio: 4 / 5; object-fit: cover; object-position: left center; } }
+
+    /* a film: a still and one large button. Nothing is fetched and nothing sounds until it is pressed. */
+    .film { position: relative; aspect-ratio: 16 / 9; }
+    .film video { width: 100%; height: 100%; background: #000; }
+    .film .go { position: absolute; inset: 0; width: 100%; border: 0; padding: clamp(14px, 2.6vw, 44px); cursor: pointer; font: inherit; text-align: left; color: var(--light); display: flex; align-items: flex-end; gap: clamp(12px, 1.4vw, 24px); background: linear-gradient(180deg, rgba(0,0,0,0) 52%, rgba(0,0,0,.72) 100%); }
+    .film .go i { flex: none; width: clamp(52px, 6.4vw, 108px); aspect-ratio: 1; border-radius: 50%; background: var(--light); display: grid; place-items: center; transition: transform .16s ease; }
+    .film .go i::before { content: ""; width: 30%; aspect-ratio: 11 / 13; margin-left: 9%; background: #000; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .film .go:hover i { transform: scale(1.05); }
+    .film .go b { display: block; font-size: clamp(17px, 2vw, 32px); line-height: 1.2; letter-spacing: -.015em; }
+    .film .go small { font-size: clamp(13px, 1.1vw, 17px); color: var(--label); }
+    .film .go:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
+    .marks { list-style: none; margin: 18px 0 0; padding: 0 0 4px; display: flex; gap: 6px 26px; overflow-x: auto; scrollbar-width: none; }
+    .marks::-webkit-scrollbar { display: none; }
+    @media (min-width: 900px) { .marks { flex-wrap: wrap; } }
+    .marks li { flex: none; font-size: 14.5px; color: var(--dim); white-space: nowrap; }
+    .marks b { color: var(--light); font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 8px; }
+    .marks button { font: inherit; color: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; }
+    .marks button:hover { color: var(--light); }
+
+    /* the three styles of the widgets: beside each other, and on a phone a row to push along */
+    .styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(14px, 2.4vw, 44px); }
+    @media (max-width: 760px) { .styles { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(var(--pad) * -1); padding: 0 var(--pad) 8px; scrollbar-width: none; } .styles::-webkit-scrollbar { display: none; } .styles figure { flex: 0 0 76vw; scroll-snap-align: center; } }
+
+    /* the apps */
+    .shots { display: grid; gap: clamp(24px, 2.6vw, 46px) clamp(14px, 2vw, 34px); grid-template-columns: 1fr; }
+    @media (min-width: 1000px) { .shots { grid-template-columns: repeat(6, 1fr); } .shots figure { grid-column: span 2; } .shots .half { grid-column: span 3; } }
+    @media (max-width: 999px) { .shots .half { grid-column: 1 / -1; } .shots figcaption { font-size: 14px; } }
+    .two { display: grid; gap: clamp(16px, 2vw, 34px); }
+    @media (min-width: 900px) { .two { grid-template-columns: 1fr 1fr; } }
+
+    /* the wallpapers, edge to edge */
+    .walls { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; grid-template-columns: 1fr; }
+    @media (min-width: 900px) { .walls { grid-template-columns: repeat(4, 1fr); } }
+
+    /* the bar, edge to edge */
+    .strip video, .strip img { width: 100%; }
+    .strip + .strip { margin-top: clamp(20px, 3vw, 56px); }
+    @media (max-width: 760px) { .strip { overflow: hidden; } .strip video, .strip img { width: 250%; max-width: none; } }
+    .try canvas { display: block; width: 100%; height: clamp(110px, 13vw, 230px); touch-action: pan-y; cursor: crosshair; }
+
+    /* what it is worth: large figures under a wine line */
+    .nums { list-style: none; margin: 0; padding: 0; display: grid; gap: 30px clamp(14px, 2vw, 34px); grid-template-columns: 1fr; }
+    @media (min-width: 700px) { .nums { grid-template-columns: repeat(3, 1fr); } }
+    .nums li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16px; line-height: 1.4; }
+    .nums b { display: block; color: var(--light); font-size: clamp(40px, 5.4vw, 96px); font-weight: 600; line-height: 1; letter-spacing: -.05em; margin-left: -.03em; margin-bottom: 10px; }
+
+    /* get it */
+    .note { border: 1px solid var(--line); border-radius: 16px; background: var(--glass); padding: clamp(18px, 2vw, 30px); font-size: clamp(16px, 1.3vw, 20px); color: var(--label); overflow-wrap: anywhere; }
+    .note b { color: var(--light); }
+    .steps { list-style: none; counter-reset: s; margin: clamp(22px, 2.6vw, 40px) 0 0; padding: 0; display: grid; gap: 22px clamp(18px, 2.4vw, 44px); }
+    @media (min-width: 900px) { .steps { grid-template-columns: repeat(3, 1fr); } }
+    .steps li { counter-increment: s; border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16.5px; }
+    .steps b { color: var(--light); } .steps h3 { margin: 0 0 6px; font-size: clamp(20px, 1.8vw, 27px); color: var(--light); letter-spacing: -.015em; }
+    .steps h3::before { content: counter(s) "  "; color: var(--dim); font-weight: 400; white-space: pre; }
+    details { border-top: 1px solid var(--rim-soft); color: var(--label); font-size: 16px; }
+    details:last-of-type { border-bottom: 1px solid var(--rim-soft); } .folds { margin-top: clamp(28px, 3vw, 46px); }
+    summary { cursor: pointer; padding: 17px 0; color: var(--light); font-weight: 600; font-size: 17px; }
+    details > :last-child { margin-bottom: 22px; } details p { margin: 0 0 14px; max-width: 84ch; }
+    code { font-family: var(--font-mono); font-size: .92em; } code.long { overflow-wrap: anywhere; }
+    pre { background: #040204; border: 1px solid var(--rim-soft); border-radius: 12px; padding: 15px 17px; font-size: 13px; line-height: 1.7; margin: 0 0 14px; }
+    pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    .links2 { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 clamp(18px, 2.4vw, 44px); }
+    @media (min-width: 760px) { .links2 { grid-template-columns: 1fr 1fr; } }
+    .links2 a { display: block; border-top: 1px solid var(--rim-soft); padding: 18px 0; text-decoration: none; font-size: clamp(18px, 1.7vw, 25px); font-weight: 600; letter-spacing: -.012em; }
+    .links2 a span { display: block; color: var(--dim); font-size: 15px; font-weight: 400; letter-spacing: 0; }
+    .links2 a:hover { border-top-color: var(--light); }
+    footer { position: relative; padding: 26px 0 40px; color: var(--dim); font-size: 14px; }
+    footer p { margin: 0 0 10px; max-width: 96ch; } footer a { color: var(--label); }
+
+    dialog#zoom { border: 1px solid var(--rim); border-radius: 14px; padding: 14px; background: #000; color: var(--label); max-width: 96vw; max-height: 96vh; }
+    dialog#zoom::backdrop { background: rgba(0,0,0,.9); }
+    dialog#zoom img { max-width: 100%; max-height: calc(96vh - 130px); width: auto; height: auto; margin: 0 auto; }
+    dialog#zoom p { margin: 12px 0; font-size: 14px; max-width: 96ch; }
+    .tab { font: inherit; font-size: 14px; font-weight: 600; color: var(--label); background: var(--glass); cursor: pointer; border: 1px solid var(--rim); border-radius: 999px; padding: 7px 17px; }
+    @media (max-width: 600px) { .btn { flex: 1 1 100%; justify-content: center; } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .btn, .film .go i { transition: none; } .try { display: none; } }
+    /* the way down: a line of light, then the picture out of the dark (live.js) */
+    .frame { position: relative; } .edge { position: absolute; z-index: 2; left: 4%; right: 4%; top: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9) 28%, #fff 50%, rgba(255, 255, 255, .9) 72%, transparent); opacity: 0; pointer-events: none; }
+    .cam { display: flex; flex-wrap: wrap; gap: clamp(16px, 2vw, 34px); } .cam .whole { flex: 1 0 100%; } .cam .near { flex: 1 1 0; min-width: 260px; } .cam .whole video, .cam .whole [data-page] { display: none; }
+    .notes { display: none; }
+    .moves .tour { padding: 0; margin-top: clamp(84px, 13vw, 210px); height: 436vh; height: 436svh; } .moves .tour.two-stops { height: 318vh; height: 318svh; } .moves .tour .hold { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; }
+    .moves .tour .say { position: relative; z-index: 1; padding-top: clamp(66px, 9svh, 110px); margin-bottom: 0; } .moves .cam { position: absolute; inset: 0; width: auto; margin: 0; display: block; }
+    .moves .cam figure { position: absolute; transform-origin: 0 0; will-change: transform, opacity; } .moves .cam .near { visibility: hidden; } .moves .cam .near .frame { height: 100%; } .moves .cam .near video { position: absolute; max-width: none; } .moves .cam figcaption { display: none; }
+    .moves .cam .whole .frame { border: 0; border-radius: 1.05vw; } .moves .cam .whole video, .moves .cam .whole [data-page] { display: block; position: absolute; inset: 0; height: 100%; } .moves .cam .whole [data-page] { opacity: 0; }
+    .moves .notes { display: block; } .notes p { position: absolute; z-index: 3; margin: 0; opacity: 0; color: var(--label); font-size: clamp(18px, 1.7vw, 27px); letter-spacing: -.01em; max-width: calc(100% - var(--pad) * 2); } .notes strong { color: var(--light); font-weight: 600; }
+    .styles [data-slide] { display: none; } .moves .styles .inside { height: 100%; } .moves .styles .frame { aspect-ratio: 726 / 1180; } .moves .styles [data-slide] { display: block; position: absolute; left: 0; top: 0; width: 100%; } .moves .styles img { display: none; }
+    .globe .hold { position: relative; width: 100%; height: 100%; min-height: inherit; display: flex; align-items: center; overflow: hidden; } .globe.far { height: 300vh; height: 300svh; display: block; padding: 0; overflow: visible; } .globe.far .hold { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 480px; }
+    @media (max-width: 799px) { .globe .hold { align-items: flex-start; height: auto; padding: 96px 0 calc(92vw + 4px); } .globe.far .hold { height: 100vh; height: 100svh; padding: 74px 0 0; } .moves .tour .say { padding-top: 82px; } .moves .tour .say::before { content: ""; position: absolute; z-index: -1; inset: 0 -100vw -24px; background: linear-gradient(#000 calc(100% - 24px), transparent); } }
+    /* the close: the horizon once more */
+    .finale { position: relative; height: calc(100vh - 215px); height: calc(100svh - 215px); min-height: 480px; padding: 0; margin-top: clamp(84px, 13vw, 210px); overflow: hidden; } .finale .sky { position: absolute; inset: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(transparent, #000 34%); mask-image: linear-gradient(transparent, #000 34%); } .finale .still { position: absolute; left: 50%; bottom: 0; width: max(100%, 101svh); max-width: none; height: auto; transform: translateX(-50%); } .finale.alive .still { display: none; }
+    .finale .copy { position: absolute; left: 0; right: 0; top: 0; height: 80%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; } .finale h2 { font-size: clamp(56px, 12.6vw, 216px); letter-spacing: -.052em; line-height: 1.04; margin: 0 0 clamp(10px, 1.1vw, 20px) -.045em; }
+    @media print { nav, .cta, .try, canvas { display: none; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="top" aria-label="Pages">
+  <div class="in"><div class="wrap">
+    <a class="brand" href="./" aria-current="page">Nyxus Suxyn</a>
+    <div class="menu">
+      <a href="built/">How it&rsquo;s built</a>
+      <a href="security/">Security</a>
+      <a href="help/">Help</a>
+      <a href="news/">News</a>
+      <a href="story/">Story</a>
+    </div>
+    <a class="now" href="#get">Get it</a>
+  </div></div>
+</nav>
+
+<header class="hero open" data-horizon="live/horizon.webp" data-moving="live/horizon.mp4">
+  <div class="stage">
+    <img class="still" src="live/horizon.webp" alt="" width="1920" height="380" />
+    <div class="copy wrap">
+      <h1>Nyxus Suxyn</h1>
+      <p class="lede">A complete desktop operating system, in black glass.</p>
+      <div class="cta">
+        <a class="btn primary" href="#film">Watch the film</a>
+        <a class="btn" href="#get">Get version 2.0</a>
+      </div>
+    </div>
+  </div>
+  <div class="rest full">
+    <img src="assets/shot-desktop.jpg" alt="The desktop: a black sky full of small stars, three widgets of black glass on the right, a clock, a sticky note and the calendar, and along the bottom the bar, a strip of dark glass with wine-coloured smoke drifting inside it, app icons on the left and the time in the middle." width="2560" height="1440" loading="lazy" />
+  </div>
+  <span id="desktop"></span>
+</header>
+
+<main id="main">
+
+<section id="film">
+  <div class="wrap">
+    <div class="say"><h2>See 2.0 in motion.</h2></div>
+    <div class="frame film" data-say="Play the film" data-len="2:19, with sound"><video class="film-v" src="assets/film-nyxus-2.mp4" poster="assets/film-nyxus-2.jpg" width="1920" height="1080"
+        controls playsinline preload="none"
+        aria-label="Two minutes and nineteen seconds of Nyxus Suxyn 2.0, with music. Light rises over a planet and the name appears. A password is typed and the desktop opens. The pointer moves through the smoke in the bar. One click changes the widgets from cards of black glass to words on the sky to one quiet grid, and the three stand side by side. Start finds an app after a few letters. Weather follows. In System Monitor and in Hardware the picture goes close to the moving curves. In the photo editor a picture changes, and the original comes back for a moment. The music app plays, and the bar draws the sound. Then come Settings and five more apps. The Earth turns in time-lapse, from sunrise over Africa out into space, and the lock screen closes the film."></video></div>
+    <ol class="marks" aria-label="What comes when in the film">
+      <li data-at="0"><b>0:00</b>The horizon</li>
+      <li data-at="6"><b>0:06</b>Sign-in</li>
+      <li data-at="11.25"><b>0:11</b>The desktop</li>
+      <li data-at="19.2"><b>0:19</b>The bar</li>
+      <li data-at="26.4"><b>0:26</b>Widgets</li>
+      <li data-at="38.4"><b>0:38</b>Start</li>
+      <li data-at="43.2"><b>0:43</b>Weather</li>
+      <li data-at="48"><b>0:48</b>System Monitor</li>
+      <li data-at="60"><b>1:00</b>Hardware</li>
+      <li data-at="74.4"><b>1:14</b>Photos</li>
+      <li data-at="84"><b>1:24</b>Media</li>
+      <li data-at="93.6"><b>1:33</b>Settings</li>
+      <li data-at="100.8"><b>1:40</b>More apps</li>
+      <li data-at="112.8"><b>1:52</b>The Earth, in time-lapse</li>
+      <li data-at="124.8"><b>2:04</b>Lock screen</li>
+    </ol>
+  </div>
+</section>
+
+<section id="widgets">
+  <div class="wrap">
+    <div class="say"><h2>Seven desktop widgets. Three&nbsp;styles.</h2>
+      <p>One click changes them all. When you leave them alone, they fade away.</p></div>
+    <div class="styles">
+      <figure><div class="frame"><div class="inside"><img src="assets/shot-widgets-classic.jpg" alt="Classic: two cards of black glass, each with its name set into a thin wine line. A clock with hands, sunrise and sunset, a world clock with Los Angeles, Sao Paulo and London, and the next two reminders; then a sticky note with four things to do, one of them ticked off." width="726" height="1886" loading="lazy" /><video data-late data-slide src="assets/clip-widgets-classic.mp4" width="726" height="2890" loop muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div><figcaption><strong>Classic</strong></figcaption></figure>
+      <figure><div class="frame"><div class="inside"><img src="assets/shot-widgets-open.jpg" alt="Open: no cards. The time in large thin figures, 43 degrees with a sun behind a cloud and the next six hours, a note stuck on at the top with one corner folded, and a picture of the lit edge of a planet stand on the starry sky, beside a thin wine line." width="726" height="1850" loading="lazy" /><video data-late data-slide src="assets/clip-widgets-open.mp4" width="726" height="2480" loop muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div><figcaption><strong>Open</strong></figcaption></figure>
+      <figure><div class="frame"><div class="inside"><img src="assets/shot-widgets-board.jpg" alt="Board: the same widgets as quiet cards of black glass on one grid. The time in large thin figures with the date and the week below it, 43 degrees with a large sun behind a cloud and the next six hours, a note on a small stack of notes, and a picture of the lit edge of a planet." width="726" height="2020" loading="lazy" /><video data-late data-slide src="assets/clip-widgets-board.mp4" width="726" height="3224" loop muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div><figcaption><strong>Board</strong></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="monitor" class="tour">
+  <div class="hold">
+    <div class="say wrap"><h2>System Monitor.</h2>
+      <p>Load, heat, memory and the busiest programs. Live.</p></div>
+    <div class="cam wrap">
+      <figure class="whole"><div class="frame"><img src="assets/shot-system-monitor.jpg" alt="The System Monitor app. A large card shows the processor's load as a big thin figure with its curve over the last minute, a soft wine light under the line, and a small bar for each of 16 threads. Around it are cards for memory, graphics, storage and network, the busiest programs, throughput, temperatures from dark wine into copper, alerts and the system. Each card has a thin wine line with its name set into it." width="2400" height="1376" loading="lazy" /><video src="assets/clip-system-monitor.mp4" width="2000" height="1146" loop muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></figure>
+      <figure class="near" style="flex-grow: 2.12" data-at="208 104 742 350" data-small="208 104 360 350"><div class="frame"><video data-late src="assets/clip-monitor-load.mp4" poster="assets/shot-monitor-load.jpg" width="1484" height="700"
+      loop muted playsinline preload="none"
+      aria-label="The processor in System Monitor from close by: a large thin figure for its load, and under it the white curve of the last minute."></video></div><figcaption><strong>The processor,</strong> second by second.</figcaption></figure>
+      <figure class="near" style="flex-grow: 1.55" data-at="946 104 542 350" data-small="946 104 542 350"><div class="frame"><video data-late src="assets/clip-monitor-rest.mp4" poster="assets/shot-monitor-rest.jpg" width="1084" height="700"
+      loop muted playsinline preload="none"
+      aria-label="Four cards in System Monitor from close by: memory, graphics, storage and network, each with a figure and a moving line."></video></div><figcaption><strong>Memory, graphics, storage, network.</strong> Each draws its own line.</figcaption></figure>
+      <figure class="near" style="flex-grow: 4.12" data-at="206 640 858 208" data-small="208 640 428 208"><div class="frame"><video data-late src="assets/clip-monitor-heat.mp4" poster="assets/shot-monitor-heat.jpg" width="1716" height="416"
+      loop muted playsinline preload="none"
+      aria-label="Heat and limits in System Monitor from close by: a bar for each part of the computer, with a mark at its limit."></video></div><figcaption><strong>Heat and limits.</strong> The mark on each bar is yours to set.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="hardware" class="tour two-stops">
+  <div class="hold">
+    <div class="say wrap"><h2>Hardware.</h2>
+      <p>Every part of the computer, how warm it is and how busy.</p></div>
+    <div class="cam wrap">
+      <figure class="whole"><div class="frame"><img src="assets/shot-hardware.jpg" alt="The Hardware app on its Overview. Along the top four round gauges for processor, graphics, memory and storage, each with a line that moves. Below, six figures: processor, graphics, memory, disk, the hottest part and the battery at 92 percent. Under them three cards with a thin wine line: the parts of Demo Laptop 16, a list of 23 components, and a Health card that says all clear." width="2400" height="1376" loading="lazy" /><video src="assets/clip-hardware.mp4" width="2000" height="1146" loop muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video><img src="assets/shot-hardware-cpu.jpg" data-page="cpu" alt="" aria-hidden="true" width="2400" height="1376" loading="lazy" /><img src="assets/shot-hardware-power-page.jpg" data-page="power" alt="" aria-hidden="true" width="2400" height="1376" loading="lazy" /></div></figure>
+      <figure class="near" style="flex-grow: 2.90" data-at="206 212 1284 442" data-small="206 212 485 442" data-page="cpu"><div class="frame"><video data-late src="assets/clip-hardware-cores.mp4" poster="assets/shot-hardware-cores.jpg" width="2568" height="884"
+      loop muted playsinline preload="none"
+      aria-label="Hardware from close by: a large thin figure and a white curve for the processor's load, and a moving line for each of its sixteen threads."></video></div><figcaption><strong>Sixteen threads.</strong> A line for each.</figcaption></figure>
+      <figure class="near" style="flex-grow: 1.12" data-at="206 212 718 640" data-small="206 212 406 420" data-page="power"><div class="frame"><video data-late src="assets/clip-hardware-power.mp4" poster="assets/shot-hardware-power.jpg" width="1436" height="1280"
+      loop muted playsinline preload="none"
+      aria-label="Hardware from close by: the battery at 92 percent, what it gives in watts with the line of the last minutes, and under it its health, with a drawing of the battery."></video></div><figcaption><strong>The battery.</strong> What it gives, and how well it has aged.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="wrap">
+    <div class="say"><h2>17 apps. One look.</h2>
+      <p>Written for this desktop, and for each other.</p></div>
+    <div class="shots">
+      <figure class="half"><div class="frame"><img src="assets/shot-weather.jpg" alt="The Weather app over a grey, moving sky. The first card has Harbor Town, 43 degrees, Partly cloudy, rain starting in about 90 minutes, and the moon almost full. Under it are the next hours with a line for the temperature and bars for the chance of rain, then the week with a bar from each day's low to its high. On the right stand wind, gusts, humidity, pressure and more, the sun on its arc, and the rain of the next hours." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Weather.</strong> The page stands in the sky it describes.</figcaption></figure>
+      <figure class="half"><div class="frame"><img src="assets/shot-media-now.jpg" alt="The Media app while a song plays. The cover of the album First Light, a planet with a ring in dark wine, stands large with the record drawn halfway out of it; under it the name of the song, Night Drive, and a white spectrum that follows the music. The next covers stand beside it, and the list of what comes next is on the right." width="2400" height="1500" loading="lazy" /></div><figcaption><strong>Media.</strong> Songs, albums, radio.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-calendar.jpg" alt="The Calendar app on December 2026. At the top it says December 2026 and week 52. The month fills the middle, with the 26th ringed as today, four entries on that day and a weekend that runs over three. On the right is Saturday 26 December with its four entries, Coffee with Sam at 11:30 first, then the coming holidays and a small chart of the week." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Calendar.</strong> Type a sentence, get an event.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-photos.jpg" alt="The Photos app with one picture open and nothing else on the page: three worlds in dark wine light, the largest with craters along its lit edge, against a black sky with small stars." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Photos.</strong> Your pictures, edge to edge.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-files.jpg" alt="The Files app showing the Pictures folder as a grid: two folders and twelve pictures with their names under them. Above it three cards with a thin wine line: the folder with its 14 items, what is in it, and the computer with 711 GiB free of 931. Places, bookmarks and devices run down the left, among them the two parts of a USB stick, and a path bar reads Home, Pictures." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Files.</strong> Your folders, at a glance.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-notes.jpg" alt="The Notes app with one note, Island weekend, open in split view: the text as it was typed on the left and the finished page on the right, with a list of things to pack. Counters above the note show 42 words and when it was last edited. The list of eight notes and the folders run down the left, with a small chart of the week." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Notes.</strong> Type left, read right.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-clock.jpg" alt="The Clock app on its World clock page: the local time in large digits beside an arc that shows where each city stands in its day, a slider to compare times, then rows for Los Angeles, Sao Paulo, London, Paris and Cairo, each with its own time and a copper line for its daylight. The list on the left has World clock, Alarms, Timers, Stopwatch and Focus." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Clock.</strong> The day, around the world.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-store.jpg" alt="The Store on its home page: OBS Studio as the featured app with buttons for Install and Details, a card for this computer that says Up to date and counts what is installed, five collections with their icons, from Set up for gaming to Privacy kit, and recommended apps below." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Store.</strong> Arch, Flathub and the AUR.</figcaption></figure>
+    </div>
+    <div class="two gap">
+      <figure><div class="frame"><video data-late src="assets/clip-start-search.mp4" poster="assets/shot-start.jpg" width="1600" height="1000"
+      loop muted playsinline preload="none"
+      aria-label="Thirteen seconds of Start at the lower left of the screen, without sound. Letters are typed into its search box one at a time: first calc, and the list under it narrows to Calculator; then wall, and Wallpaper in Settings comes to the top; then print. Between the words the box is emptied and the pinned apps come back."></video></div><figcaption><strong>Start.</strong> A few letters find an app, a file or a setting.</figcaption></figure>
+      <figure><div class="frame"><video data-late src="assets/clip-photo-editor.mp4" poster="assets/shot-photo-editor.jpg" width="1600" height="1000"
+      loop muted playsinline preload="none"
+      aria-label="Thirteen seconds of Photos editing a picture of a striped planet, without sound. A pointer drags the slider for exposure, then those for saturation and warmth, and the planet's bands turn brighter and warmer. Then the three steps are taken back, one by one, and the grey original stands there again."></video></div><figcaption><strong>Edit.</strong> Crop, light, colour. The original stays.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="settings">
+  <div class="wrap">
+    <div class="say"><h2>58 Settings pages. One app.</h2>
+      <p>Most open with a drawing. You see how things stand before you read.</p></div>
+    <figure><div class="frame"><video data-late src="assets/clip-settings-walk.mp4" poster="assets/shot-settings-walk.jpg" width="2400" height="1376"
+      loop muted playsinline preload="none"
+      aria-label="Eleven seconds of Settings, without sound. Five pages open one after another: Appearance, Wallpaper, Storage, Printers and scanners, and USB and removable devices. Each has its own drawing or picture at the top: a small desktop, the sky with a row of wallpapers, a drive and how full it is, a printer with its inks, and a line with what hangs on USB."></video></div></figure>
+  </div>
+</section>
+
+<section id="earth" class="globe" data-earth>
+  <div class="hold">
+  <img class="set" src="live/earth.webp" alt="The Earth over a black sky full of small stars, lit by the sun from one side, with city lights on the dark side." width="1600" height="1000" loading="lazy" />
+  <div class="wrap">
+    <h2>The Earth, at this minute.</h2>
+    <p class="time"></p>
+    <p class="date"></p>
+    <p>It turns behind the lock screen, with the sunlight and the city lights where they are right now.</p>
+    <small>Drawn here by the system&rsquo;s own code, for the time on your clock. The clouds are a still; the lock screen fetches fresh ones.</small>
+  </div>
+  </div>
+</section>
+
+<section id="look">
+  <div class="full lock">
+    <div class="say wrap"><h2>Locked, and awake.</h2>
+      <p>The time, the weather and that same Earth.</p></div>
+    <img src="assets/shot-lock.jpg" alt="The lock screen. A large Earth in full colour, with the Americas in morning light under white clouds, hangs on the left against black space with stars. On the right are the time in large white digits, the date, a card with the weather of the next hours, and a glass card with the user's name, a password field and an Unlock button." width="2560" height="1440" loading="lazy" />
+  </div>
+  <div class="wrap gap">
+    <div class="two">
+      <figure><div class="frame"><video data-late src="assets/clip-earth.mp4" poster="assets/shot-boot.jpg" width="1920" height="1200"
+      loop muted playsinline preload="none"
+      aria-label="Seven seconds of the boot screen moving: the word NYXUS on a black sky, the wine and copper surface of the planet drifting slowly along the bottom edge under its bright rim, and stars that brighten and dim."></video></div><figcaption><strong>Power on.</strong> A planet turns while it starts.</figcaption></figure>
+      <figure><div class="frame"><img src="assets/shot-login.jpg" alt="The sign-in screen. The word NYXUS in wide white letters stands at the top of a black sky of small stars. In the middle is a tall card of black glass with a small swirl drawn in dots of copper and wine, the greeting Good morning, the user's name, a password field and a Sign in button. The curve of the wine and copper planet with its glowing rim runs along the bottom, with the time and date at the lower left and small status readouts and a power button at the lower right." width="1920" height="1200" loading="lazy" /></div><figcaption><strong>Sign in.</strong> The same planet, waiting.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="walls">
+  <div class="wrap">
+    <div class="say"><h2>Black from the glass.</h2>
+      <p>Twelve 4K wallpapers, drawn in code. Seventeen come with the system, with 151 colour icons and two screensaver styles.</p></div>
+  </div>
+  <ul class="walls">
+    <li><img src="assets/craft-wall-signature.jpg" alt="The Signature wallpaper. A ringed planet and its moon in dark wine light." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-twin-moons.jpg" alt="The Twin Moons wallpaper. Three grey worlds over a dark wine haze." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-velvet-nebula.jpg" alt="The Velvet Nebula wallpaper. A small eclipse in drifting wine cloud." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-horizon-crescent.jpg" alt="The Horizon Crescent wallpaper. One bright limb at the corner of the sky." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-pillars.jpg" alt="The Pillars wallpaper. Towers of dust, lit from behind." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-black-hole.jpg" alt="The Black Hole wallpaper: a thin ring of pale light bent around nothing, on a black sky of faint stars." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-spiral-galaxy.jpg" alt="The Spiral Galaxy wallpaper. A tilted disc of fine grain." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-supernova-veil.jpg" alt="The Supernova Veil wallpaper. Thousands of silver threads in one arc." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-cosmos-v2.jpg" alt="The Cosmos wallpaper. A meteor shower in copper and wine." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-banded-giant.jpg" alt="The Banded Giant wallpaper. A striped planet, close up." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-glass-bridge.jpg" alt="The Glass Bridge wallpaper. A road of glass to the vanishing point." width="960" height="600" loading="lazy" /></li>
+    <li><img src="assets/craft-wall-ringed-eclipse.jpg" alt="The Ringed Eclipse wallpaper. A star just clearing the edge of a planet." width="960" height="600" loading="lazy" /></li>
+  </ul>
+</section>
+
+<section id="bar">
+  <div class="wrap">
+    <div class="say"><h2>Smoke in the bar.</h2>
+      <p>A real fluid, solved on your graphics card. Point at it, and it moves.</p></div>
+  </div>
+  <div class="strip"><video data-late src="assets/clip-bar-swirl.mp4" poster="assets/shot-bar-swirl.jpg" width="1920" height="92"
+      loop muted playsinline preload="none"
+      aria-label="Eight seconds of the bar with no music and the pointer on it, near the left end. Soft, matte smoke in black and dark wine lies in the bar's glass. The pointer glides to the right along the bar and back again, and the smoke gathers where it passes and trails after it."></video></div>
+  <div class="strip"><video data-late src="assets/clip-bar-music.mp4" poster="assets/shot-bar-music.jpg" width="1920" height="92"
+      loop muted playsinline preload="none"
+      aria-label="Nine seconds of the bar at rest while music plays: the spectrum of thin white lines moves with the beat and small notes drift across."></video></div>
+  <div class="wrap"><p class="small">Play music, and the bar draws it.</p></div>
+</section>
+
+<section id="built">
+  <div class="wrap">
+    <ul class="nums">
+      <li><b>575k+</b>lines, with tests and comments. All open</li>
+      <li><b>370+</b>tests, and one command runs them all</li>
+      <li><b>0</b>telemetry. <a href="details/#privacy">What goes online, and when</a></li>
+    </ul>
+  </div>
+</section>
+
+<section id="get">
+  <div class="wrap">
+    <div class="say"><h2>Get it.</h2>
+      <p>Free and open source. Early software, tested in a virtual machine and on its author&rsquo;s own laptops.</p></div>
+
+    <!-- release:image-html -->
+    <div class="note">
+      <b>Version 2.0.0, image <code>2026.12.27</code>.</b>
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso">nyxus-suxyn-2026.12.27-x86_64.iso</a>,
+      6.0&nbsp;GiB, for x86-64 PCs. It is signed.
+    </div>
+    <!-- /release:image-html -->
+    <p class="small"><!-- release:sum-html -->The SHA-256 is <code class="long">d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360</code>.<!-- /release:sum-html --></p>
+
+    <ol class="steps">
+      <li><h3>Write it to a USB stick</h3>8&nbsp;GB or larger. Writing erases the stick.</li>
+      <li><h3>Start from it</h3>A PC with UEFI, 4&nbsp;GB of memory, 25&nbsp;GB of disk. If it has Windows, save its BitLocker recovery key. Then turn Secure Boot off. Look around: nothing is written to your disk yet.</li>
+      <li><h3>Open Install Nyxus Suxyn</h3><b>Installing with Erase disk wipes the whole disk you pick.</b> Back up your files first.</li>
+    </ol>
+
+    <div class="folds">
+    <details><summary>Check the download</summary>
+    <p>Put the image, the files beside it and the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/raw/main/packaging/keys/nyxus-signing.asc">public key</a> in one folder. The signature proves it is the image that was built. Compare the fingerprint with one from a second source.</p>
+    <!-- release:files-html -->
+    <p class="sub">
+      The files beside it:
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sha256">.sha256</a>,
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sig">.sig</a>,
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.b2">.b2</a> (a second checksum) and
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.buildinfo">.buildinfo</a> (how the image was made).
+    </p>
+    <!-- /release:files-html -->
+    <!-- release:check-html -->
+    <pre><code>sha256sum -c nyxus-suxyn-2026.12.27-x86_64.iso.sha256
+gpg --import nyxus-signing.asc
+gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40
+gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64.iso</code></pre>
+    <!-- /release:check-html -->
+    </details>
+    <details><summary>Write the stick by hand</summary>
+    <p><code>/dev/sdX</code> must be the whole stick. Look with <code>lsblk</code> first.</p>
+    <!-- release:write-html -->
+    <pre><code>sudo dd if=nyxus-suxyn-2026.12.27-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
+    <!-- /release:write-html -->
+    </details>
+    <details><summary>Already on version 1.0, or on Arch with Hyprland?</summary>
+    <p>You can <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">update from 1.0</a> without installing again. Read that page in any case: the passwords on a 1.0 computer should be changed. On Arch you can <a href="https://github.com/Joeythekidd/Nyxus-Suxyn#readme">lay only the shell over your system</a>.</p>
+    </details>
+    </div>
+  </div>
+</section>
+
+<section id="craft">
+  <div class="wrap">
+    <div class="say"><h2>Go deeper.</h2></div>
+    <ul class="links2">
+      <li><a href="built/">How it&rsquo;s built<span>What is inside, layer by layer</span></a></li>
+      <li><a href="story/">Story<span>Why I built this</span></a></li>
+      <li><a href="security/">Security<span>What protects you</span></a></li>
+      <li><a href="news/">News<span>What is new in 2.0</span></a></li>
+      <li><a href="help/">Help<span>Install, first steps, repairs</span></a></li>
+      <li><a href="details/">Every detail<span>Each piece and each app</span></a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="finale">
+  <img class="still" src="live/horizon.webp" alt="" width="1920" height="380" loading="lazy" />
+  <div class="copy wrap">
+    <h2>Nyxus Suxyn</h2>
+    <p class="lede">Version 2.0. Free and open source.</p>
+    <div class="cta">
+      <a class="btn primary" href="#get">Get version 2.0</a>
+      <a class="btn" href="#film">Watch the film</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <nav class="menu" aria-label="Pages, once more">
+      <a href="./" aria-current="page">Nyxus Suxyn</a>
+      <a href="built/">How it&rsquo;s built</a>
+      <a href="security/">Security</a>
+      <a href="help/">Help</a>
+      <a href="news/">News</a>
+      <a href="story/">Story</a>
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
+    </nav>
+    <p>Also from Nyxus: <a href="control-hub/">Control Hub</a> and <a href="pocket/">Pocket</a>.</p>
+    <p id="pictures">The pictures, the clips and the film show the real system in a closed demo session: the names, the files, the places and the computer itself are invented. <a href="details/#pictures">How they were made</a>, and <a href="details/#film">what is real in the film</a>.</p>
+    <p>The Earth: NASA Blue Marble and Black Marble. The clouds: Himawari, GOES-West and GOES-East. We acknowledge the use of imagery provided by services from NASA&rsquo;s Global Imagery Browse Services (GIBS), part of NASA&rsquo;s Earth Science Data and Information System (ESDIS).</p>
+    <p>Made by Joseph Anthony, with the help of AI. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>. <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
+    <p>This page loads nothing from anywhere else, sends nothing and stores nothing.</p>
+  </div>
+</footer>
+<script>
+/* The page's one script. It loads nothing, sends nothing and stores nothing. With scripts off every picture is still on
+   the page; only the zoom and the moving desktop at the top (live.js, beside this file) are not there. */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  root.classList.add("js");
+
+  /* less motion: the style sheet leaves the clips and the strip of paint out; here the stars hold still, as the desktop's do */
+  var calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function still() { return !!(calm && calm.matches); }
+  /* zoom: click a picture to see it as large as the window allows. Esc, Close, or a click outside it closes. */
+  var zoom = document.createElement("dialog");
+  if (typeof zoom.showModal === "function") {
+    zoom.id = "zoom";
+    zoom.setAttribute("aria-label", "The picture, enlarged");
+    var big = document.createElement("img");
+    var words = document.createElement("p");
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "tab";
+    close.textContent = "Close";
+    zoom.appendChild(big);
+    zoom.appendChild(words);
+    zoom.appendChild(close);
+    document.body.appendChild(zoom);
+    close.addEventListener("click", function () { zoom.close(); });
+    zoom.addEventListener("click", function (e) { if (e.target === zoom) { zoom.close(); } });
+    var enlarge = function (img) {
+      var fig = img.closest("figure");
+      var cap = fig ? fig.querySelector("figcaption") : null;
+      big.setAttribute("src", img.getAttribute("src"));
+      big.alt = img.alt;
+      words.textContent = cap ? cap.textContent.replace(/\s+/g, " ").trim() : "";
+      zoom.showModal();
+    };
+    document.querySelectorAll("section .frame img").forEach(function (img) {
+      img.tabIndex = 0;
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", "Enlarge this picture. " + img.alt);
+      img.addEventListener("click", function () { enlarge(img); });
+      img.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enlarge(img); }
+      });
+    });
+  }
+
+  /* the films: a still with one large button. The film is fetched, and heard, only once somebody presses it; one plays at a time */
+  (function () {
+    var films = document.querySelectorAll(".film");
+    films.forEach(function (box) {
+      var v = box.querySelector("video"), go = document.createElement("button"), ring = document.createElement("i"), words = document.createElement("span");
+      var say = document.createElement("b"), len = document.createElement("small");
+      go.type = "button"; go.className = "go"; ring.setAttribute("aria-hidden", "true");
+      say.textContent = box.getAttribute("data-say"); len.textContent = box.getAttribute("data-len");
+      words.appendChild(say); words.appendChild(len); go.appendChild(ring); go.appendChild(words);
+      v.controls = false; box.appendChild(go);
+      go.addEventListener("click", function () { var p = v.play(); if (p && p.catch) { p.catch(function () { v.controls = true; }); } });
+      v.addEventListener("play", function () {
+        if (go.parentNode) { box.removeChild(go); v.controls = true; v.focus(); }
+        films.forEach(function (other) { var o = other.querySelector("video"); if (o !== v) { o.pause(); } });
+      });
+    });
+    var film = document.querySelector("#film video");
+    document.querySelectorAll("#film .marks li").forEach(function (li) {
+      var to = document.createElement("button");
+      to.type = "button";
+      while (li.firstChild) { to.appendChild(li.firstChild); }
+      li.appendChild(to);
+      to.addEventListener("click", function () {
+        var at = Number(li.getAttribute("data-at"));
+        if (film.readyState < 1) { film.addEventListener("loadedmetadata", function () { film.currentTime = at; }, { once: true }); } else { film.currentTime = at; }
+        film.play(); film.scrollIntoView({ block: "center", behavior: still() ? "auto" : "smooth" });
+      });
+    });
+  }());
+
+  /* the clips of version 2.0 load late: nothing of one is fetched until it is near the screen, it plays only while it is
+     seen, and not at all for people who asked for less motion */
+  (function () {
+    var late = document.querySelectorAll("video[data-late]");
+    if (!late.length || still() || typeof window.IntersectionObserver !== "function") { return; }
+    function go(v) { var p = v.play(); if (p && p.catch) { p.catch(function () {}); } }
+    // while the page moves fast nobody sees a clip play, and the scrolling gets the whole computer: the clips go on as soon as it slows down
+    var busy = false, wait = 0, was = window.pageYOffset, when = 0;
+    window.addEventListener("scroll", function () {
+      var now = window.performance.now(), at = window.pageYOffset, fast = Math.abs(at - was) / Math.max(1, now - when) > 0.4; was = at; when = now;
+      if (!fast) { return; }
+      if (!busy) { busy = true; late.forEach(function (v) { if (v.near) { v.pause(); } }); }
+      window.clearTimeout(wait); wait = window.setTimeout(function () { busy = false; late.forEach(function (v) { if (v.near) { go(v); } }); }, 160);
+    }, { passive: true });
+    var watch = new window.IntersectionObserver(function (list) {
+      list.forEach(function (e) {
+        if (root.classList.contains("moves") && e.target.closest(".tour")) { return; }      // there the camera in live.js decides
+        e.target.querySelectorAll("video[data-late]").forEach(function (v) {
+          v.near = e.isIntersecting; if (v.near && !busy) { go(v); } else { v.pause(); }
+        });
+      });
+    }, { rootMargin: "200px" });
+    late.forEach(function (v) { watch.observe(v.closest(".frame, .strip")); });      // watch the frame: what moves in it may be out of sight
+  }());
+}());
+</script>
+<script src="live.js" defer></script>
+</body>
+</html>

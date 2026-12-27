@@ -1,0 +1,298 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""nyxus-shadow-repair: make the password files readable by root only (PRP-0257).
+
+    nyxus-shadow-repair            repair, and say what was found
+    nyxus-shadow-repair --check    look only, change nothing
+
+The 2026.12.19 and 2026.12.20 images installed /etc/shadow, /etc/gshadow and their "-" backups with mode 0644,
+so every account on such a system could read the password hashes. The nyxus-settings-defaults package runs this
+on install and update, at every boot (nyxus-shadow-repair.service) and from pacman (20-nyxus-shadow.hook), each time
+before the tmpfiles rule for the same files, which would close them and leave no record. It changes modes and owners, never contents, and running it again does nothing.
+
+A file already limited to root (0600, 0400) is left exactly as it is. A link or anything else that is not a
+plain file is never followed or changed.
+
+passwd and the like write a new file with the old one's mode and rename it into place. So the repair holds the
+lock they take (/etc/.pwd.lock, see lckpwdf(3)), and calls a file closed only after looking at its path again.
+
+When another account could read a password file (through the mode, a group, an access list or by owning it),
+/var/lib/nyxus/shadow-exposed says so in one line, with no names and no hashes:
+    2026-12-22 open      written BEFORE the repair, and left like this when the repair did not work
+    2026-12-22 closed    written after all the files were seen closed
+The day is the UTC day, as in `passwd -S`. nyxus-shadow-notice reads it at sign-in and tells each person to
+change their password: closing the file does not take back a copy somebody already made.
+
+Exit: 0 all right (or repaired), 1 something is wrong and could not be repaired (--check: is wrong), 2 usage or not root.
+Tests: NYXUS_HELPER_TEST_ROOT names a folder to work in instead of /. Refused for the real root user.
+"""
+import errno
+import fcntl
+import os
+import stat
+import struct
+import sys
+import time
+
+FILES = ("etc/shadow", "etc/gshadow", "etc/shadow-", "etc/gshadow-")
+LOCK = "etc/.pwd.lock"
+LOCK_WAIT = 15                          # seconds, what lckpwdf(3) waits
+TRIES = 40                              # times one path is looked at again when it keeps being replaced
+STATE_DIR = "var/lib/nyxus"
+STATE = "shadow-exposed"
+
+
+def say(msg):
+    print(":: nyxus-shadow-repair: " + msg)
+
+
+def warn(msg):
+    sys.stderr.write(":: nyxus-shadow-repair: %s\n" % msg)
+
+
+def real_root():
+    """uid 0 in the first user namespace, not the pretend root of `unshare -r`."""
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            return f.read().split()[:3] == ["0", "0", "4294967295"]
+    except OSError:
+        return True
+
+
+def find_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return "/"
+    if real_root():
+        warn("NYXUS_HELPER_TEST_ROOT is refused for real root")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        warn("NYXUS_HELPER_TEST_ROOT must be an existing absolute folder")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+# ── the record ───────────────────────────────────────────────────────────────────────
+
+def record(root, state):
+    """Remember the day, so people can be told. A new file renamed into place: never half written."""
+    d = os.path.join(root, STATE_DIR)
+    os.makedirs(d, mode=0o755, exist_ok=True)
+    tmp = os.path.join(d, ".%s.%d" % (STATE, os.getpid()))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(time.strftime("%Y-%m-%d ", time.gmtime()) + state + "\n")
+            f.flush()
+            os.fchmod(f.fileno(), 0o644)
+            os.fsync(f.fileno())
+        os.replace(tmp, os.path.join(d, STATE))
+    except OSError:
+        os.unlink(tmp)
+        raise
+
+
+def try_record(root, state):
+    try:
+        record(root, state)
+        return True
+    except OSError as e:
+        warn("could not write /%s/%s (%s); people may not be told at sign-in" % (STATE_DIR, STATE, e.strerror))
+        return False
+
+
+def record_is_open(root):
+    try:
+        with open(os.path.join(root, STATE_DIR, STATE)) as f:
+            return f.readline().split()[1:] == ["open"]
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+# ── one file ─────────────────────────────────────────────────────────────────────────
+
+def acl_entries(fd):
+    """The access list as [(tag, permissions, id)]; empty when there is none."""
+    try:
+        raw = os.getxattr(fd, "system.posix_acl_access")
+    except OSError:
+        return []
+    return list(struct.iter_unpack("<HHI", raw[4:])) if len(raw) > 4 and not (len(raw) - 4) % 8 else []
+
+
+def readable_by_others(st, acl):
+    """Could an account that is not root read this file? The group root counts as root: it has no other member."""
+    mode = stat.S_IMODE(st.st_mode)
+    if st.st_uid != 0 or mode & 0o004:
+        return True
+    if not acl:
+        return bool(mode & 0o040) and st.st_gid != 0
+    USER, GROUP_OBJ, GROUP, MASK = 2, 4, 8, 16
+    mask = next((perm for tag, perm, _ in acl if tag == MASK), 7)
+    return any(perm & mask & 4 and (st.st_gid if tag == GROUP_OBJ else who) != 0
+               for tag, perm, who in acl if tag in (USER, GROUP_OBJ, GROUP))
+
+
+def is_right(st):
+    return stat.S_ISREG(st.st_mode) and not stat.S_IMODE(st.st_mode) & 0o7177 and st.st_uid == 0 and st.st_gid == 0
+
+
+def look(root, name):
+    """(fd, its stat, others could read it). fd None: not there. ValueError: a sentence, it must be left alone."""
+    try:
+        fd = os.open(os.path.join(root, name), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    except FileNotFoundError:
+        return None, None, False        # the "-" backups exist only after a first change
+    except OSError as e:
+        raise ValueError("is a link; left alone, look at it by hand" if e.errno == errno.ELOOP else e.strerror) from e
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        os.close(fd)
+        raise ValueError("is not a plain file; left alone, look at it by hand")
+    return fd, st, readable_by_others(st, acl_entries(fd))
+
+
+def survey(root):
+    """[(name, mode, others could read it)] of the files that are wrong, and [(name, sentence)] of those not to touch."""
+    wrong, alone = [], []
+    for name in FILES:
+        try:
+            fd, st, exposed = look(root, name)
+        except ValueError as e:
+            alone.append((name, str(e)))
+            continue
+        if fd is None:
+            continue
+        os.close(fd)
+        if not is_right(st):
+            wrong.append((name, stat.S_IMODE(st.st_mode), exposed))
+    return wrong, alone
+
+
+def close_file(root, name, found_open):
+    """Limit one file to root and prove it on the path. found_open() is called before an exposed file is closed.
+    Returns the mode it had, or None when there was nothing to do. OSError, ValueError: it did not work."""
+    first = None
+    for n in range(TRIES):
+        fd, st, exposed = look(root, name)
+        if fd is None:
+            return first
+        try:
+            if is_right(st):
+                return first
+            if first is None:
+                first = stat.S_IMODE(st.st_mode)
+            if exposed:
+                found_open()
+            os.fchmod(fd, 0o600)        # the mode first: it is what closes the file
+            os.fchown(fd, 0, 0)
+        finally:
+            os.close(fd)
+        if n > 2:
+            time.sleep(0.05)            # somebody replaces it again and again: look at the path once more
+    raise ValueError("is replaced again and again by another program")
+
+
+# ── the whole job ────────────────────────────────────────────────────────────────────
+
+def take_lock(root):
+    """The lock passwd, usermod and pam_unix hold while they replace a password file. (fd or None, nobody else has it)"""
+    try:
+        fd = os.open(os.path.join(root, LOCK), os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    except OSError as e:
+        warn("/%s: %s; going on without the lock" % (LOCK, e.strerror))
+        return None, False
+    end = time.monotonic() + LOCK_WAIT
+    while True:
+        try:
+            fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd, True
+        except OSError:
+            if time.monotonic() >= end:
+                warn("another program has been changing the password files for %d seconds; going on without the lock" % LOCK_WAIT)
+                return fd, False
+        time.sleep(0.1)
+
+
+def advise():
+    say("IMPORTANT: until now other accounts on this computer could read the stored (hashed) passwords.")
+    say("Change the password of each account with `passwd`, and of root if it has one with `sudo passwd root`.")
+    say("If you use the same password anywhere else, change it there too.")
+
+
+def repair(root):
+    wrong, alone = survey(root)
+    if not wrong and not alone:
+        if record_is_open(root):        # an earlier run was cut off, or could not do it and somebody else did
+            if not try_record(root, "closed"):
+                return 1
+            say("the password files are limited to root now")
+            advise()
+        return 0
+    bad = bool(alone)
+    for name, why in alone:
+        warn("/%s %s" % (name, why))
+    if not wrong:
+        return 1
+
+    exposed = record_is_open(root)
+    written = exposed
+
+    def found_open():
+        nonlocal exposed, written, bad
+        if not exposed:
+            exposed = True
+            written = try_record(root, "open")
+            bad = bad or not written
+
+    lock, locked = take_lock(root)
+    try:
+        for name in FILES:
+            if name in (n for n, _ in alone):
+                continue
+            try:
+                mode = close_file(root, name, found_open)
+                if mode is not None:
+                    say("/%s was mode %04o, now 0600 (root only)" % (name, mode))
+            except (OSError, ValueError) as e:
+                warn("/%s: could not repair (%s)" % (name, getattr(e, "strerror", None) or e))
+                bad = True
+        still, alone = survey(root)     # with the lock still held: nobody can have put an open one back
+        closed = locked and not still and not alone
+    finally:
+        if lock is not None:
+            os.close(lock)              # this lets the lock go, too
+    if not closed:
+        bad = True
+        warn("it is NOT certain that the password files are limited to root. Run this again: sudo /usr/local/libexec/nyxus-shadow-repair")
+    elif exposed and written:
+        bad = not try_record(root, "closed") or bad
+    if exposed:
+        advise()
+    return int(bad)
+
+
+def main(argv):
+    if argv not in ([], ["--check"]):
+        warn("usage: nyxus-shadow-repair [--check]")
+        return 2
+    if os.geteuid() != 0:
+        warn("needs root")
+        return 2
+    root = find_root()
+    if not argv:
+        return repair(root)
+    wrong, alone = survey(root)
+    for name, why in alone:
+        warn("/%s %s" % (name, why))
+    for name, mode, exposed in wrong:
+        say("/%s is mode %04o%s" % (name, mode, ": other accounts can read it" if exposed else ""))
+    if not wrong and not alone:
+        say("the password files are limited to root")
+    return 1 if wrong or alone else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,303 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  /usr/local/bin/nyxus-doh                                 rev 2026-12-13 r3 (S-1)
+#
+#  Encrypted DNS toggle = systemd-resolved STRICT DNS-over-TLS.
+#    off        system DNS (drop-in removed)
+#    cloudflare 1.1.1.1 / 1.0.0.1 over TLS (port 853), strict
+#    quad9      9.9.9.9 / 149.112.112.112 over TLS (port 853), strict
+#
+#  What --set MODE does, and --set off takes back:
+#    1. the resolved drop-in /etc/systemd/resolved.conf.d/99-zz-nyxus-doh.conf
+#       (sorts after 99-nyxus.conf so its DNSOverTLS/DNS win). Domains=~.
+#       sends every lookup to those servers; more specific per-link routes
+#       (Tailscale MagicDNS) still win.
+#    2. systemd-resolved is enabled, so it is there after a restart too.
+#    3. /etc/resolv.conf points to resolved. Without this every program keeps
+#       asking the router in plain text, whatever resolved is set to: this
+#       system ships with resolved off and resolv.conf written by
+#       NetworkManager.
+#    4. NetworkManager hands its servers to resolved instead of writing that
+#       file (99-zz-nyxus-dns.conf).
+#  2 to 4 only when they are not like that already. How it was is kept in
+#  /var/lib/nyxus/doh. No dnscrypt-proxy. If the check afterwards fails,
+#  everything goes back at once.
+#
+#  "on" is only reported when programs really ask resolved (resolv.conf),
+#  resolved is running AND enabled, reports DNSOverTLS=yes, no connection
+#  takes all lookups for itself without TLS, and a test lookup works.
+#  Otherwise "off" or "error" with the reason.
+#
+#  Usage:
+#    nyxus-doh status                Pretty status
+#    nyxus-doh --json                Machine-readable
+#    nyxus-doh --set off|cloudflare|quad9
+#    nyxus-doh --help
+#
+#  Test hooks: NYXUS_DOH_ROOT (prefix for /etc,/run,/var), NYXUS_DOH_SYSTEMCTL,
+#  NYXUS_DOH_RESOLVECTL, NYXUS_DOH_GETENT, NYXUS_DOH_NOROOT_OK=1 (skip the uid
+#  check), NYXUS_DOH_PKEXEC.
+#
+#  (c) 2026 JOSEPH ANTHONY - NYX-J5W-2026-ANTHONY-LOCKED
+# ============================================================================
+set -euo pipefail
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+LOG_DIR="${CACHE_HOME}/nyxus"
+LOG="${LOG_DIR}/doh.log"
+mkdir -p "${LOG_DIR}" 2>/dev/null || true; touch "${LOG}" 2>/dev/null || LOG=/dev/null
+ts()  { date '+%Y-%m-%dT%H:%M:%S%z'; }
+log() { printf '[%s] %s\n' "$(ts)" "$*" >>"${LOG}" 2>/dev/null || true; }
+die() { log "FATAL: $*"; printf 'nyxus-doh: %s\n' "$*" >&2; exit 1; }
+
+ROOT="${NYXUS_DOH_ROOT:-}"
+SYSTEMCTL="${NYXUS_DOH_SYSTEMCTL:-systemctl}"
+RESOLVECTL="${NYXUS_DOH_RESOLVECTL:-resolvectl}"
+GETENT="${NYXUS_DOH_GETENT:-getent}"
+DROPIN_DIR="${ROOT}/etc/systemd/resolved.conf.d"
+DROPIN="${DROPIN_DIR}/99-zz-nyxus-doh.conf"
+OLD_DROPIN="${DROPIN_DIR}/98-nyxus-doh.conf"      # cleaned if present
+NM_OV="${ROOT}/etc/NetworkManager/conf.d/99-nyxus-doh.conf"
+NM_DNS="${ROOT}/etc/NetworkManager/conf.d/99-zz-nyxus-dns.conf"
+RESOLV="${ROOT}/etc/resolv.conf"
+STUB=../run/systemd/resolve/stub-resolv.conf       # as a link in /etc; its only server is resolved itself
+BEFORE="${ROOT}/var/lib/nyxus/doh"                 # how lookups worked before --set, for --set off
+ERRFILE="${ROOT}/run/nyxus-doh.error"
+LOOKUP_HOST="${NYXUS_DOH_LOOKUP_HOST:-quad9.net}"
+
+drop_mode() {
+  [[ -f "${DROPIN}" ]] || { echo off; return; }
+  if grep -q 'cloudflare-dns.com' "${DROPIN}" 2>/dev/null; then echo cloudflare
+  elif grep -q 'dns.quad9.net' "${DROPIN}" 2>/dev/null; then echo quad9
+  else echo unknown; fi
+}
+
+# Do programs ask resolved? They read their DNS server from /etc/resolv.conf; resolved listens on 127.0.0.53 and .54.
+# Prints "" when they do, else a one-line reason.
+route_error() {
+  local other
+  [[ -r "${RESOLV}" ]] || { echo "programs have no DNS server: /etc/resolv.conf cannot be read"; return 0; }
+  grep -qE '^[[:space:]]*nameserver[[:space:]]' "${RESOLV}" || { echo "programs have no DNS server: /etc/resolv.conf names none"; return 0; }
+  other="$(awk '$1 == "nameserver" && $2 !~ /^127\.0\.0\.5[34]$/ { print $2; exit }' "${RESOLV}")"
+  [[ -z "${other}" ]] || echo "programs still ask ${other} directly, without encryption (/etc/resolv.conf does not point to systemd-resolved)"
+}
+
+# Prints "" when healthy, else a one-line reason.
+health_error() {
+  local all g err link
+  [[ "$("${SYSTEMCTL}" is-active systemd-resolved 2>/dev/null)" == active ]] || { echo "systemd-resolved is not running"; return 0; }
+  err="$(route_error)"
+  [[ -z "${err}" ]] || { echo "${err}"; return 0; }
+  all="$("${RESOLVECTL}" status 2>&1)" || { echo "systemd-resolved is not answering"; return 0; }
+  # Global block = text before the first "Link N" header.
+  g="$(printf '%s\n' "${all}" | awk '/^Link [0-9]+/{exit} {print}')"
+  if ! printf '%s\n' "${g}" | grep -qE '(^|[[:space:]])(\+DNSOverTLS|DNSOverTLS=yes)([[:space:]]|$)'; then   # real resolvectl prints +DNSOverTLS for strict
+    echo "resolved is not in strict DNS-over-TLS mode (another drop-in overrides it?)"; return 0
+  fi
+  # A connection (a VPN) with the domain "~." gets every lookup as well, on its own terms.
+  link="$(printf '%s\n' "${all}" | awk '
+    function check() { if (name != "" && plain && every) { print name; name = ""; exit } }
+    /^Link [0-9]+/ { check(); name = $3; gsub(/[()]/, "", name); plain = every = 0; next }
+    { for (i = 1; i <= NF; i++) { if ($i ~ /^(-DNSOverTLS|DNSOverTLS=(no|opportunistic))$/) plain = 1; if ($i == "~.") every = 1 } }
+    END { check() }')"
+  [[ -z "${link}" ]] || { echo "the connection ${link} sends lookups to its own DNS servers without encryption"; return 0; }
+  if ! timeout 8 "${RESOLVECTL}" query --cache=no "${LOOKUP_HOST}" >/dev/null 2>&1; then
+    echo "test lookup of ${LOOKUP_HOST} failed (port 853 blocked or resolver unreachable)"; return 0
+  fi
+  if ! timeout 8 "${GETENT}" ahosts "${LOOKUP_HOST}" >/dev/null 2>&1; then
+    echo "programs cannot look up ${LOOKUP_HOST} (getent), although systemd-resolved can"; return 0
+  fi
+  case "$("${SYSTEMCTL}" is-enabled systemd-resolved 2>/dev/null)" in
+    enabled|static|alias) ;;
+    *) echo "systemd-resolved is not enabled, so this would be off after the next restart"; return 0 ;;
+  esac
+  echo ""
+}
+
+# sets globals ST_STATE ST_MODE ST_ERR ST_SVC
+compute() {
+  ST_MODE="$(drop_mode)"; ST_ERR=""
+  ST_SVC="$("${SYSTEMCTL}" is-active systemd-resolved 2>/dev/null || true)"; ST_SVC="${ST_SVC:-inactive}"
+  if [[ "${ST_MODE}" == off ]]; then
+    ST_STATE=off
+    return 0
+  fi
+  ST_ERR="$(health_error)"
+  if [[ -z "${ST_ERR}" ]]; then ST_STATE=on; else ST_STATE=error; fi
+}
+
+cmd_status() {
+  compute
+  printf 'state:       %s\n' "${ST_STATE}"
+  printf 'mode:        %s\n' "${ST_MODE}"
+  printf 'resolved:    %s\n' "${ST_SVC}"
+  printf 'override:    %s\n' "$([[ -f "${NM_OV}" ]] && echo present || echo none)"
+  if [[ -n "${ST_ERR}" ]]; then printf 'error:       %s\n' "${ST_ERR}"; fi
+  return 0
+}
+
+cmd_json() {
+  compute
+  ST_STATE="${ST_STATE}" ST_MODE="${ST_MODE}" ST_ERR="${ST_ERR}" ST_SVC="${ST_SVC}" \
+  OV="$([[ -f "${NM_OV}" ]] && echo 1 || echo 0)" python3 -I -c '
+import json, os
+e = os.environ
+print(json.dumps({"mode": e["ST_MODE"], "service": e["ST_SVC"],
+                  "override_present": e["OV"] == "1",
+                  "state": e["ST_STATE"], "error": e["ST_ERR"]}))'
+}
+
+write_dropin() {
+  local mode="$1" servers tmp
+  case "${mode}" in
+    quad9)      servers='9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net' ;;
+    cloudflare) servers='1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com' ;;
+  esac
+  install -d -m 0755 "${DROPIN_DIR}"
+  tmp="$(mktemp "${DROPIN_DIR}/.nyxus-doh.XXXXXX")"
+  cat > "${tmp}" <<CONF
+# nyxus-doh ${mode} - auto-managed; do not edit by hand
+# Empty DNS=/FallbackDNS= first: clears the plain-DNS lists from 99-nyxus.conf.
+[Resolve]
+DNS=
+DNS=${servers}
+FallbackDNS=
+DNSOverTLS=yes
+Domains=~.
+# names on the local network (.local) stay with avahi
+MulticastDNS=no
+LLMNR=no
+CONF
+  chmod 0644 "${tmp}"
+  mv -f "${tmp}" "${DROPIN}"
+}
+
+restart_resolved() { "${SYSTEMCTL}" restart systemd-resolved; }
+reload_nm() { "${SYSTEMCTL}" reload NetworkManager >/dev/null 2>&1 || true; }   # not every computer runs it
+
+# Steps 2 to 4 of the header: make programs ask resolved. What is replaced is kept in ${BEFORE} first, once.
+route_on() {
+  local enabled active
+  install -d -m 0755 "${BEFORE}"
+  if [[ ! -e "${BEFORE}/resolved" ]]; then
+    enabled="$("${SYSTEMCTL}" is-enabled systemd-resolved 2>/dev/null)" || true
+    active="$("${SYSTEMCTL}" is-active systemd-resolved 2>/dev/null)" || true
+    printf '%s %s\n' "${enabled:-unknown}" "${active:-unknown}" > "${BEFORE}/resolved"
+  fi
+  "${SYSTEMCTL}" enable systemd-resolved >/dev/null 2>&1 || { echo "could not enable systemd-resolved"; return 1; }
+  restart_resolved || { echo "could not restart systemd-resolved"; return 1; }
+  [[ -n "$(route_error)" ]] || return 0
+  if [[ ! -e "${RESOLV}" && ! -L "${RESOLV}" ]]; then
+    : > "${BEFORE}/no-resolv.conf"
+  elif [[ ! -e "${BEFORE}/resolv.conf" && ! -L "${BEFORE}/resolv.conf" ]]; then
+    cp -P --preserve=mode,timestamps -- "${RESOLV}" "${BEFORE}/resolv.conf" || { echo "could not keep a copy of /etc/resolv.conf"; return 1; }
+  fi
+  if [[ -d "${ROOT}/etc/NetworkManager" ]]; then
+    install -d -m 0755 "${NM_DNS%/*}"
+    printf '# nyxus-doh - auto-managed; "nyxus-doh --set off" removes it\n[main]\ndns=systemd-resolved\n' > "${NM_DNS}"
+    reload_nm
+  fi
+  # last, and in one step: there is no moment without a resolv.conf, and NetworkManager has let go of it
+  { ln -sfn -- "${STUB}" "${RESOLV}.nyxus-doh" && mv -fT -- "${RESOLV}.nyxus-doh" "${RESOLV}"; } || { echo "could not change /etc/resolv.conf"; return 1; }
+}
+
+# Undo route_on, but only what is still the way route_on left it.
+route_back() {
+  local enabled="" active=""
+  if [[ -L "${RESOLV}" && "$(readlink -- "${RESOLV}")" == "${STUB}" ]]; then
+    if [[ -e "${BEFORE}/resolv.conf" || -L "${BEFORE}/resolv.conf" ]]; then
+      cp -P --preserve=mode,timestamps -- "${BEFORE}/resolv.conf" "${RESOLV}.nyxus-doh" && mv -fT -- "${RESOLV}.nyxus-doh" "${RESOLV}"
+    elif [[ -e "${BEFORE}/no-resolv.conf" ]]; then
+      rm -f "${RESOLV}"
+    fi
+  fi
+  if [[ -r "${BEFORE}/resolved" ]]; then read -r enabled active < "${BEFORE}/resolved" || true; fi
+  if [[ "${enabled}" == disabled ]]; then "${SYSTEMCTL}" disable systemd-resolved >/dev/null 2>&1 || true; fi
+  if [[ -n "${active}" && "${active}" != active ]]; then "${SYSTEMCTL}" stop systemd-resolved || true; else restart_resolved || return 1; fi
+  if [[ -f "${NM_DNS}" ]]; then rm -f "${NM_DNS}"; reload_nm; fi      # from now on it writes resolv.conf again
+  rm -f "${BEFORE}/resolv.conf" "${BEFORE}/no-resolv.conf" "${BEFORE}/resolved"
+}
+
+DOH_ELEVATE_TARGET=/usr/local/bin/nyxus-doh
+# Prints the resolved target and succeeds only if it and every path component are
+# owned by uid 0 and not group/other-writable.
+root_owned_target() {
+  local p comp m u
+  p="$(readlink -f -- "${DOH_ELEVATE_TARGET}")" || return 1
+  [[ -f "${p}" ]] || return 1
+  comp="${p}"
+  while :; do
+    read -r u m < <(stat -c '%u %a' -- "${comp}") || return 1
+    [[ "${u}" == 0 ]] || return 1
+    (( (8#${m} & 8#022) == 0 )) || return 1
+    [[ "${comp}" == / ]] && break
+    comp="$(dirname -- "${comp}")"
+  done
+  printf '%s\n' "${p}"
+}
+
+cmd_set() {
+  local mode="$1" prev=""
+  case "${mode}" in off|cloudflare|quad9) ;; *) die "bad mode: ${mode}";; esac
+  if [[ $EUID -ne 0 && -z "${NYXUS_DOH_NOROOT_OK:-}" ]]; then
+    local pk="${NYXUS_DOH_PKEXEC:-/usr/bin/pkexec}" tgt
+    [[ -x "${pk}" ]] || die "pkexec not found"
+    # S-1: only ever elevate the fixed, root-owned installed copy - never $0 / a user copy.
+    tgt="$(root_owned_target)" || die "refusing to run as administrator: ${DOH_ELEVATE_TARGET} is not a root-owned, non-user-writable copy"
+    exec "${pk}" "${tgt}" --set "${mode}"
+  fi
+  log "set mode -> ${mode}"
+  mkdir -p "$(dirname "${ERRFILE}")" 2>/dev/null || true
+
+  if [[ "${mode}" == off ]]; then
+    rm -f "${DROPIN}" "${OLD_DROPIN}"
+    if [[ -f "${NM_OV}" ]]; then
+      rm -f "${NM_OV}"
+      "${SYSTEMCTL}" reload NetworkManager >/dev/null 2>&1 || "${SYSTEMCTL}" restart NetworkManager >/dev/null 2>&1 || true
+    fi
+    # the old code enabled dnscrypt-proxy; never leave it enabled. Its toml is kept.
+    "${SYSTEMCTL}" disable --now dnscrypt-proxy >/dev/null 2>&1 || true
+    route_back || die "could not restart systemd-resolved"
+    rm -f "${ERRFILE}"
+    printf 'mode -> off\n'
+    return 0
+  fi
+
+  if [[ -f "${DROPIN}" ]]; then prev="$(cat "${DROPIN}")"; fi
+  # was it on, or is this a repair? A rollback must not take away the routing of a mode that was working.
+  local routed=0 err=""
+  [[ -e "${BEFORE}/resolved" ]] && routed=1
+  rm -f "${OLD_DROPIN}"
+  write_dropin "${mode}"
+  # stale pieces of the old design: dnscrypt-proxy and the NM dns=none override
+  "${SYSTEMCTL}" disable --now dnscrypt-proxy >/dev/null 2>&1 || true
+  if [[ -f "${NM_OV}" ]]; then
+    rm -f "${NM_OV}"
+    reload_nm
+  fi
+
+  # apply, then verify (resolved needs a moment to come up); roll back if DNS would be dead or not encrypted
+  if err="$(route_on)"; then
+    for _ in 1 2 3 4; do
+      err="$(health_error)"
+      if [[ -z "${err}" ]]; then break; fi
+      sleep "${NYXUS_DOH_WAIT:-1}"
+    done
+  fi
+  if [[ -n "${err}" ]]; then
+    log "verify failed: ${err}; rolling back"
+    if [[ -n "${prev}" ]]; then printf '%s\n' "${prev}" > "${DROPIN}"; else rm -f "${DROPIN}"; fi
+    if (( routed )); then restart_resolved || true; else route_back || true; fi
+    printf '%s\n' "${err}" > "${ERRFILE}" 2>/dev/null || true
+    die "${err} (rolled back)"
+  fi
+  rm -f "${ERRFILE}"
+  printf 'mode -> %s\n' "${mode}"
+}
+
+case "${1:-status}" in
+  status|"")    cmd_status ;;
+  --json|-j)    cmd_json ;;
+  --set|-s)     [[ $# -ge 2 ]] || die "usage: --set MODE"; cmd_set "$2" ;;
+  --help|-h)    sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)            die "unknown arg: $1" ;;
+esac

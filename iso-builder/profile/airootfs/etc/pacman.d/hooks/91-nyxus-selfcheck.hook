@@ -1,0 +1,27 @@
+# Nyxus Suxyn - post-transaction SELF-CHECK + verdict record.
+# Runs nyxus-selfcheck --hook after EVERY package transaction: the check
+# covers boot-critical state (kernel image, initramfs, bootloader entry,
+# greetd) that any transaction can break, not only a nyxus-* one. It runs
+# as root, so the verdict is RECORDED under /var/lib/nyxus/update and the
+# next session start can offer `nyxus-update --rollback`
+# (nyxus-selfcheck-notify.service in the skel).
+#
+# It skips itself inside a chroot (the ISO bake's pacstrap - a half-built
+# airootfs must never bake a failed verdict into the image) and on the live
+# stick (/run/archiso), and it NEVER aborts pacman: PostTransaction cannot,
+# and the recorded verdict plus the updater's snapshot pair are the product.
+#
+# 90-nyxus-verify.hook stays beside this: it prints the piece inventory for
+# nyxus-* package changes.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Nyxus post-update self-check (records the verdict)...
+When = PostTransaction
+Depends = bash
+Exec = /usr/local/bin/nyxus-selfcheck --hook

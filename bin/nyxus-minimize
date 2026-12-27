@@ -1,0 +1,22 @@
+#!/bin/sh
+# nyxus-minimize — Super+M. Minimize the active window.
+# Normal path: ask the shell (`qs ipc call nyxus minimize`). If qs does not answer
+# within 300 ms (stalled shell, e.g. 2026-11-20 Chromium/MPRIS freeze), minimize
+# the active window ourselves by moving it to special:minimized, which is what
+# Tasks.minimizeToplevel does. Works on Hyprland 0.56 (conf) and 0.57 (Lua).
+if timeout 0.3 qs ipc call nyxus minimize >/dev/null 2>&1; then
+    exit 0
+fi
+addr=$(timeout 1 hyprctl activewindow -j 2>/dev/null | sed -n 's/.*"address": *"\(0x[0-9a-fA-F]*\)".*/\1/p' | head -n1)
+[ -n "$addr" ] || exit 0
+lua=0
+[ "$NYXUS_HYPR_LUA" = "1" ] && lua=1
+if [ "$lua" = 0 ]; then
+    v=$(timeout 1 hyprctl version 2>/dev/null | sed -n 's/^Hyprland \([0-9]*\)\.\([0-9]*\).*/\1 \2/p' | head -n1)
+    set -- $v
+    if [ -n "$2" ] && { [ "$1" -gt 0 ] || [ "$2" -ge 57 ]; }; then lua=1; fi
+fi
+if [ "$lua" = 1 ]; then
+    exec timeout 1 hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:minimized\", follow = false, window = \"address:$addr\" })" >/dev/null 2>&1
+fi
+exec timeout 1 hyprctl dispatch movetoworkspacesilent "special:minimized,address:$addr" >/dev/null 2>&1

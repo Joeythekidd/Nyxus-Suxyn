@@ -1,0 +1,39 @@
+#!/usr/bin/python3 -I
+"""Stand-in for qrencode (tests only). It never runs the real encoder. It REFUSES a payload in argv
+(a Wi-Fi password there would be readable in /proc/*/cmdline), reads the payload from stdin as the
+real tool does without a STRING argument, logs argv plus the payload's SHA-256 (never the payload)
+to QRSTUB_LOG, and prints a 25x25 module matrix in qrencode's "-t ASCII" form ("##" = dark) with
+the three finder patterns where a real QR code has them."""
+import hashlib, os, sys
+a = sys.argv[1:]
+opts_with_value = {"-t", "-m", "-l", "-o", "-s", "-v"}
+rest, i = [], 0
+while i < len(a):
+    if a[i] in opts_with_value:
+        i += 2
+        continue
+    rest.append(a[i])
+    i += 1
+data = sys.stdin.buffer.read()
+log = os.environ.get("QRSTUB_LOG")
+if log:
+    with open(log, "a") as f:
+        f.write("argv=%r stdin_sha256=%s\n" % (a, hashlib.sha256(data).hexdigest()))
+if rest:
+    sys.stderr.write("qrencode stand-in: payload given in argv (%d extra args); refusing\n" % len(rest))
+    sys.exit(3)
+if not data:
+    sys.stderr.write("qrencode stand-in: no input on stdin\n")
+    sys.exit(4)
+N = 25
+h = hashlib.sha256(data).digest()
+grid = [[(h[(r * N + c) % 32] >> ((r + c) % 8)) & 1 for c in range(N)] for r in range(N)]
+def finder(r0, c0):
+    for r in range(7):
+        for c in range(7):
+            edge = r in (0, 6) or c in (0, 6)
+            core = 2 <= r <= 4 and 2 <= c <= 4
+            grid[r0 + r][c0 + c] = 1 if (edge or core) else 0
+finder(0, 0); finder(0, N - 7); finder(N - 7, 0)
+for row in grid:
+    sys.stdout.write("".join("##" if x else "  " for x in row) + "\n")

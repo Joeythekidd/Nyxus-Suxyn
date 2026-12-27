@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Offline checks for item 57 PIN auth without touching /etc/pam.d."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HELPER = ROOT / "bin" / "nyxus-pin-auth"
+SCRATCH = ROOT / ".pin-auth-test"
+STORE = SCRATCH / "store"
+RUNTIME = SCRATCH / "run"
+USER = "pinuser"
+NOW = 1_800_000_000
+
+
+def run(args, pin: str = "", now: int = NOW, expect: int | None = 0):
+    cmd = [str(HELPER), *args, "--store-dir", str(STORE), "--runtime-dir", str(RUNTIME), "--now", str(now)]
+    proc = subprocess.run(cmd, input=pin, text=True, capture_output=True, cwd=ROOT)
+    if expect is not None and proc.returncode != expect:
+        print("command failed:", " ".join(cmd), file=sys.stderr)
+        print("rc", proc.returncode, file=sys.stderr)
+        print(proc.stdout, proc.stderr, file=sys.stderr)
+        raise SystemExit(1)
+    return proc
+
+
+def status(now: int = NOW) -> dict:
+    proc = run(["status", "--user", USER], now=now, expect=0)
+    return json.loads(proc.stdout)
+
+
+def assert_pam_template(path: Path) -> None:
+    text = path.read_text(encoding="utf-8")
+    required = [
+        "pam_faillock.so preauth",
+        "pam_exec.so quiet expose_authtok /usr/local/bin/nyxus-pin-auth pam-verify",
+        "pam_faillock.so authfail",
+        "pam_faillock.so authsucc",
+        "pam_deny.so",
+        "account  required   pam_faillock.so",
+        "dir=/run/nyxus-pin-faillock",
+    ]
+    for needle in required:
+        if needle not in text:
+            raise SystemExit(f"{path}: missing {needle}")
+    # The property that matters is that pam_unix never appears in the AUTH
+    # phase: this service must not be able to authenticate a password, or it
+    # stops being a PIN-only door. pam_unix in the ACCOUNT phase is the
+    # opposite - it is required, because the failure tally is not an account
+    # check and without it a locked or expired account could still unlock.
+    auth_lines = [ln for ln in text.splitlines()
+                  if ln.strip() and not ln.lstrip().startswith("#")
+                  and ln.split()[0] == "auth"]
+    if any("pam_unix.so" in ln for ln in auth_lines):
+        raise SystemExit(f"{path}: PIN service must not replace or shadow the password stack")
+    account_lines = [ln for ln in text.splitlines()
+                     if ln.strip() and not ln.lstrip().startswith("#")
+                     and ln.split()[0] == "account"]
+    if not any("pam_unix.so" in ln for ln in account_lines):
+        raise SystemExit(f"{path}: account phase must check pam_unix, or a locked account could unlock by PIN")
+
+
+def main() -> int:
+    if SCRATCH.exists():
+        shutil.rmtree(SCRATCH)
+    STORE.mkdir(parents=True)
+    RUNTIME.mkdir(parents=True)
+    try:
+        assert_pam_template(ROOT / "security/pin-unlock/pam.d/nyxus-pin-lock")
+        assert_pam_template(ROOT / "security/pin-unlock/pam.d/nyxus-pin-greeter")
+
+        run(["enroll", "--user", USER], "1234", expect=0)
+        rec = next(STORE.glob("*.json"))
+        mode = rec.stat().st_mode & 0o777
+        if mode != 0o600:
+            raise SystemExit(f"PIN record mode is {mode:o}, expected 600")
+
+        run(["verify", "--user", USER], "1234", expect=0)
+        run(["verify", "--user", USER], "1235", expect=1)
+        run(["verify", "--user", USER], "abcd", expect=1)
+        run(["verify", "--user", USER], "9999", expect=1)
+        s = status()
+        if not s["locked"] or s["remaining"] < 55 or s["failures"] != 3:
+            raise SystemExit(f"first lockout did not arm correctly: {s}")
+        run(["verify", "--user", USER], "1234", now=NOW + 10, expect=1)
+
+        run(["verify", "--user", USER], "9999", now=NOW + 61, expect=1)
+        s = status(now=NOW + 61)
+        if not s["locked"] or s["remaining"] < 295 or s["failures"] != 4:
+            raise SystemExit(f"second lockout did not escalate correctly: {s}")
+
+        run(["verify", "--user", USER], "9999", now=NOW + 362, expect=1)
+        s = status(now=NOW + 362)
+        if not s["locked"] or s["remaining"] < 895 or s["failures"] != 5:
+            raise SystemExit(f"third lockout did not escalate correctly: {s}")
+
+        run(["verify", "--user", USER], "1234", now=NOW + 1300, expect=0)
+        s = status(now=NOW + 1300)
+        if s["locked"] or s["failures"] != 0:
+            raise SystemExit(f"successful PIN did not clear PIN-only tally: {s}")
+
+        env = os.environ.copy()
+        env["PAM_USER"] = USER
+        proc = subprocess.run(
+            [str(HELPER), "pam-verify", "--store-dir", str(STORE), "--runtime-dir", str(RUNTIME), "--now", str(NOW + 1301)],
+            input="1234", text=True, capture_output=True, cwd=ROOT, env=env,
+        )
+        if proc.returncode != 0:
+            raise SystemExit(f"pam-verify path failed: {proc.returncode} {proc.stderr}")
+        print("pin-auth-offline-ok")
+        return 0
+    finally:
+        shutil.rmtree(SCRATCH, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

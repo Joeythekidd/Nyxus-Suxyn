@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>emblem-ok</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<path d="M6 32a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM18.2 34.8L28.57 45.17L46.37 26.23A3.25 3.25 0 0 0 41.63 21.77L28.43 35.83L22.8 30.2A3.25 3.25 0 0 0 18.2 34.8Z" fill="url(#P)" fill-rule="evenodd"/>
+</svg>

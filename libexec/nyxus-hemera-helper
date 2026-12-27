@@ -1,0 +1,117 @@
+#!/usr/bin/python3 -I
+"""nyxus-hemera-helper -- the ONLY part of Hemera (Settings > Security > Virus definitions) that runs as root.
+
+Install as root:  /usr/local/libexec/nyxus-hemera-helper   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-hemera-helper <verb>
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.hemera.policy, one auth_admin action per verb.
+
+    defs-refresh     freshclam --stdout, once, now
+    defs-auto-on     ClamAV's own daily timer (clamav-freshclam-once.timer) on, with a drop-in that skips a day
+                     on a metered connection. Nothing is downloaded before the person asks for this: no preset
+                     and no installer step switches it on.
+    defs-auto-off    that timer off, and the drop-in (only the one written here) removed
+    unmetered        exit 0 unless NetworkManager says the connection is metered. The drop-in's ExecCondition;
+                     it needs no rights and changes nothing.
+
+No other argument is taken, nothing reaches a shell, every program is run by absolute path with a fixed environment.
+Exit: 0 ok · 1 unmetered: it is metered · 2 refused / bad arguments (nothing ran) · 3 a tool is missing ·
+anything else = the tool's own exit code.
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path; REFUSED for real root.
+"""
+import os
+import subprocess
+import sys
+
+FRESHCLAM = "/usr/bin/freshclam"
+SYSTEMCTL = "/usr/bin/systemctl"
+BUSCTL = "/usr/bin/busctl"
+TIMER = "clamav-freshclam-once.timer"
+UNIT_FILE = "/usr/lib/systemd/system/clamav-freshclam-once.timer"
+DROPIN = "/etc/systemd/system/clamav-freshclam-once.service.d/50-nyxus-metered.conf"
+DROPIN_TEXT = """# Written by nyxus-hemera-helper (Settings > Security > Virus definitions). Skips the day's download while the
+# connection is metered; a skipped day is not a failed unit.
+[Service]
+ExecCondition=/usr/local/libexec/nyxus-hemera-helper unmetered
+"""
+
+
+def real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            return f.read().split()[:3] == ["0", "0", "4294967295"]
+    except OSError:
+        return True
+
+
+def die(msg, code=2):
+    sys.stderr.write("nyxus-hemera-helper: " + msg + "\n")
+    sys.exit(code)
+
+
+ROOT = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+if ROOT:
+    if real_root():
+        die("NYXUS_HELPER_TEST_ROOT is refused for real root")
+    if not os.path.isabs(ROOT) or not os.path.isdir(ROOT):
+        die("NYXUS_HELPER_TEST_ROOT must be an existing absolute dir")
+
+
+def P(path):
+    return ROOT + path
+
+
+def run(argv, **kw):
+    if not os.access(P(argv[0]), os.X_OK):
+        die("missing: " + argv[0], 3)
+    return subprocess.run([P(argv[0])] + argv[1:], env={"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}, **kw)
+
+
+def unmetered():
+    try:
+        r = run([BUSCTL, "get-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
+                 "org.freedesktop.NetworkManager", "Metered"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return 0                        # nobody can say: old definitions are the worse outcome
+    # NMMetered: 1 yes, 2 no, 3 guessed yes, 4 guessed no, 0 unknown
+    return 1 if r.returncode == 0 and r.stdout.split()[-1:] in (["1"], ["3"]) else 0
+
+
+def auto_on():
+    if not os.path.isfile(P(UNIT_FILE)):
+        die("ClamAV's daily timer (%s) is not on this computer" % TIMER, 3)
+    d = os.path.dirname(P(DROPIN))
+    os.makedirs(d, mode=0o755, exist_ok=True)
+    tmp = P(DROPIN) + ".new"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "w") as f:
+        f.write(DROPIN_TEXT)
+    os.replace(tmp, P(DROPIN))
+    rc = run([SYSTEMCTL, "daemon-reload"]).returncode
+    return rc or run([SYSTEMCTL, "enable", "--now", TIMER]).returncode
+
+
+def auto_off():
+    rc = run([SYSTEMCTL, "disable", "--now", TIMER]).returncode
+    if rc:
+        return rc
+    try:
+        with open(P(DROPIN)) as f:
+            mine = f.read() == DROPIN_TEXT
+        if mine:                        # somebody's own edit is theirs and stays
+            os.unlink(P(DROPIN))
+    except FileNotFoundError:
+        pass
+    return run([SYSTEMCTL, "daemon-reload"]).returncode
+
+
+VERBS = {"defs-refresh": lambda: run([FRESHCLAM, "--stdout"]).returncode,
+         "defs-auto-on": auto_on, "defs-auto-off": auto_off, "unmetered": unmetered}
+
+if __name__ == "__main__":
+    os.umask(0o022)
+    if len(sys.argv) != 2 or sys.argv[1] not in VERBS:
+        die("usage: nyxus-hemera-helper " + " | ".join(VERBS))
+    sys.exit(VERBS[sys.argv[1]]())

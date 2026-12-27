@@ -1,0 +1,9 @@
+# Tests that can go red in a FULL run only because the machine is loaded (several suites at once), and pass alone
+# (PRP-0062). One per line: path<TAB>what races. scripts/run-tests.sh re-runs a listed test ALONE once when it FAILs
+# in the full run: PASS alone = reported as FLAKY (counted as passed, named in the summary, first log kept as
+# <log>.first.log); FAIL alone = a real FAIL. A test whose race is fixed comes off this list.
+# Never list a test that fails alone: that is a bug, not load.
+scripts/test-nyxus-permguard	runs ~90 s; under -j 3 its denied recorder once heard a sound from a neighbour's timing (passes alone and at -j 2)
+tests/test_nyxus_restic_backup.py	test_06 pulls the drive "mid-run" by polling for the first new pack: under load restic can finish first
+quickshell/tests/test_mail_io2.py	timing-dependent local IMAP/SMTP stand-ins (#448): passes alone
+tests/test_q022_chromium_wrapper.py	starts and times the wrapper's child processes: slow under load, passes alone

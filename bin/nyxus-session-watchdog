@@ -1,0 +1,557 @@
+#!/usr/bin/env python3
+# NYXUS — the session watchdog (audit M-2, 2026-12-11)
+#
+# WHY: on 12-09 the AMD iGPU hung (ring gfx timeout, MES not answering), the
+# kernel reset it in 7 s, and Hyprland aborted on its lost GL context. Hyprland's
+# own start-hyprland brought the compositor back — in its crash SAFE MODE, which
+# loads no config: no Nyxus shell, no Nyxus key binds, only Hyprland's "your
+# last session crashed" box. The owner opened a terminal and rebooted. Nothing
+# in the session could do better, because everything that could (the shell
+# supervisor included) lives inside the compositor's process tree and died with
+# it, and nothing at all looked at the compositor itself.
+#
+# This runs in the USER MANAGER (nyxus-session-watchdog.service), outside the
+# compositor's tree. Every POLL seconds it looks at this user's local wayland
+# sessions (logind) and their compositor, and recovers exactly three states:
+#
+#   A. CRASH SAFE MODE — the session's Hyprland runs with --safe-mode (it
+#      crashed and start-hyprland restarted it) and no Nyxus shell has appeared
+#      for SAFE_GRACE s. Recovery: a notice on screen, then the session ends
+#      cleanly (SIGTERM to that compositor, then `loginctl terminate-session`
+#      if it is still there), so greetd shows the sign-in screen and the next
+#      sign-in is the full desktop. Nothing that was open survives a compositor
+#      crash anyway; the safe-mode box itself says a restart fixes it.
+#   B. NO COMPOSITOR — the session is still active but has had no compositor
+#      for GONE_GRACE s (a black VT). Recovery: terminate the session.
+#   C. HUNG COMPOSITOR — the compositor is alive but has not answered its own
+#      IPC socket for HANG_GRACE s (≥ HANG_PROBES failed probes in a row).
+#      Recovery: as A (SIGTERM, then terminate-session, which SIGKILLs).
+# and one state that needs no logout:
+#   D. NO SHELL SUPERVISOR — a normal compositor (no --safe-mode, no --config),
+#      older than STARTUP_GRACE, with no nyxus-shell-supervisor and no shell
+#      for its display for ORPHAN_GRACE s. Recovery: start a supervisor for
+#      that display (at most RESPAWN_MAX per compositor, RESPAWN_GAP s apart).
+#
+# IT NEVER FIGHTS THE SHELL SUPERVISOR: it never signals a shell or a
+# supervisor, and D acts only while NO supervisor exists for the display (the
+# supervisor's own state file, $XDG_RUNTIME_DIR/nyxus-shell-state-<display>.json,
+# names its pid; a supervisor in its backoff wait is alive and counts).
+# IT NEVER FIRES ON A NORMAL LOGOUT OR LOCK: logout ends the session (logind
+# state leaves "active"/"online", the compositor exits 0 without --safe-mode);
+# every recovery needs its condition to hold continuously for its whole grace;
+# a lock keeps the compositor answering and the shell running. A suspend resets
+# every timer (CLOCK_BOOTTIME jumps against CLOCK_MONOTONIC). A recovery happens
+# at most once per session and at most RECOVER_MAX times per RECOVER_WINDOW s
+# (persisted), so a compositor that crashes at every sign-in cannot loop.
+# Never touched: nested compositors (a Hyprland with a Hyprland ancestor), remote
+# sessions, other users, any session on a machine booted with nyxus.safemode=1
+# (the recovery boot runs a shell-less Hyprland on purpose; the watchdog idles).
+#
+# NYXUS_WD_* environment variables exist for the sandbox test
+# (tests/test-session-watchdog.sh) only; a session never sets them.
+import json
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+
+def _int(name, default):
+    try:
+        v = int(os.environ.get(name, ""))
+        return v if v >= 0 else default
+    except ValueError:
+        return default
+
+
+POLL = _int("NYXUS_WD_POLL", 5)
+SAFE_GRACE = _int("NYXUS_WD_SAFE_GRACE", 15)
+GONE_GRACE = _int("NYXUS_WD_GONE_GRACE", 30)
+HANG_GRACE = _int("NYXUS_WD_HANG_GRACE", 45)
+HANG_PROBES = _int("NYXUS_WD_HANG_PROBES", 6)
+PROBE_TIMEOUT = _int("NYXUS_WD_PROBE_TIMEOUT", 4)
+ORPHAN_GRACE = _int("NYXUS_WD_ORPHAN_GRACE", 45)
+STARTUP_GRACE = _int("NYXUS_WD_STARTUP_GRACE", 60)
+RESPAWN_GAP = _int("NYXUS_WD_RESPAWN_GAP", 125)
+RESPAWN_MAX = _int("NYXUS_WD_RESPAWN_MAX", 3)
+TERM_WAIT = _int("NYXUS_WD_TERM_WAIT", 10)
+RECOVER_MAX = _int("NYXUS_WD_RECOVER_MAX", 2)
+RECOVER_WINDOW = _int("NYXUS_WD_RECOVER_WINDOW", 600)
+DRY_RUN = os.environ.get("NYXUS_WD_DRY_RUN", "") == "1"
+ONCE = os.environ.get("NYXUS_WD_ONCE", "") == "1"
+SUPERVISOR = os.environ.get("NYXUS_WD_SUPERVISOR", "nyxus-shell-supervisor")
+LOGINCTL = os.environ.get("NYXUS_WD_LOGINCTL", "loginctl")
+CMDLINE = os.environ.get("NYXUS_WD_KCMDLINE", "/proc/cmdline")
+
+UID = os.getuid()
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{UID}"
+HOME = os.environ.get("HOME", "/")
+CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
+STATE_HOME = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state")
+LOGFILE = os.path.join(CACHE, "nyxus", "session-watchdog.log")
+STATEFILE = os.path.join(STATE_HOME, "nyxus", "session-watchdog.json")
+HZ = os.sysconf("SC_CLK_TCK")
+
+
+def log(msg):
+    line = f"[nyxus-session-watchdog {time.strftime('%F %T')}] {msg}"
+    print(line, flush=True)
+    try:
+        os.makedirs(os.path.dirname(LOGFILE), exist_ok=True)
+        with open(LOGFILE, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def _read(path, mode="r"):
+    try:
+        with open(path, mode) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+# ── processes ────────────────────────────────────────────────────────────────
+class Proc:
+    __slots__ = ("pid", "ppid", "comm", "args", "sid", "start")
+
+
+def scan():
+    """Every process of this user: pid → Proc (comm, argv, ppid, audit session, start ticks)."""
+    out = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        st = _read(f"/proc/{d}/stat")
+        status = _read(f"/proc/{d}/status")
+        if not st or not status:
+            continue
+        uid = None
+        for ln in status.splitlines():
+            if ln.startswith("Uid:"):
+                uid = int(ln.split()[1])
+                break
+        if uid != UID:
+            continue
+        r = st.rfind(")")
+        fields = st[r + 2:].split()
+        p = Proc()
+        p.pid = int(d)
+        p.comm = st[st.find("(") + 1:r]
+        p.ppid = int(fields[1])
+        p.start = int(fields[19])
+        raw = _read(f"/proc/{d}/cmdline", "rb") or b""
+        p.args = [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+        sid = _read(f"/proc/{d}/sessionid")
+        p.sid = sid.strip() if sid else ""
+        out[p.pid] = p
+    return out
+
+
+def alive_same(pid, start):
+    st = _read(f"/proc/{pid}/stat")
+    if not st:
+        return False
+    return int(st[st.rfind(")") + 2:].split()[19]) == start
+
+
+def environ_of(pid):
+    raw = _read(f"/proc/{pid}/environ", "rb") or b""
+    env = {}
+    for kv in raw.split(b"\0"):
+        if b"=" in kv:
+            k, v = kv.split(b"=", 1)
+            env[k.decode("utf-8", "replace")] = v.decode("utf-8", "replace")
+    return env
+
+
+def has_hypr_ancestor(p, procs):
+    seen = 0
+    q = procs.get(p.ppid)
+    while q is not None and seen < 64:
+        if q.comm == "Hyprland":
+            return True
+        q = procs.get(q.ppid)
+        seen += 1
+    return False
+
+
+def uptime_ticks():
+    up = _read("/proc/uptime")
+    return int(float(up.split()[0]) * HZ) if up else 0
+
+
+# ── logind ───────────────────────────────────────────────────────────────────
+def loginctl(*args, timeout=8):
+    try:
+        r = subprocess.run([LOGINCTL, "--no-pager", *args], capture_output=True, text=True, timeout=timeout)
+        return r.returncode, r.stdout, r.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, "", str(e)
+
+
+def sessions():
+    """This user's local wayland user sessions: id → properties."""
+    rc, out, err = loginctl("list-sessions", "--no-legend")
+    if rc != 0:
+        log(f"loginctl list-sessions failed ({rc}): {err.strip()[:200]}")
+        return {}
+    res = {}
+    for ln in out.splitlines():
+        parts = ln.split()
+        if not parts:
+            continue
+        sid = parts[0]
+        rc, props, _ = loginctl("show-session", sid, "-p", "Id", "-p", "User", "-p", "Type", "-p", "Class",
+                                "-p", "State", "-p", "Remote", "-p", "Leader", "-p", "Active")
+        if rc != 0:
+            continue
+        d = dict(x.split("=", 1) for x in props.splitlines() if "=" in x)
+        if d.get("User") != str(UID) or d.get("Type") != "wayland" or d.get("Class") != "user" \
+                or d.get("Remote") != "no":
+            continue
+        res[sid] = d
+    return res
+
+
+# ── the compositor ───────────────────────────────────────────────────────────
+def hypr_instances():
+    """pid → (instance signature, wayland display) from Hyprland's own lock files."""
+    res = {}
+    base = os.path.join(RUNTIME, "hypr")
+    try:
+        names = os.listdir(base)
+    except OSError:
+        return res
+    for sig in names:
+        t = _read(os.path.join(base, sig, "hyprland.lock"))
+        if not t:
+            continue
+        ln = t.split()
+        if len(ln) >= 2 and ln[0].isdigit():
+            res[int(ln[0])] = (sig, ln[1])
+    return res
+
+
+def hypr_request(sig, req):
+    """One request on the compositor's IPC socket. → reply bytes, or None (no socket / no answer)."""
+    path = os.path.join(RUNTIME, "hypr", sig, ".socket.sock")
+    if not os.path.exists(path):
+        return None
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(PROBE_TIMEOUT)
+    try:
+        s.connect(path)
+        s.sendall(req.encode())
+        buf = b""
+        while True:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+            if len(buf) > 1 << 20:
+                break
+        return buf
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+QS_SUBCOMMANDS = ("list", "ipc", "kill", "log")
+
+
+def is_main_shell(args):
+    """Is this qs/quickshell command line THE shell, not a helper instance?
+
+    The lock screen (nyxus-lock-shell: `qs --log-rules … -p …/lock-shell.qml`) and the polkit agent
+    (polkit-agent.qml) are Quickshell instances on the same display that live through a shell crash.
+    Counting them as "a shell" hid Case D (no shell supervisor) for as long as the lock or the agent ran.
+    Same rule as serves_this_display() in nyxus-shell-supervisor: only a config FILE named shell.qml is
+    the shell. No -p/--path (the default config or -c NAME) and a -p DIRECTORY both load that config's
+    shell.qml; a -p FILE counts only when it is named shell.qml. `qs list|ipc|kill|log …` is a client."""
+    rest = args[1:]
+    if any(a in QS_SUBCOMMANDS for a in rest):
+        return False
+    path = None
+    for i, a in enumerate(rest):
+        if a in ("-p", "--path") and i + 1 < len(rest):
+            path = rest[i + 1]
+        elif a.startswith("--path="):
+            path = a[len("--path="):]
+    if path is None or not path.endswith(".qml"):
+        return True
+    return os.path.basename(path) == "shell.qml"
+
+
+def shell_present(wl, procs):
+    """A supervisor (its state file + a live pid that is the supervisor) or a shell for this display."""
+    st = _read(os.path.join(RUNTIME, f"nyxus-shell-state-{wl}.json"))
+    if st:
+        try:
+            sup = int(json.loads(st).get("sup", 0))
+        except (ValueError, TypeError, AttributeError):
+            sup = 0
+        p = procs.get(sup)
+        if p is not None and any("nyxus-shell-supervisor" in a for a in p.args[:2]):
+            return True
+    for p in procs.values():
+        if p.comm in ("qs", "quickshell") and is_main_shell(p.args):
+            if environ_of(p.pid).get("WAYLAND_DISPLAY") == wl:
+                return True
+    for p in procs.values():   # a supervisor that has not written its state file yet
+        if p.comm.startswith("nyxus-shell-sup") or any(a.endswith("/nyxus-shell-supervisor") for a in p.args[:2]):
+            if environ_of(p.pid).get("WAYLAND_DISPLAY") == wl:
+                return True
+    return False
+
+
+# ── the recovery budget (persisted, so a crash-at-every-login cannot loop) ──
+def boot_id():
+    return (_read("/proc/sys/kernel/random/boot_id") or "").strip()
+
+
+def load_state():
+    try:
+        with open(STATEFILE, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError):
+        d = {}
+    if d.get("boot") != boot_id():
+        d = {"boot": boot_id(), "recoveries": [], "sessions": []}
+    return d
+
+
+def save_state(d):
+    try:
+        os.makedirs(os.path.dirname(STATEFILE), exist_ok=True)
+        tmp = STATEFILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        os.replace(tmp, STATEFILE)
+    except OSError as e:
+        log(f"could not save {STATEFILE}: {e}")
+
+
+def budget_ok(sid):
+    d = load_state()
+    now = time.time()
+    recent = [t for t in d.get("recoveries", []) if now - t < RECOVER_WINDOW]
+    if sid in d.get("sessions", []):
+        return False, f"session {sid} was already recovered once"
+    if len(recent) >= RECOVER_MAX:
+        return False, f"{len(recent)} recoveries in the last {RECOVER_WINDOW}s — standing down"
+    return True, ""
+
+
+def spend(sid):
+    d = load_state()
+    d["recoveries"] = [t for t in d.get("recoveries", []) if time.time() - t < RECOVER_WINDOW] + [time.time()]
+    d["sessions"] = (d.get("sessions", []) + [sid])[-50:]
+    save_state(d)
+
+
+def end_session(sid, comp, reason):
+    """Back to the sign-in screen: SIGTERM the compositor, then terminate the session if it stays."""
+    ok, why = budget_ok(sid)
+    if not ok:
+        log(f"session {sid}: would recover ({reason}) but {why}")
+        return False
+    spend(sid)
+    log(f"session {sid}: RECOVERING — {reason}; ending the session so the sign-in screen comes back")
+    if DRY_RUN:
+        log(f"session {sid}: dry run — no signal sent")
+        return True
+    if comp is not None and alive_same(comp.pid, comp.start):
+        try:
+            os.kill(comp.pid, signal.SIGTERM)
+            log(f"session {sid}: sent SIGTERM to compositor {comp.pid}")
+        except OSError as e:
+            log(f"session {sid}: SIGTERM to {comp.pid} failed: {e}")
+    t_end = time.monotonic() + TERM_WAIT
+    while time.monotonic() < t_end:
+        time.sleep(0.5)
+        if sid not in sessions():
+            log(f"session {sid}: ended")
+            return True
+        if comp is not None and not alive_same(comp.pid, comp.start):
+            # start-hyprland may relaunch it (safe mode again): keep watching the session, not the pid
+            comp = None
+    rc, _, err = loginctl("terminate-session", sid, timeout=15)
+    log(f"session {sid}: still there after {TERM_WAIT}s — loginctl terminate-session → rc {rc} {err.strip()[:200]}")
+    return True
+
+
+def notice(sig, text):
+    """A line on the compositor's own screen (Hyprland notify); best effort."""
+    r = hypr_request(sig, f"/notify 0 {SAFE_GRACE * 1000} rgb(e0a46a) {text}")
+    log(f"notice on screen ({'shown' if r else 'no answer'}): {text}")
+
+
+def spawn_supervisor(comp, sig, wl):
+    # the compositor's own start-up environment (what exec-once children get); if it cannot be read,
+    # the user manager's (this process's) environment is the next best thing
+    cenv = environ_of(comp.pid)
+    env = dict(os.environ)
+    env.update(cenv)
+    if not cenv:
+        log(f"{wl}: could not read the compositor's environment — using the user manager's")
+    env.update({"WAYLAND_DISPLAY": wl, "HYPRLAND_INSTANCE_SIGNATURE": sig, "XDG_RUNTIME_DIR": RUNTIME})
+    # the shell renders on the integrated GPU, as hyprland.conf's exec-once starts it (it unsets these two): a
+    # compositor started with NVIDIA PRIME offload in its environment must not hand that to the shell
+    for k in ("__NV_PRIME_RENDER_OFFLOAD", "__GLX_VENDOR_LIBRARY_NAME"):
+        env.pop(k, None)
+    env.setdefault("HOME", HOME)
+    env.setdefault("PATH", f"{HOME}/.local/bin:/usr/local/bin:/usr/bin")
+    if DRY_RUN:
+        log(f"{wl}: dry run — would start {SUPERVISOR} qs")
+        return
+    try:
+        p = subprocess.Popen([SUPERVISOR, "qs"], env=env, cwd=HOME if os.path.isdir(HOME) else "/",
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        log(f"{wl}: started a shell supervisor (pid {p.pid})")
+    except OSError as e:
+        log(f"{wl}: could not start {SUPERVISOR}: {e}")
+
+
+# ── the loop ─────────────────────────────────────────────────────────────────
+class Track:
+    def __init__(self):
+        self.first = time.monotonic()
+        self.safe_since = None
+        self.hang_since = None
+        self.hang_fails = 0
+        self.orphan_since = None
+        self.respawns = []
+        self.noticed = False
+        self.done = False
+
+
+def main():
+    if "nyxus.safemode=1" in (_read(CMDLINE) or "").split():
+        log("booted with nyxus.safemode=1 (the recovery session runs without the shell on purpose) — idle")
+        while not ONCE:
+            time.sleep(3600)
+        return 0
+    log(f"watching this user's local wayland sessions every {POLL}s "
+        f"(safe-mode {SAFE_GRACE}s, gone {GONE_GRACE}s, hang {HANG_GRACE}s/{HANG_PROBES} probes, "
+        f"no-shell {ORPHAN_GRACE}s){' — DRY RUN' if DRY_RUN else ''}")
+    tracks = {}        # (pid, start) → Track
+    gone = {}          # session id → monotonic since no compositor
+    skew = None
+    while True:
+        # reap supervisors this watchdog started
+        try:
+            while os.waitpid(-1, os.WNOHANG)[0] > 0:
+                pass
+        except ChildProcessError:
+            pass
+        now = time.monotonic()
+        s = time.clock_gettime(time.CLOCK_BOOTTIME) - now
+        if skew is not None and s - skew > 2:
+            log(f"the machine was asleep {s - skew:.0f}s — every timer starts again")
+            tracks.clear()
+            gone.clear()
+        skew = s
+        procs = scan()
+        inst = hypr_instances()
+        sess = sessions()
+        live_keys = set()
+        for sid, sp in sess.items():
+            if sp.get("State") not in ("active", "online"):
+                gone.pop(sid, None)
+                continue
+            comps = [p for p in procs.values()
+                     if p.comm == "Hyprland" and p.sid == sid and not has_hypr_ancestor(p, procs)]
+            if not comps:
+                starter = any(p.comm == "start-hyprland" and p.sid == sid for p in procs.values())
+                since = gone.setdefault(sid, now)
+                if now - since >= GONE_GRACE:
+                    gone.pop(sid, None)
+                    end_session(sid, None, f"no compositor for {GONE_GRACE}s"
+                                            f"{' (start-hyprland still waiting)' if starter else ''}")
+                continue
+            gone.pop(sid, None)
+            comp = min(comps, key=lambda p: p.start)
+            key = (comp.pid, comp.start)
+            live_keys.add(key)
+            tr = tracks.setdefault(key, Track())
+            if tr.done:
+                continue
+            sig, wl = inst.get(comp.pid, (None, None))
+            age = (uptime_ticks() - comp.start) / HZ
+            has_shell = bool(wl) and shell_present(wl, procs)
+            # A — crash safe mode with no shell
+            if "--safe-mode" in comp.args:
+                if has_shell:
+                    tr.safe_since = None
+                    continue
+                if tr.safe_since is None:
+                    tr.safe_since = now
+                    log(f"session {sid}: compositor {comp.pid} is in Hyprland's crash safe mode with no Nyxus shell")
+                    ok, why = budget_ok(sid)
+                    if not ok:
+                        log(f"session {sid}: leaving it as it is — {why}")
+                        tr.done = True
+                        continue
+                    if sig and not DRY_RUN:
+                        notice(sig, f"Nyxus: the desktop crashed. Returning to the sign-in screen in {SAFE_GRACE} s "
+                                    f"to restore it.")
+                if now - tr.safe_since >= SAFE_GRACE:
+                    tr.done = True
+                    end_session(sid, comp, f"Hyprland restarted in crash safe mode and no shell came up in {SAFE_GRACE}s")
+                continue
+            # C — hung compositor (only when its socket exists: no socket = cannot judge)
+            if sig and age >= STARTUP_GRACE:
+                reply = hypr_request(sig, "j/version")
+                if reply is None and os.path.exists(os.path.join(RUNTIME, "hypr", sig, ".socket.sock")):
+                    tr.hang_fails += 1
+                    if tr.hang_since is None:
+                        tr.hang_since = now
+                        log(f"session {sid}: compositor {comp.pid} did not answer its IPC socket")
+                    if tr.hang_fails >= HANG_PROBES and now - tr.hang_since >= HANG_GRACE:
+                        tr.done = True
+                        end_session(sid, comp, f"compositor {comp.pid} has not answered for "
+                                               f"{now - tr.hang_since:.0f}s ({tr.hang_fails} probes)")
+                        continue
+                else:
+                    if tr.hang_since is not None:
+                        log(f"session {sid}: compositor {comp.pid} answers again")
+                    tr.hang_since = None
+                    tr.hang_fails = 0
+            # D — a normal compositor with no shell supervisor
+            if not wl or "--config" in comp.args or age < STARTUP_GRACE:
+                continue
+            if has_shell:
+                tr.orphan_since = None
+                continue
+            if tr.orphan_since is None:
+                tr.orphan_since = now
+                log(f"session {sid}: {wl} has no shell and no shell supervisor")
+            if now - tr.orphan_since < ORPHAN_GRACE:
+                continue
+            tr.respawns = [t for t in tr.respawns if now - t < 24 * 3600]
+            if len(tr.respawns) >= RESPAWN_MAX:
+                if not tr.noticed:
+                    log(f"session {sid}: {wl} still has no shell after {RESPAWN_MAX} supervisor starts — standing down")
+                    tr.noticed = True
+                continue
+            if tr.respawns and now - tr.respawns[-1] < RESPAWN_GAP:
+                continue
+            tr.respawns.append(now)
+            tr.orphan_since = None
+            spawn_supervisor(comp, sig, wl)
+        for k in [k for k in tracks if k not in live_keys]:
+            del tracks[k]
+        if ONCE:
+            return 0
+        time.sleep(POLL)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    sys.exit(main())

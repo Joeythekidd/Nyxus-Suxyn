@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>media-playback-pause</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<path d="M17.5 10A4.5 4.5 0 0 0 13 14.5V49.5A4.5 4.5 0 0 0 17.5 54H22.5A4.5 4.5 0 0 0 27 49.5V14.5A4.5 4.5 0 0 0 22.5 10ZM41.5 10A4.5 4.5 0 0 0 37 14.5V49.5A4.5 4.5 0 0 0 41.5 54H46.5A4.5 4.5 0 0 0 51 49.5V14.5A4.5 4.5 0 0 0 46.5 10Z" fill="url(#P)"/>
+</svg>

@@ -1,0 +1,25 @@
+# gitleaks configuration for Nyxus Suxyn (ship audit m-13).
+# Used by scripts/hooks/pre-push and by anyone running `gitleaks detect` here.
+# Contributors: see "Secret scanning" in CONTRIBUTING.md.
+title = "Nyxus Suxyn gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Binaries, generated art and vendored files cannot hold a pasted secret"
+paths = [
+  '''(^|/)\.git/''',
+  '''^opt/hyprland-[0-9.]+/''',
+  '''\.(png|jpe?g|webp|gif|ico|woff2?|ttf|otf|ogg|wav|mp3|qm|so(\.[0-9]+)*)$''',
+]
+# A minisign PUBLIC key (bin/nyxus-doh, dnscrypt-proxy resolver list check) is meant to be published.
+regexes = [
+  '''^RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3$''',
+  # board task id in LEDGER.md / ROADMAP.json that generic-api-key misreads (exact string only)
+  '''^cerb-tweaks-1127$''',
+]
+
+# Known false positives are allowlisted by EXACT secret string above (never whole files).
+# Add narrow per-finding entries below (a [[rules]] allowlist with the exact
+# commit/fingerprint) instead of widening the paths above.

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>security-medium-symbolic</title>
+<path d="M32 5l22 8v17c0 14-9 24-22 29-13-5-22-15-22-29V13zM32 10.6l16.8 6.1V30c0 11.2-6.9 19.4-16.8 23.6z" fill="#FFFFFF" class="warning" fill-rule="evenodd"/>
+</svg>

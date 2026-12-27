@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# mkinitcpio hook: the passphrase of an encrypted disk is read with a US keyboard (T-0137, VER-0322 S1).
+#
+# GRUB only knows the US keyboard, so the installer types the passphrase with one. The start-up image asks for it too
+# when /boot is not encrypted, and it would use the layout from /etc/vconsole.conf: the `keymap` hook for the text prompt,
+# the `plymouth` hook for the splash screen. This runs after both and puts US in their place, in the image only.
+# nyxus-install-keymap adds it to HOOKS when the new system has an encrypted disk.
+
+build() {
+    rm -f "${BUILDROOT:?}/keymap.bin" "${BUILDROOT}/etc/vconsole.conf"
+    printf 'KEYMAP=us\nXKBLAYOUT=us\n' | add_file - /etc/vconsole.conf 644
+}
+
+help() {
+    cat <<HELPEOF
+Reads the passphrase of an encrypted disk with a US keyboard, as GRUB does. After keymap, sd-vconsole and plymouth.
+HELPEOF
+}

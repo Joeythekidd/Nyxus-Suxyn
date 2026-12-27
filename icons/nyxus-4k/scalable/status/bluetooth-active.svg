@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>bluetooth-active</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<path d="M17.73 22.77L37.96 43L33 47.96L33 16.04L37.96 21L17.73 41.23A2.5 2.5 0 0 0 21.27 44.77L45.04 21L28 3.96L28 60.04L45.04 43L21.27 19.23A2.5 2.5 0 0 0 17.73 22.77Z" fill="url(#P)"/>
+</svg>

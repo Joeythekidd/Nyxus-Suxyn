@@ -1,0 +1,1790 @@
+#!/usr/bin/env python3
+"""
+nyxus-restic-backup — an ENCRYPTED, versioned copy of your files on a backup
+drive (local or on another machine over ssh), with a restore you can prove.
+
+    nyxus-restic-backup status [--json]
+    nyxus-restic-backup setup --repo REPO [--reach-ssh HOST --reach-mount DIR] [--json]
+                                 (password on stdin, twice-checked by the caller; stored
+                                 ONLY in the desktop keyring via secret-tool)
+    nyxus-restic-backup run [--if-due] [--dry-run] [--json] [--quiet]
+    nyxus-restic-backup snapshots [--json]
+    nyxus-restic-backup ls SNAPSHOT [PATH] [--json]
+    nyxus-restic-backup restore SNAPSHOT PATH --to DIR [--json]
+    nyxus-restic-backup check [--json]
+    nyxus-restic-backup verify [--sample N] [--path PATH] [--json]   (restore test + hash compare)
+    nyxus-restic-backup excludes [--json]
+    nyxus-restic-backup set KEY on|off [--json]      (include-signing-key, include-music)
+    nyxus-restic-backup schedule on|off|show [--json]
+    nyxus-restic-backup note [--json]                 (the recovery note, no password in it)
+
+Engine: restic (encrypted, deduplicated, compressed). The repository password
+lives ONLY in the user's keyring (Secret Service, `secret-tool`). restic gets
+it through RESTIC_PASSWORD_COMMAND, so it is never in argv, a file, or a log.
+Lose the keyring entry AND the note you wrote it on and the backup cannot be
+opened by anyone — that is the point of encryption, and the UI says so.
+
+What: $HOME, minus the DEFAULT_EXCLUDES below (caches, trash, build trees,
+VM images, AI model stores, game libraries, agent scratch) plus the config's
+`excludes_extra`. Never ~/.aws/credentials. Never ~/.nyxus-signing unless the
+person ticks "include signing key". ~/Music follows `include_music`.
+
+When: the user timer fires hourly; `run --if-due` backs up only when the last
+good backup is 20+ hours old AND the target is reachable (for an ssh target:
+the host answers and the drive is mounted and writable there). So a backup
+happens soon after the backup machine/drive comes back, and at most daily.
+Low priority (nice 19 / ionice idle), one run at a time (flock), and a
+free-space guard on the target.
+
+Retention: after a good run, `restic forget --keep-daily 7 --keep-weekly 4
+--keep-monthly 12` on THIS repository only, and `--prune` at most once a week.
+Nothing else is ever removed.
+
+Restore never overwrites: files go into a NEW folder under the folder you
+pick ("Restored <snapshot> <time>", numbered if that exists).
+
+Config:  ~/.config/nyxus/restic-backup.json
+         {repo, reach:{ssh, mount}, include_signing_key, include_music,
+          excludes_extra:[pattern | {pattern, why}], min_free_gb, limit_upload_kib}
+State:   ~/.local/state/nyxus/restic-backup.json
+         (kept in $XDG_RUNTIME_DIR/nyxus while the home disk is full)
+Log:     ~/.cache/nyxus/restic-backup.log   (never contains the password)
+
+Test seams (never needed in normal use): every tool is found on PATH
+(`shutil.which`), so a test runs with a sealed stub PATH. NYXUS_RB_NOW
+(epoch seconds) fixes the clock. Exit: 0 ok · 1 failed (JSON says why) · 2 usage;
+stopped by a signal, it tidies up, writes that down and ends by that signal.
+"""
+from __future__ import annotations
+
+import argparse
+import errno
+import fcntl
+import hashlib
+import json
+import os
+import random
+import re
+import shlex
+import shutil
+import signal
+import socket
+import stat
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from contextlib import contextmanager, nullcontext
+from datetime import datetime
+from pathlib import Path
+
+VERSION = "2026.12.23"
+HOME = Path.home()
+XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
+XDG_CACHE = Path(os.environ.get("XDG_CACHE_HOME") or HOME / ".cache")
+CONFIG_FILE = XDG_CONFIG / "nyxus" / "restic-backup.json"
+STATE_DIR = XDG_STATE / "nyxus"
+STATE_FILE = STATE_DIR / "restic-backup.json"
+LOCK_FILE = STATE_DIR / "restic-backup.lock"
+STATE_LOCK = STATE_DIR / "restic-backup.state.lock"
+EXCLUDE_FILE = STATE_DIR / "restic-backup-excludes.txt"
+NOTE_FILE = STATE_DIR / "restic-backup-recovery-note.txt"
+LOG_FILE = XDG_CACHE / "nyxus" / "restic-backup.log"
+TIMER_UNIT = "nyxus-restic-backup.timer"
+SECRET_SERVICE = "nyxus-restic-backup"
+
+KEEP = {"daily": 7, "weekly": 4, "monthly": 12}
+DUE_HOURS = 20            # --if-due: back up when the newest good run is older than this
+OVERDUE_DAYS = 7          # warn when there has been no good backup for this long
+PRUNE_EVERY_DAYS = 7
+QUIET_LIMIT = 3600        # a backup in which nothing at all has moved for this many seconds is hung
+IN_FLIGHT_KIB = 200 * 1024  # read but not yet written: restic counts nothing while it sends this
+MIN_FREE_GB_DEFAULT = 15  # refuse to start when the target has less room than this
+
+# (pattern, group, why) — restic --exclude-file syntax; $HOME is expanded by us.
+DEFAULT_EXCLUDES = [
+    ("$HOME/.cache", "cache", "app caches rebuild themselves"),
+    ("$HOME/.local/share/Trash", "cache", "the trash"),
+    ("$HOME/.thumbnails", "cache", "picture previews rebuild themselves"),
+    ("$HOME/.mozilla/firefox/*/cache2", "cache", "browser cache"),
+    ("$HOME/.config/chromium/*/Cache", "cache", "browser cache"),
+    ("$HOME/.config/chromium/*/Code Cache", "cache", "browser cache"),
+    ("$HOME/.config/chromium/*/Service Worker/CacheStorage", "cache", "browser cache"),
+    ("$HOME/.var/app/*/cache", "cache", "app caches rebuild themselves"),
+    ("**/node_modules", "build", "downloaded code packages, reinstalled by the project"),
+    ("**/__pycache__", "build", "compiled Python, rebuilt on use"),
+    ("**/.venv", "build", "Python environments, reinstalled by the project"),
+    ("**/.venv-*", "build", "Python environments, reinstalled by the project"),
+    ("**/target", "build", "compiled Rust output"),
+    ("**/.claude/worktrees", "build", "temporary agent copies of projects"),
+    ("$HOME/.npm", "build", "package download store"),
+    ("$HOME/.npm-global", "build", "globally installed npm tools (reinstallable)"),
+    ("$HOME/.local/share/pnpm", "build", "package download store"),
+    ("$HOME/.cargo/registry", "build", "package download store"),
+    ("$HOME/.cargo/git", "build", "package download store"),
+    ("$HOME/.rustup", "build", "compiler toolchains (reinstallable)"),
+    ("$HOME/.gradle", "build", "build cache"),
+    ("$HOME/.m2/repository", "build", "package download store"),
+    ("$HOME/go/pkg", "build", "package download store"),
+    ("$HOME/.nv", "build", "graphics shader cache"),
+    ("$HOME/.local/share/claude/versions", "build", "downloaded app versions"),
+    ("$HOME/.nyxus/agent-state/scratch", "build", "agent build and scratch trees"),
+    ("$HOME/.claude/jobs", "build", "agent job scratch"),
+    ("$HOME/.ollama", "models", "downloaded AI models (re-downloadable)"),
+    ("$HOME/Models", "models", "downloaded AI models (re-downloadable)"),
+    ("$HOME/.local/share/Steam", "games", "game library (re-downloadable)"),
+    ("$HOME/.steam", "games", "game library (re-downloadable)"),
+    ("$HOME/Games", "games", "game library (re-downloadable)"),
+    ("$HOME/.local/share/libvirt/images", "vm", "virtual machine disks"),
+    ("*.qcow2", "vm", "virtual machine disks"),
+    ("*.vdi", "vm", "virtual machine disks"),
+    ("*.vmdk", "vm", "virtual machine disks"),
+    ("$HOME/Downloads", "other", "downloads (can be fetched again)"),
+    ("*.sock", "other", "sockets are not files"),
+    ("$HOME/.aws/credentials", "secret", "cloud account keys never leave this computer in a backup"),
+]
+SIGNING_KEY = ("$HOME/.nyxus-signing", "secret",
+               "release signing private key: left out unless you tick it")
+MUSIC = ("$HOME/Music", "space", "your music folder: left out while 'Include Music' is off")
+ALWAYS_SECRET = "$HOME/.aws/credentials"
+
+
+# ── small helpers ─────────────────────────────────────────────────────────
+def now() -> float:
+    v = os.environ.get("NYXUS_RB_NOW")
+    return float(v) if v else time.time()
+
+
+def stamp(t: float | None = None) -> str:
+    return datetime.fromtimestamp(now() if t is None else t).isoformat(timespec="seconds")
+
+
+def parse_stamp(s) -> float | None:
+    try:
+        return datetime.fromisoformat(str(s)).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
+def log(msg: str) -> None:
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with LOG_FILE.open("a", errors="backslashreplace") as fh:     # a name need not be valid text
+            fh.write(f"{stamp()} {msg}\n")
+    except OSError as e:
+        print(f"nyxus-restic-backup: cannot write log {LOG_FILE}: {e}", file=sys.stderr)
+
+
+def read_json(path: Path, default):
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return default
+    except (OSError, ValueError) as e:
+        log(f"unreadable {path}: {e}")
+        return default
+
+
+def write_file(path: Path, text: str) -> None:
+    """The whole file or, when that fails (disk full), the old one as it was."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_text(text)
+        os.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def write_json(path: Path, obj) -> None:
+    write_file(path, json.dumps(obj, indent=2) + "\n")
+
+
+# ── a full home disk ──────────────────────────────────────────────────────
+# Settings shows this sentence in the person's language: keep it the same in SetPageBackup.qml
+HOME_FULL = "This computer's disk is full (not the backup drive). Make some room on it."
+FULL = (errno.ENOSPC, errno.EDQUOT)
+
+
+class Home:
+    """What is wrong with the disk the home folder is on, as far as this run has met it ('' = nothing)."""
+    trouble = ""
+
+    @classmethod
+    def met(cls, e: OSError) -> str:
+        cls.trouble = HOME_FULL if e.errno in FULL else \
+            f"This computer could not save the backup's own records ({e.strerror or e})."
+        return cls.trouble
+
+    @classmethod
+    def look(cls) -> str:
+        """Tried, not worked out: a disk can be full for new files while it still counts free bytes."""
+        try:
+            STATE_DIR.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryFile(dir=STATE_DIR) as fh:
+                fh.write(bytes(16384))
+        except OSError as e:
+            return cls.met(e)
+        return ""
+
+    @classmethod
+    def title(cls) -> str:
+        return "This computer's disk is full" if cls.trouble == HOME_FULL else "The backup's records cannot be saved"
+
+    @classmethod
+    def add(cls, text: str) -> str:
+        return text if not cls.trouble or cls.trouble in text else f"{text} {cls.trouble}".strip()
+
+
+def in_home(name: str) -> bool:
+    return name.startswith((f"{HOME}/", f"{XDG_CACHE}/", f"{XDG_STATE}/", f"{XDG_CONFIG}/"))
+
+
+def spare(name: str, make=False) -> Path:
+    """A file that is not on the home disk, for what must not be forgotten while that one is full.
+    Gone after a restart, and each home folder has its own."""
+    run = os.environ.get("XDG_RUNTIME_DIR")
+    d = Path(run) / "nyxus" if run else Path(os.environ.get("TMPDIR") or "/tmp") / f"nyxus-{os.getuid()}"
+    if make:
+        d.mkdir(mode=0o700, exist_ok=True)
+    s = os.lstat(d)
+    if not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid() or s.st_mode & 0o022:
+        raise PermissionError(errno.EPERM, "not a private folder", str(d))
+    return d / f"restic-backup-{hashlib.sha256(str(STATE_FILE).encode()).hexdigest()[:12]}-{name}"
+
+
+def open_lock(path: Path):
+    """The lock file opened (None: nowhere to put one, and a backup without a lock beats none)."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path.open("a+")
+    except OSError as e:
+        Home.met(e)
+    try:
+        return spare(path.name, make=True).open("a+")
+    except OSError as e:
+        log(f"no lock file: {e}")
+        return None
+
+
+def emit(obj: dict, as_json: bool, text: str = "") -> None:
+    if as_json:
+        print(json.dumps(obj))
+    else:
+        print(text or obj.get("message") or json.dumps(obj, indent=2))
+
+
+def human(n) -> str:
+    try:
+        n = float(n)
+    except (TypeError, ValueError):
+        return "?"
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return f"{n:.0f} {unit}" if unit in ("B", "KB") else f"{n:.1f} {unit}"
+        n /= 1024
+    return "?"
+
+
+def tool(name: str) -> str | None:
+    return shutil.which(name)
+
+
+def load_config() -> dict:
+    cfg = read_json(CONFIG_FILE, {})
+    cfg.setdefault("repo", "")
+    cfg.setdefault("reach", {})
+    cfg.setdefault("include_signing_key", False)
+    cfg.setdefault("include_music", True)
+    cfg.setdefault("excludes_extra", [])
+    cfg.setdefault("min_free_gb", MIN_FREE_GB_DEFAULT)
+    cfg.setdefault("limit_upload_kib", 0)
+    return cfg
+
+
+def spare_state() -> Path | None:
+    """The state saved while the home disk was full, unless the home folder has a newer one."""
+    try:
+        path = spare("state.json")
+        t = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    try:
+        return path if t >= STATE_FILE.stat().st_mtime_ns else None
+    except OSError:
+        return path
+
+
+def load_state() -> dict:
+    st = read_json(spare_state() or STATE_FILE, {})
+    st.setdefault("runs", [])
+    return st
+
+
+KEPT = ("last_check", "last_verify", "restore_tests")     # written on their own, never by a run
+
+
+@contextmanager
+def state_on_disk():
+    """The state as it is now, saved when the block ends. The lock is held for a moment only. Never
+    fails: a disk that takes nothing more must not stop the answer or the notification. A stop waits: it
+    would leave the lock held, and the tidying after it needs the state once more."""
+    with unstopped(), open_lock(STATE_LOCK) or nullcontext() as fh:
+        if fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+        st = load_state()
+        yield st
+        st["runs"] = st.get("runs", [])[-30:]
+        alerts = st.get("alerts") or {}
+        home = alerts.get("home")
+        if home and not Home.trouble and not 0 <= now() - (parse_stamp(home) or 0) < 86400:
+            del alerts["home"]      # over; not at once, or a disk that is only just full is news every hour
+        try:
+            write_json(STATE_FILE, st)
+        except OSError as e:
+            log(f"the state cannot be saved in the home folder: {e}")
+            Home.met(e)
+            if home:
+                alerts["home"] = home
+            try:
+                write_json(spare("state.json", make=True), st)
+            except OSError as e2:
+                log(f"nor anywhere else: {e2}")
+            return
+        try:
+            spare("state.json").unlink(missing_ok=True)
+        except OSError:
+            pass                    # there never was one, or it is older than what was just saved
+
+
+def save_state(st: dict, only: str = "") -> None:
+    """A backup and a restore test may overlap, and each read the state when it began. So a test saves
+    `only` its own entry, and a run keeps the test results that arrived while it was working."""
+    with state_on_disk() as disk:
+        if only:
+            disk[only] = st[only]
+            return
+        kept = {k: disk[k] for k in KEPT if k in disk}
+        disk.clear()
+        disk.update({k: v for k, v in st.items() if k not in KEPT}, **kept)
+
+
+# ── the password: keyring only ───────────────────────────────────────────
+def secret_cmd(repo: str) -> list:
+    st = tool("secret-tool")
+    if not st:
+        return []
+    return [st, "lookup", "service", SECRET_SERVICE, "repo", repo]
+
+
+def keyring_state(repo: str) -> tuple[str, str]:
+    """('ok'|'missing'|'unavailable', plain-words reason). Never returns the secret."""
+    cmd = secret_cmd(repo)
+    if not cmd:
+        return "unavailable", "The keyring tool (secret-tool) is not installed, so the backup password has nowhere safe to live."
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=20)
+    except subprocess.TimeoutExpired:
+        return "unavailable", "The keyring did not answer. Unlock it (sign in to the desktop) and try again."
+    if p.returncode == 0 and p.stdout != "":
+        return "ok", ""
+    err = (p.stderr or "").strip()
+    if err:
+        log(f"keyring lookup failed: {err}")
+        return "unavailable", "The keyring is not available right now (it may be locked). Sign in to the desktop and try again."
+    return "missing", "The backup password is not in your keyring yet. Set it in Settings > Backup."
+
+
+def restic_env(repo: str, candidate: str | None = None) -> dict:
+    env = dict(os.environ)
+    for k in ("RESTIC_PASSWORD", "RESTIC_PASSWORD_FILE", "RESTIC_PASSWORD_COMMAND"):
+        env.pop(k, None)
+    env["RESTIC_REPOSITORY"] = repo
+    if candidate is not None:
+        # setup only: a password the person just typed is proved against the repository BEFORE it
+        # replaces anything in the keyring. It travels in the child's environment (same-user only),
+        # never argv, a file, or the log.
+        env["RESTIC_PASSWORD"] = candidate
+    else:
+        # restic splits this line by its own rules, which cannot carry every legal path (Joe's Drive):
+        # the line stays fixed and the shell takes the two values from the environment
+        env["NYXUS_RB_SECRET_TOOL"] = (secret_cmd(repo) or [""])[0]
+        env["RESTIC_PASSWORD_COMMAND"] = ("/bin/sh -c 'exec \"$NYXUS_RB_SECRET_TOOL\" lookup service "
+                                          + SECRET_SERVICE + " repo \"$RESTIC_REPOSITORY\"'")
+    env["RESTIC_PROGRESS_FPS"] = "0.2"
+    env.setdefault("RESTIC_CACHE_DIR", str(XDG_CACHE / "restic"))
+    return env
+
+
+TIMED_OUT = 124           # restic never returns this itself
+TOO_SLOW = "The backup drive did not answer in time, so this was stopped. Nothing already saved is harmed."
+STALLED = ("The backup drive stopped answering part-way, so the backup was stopped. "
+           "Nothing already saved is harmed; the next run picks up.")
+
+
+class Stopped(BaseException):
+    """Someone (systemd, Settings, Ctrl+C) asked this program to stop."""
+
+
+class Later:
+    """While `hold` is set a stop is only noted down: a process being started is not ours to end yet."""
+    hold, sig = False, None
+
+    @classmethod
+    def release(cls):
+        cls.hold = False
+        sig, cls.sig = cls.sig, None
+        if sig is not None:
+            raise Stopped(sig)
+
+
+@contextmanager
+def unstopped():
+    """What happens in here belongs together (a result and its notification): a stop waits until it is done."""
+    before, Later.hold = Later.hold, True
+    try:
+        yield
+    finally:
+        if not before:
+            Later.release()
+
+
+class Reader(threading.Thread):
+    """Collects what restic says. With `watch` it notes when the backup last got further: restic goes on
+    printing its status while a drive hangs, so only a status with new numbers in it counts."""
+    COUNTS = ("total_files", "files_done", "total_bytes", "bytes_done", "error_count")
+
+    def __init__(self, stream, watch: bool):
+        super().__init__(daemon=True)       # a process that cannot be killed must not hold us here
+        self.stream, self.watch, self.parts, self.seen = stream, watch, [], None
+        self.moved = time.monotonic()       # does not run while the computer sleeps
+        self.start()
+
+    def run(self):
+        for raw in iter(self.stream.readline if self.watch else lambda: self.stream.read1(1 << 20), b""):
+            if self.watch and b'"message_type":"status"' in raw:
+                try:
+                    o = json.loads(raw)
+                    counts = [o.get(k) for k in self.COUNTS]
+                except (ValueError, AttributeError):
+                    continue
+                if counts == self.seen:
+                    continue
+                self.seen = counts
+            else:
+                self.parts.append(raw)
+            self.moved = time.monotonic()
+
+    def text(self) -> str:
+        return b"".join(self.parts).decode("utf-8", "replace")
+
+
+def end(p) -> None:
+    p.kill()
+    try:
+        p.wait(10)
+    except subprocess.TimeoutExpired:       # waiting inside the kernel for a dead drive: nobody can stop it
+        log(f"process {p.pid} does not end; left behind")
+
+
+def restic(repo: str, args: list, timeout=None, low_priority=False, candidate=None, quiet_limit=None):
+    """Runs restic. One that takes longer than `timeout`, or gets no further for `quiet_limit` seconds,
+    is stopped and comes back as a failure (TIMED_OUT)."""
+    r = tool("restic")
+    if not r:
+        raise RuntimeError("restic is not installed")
+    # its cache is in the home folder, and restic retries for 15 minutes when that takes nothing more
+    cmd = [r, *args, *(["--no-cache"] if Home.trouble else [])]
+    if low_priority:
+        pre = []
+        if tool("ionice"):
+            pre += [tool("ionice"), "-c", "3"]
+        if tool("nice"):
+            pre += [tool("nice"), "-n", "19"]
+        cmd = pre + cmd
+    began = time.monotonic()
+    env = restic_env(repo, candidate)
+    Later.hold = True
+    try:
+        p = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except BaseException:
+        Later.release()
+        raise
+    try:
+        Later.release()
+        out, err = Reader(p.stdout, bool(quiet_limit)), Reader(p.stderr, bool(quiet_limit))
+        why = ""
+        while p.poll() is None and not why:
+            t = time.monotonic()
+            left = [began + timeout - t] if timeout else []
+            if quiet_limit:
+                left.append(max(out.moved, err.moved) + quiet_limit - t)
+            if left and min(left) <= 0:
+                why = TOO_SLOW if timeout and left[0] <= 0 else STALLED
+                break
+            nap = max(0.01, min([1.0, *left]))
+            if out.is_alive():
+                out.join(nap)               # ends the moment restic does
+            else:
+                try:
+                    p.wait(nap)
+                except subprocess.TimeoutExpired:
+                    pass
+        if why:
+            end(p)
+            log(f"restic {args[0]} stopped after {time.monotonic() - began:.0f} s: {why}")
+            return subprocess.CompletedProcess(cmd, TIMED_OUT, "", why)
+        out.join(10)
+        err.join(10)
+        done = subprocess.CompletedProcess(cmd, p.returncode, out.text(), err.text())
+    except BaseException:
+        end(p)
+        raise
+    if done.returncode and not Home.trouble and args[0] not in ("init", "restore") and home_full(done.stderr, repo):
+        Home.trouble = HOME_FULL        # it filled up just now: once more, without the cache
+        return restic(repo, args, timeout, low_priority, candidate, quiet_limit)
+    return done
+
+
+def json_lines(text: str) -> list:
+    """restic's JSON messages, one a line. Not splitlines(): that also cuts at U+0085, legal in a name."""
+    out = []
+    for ln in text.split("\n"):
+        try:
+            o = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(o, dict):
+            out.append(o)
+    return out
+
+
+DRIVE_FULL = "The backup drive is full."
+DRIVE_GONE = "The backup drive went away part-way. Nothing already saved is harmed; the next run picks up."
+BUSY = "The backup is busy (another run holds its lock)."
+NO_REPO = "There is no backup at that place yet (or the drive is not mounted)."
+
+
+WRONG_PASSWORD = "The password in your keyring does not open this backup."
+LOST = "Lost the connection to the backup drive part-way. Nothing already saved is harmed; the next run picks up."
+LOST_SIGNS = re.compile(r"\bconnection (?:lost|reset|refused|closed|timed out|to \S+ (?:closed|timed out))"
+                        r"|\bssh command exited|\bsubprocess ssh\b|\bsftp session\b|\bbroken pipe\b|\beof\b")
+
+
+def restic_words(stderr: str, repo: str) -> str:
+    """What restic itself said, without the names in it: a folder called "ssh keys" is not a lost connection."""
+    out = []
+    for ln in (stderr or "").split("\n"):
+        try:
+            o = json.loads(ln)
+        except ValueError:
+            o = None
+        if isinstance(o, dict):         # with --json: {"message": ...}, or {"error": {"message": ...}, "item": name}
+            e = o.get("error")
+            ln = str(o.get("message") or (e.get("message") if isinstance(e, dict) else "") or "")
+            if o.get("item"):
+                ln = ln.replace(str(o["item"]), "")
+        out.append(ln)
+    text = "\n".join(out)
+    for name in (repo, repo_folder(repo), str(HOME)):
+        if "/" in name[1:]:
+            text = text.replace(name, "")
+    return text
+
+
+def home_full(stderr: str, repo: str) -> bool:
+    """Was it the disk of the home folder that had no room (restic's cache, the copies of a restore test)?
+    restic names the file it could not write, last before the reason."""
+    folder = repo_folder(repo)
+    return any(in_home(name) and not (folder[1:] and name.startswith(folder + "/")) for name in
+               re.findall(r'(?:^|[\s"])(/(?:(?![\s"]/)[^\n])*): (?:no space left on device|disk quota exceeded)',
+                          stderr or "", re.M))
+
+
+def plain_restic_error(p, repo: str, more: str = "") -> str:
+    """One plain sentence for a restic call that failed."""
+    if p.returncode == TIMED_OUT:
+        return p.stderr or TOO_SLOW
+    said = restic_words(p.stderr + more, repo)
+    s = said.lower()
+    # restic's own exit codes first, then its words
+    if p.returncode == 12 or "wrong password" in s or "no key found" in s:
+        return WRONG_PASSWORD
+    if p.returncode == 11 or "already locked" in s:
+        return BUSY
+    if "password command" in s or "secret-tool" in s or "resolving password failed" in s:
+        return "Could not read the backup password from your keyring."
+    if p.returncode == 10 or "repository does not exist" in s or "unable to open config file" in s \
+            or "is there a repository at" in s:
+        return NO_REPO
+    if home_full(p.stderr, repo):
+        return HOME_FULL
+    if "no space left" in s:
+        return DRIVE_FULL
+    if LOST_SIGNS.search(s):
+        return LOST
+    if "input/output error" in s or "read-only file system" in s or "no such file or directory" in s:
+        return DRIVE_GONE
+    last = [ln for ln in said.strip().splitlines() if ln.strip()]
+    return ("restic: " + last[-1][:200]) if last else "restic failed without saying why."
+
+
+# ── where the backup lives ───────────────────────────────────────────────
+def repo_kind(repo: str) -> str:
+    if repo.startswith("sftp:"):
+        return "sftp"
+    if repo.startswith(("rest:", "s3:", "b2:", "azure:", "gs:", "rclone:", "swift:")):
+        return "remote"
+    return "local"
+
+
+def local_repo_path(repo: str) -> Path:
+    return Path(repo[len("local:"):] if repo.startswith("local:") else repo)
+
+
+def repo_folder(repo: str) -> str:
+    """The folder part of a backup place: sftp:me@box:/x/r/ and sftp://me@box/x/r are both /x/r."""
+    if repo.startswith("sftp://"):
+        repo = "/" + repo[len("sftp://"):].partition("/")[2].lstrip("/")
+    elif repo.startswith("sftp:"):
+        repo = repo[len("sftp:"):].partition(":")[2]
+    elif repo.startswith("local:"):
+        repo = repo[len("local:"):]
+    return repo.rstrip("/")
+
+
+def reach_check(cfg: dict) -> dict:
+    """Is the backup place there right now? {ok, why, free_bytes}."""
+    repo = cfg.get("repo") or ""
+    reach = cfg.get("reach") or {}
+    if not repo:
+        return {"ok": False, "why": "No backup place has been set up yet.", "free_bytes": None}
+    kind = repo_kind(repo)
+    if kind == "sftp":
+        host = reach.get("ssh") or repo[5:].split(":", 1)[0]
+        mount = reach.get("mount") or ""
+        ssh = tool("ssh")
+        if not ssh:
+            return {"ok": False, "why": "ssh is not installed.", "free_bytes": None}
+        script = "true"
+        if mount:
+            q = shlex.quote(mount)
+            script = (f"mountpoint -q {q} || {{ echo NOTMOUNTED; exit 3; }}; "
+                      f"test -w {q} || {{ echo NOTWRITABLE; exit 4; }}; df -Pk {q} | tail -1")
+        try:
+            p = subprocess.run([ssh, "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "--", host, script],
+                               capture_output=True, text=True, timeout=30)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "why": f"The backup machine ({host}) did not answer.", "free_bytes": None}
+        if p.returncode == 255:
+            return {"ok": False, "why": f"The backup machine ({host}) is not reachable right now.", "free_bytes": None}
+        if "NOTMOUNTED" in p.stdout:
+            return {"ok": False, "why": f"The backup drive is not mounted on {host}.", "free_bytes": None}
+        if "NOTWRITABLE" in p.stdout:
+            return {"ok": False, "why": f"The backup drive on {host} is read-only.", "free_bytes": None}
+        if p.returncode != 0:
+            return {"ok": False, "why": f"Checking {host} failed: {(p.stderr or p.stdout).strip()[:160]}", "free_bytes": None}
+        free = None
+        parts = p.stdout.strip().split()
+        if mount and len(parts) >= 4 and parts[3].isdigit():
+            free = int(parts[3]) * 1024
+        return {"ok": True, "why": "", "free_bytes": free}
+    if kind == "local":
+        path = local_repo_path(repo)
+        mount = reach.get("mount") or ""
+        base = Path(mount) if mount else path.parent
+        if mount and not os.path.ismount(mount):
+            return {"ok": False, "why": "The backup drive is not mounted.", "free_bytes": None}
+        if not base.is_dir():
+            return {"ok": False, "why": "The backup drive is not plugged in.", "free_bytes": None}
+        try:
+            s = os.statvfs(base)
+            free = s.f_bavail * s.f_frsize
+        except OSError as e:
+            return {"ok": False, "why": f"The backup drive cannot be read: {e.strerror}.", "free_bytes": None}
+        if not os.access(base, os.W_OK):
+            return {"ok": False, "why": "The backup drive is read-only.", "free_bytes": free}
+        return {"ok": True, "why": "", "free_bytes": free}
+    return {"ok": True, "why": "", "free_bytes": None}
+
+
+# ── what ─────────────────────────────────────────────────────────────────
+def exclude_rows(cfg: dict) -> list:
+    rows = [dict(pattern=p, group=g, why=w) for p, g, w in DEFAULT_EXCLUDES]
+    if not cfg.get("include_signing_key"):
+        rows.append(dict(pattern=SIGNING_KEY[0], group=SIGNING_KEY[1], why=SIGNING_KEY[2]))
+    if not cfg.get("include_music"):
+        rows.append(dict(pattern=MUSIC[0], group=MUSIC[1], why=MUSIC[2]))
+    for e in cfg.get("excludes_extra") or []:
+        if isinstance(e, dict):
+            rows.append(dict(pattern=str(e.get("pattern", "")), group="yours",
+                             why=str(e.get("why", "added in your config"))))
+        else:
+            rows.append(dict(pattern=str(e), group="yours", why="added in your config"))
+    return [r for r in rows if r["pattern"].strip() and "\n" not in r["pattern"]]
+
+
+def literal_pattern(path: str) -> str:
+    """restic reads --include / --exclude as glob patterns: make one that means exactly this path.
+    U+FFFD is how restic's JSON shows a byte that is not valid text; '?' is the only way to match it."""
+    out = "".join("\\" + c if c in "\\*?[]" else c for c in path)
+    return out.replace("\ufffd", "?")
+
+
+def literal_file_pattern(path: str) -> str:
+    """The same, for a line in a pattern FILE, where restic also expands $NAME and trims the ends."""
+    out = literal_pattern(path).replace("$", "$$")
+    core = out.rstrip()
+    return core + "".join(f"[{c}]" for c in out[len(core):])
+
+
+def expand(pattern: str) -> str:
+    return pattern.replace("$HOME", literal_file_pattern(str(HOME)))
+
+
+def write_excludes(cfg: dict) -> Path:
+    lines = ["# generated by nyxus-restic-backup — edit ~/.config/nyxus/restic-backup.json instead"]
+    for r in exclude_rows(cfg):
+        lines.append(f"# {r['group']}: {r['why']}")
+        lines.append(expand(r["pattern"]))
+    # the cloud-credentials rule is not optional, whatever the config says
+    lines.append(expand(ALWAYS_SECRET))
+    # a backup kept in a folder inside the home folder must never back itself up
+    repo = cfg.get("repo") or ""
+    if repo and repo_kind(repo) == "local":
+        rp = local_repo_path(repo).expanduser().resolve()
+        if rp == HOME.resolve() or HOME.resolve() in rp.parents:
+            lines.append("# the backup itself lives inside the home folder")
+            lines.append(literal_file_pattern(str(rp)))
+    text = "\n".join(lines) + "\n"
+    try:
+        write_file(EXCLUDE_FILE, text)
+        return EXCLUDE_FILE
+    except OSError as e:
+        Home.met(e)
+    path = spare("excludes.txt", make=True)
+    write_file(path, text)
+    return path
+
+
+# ── the lock: one run at a time ──────────────────────────────────────────
+class RunLock:
+    def __init__(self):
+        self.fh = None
+
+    def __enter__(self):
+        self.fh = open_lock(LOCK_FILE)
+        if not self.fh:
+            return True
+        try:
+            fcntl.flock(self.fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            self.fh.close()
+            self.fh = None
+            return False
+        try:
+            os.ftruncate(self.fh.fileno(), 0)
+            os.write(self.fh.fileno(), str(os.getpid()).encode())
+        except OSError as e:        # the number is only there to be read; the lock holds without it
+            Home.met(e)
+        return True
+
+    def __exit__(self, *exc):
+        if self.fh:
+            fcntl.flock(self.fh, fcntl.LOCK_UN)
+            self.fh.close()
+
+
+def notify(summary: str, body: str, urgent=False) -> bool:
+    """False when it was ended before it could say it (signing out stops it together with this program)."""
+    ns = tool("notify-send")
+    if not ns:
+        log(f"notify (no notify-send): {summary} — {body}")
+        return True
+    try:
+        p = subprocess.run([ns, "-a", "Backup", "-i", "drive-harddisk",
+                            "-u", "critical" if urgent else "normal", summary, body],
+                           capture_output=True, timeout=10)
+        return p.returncode >= 0
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log(f"notify failed: {e}")
+        return True
+
+
+# ── verbs ────────────────────────────────────────────────────────────────
+def timer_state() -> dict:
+    sc = tool("systemctl")
+    out = {"enabled": False, "active": False, "next": ""}
+    if not sc:
+        out["why"] = "systemctl not found"
+        return out
+    try:
+        p = subprocess.run([sc, "--user", "show", TIMER_UNIT, "--property=UnitFileState",
+                            "--property=ActiveState", "--property=NextElapseUSecRealtime"],
+                           capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        out["why"] = str(e)
+        return out
+    kv = dict(ln.split("=", 1) for ln in p.stdout.splitlines() if "=" in ln)
+    out["enabled"] = kv.get("UnitFileState") == "enabled"
+    out["active"] = kv.get("ActiveState") == "active"
+    out["next"] = kv.get("NextElapseUSecRealtime", "") if out["active"] else ""
+    return out
+
+
+def overdue_days(st: dict) -> float | None:
+    """Days since the last good backup (since setup while there has not been one)."""
+    t = parse_stamp((st.get("last_success") or {}).get("when") or st.get("configured_at"))
+    return None if t is None else (now() - t) / 86400
+
+
+def cmd_status(a) -> int:
+    cfg, st = load_config(), load_state()
+    out = {"ok": True, "version": VERSION, "configured": bool(cfg["repo"]), "repo": cfg["repo"],
+           "reach_target": cfg.get("reach") or {},
+           "include_signing_key": bool(cfg["include_signing_key"]),
+           "include_music": bool(cfg["include_music"]),
+           "last_success": st.get("last_success"), "last_attempt": st.get("last_attempt"),
+           "last_check": st.get("last_check"), "last_verify": st.get("last_verify"),
+           "repo_size": st.get("repo_size"), "runs": st.get("runs", [])[-10:],
+           "schedule": timer_state(), "restic": bool(tool("restic"))}
+    ks, kwhy = keyring_state(cfg["repo"]) if cfg["repo"] else ("missing", "No backup place set up yet.")
+    out["keyring"], out["keyring_why"] = ks, kwhy
+    if getattr(a, "probe", False) and cfg["repo"]:
+        out["reach"] = reach_check(cfg)
+    od = overdue_days(st)
+    out["overdue_days"] = None if od is None else round(od, 1)
+    out["overdue"] = (od is None and bool(cfg["repo"])) or (od is not None and od >= OVERDUE_DAYS)
+    la = dict(st.get("last_attempt") or {})
+    if la.get("away") and (out.get("reach") or {}).get("ok"):
+        la["ok"] = True     # it did not run because the drive was away, and the drive is back
+    home = Home.look() if cfg["repo"] else ""
+    if la.get("error") == HOME_FULL and not home:
+        la["ok"] = True     # there is room again
+    # the CURRENT blocker first (keyring), then what went wrong last time
+    problem = (kwhy if ks != "ok" and cfg["repo"] else "") or \
+        ("" if la.get("ok", True) else la.get("error", "")) or \
+        ((la.get("retention") or {}).get("error", "") and
+         "Backed up, but old backups could not be tidied: " + la["retention"]["error"]) or \
+        (la.get("note") or "")
+    out["problem"] = Home.add(problem)
+    text = (f"repo: {cfg['repo'] or '(not set up)'}\nkeyring: {ks} {kwhy}\n"
+            f"last good backup: {(st.get('last_success') or {}).get('when', 'never')}\n"
+            f"problem: {out['problem'] or 'none'}")
+    emit(out, a.json, text)
+    return 0
+
+
+def cmd_setup(a) -> int:
+    repo = a.repo.strip()
+    if not repo or "\n" in repo:
+        emit({"ok": False, "message": "Give the backup place (--repo)."}, a.json)
+        return 2
+    # ONE line on stdin (the caller keeps the pipe open; a password never contains a newline)
+    pw = sys.stdin.readline()
+    pw = pw[:-1] if pw.endswith("\n") else pw
+    if len(pw) < 8:
+        emit({"ok": False, "message": "The password must be at least 8 characters."}, a.json)
+        return 1
+    if pw != pw.strip():
+        # restic trims what the keyring hands it, so such a password would create a backup that
+        # no later run could open
+        emit({"ok": False, "message": "The password cannot start or end with a space."}, a.json)
+        return 1
+    st_tool = tool("secret-tool")
+    if not st_tool:
+        emit({"ok": False, "message": keyring_state(repo)[1]}, a.json)
+        return 1
+    cfg = load_config()
+    old_place = cfg["repo"]
+    cfg["repo"] = repo
+    if a.reach_ssh or a.reach_mount:
+        cfg["reach"] = {k: v for k, v in (("ssh", a.reach_ssh), ("mount", a.reach_mount)) if v}
+    reach = reach_check(cfg)
+    if not reach["ok"]:
+        emit({"ok": False, "message": reach["why"]}, a.json)
+        return 1
+    ks, kwhy = keyring_state(repo)
+    if ks == "unavailable":   # refuse BEFORE creating anything: the password would have nowhere to live
+        emit({"ok": False, "message": kwhy}, a.json)
+        return 1
+    # an existing repository: prove the password opens it; a new place: create one
+    probe = restic(repo, ["cat", "config", "--no-lock"], timeout=120, candidate=pw)
+    created = False
+    if probe.returncode == TIMED_OUT:       # nobody knows what is there: create nothing
+        emit({"ok": False, "message": TOO_SLOW}, a.json)
+        return 1
+    if probe.returncode != 0:
+        if plain_restic_error(probe, repo) == WRONG_PASSWORD:
+            emit({"ok": False, "message": "There is already a backup there and this password does not open it."}, a.json)
+            return 1
+        init = restic(repo, ["init"], timeout=300, candidate=pw)
+        if init.returncode != 0:
+            msg = plain_restic_error(init, repo)
+            log(f"init failed: {init.stderr.strip()[-400:]}")
+            emit({"ok": False, "message": msg}, a.json)
+            return 1
+        created = True
+    try:
+        p = subprocess.run([st_tool, "store", f"--label=Nyxus backup password ({repo})",
+                            "service", SECRET_SERVICE, "repo", repo],
+                           input=pw, capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        emit({"ok": False, "message": "The keyring did not answer. Unlock it and try again."}, a.json)
+        return 1
+    if p.returncode != 0:
+        log(f"keyring store failed: {p.stderr.strip()}")
+        emit({"ok": False, "message": ("The backup was created, but " if created else "The password is right, but ")
+              + "it could not be saved in your keyring (it may be locked). Unlock it and enter the password again."}, a.json)
+        return 1
+    write_json(CONFIG_FILE, cfg)
+    with state_on_disk() as st:
+        if created or repo != old_place:    # what is known about the old place says nothing about this one
+            for k in ("last_success", "last_attempt", "last_skip", "last_check", "last_verify", "last_prune",
+                      "last_overdue_notice", "repo_size"):
+                st.pop(k, None)
+        st["configured_at"] = stamp()   # "no backup for N days" counts from here until the first good run
+        st.pop("alerts", None)          # a new password or place: old problems are news again
+    note = write_note(cfg)
+    log(f"setup ok repo={repo} created={created}")
+    emit({"ok": True, "created": created, "repo": repo, "note_file": str(note),
+          "message": ("New encrypted backup created." if created else "Connected to your existing backup.")
+          + " Write the password on the recovery note and keep it away from this computer."}, a.json)
+    return 0
+
+
+def write_note(cfg: dict) -> Path:
+    host = socket.gethostname()
+    place = "'" + cfg["repo"].replace("'", "'\\''") + "'"      # as a shell needs it (Joe's Drive)
+    direct = ""
+    if repo_kind(cfg["repo"]) == "sftp":
+        name = repo_folder(cfg["repo"]).rsplit("/", 1)[-1]
+        folder = f"the folder {name}" if name else "the folder with the backup"
+        direct = ("\nIf the backup machine itself is gone: plug the backup drive into any computer and use\n"
+                  f"{folder} on that drive in place of {place}.\n")
+    text = f"""NYXUS ENCRYPTED BACKUP — RECOVERY NOTE  (written {stamp()})
+Keep this note somewhere other than this computer. It does NOT contain the
+password. Write the password here by hand:  ______________________________
+
+Computer:      {host}
+Backup place:  {cfg['repo']}
+Engine:        restic (https://restic.net) — any machine with restic can read it.
+
+To get files back on ANY machine:
+  1. Install restic.
+  2. restic -r {place} snapshots          (it asks for the password)
+  3. Everything:  restic -r {place} restore latest --target ./restored
+     One folder:  add  --include '/path/you/want'
+                  (put a \\ before any of  \\ [ ] * ?  in the name)
+{direct}
+Without the password nobody can open this backup, including you.
+"""
+    write_file(NOTE_FILE, text)
+    return NOTE_FILE
+
+
+def cmd_note(a) -> int:
+    cfg = load_config()
+    if not cfg["repo"]:
+        emit({"ok": False, "message": "No backup place set up yet."}, a.json)
+        return 1
+    p = write_note(cfg)
+    emit({"ok": True, "note_file": str(p), "text": p.read_text()}, a.json, p.read_text())
+    return 0
+
+
+def record(st: dict, entry: dict) -> None:
+    with unstopped():
+        st["last_attempt"] = entry
+        st.setdefault("runs", []).append(entry)
+        if entry.get("ok") and not entry.get("skipped") and not entry.get("dry_run"):
+            st["last_success"] = entry
+            # working again: the next failure is news (a full home disk may well stay as it is)
+            st["alerts"] = {k: v for k, v in st.get("alerts", {}).items() if k == "home"}
+        save_state(st)
+
+
+def record_failure(st: dict, a, entry: dict, summary: str, kind: str = "", waits=False) -> None:
+    """Written down and told, together."""
+    with unstopped():
+        record(st, entry)
+        alert(st, a, summary, entry["error"], kind=kind, waits=waits)
+
+
+def preflight(cfg: dict) -> tuple[dict | None, str, bool]:
+    """(reach, why not, waits). waits: an ordinary absence a timer tick sits out quietly (drive or
+    machine away, keyring still locked), as opposed to something only a person can put right."""
+    if not cfg["repo"]:
+        return None, "No backup place has been set up yet.", True
+    if not tool("restic"):
+        return None, "restic is not installed.", False
+    ks, kwhy = keyring_state(cfg["repo"])
+    if ks != "ok":
+        return None, kwhy, ks == "unavailable" and bool(tool("secret-tool"))
+    reach = reach_check(cfg)
+    if not reach["ok"]:
+        return reach, reach["why"], "read-only" not in reach["why"]
+    return reach, "", False
+
+
+def told_today(st: dict) -> bool:
+    for t in [st.get("last_overdue_notice"), *(v for k, v in st.get("alerts", {}).items() if k != "home")]:
+        t = parse_stamp(t)
+        if t is not None and 0 <= now() - t < 86400:
+            return True
+    return False
+
+
+def alert(st: dict, a, summary: str, why: str, kind: str = "", waits=False) -> None:
+    """ONE notification per problem. A run someone started always answers (with --quiet its caller
+    does: Settings shows the result itself). The hourly tick speaks the first time it meets a
+    problem (`kind`; nothing for an ordinary absence), then stays quiet until a good backup, except
+    for one "No backup for N days" a day from OVERDUE_DAYS on.
+    A full home disk is a problem of its own, told in the same notification when there is one."""
+    with unstopped():       # told and "told" written down, or neither
+        tick = bool(a.if_due)
+        alerts = st.setdefault("alerts", {})
+        # one trouble, one kind: a drive that hangs may do so at another step the next hour
+        kind = kind or {DRIVE_FULL: "space", TOO_SLOW: "hung", STALLED: "hung", HOME_FULL: "home"}.get(why, why)
+        od = overdue_days(st)
+        if not tick or not (waits or kind in alerts):
+            if (tick or not a.quiet) and not notify(summary, Home.add(why), urgent=True):
+                return
+            alerts[kind] = stamp()
+        elif od is not None and od >= OVERDUE_DAYS and not told_today(st):
+            last = (st.get("last_success") or {}).get("when")
+            if not notify("No backup for %d days" % int(od), Home.add(why) + (
+                    " Your files have not been backed up since " + str(last).replace("T", " ") + "." if last
+                    else " Your files have never been backed up."), urgent=True):
+                return
+            st["last_overdue_notice"] = stamp()
+        elif Home.trouble and "home" not in alerts:
+            if not notify(Home.title(), Home.trouble, urgent=True):
+                return
+        else:
+            return
+        if Home.trouble:
+            alerts["home"] = stamp()
+        save_state(st)
+
+
+def cmd_run(a) -> int:
+    with RunLock() as got:
+        if not got:
+            # a timer tick during a backup someone started by hand is not a failure
+            emit({"ok": bool(a.if_due), "busy": True, "skipped": bool(a.if_due),
+                  "message": "A backup or a health check is already running."}, a.json)
+            return 0 if a.if_due else 1
+        # read only now: a run that ended a moment ago has just written its own result here
+        cfg, st = load_config(), load_state()
+        before = st.get("last_attempt")
+        if spare_state():
+            save_state(st)          # there may be room at home again
+        t0 = now()
+        try:
+            return back_up(a, cfg, st, t0)
+        except Stopped:
+            if cfg["repo"] and st.get("last_attempt") is before:
+                why = "The backup was stopped before it finished. Nothing already saved is harmed; the next run picks up."
+                entry = {"when": stamp(t0), "ok": False, "dry_run": bool(a.dry_run), "error": why}
+                if a.if_due:    # signing out does this too, so it is no news by itself
+                    record_failure(st, a, entry, "Backup did not finish", waits=True)
+                else:
+                    record(st, entry)
+            raise
+
+
+def back_up(a, cfg: dict, st: dict, t0: float) -> int:
+    if cfg["repo"] and not st.get("last_success"):
+        st.setdefault("configured_at", stamp(t0))   # set up before setup wrote this down: count from now
+    if a.if_due:
+        last = parse_stamp((st.get("last_success") or {}).get("when"))
+        if last is not None and t0 - last < DUE_HOURS * 3600:
+            emit({"ok": True, "skipped": True, "message": "Not due yet."}, a.json)
+            return 0
+    if cfg["repo"]:
+        Home.look()
+    reach, why, waits = preflight(cfg)
+    if why:
+        # an absent drive on a timer tick is an ordinary hour, not a failure
+        skip = bool(a.if_due) and waits
+        entry = {"when": stamp(t0), "ok": skip, "skipped": skip, "error": why}
+        with unstopped():
+            if skip:
+                st["last_skip"] = entry
+                save_state(st)
+            else:
+                record(st, {**entry, "away": bool(reach)})
+            if cfg["repo"]:
+                alert(st, a, "Backup did not run", why, waits=waits)
+        log(f"run not started: {why}")
+        emit({"ok": skip, "skipped": skip, "message": Home.add(why)}, a.json)
+        return 0 if skip else 1
+    free = reach.get("free_bytes") if reach else None
+    min_free = float(cfg.get("min_free_gb") or 0) * 1024 ** 3
+    if free is not None and free < min_free:
+        why = f"The backup drive has only {human(free)} free (needs {human(min_free)} spare). Nothing was written."
+        record_failure(st, a, {"when": stamp(t0), "ok": False, "error": why}, "Backup did not run", kind="space")
+        emit({"ok": False, "message": Home.add(why)}, a.json)
+        return 1
+    # a run killed earlier (power cut, drive pulled) leaves a stale lock: clear stale ones only
+    if restic(cfg["repo"], ["unlock"], timeout=300).returncode == TIMED_OUT:
+        record_failure(st, a, {"when": stamp(t0), "ok": False, "error": TOO_SLOW}, "Backup did not run")
+        emit({"ok": False, "message": Home.add(TOO_SLOW)}, a.json)
+        return 1
+    try:
+        exf = write_excludes(cfg)
+    except OSError as e:        # without the list nothing is left out: rather no backup than one of everything
+        why = Home.trouble or Home.met(e)
+        log(f"the list of what to leave out cannot be written: {e}")
+        record_failure(st, a, {"when": stamp(t0), "ok": False, "error": why}, "Backup did not run")
+        emit({"ok": False, "message": why}, a.json)
+        return 1
+    args = ["backup", str(HOME), "--exclude-file", str(exf), "--exclude-caches",
+            "--one-file-system", "--json", "--tag", "nyxus", "--host", socket.gethostname()]
+    if a.dry_run:
+        args.append("--dry-run")
+    lim = int(cfg.get("limit_upload_kib") or 0)
+    if lim > 0:   # be kind to a shared network link (KiB/s)
+        args += ["--limit-upload", str(lim)]
+    log(f"run start repo={cfg['repo']} dry={a.dry_run}")
+    # no fixed limit: a first backup may take days. What counts is that it goes on getting further.
+    p = restic(cfg["repo"], args, low_priority=True, timeout=a.timeout if a.timeout > 0 else None,
+               quiet_limit=QUIET_LIMIT + (IN_FLIGHT_KIB // lim if lim > 0 else 0))
+    if p.returncode == TIMED_OUT:
+        why = STALLED if p.stderr == STALLED else \
+            "The backup took too long and was stopped. Nothing already saved is harmed."
+        record_failure(st, a, {"when": stamp(t0), "ok": False, "error": why}, "Backup failed")
+        emit({"ok": False, "message": Home.add(why)}, a.json)
+        return 1
+    summary = {}
+    unread = []
+    for o in json_lines(p.stdout) + json_lines(p.stderr):     # restic 0.17+ puts errors on stderr
+        if o.get("message_type") == "summary":
+            summary = o
+        elif o.get("message_type") == "error":
+            unread.append(str(o.get("item") or (o.get("error") or {}).get("message") or "?"))
+    # restic exit 3 = snapshot made but some files could not be read
+    ok = p.returncode == 0 or (p.returncode == 3 and bool(summary.get("snapshot_id") or a.dry_run))
+    failed = p
+    if ok and not a.dry_run:
+        # a drive pulled part-way: restic makes the missing folders again on the bare mount point and
+        # still says it worked. It counts only when the new snapshot can be read back from the backup.
+        seen = restic(cfg["repo"], ["cat", "snapshot", summary.get("snapshot_id") or "latest", "--no-lock"],
+                      timeout=300)
+        ok, failed = seen.returncode == 0, seen
+    entry = {"when": stamp(t0), "ok": ok, "seconds": round(now() - t0, 1),
+             "dry_run": bool(a.dry_run), "snapshot": summary.get("snapshot_id", "")[:8],
+             "files_new": summary.get("files_new"), "files_changed": summary.get("files_changed"),
+             "added_bytes": summary.get("data_added"), "total_files": summary.get("total_files_processed"),
+             "total_bytes": summary.get("total_bytes_processed"), "unreadable": len(unread),
+             "unreadable_items": unread[:20]}
+    if not ok:
+        entry["error"] = plain_restic_error(failed, cfg["repo"])
+        if p.returncode in (0, 3) and entry["error"] == NO_REPO:
+            entry["error"] = DRIVE_GONE
+        log(f"run failed rc={p.returncode}: {failed.stderr.strip()[-600:]}")
+        record_failure(st, a, entry, "Backup failed")
+        emit({"ok": False, **entry, "message": Home.add(entry["error"])}, a.json)
+        return 1
+    if unread or p.returncode == 3:     # never let a left-out file pass in silence
+        more = f" and {len(unread) - 1} more" if len(unread) > 1 else ""
+        entry["note"] = ("Some files could not be read and are NOT in the backup: "
+                         + (unread[0] if unread else "restic did not say which") + more + ".")
+        log("not backed up (unreadable): " + json.dumps(unread[:500]))
+    try:
+        if not a.dry_run:
+            entry["retention"] = apply_retention(cfg, st)
+            sz = restic(cfg["repo"], ["stats", "--mode", "raw-data", "--json", "--no-lock"], timeout=600)
+            try:
+                st["repo_size"] = {"when": stamp(), "bytes": json.loads(sz.stdout).get("total_size")}
+            except ValueError:
+                log(f"stats failed: {sz.stderr.strip()[-300:]}")
+    finally:
+        with unstopped():       # stopped while tidying up: the backup itself is made and good
+            record(st, entry)
+            if Home.trouble:
+                alert(st, a, Home.title(), Home.trouble, kind="home", waits=True)
+    log(f"run ok snapshot={entry['snapshot']} added={entry['added_bytes']}")
+    msg = ("Dry run: would back up " if a.dry_run else "Backed up ") + \
+          f"{entry.get('total_files') or 0} files ({human(entry.get('total_bytes') or 0)}), " + \
+          f"{human(entry.get('added_bytes') or 0)} new." + (" " + entry["note"] if entry.get("note") else "")
+    emit({"ok": True, **entry, "message": Home.add(msg)}, a.json)
+    return 0
+
+
+def apply_retention(cfg: dict, st: dict) -> dict:
+    args = ["forget", "--keep-daily", str(KEEP["daily"]), "--keep-weekly", str(KEEP["weekly"]),
+            "--keep-monthly", str(KEEP["monthly"]), "--tag", "nyxus", "--json"]
+    lp = parse_stamp(st.get("last_prune"))
+    prune = lp is None or now() - lp >= PRUNE_EVERY_DAYS * 86400
+    if prune:
+        args.append("--prune")
+    p = restic(cfg["repo"], args, low_priority=True, timeout=6 * 3600)
+    removed = 0
+    try:
+        for grp in json.loads(p.stdout.splitlines()[0] if p.stdout else "[]") or []:
+            removed += len(grp.get("remove") or [])
+    except (ValueError, IndexError):
+        pass
+    if p.returncode != 0:
+        log(f"retention failed: {p.stderr.strip()[-400:]}")
+        return {"ok": False, "error": plain_restic_error(p, cfg["repo"])}
+    if prune:
+        st["last_prune"] = stamp()
+    log(f"retention ok removed={removed} pruned={prune}")
+    return {"ok": True, "removed_snapshots": removed, "pruned": prune}
+
+
+def need_ready(a) -> tuple[dict, str]:
+    cfg = load_config()
+    Home.look()         # see restic(): with a full home disk its cache costs 15 minutes of retries, then fails
+    _, why, _ = preflight(cfg)
+    return cfg, why
+
+
+def cmd_snapshots(a) -> int:
+    cfg, why = need_ready(a)
+    if why:
+        emit({"ok": False, "message": why}, a.json)
+        return 1
+    p = restic(cfg["repo"], ["snapshots", "--json", "--no-lock"], timeout=300)
+    if p.returncode != 0:
+        emit({"ok": False, "message": plain_restic_error(p, cfg["repo"])}, a.json)
+        return 1
+    snaps = []
+    for s in json.loads(p.stdout or "[]") or []:
+        snaps.append({"id": s.get("short_id") or s.get("id", "")[:8], "time": str(s.get("time", ""))[:19],
+                      "host": s.get("hostname", ""), "paths": s.get("paths", []), "tags": s.get("tags", []),
+                      "files": (s.get("summary") or {}).get("total_files_processed"),
+                      "bytes": (s.get("summary") or {}).get("total_bytes_processed")})
+    snaps.sort(key=lambda s: s["time"], reverse=True)
+    emit({"ok": True, "snapshots": snaps}, a.json,
+         "\n".join(f"{s['id']}  {s['time']}  {s['host']}" for s in snaps) or "no snapshots")
+    return 0
+
+
+def safe_snapshot_id(sid: str) -> bool:
+    return sid == "latest" or (4 <= len(sid) <= 64 and all(c in "0123456789abcdef" for c in sid))
+
+
+def cmd_ls(a) -> int:
+    cfg, why = need_ready(a)
+    if why:
+        emit({"ok": False, "message": why}, a.json)
+        return 1
+    if not safe_snapshot_id(a.snapshot):
+        emit({"ok": False, "message": "That is not a snapshot id."}, a.json)
+        return 2
+    path = a.path or str(HOME)
+    if not path.startswith("/"):
+        emit({"ok": False, "message": "Give a full path starting with /."}, a.json)
+        return 2
+    # a name that is not valid text (shown with U+FFFD) cannot be asked for: list from the nearest folder
+    # that can be, and keep what lies in the one meant
+    top = Path(path)
+    while "\ufffd" in str(top):
+        top = top.parent
+    odd = top != Path(path)
+    p = restic(cfg["repo"], ["ls", "--json", "--no-lock", *(["--recursive"] if odd else []), a.snapshot,
+                             str(top) if odd else path], timeout=600)
+    if p.returncode != 0:
+        emit({"ok": False, "message": plain_restic_error(p, cfg["repo"])}, a.json)
+        return 1
+    entries = []
+    depth = len(Path(path).parts)
+    for o in json_lines(p.stdout):
+        if o.get("struct_type") != "node":
+            continue
+        ep = o.get("path", "")
+        if len(Path(ep).parts) != depth + 1 or (odd and Path(ep).parent != Path(path)):
+            continue
+        entries.append({"name": o.get("name"), "path": ep, "type": o.get("type"),
+                        "size": o.get("size"), "mtime": str(o.get("mtime", ""))[:19]})
+    entries.sort(key=lambda e: (e["type"] != "dir", str(e["name"]).lower()))
+    emit({"ok": True, "snapshot": a.snapshot, "path": path, "entries": entries}, a.json,
+         "\n".join(("d " if e["type"] == "dir" else "  ") + str(e["name"]) for e in entries))
+    return 0
+
+
+def fresh_dir(parent: Path, base: str, mode=0o777) -> Path:
+    """Make a NEW folder (numbered if the name is taken) and return it."""
+    cand = parent / base
+    n = 2
+    while True:
+        try:
+            cand.mkdir(mode=mode)
+            return cand
+        except FileExistsError:
+            cand = parent / f"{base} ({n})"
+            n += 1
+
+
+def folder_id(folder) -> tuple:
+    """Which folder this is, by path (a link counts as itself) or by open descriptor."""
+    s = os.fstat(folder) if isinstance(folder, int) else os.lstat(folder)
+    return s.st_dev, s.st_ino
+
+
+def open_folder(name, dir_fd=None, made: tuple | None = None) -> int:
+    """A descriptor for this very folder (never a link), opened up for us whatever its mode was: nothing
+    can be deleted from a read-only one. With `made`, any other folder is refused, and not touched."""
+    h = os.open(name, os.O_PATH | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=dir_fd)    # needs no permission on it
+    try:
+        if made and folder_id(h) != made:
+            raise OSError(errno.ESTALE, "no longer the folder this run made")
+        os.chmod(f"/proc/self/fd/{h}", 0o700)
+        return os.open(f"/proc/self/fd/{h}", os.O_RDONLY | os.O_DIRECTORY)          # the same folder, not its name
+    finally:
+        os.close(h)
+
+
+def move_up(name: str, sub: int, top: int, n: int) -> int:
+    """Move a folder out of `sub` into `top` as nyxus-tidy-<n>, or the next number that is free: a clean-up
+    that was killed left such names behind. Returns the number used."""
+    while True:
+        try:
+            os.rename(name, f"nyxus-tidy-{n}", src_dir_fd=sub, dst_dir_fd=top)
+            return n
+        except OSError as e:
+            if e.errno not in (errno.ENOTEMPTY, errno.EEXIST, errno.ENOTDIR):
+                raise
+            n += 1
+
+
+def empty_folder(top: int) -> None:
+    """Delete everything inside the folder open as `top`. Folders in folders are moved up into it first, so
+    any depth needs two descriptors and no path is ever followed. Goes on past what cannot be deleted, then
+    raises the first such error."""
+    left, first, n = set(), None, 0
+    while True:
+        os.lseek(top, 0, os.SEEK_SET)       # btrfs shows what was moved in since only after a rewind
+        names = [x for x in os.listdir(top) if x not in left]
+        if not names:
+            break
+        for name in names:
+            try:
+                try:
+                    os.unlink(name, dir_fd=top)     # a link is removed, not what it points to
+                    continue
+                except IsADirectoryError:
+                    sub = open_folder(name, top)
+                try:
+                    for x in os.listdir(sub):
+                        try:
+                            os.unlink(x, dir_fd=sub)
+                        except IsADirectoryError:
+                            os.close(open_folder(x, sub))
+                            n = move_up(x, sub, top, n + 1)
+                        except OSError as e:
+                            first = first or e
+                finally:
+                    os.close(sub)
+                os.rmdir(name, dir_fd=top)
+            except OSError as e:
+                left.add(name)
+                if not isinstance(e, FileNotFoundError):
+                    first = first or e
+    if first:
+        raise first
+
+
+def discard(work: Path, made: tuple) -> bool:
+    """Remove a folder this run made (`made`: its folder_id then), and nothing else. It is looked up once;
+    everything after that goes through the open folder, so whatever takes over its name is safe. What
+    cannot be removed is logged: tidying decides no result. True when it is gone."""
+    try:
+        parent = os.open(work.parent, os.O_PATH | os.O_DIRECTORY)
+        try:
+            top = open_folder(work.name, parent, made)
+            try:
+                try:
+                    empty_folder(top)
+                except OSError:         # something in it changed while we looked: once more
+                    empty_folder(top)
+            finally:
+                os.close(top)
+            if folder_id(f"/proc/self/fd/{parent}/{work.name}") != made:
+                raise OSError(errno.ESTALE, "emptied, but something else has its name now")
+            os.rmdir(work.name, dir_fd=parent)      # and this can only ever remove an empty folder
+            return True
+        finally:
+            os.close(parent)
+    except Exception as e:
+        log(f"could not remove the restore test's folder {work}: {e}")
+        return False
+
+
+def remember_test(work: Path, inode: int | None) -> None:
+    """Write down (None: strike off) a restore test's folder, for forget_old_tests()."""
+    try:
+        with state_on_disk() as st:
+            tests = st.setdefault("restore_tests", {})
+            tests.pop(str(work), None)
+            if inode is not None:
+                tests[str(work)] = inode
+    except OSError as e:        # tidying decides no result
+        log(f"could not write down the restore test's folder {work}: {e}")
+
+
+def forget_old_tests() -> None:
+    """A restore test that was killed (power cut) could not remove its copies of private files. Remove
+    them now: only folders written down by the test that made them, and only when it has ended."""
+    for path, inode in dict(load_state().get("restore_tests") or {}).items():
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY)
+        except OSError as e:
+            if e.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP):
+                remember_test(Path(path), None)
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)      # a running test holds this
+            made = folder_id(fd)
+            if made[1] != inode or discard(Path(path), made):
+                remember_test(Path(path), None)
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+
+
+def cmd_restore(a) -> int:
+    cfg, why = need_ready(a)
+    if why:
+        emit({"ok": False, "message": why}, a.json)
+        return 1
+    if not safe_snapshot_id(a.snapshot):
+        emit({"ok": False, "message": "That is not a snapshot id."}, a.json)
+        return 2
+    if not a.path.startswith("/"):
+        emit({"ok": False, "message": "Give the full path of what to restore, starting with /."}, a.json)
+        return 2
+    parent = Path(os.path.expanduser(a.to)).resolve()
+    if not parent.is_dir():
+        emit({"ok": False, "message": f"The folder {parent} does not exist."}, a.json)
+        return 1
+    if not os.access(parent, os.W_OK):
+        emit({"ok": False, "message": f"Cannot write into {parent}."}, a.json)
+        return 1
+    dest = fresh_dir(parent, f"Restored {a.snapshot} {datetime.fromtimestamp(now()).strftime('%Y-%m-%d %H%M')}")
+    p = restic(cfg["repo"], ["restore", a.snapshot, "--target", str(dest), "--include", literal_pattern(a.path),
+                             "--overwrite", "never", "--json"], low_priority=True,
+               timeout=a.timeout if a.timeout > 0 else None)
+    restored = None
+    for o in json_lines(p.stdout):
+        if o.get("message_type") == "summary":
+            restored = o.get("files_restored")
+    if p.returncode != 0:
+        msg = plain_restic_error(p, cfg["repo"])
+        log(f"restore failed: {p.stderr.strip()[-400:]}")
+        emit({"ok": False, "message": msg, "to": str(dest)}, a.json)
+        return 1
+    if not any(dest.iterdir()):
+        try:
+            dest.rmdir()  # our own just-made empty folder; nothing matched
+        except OSError as e:
+            log(f"could not remove the empty folder {dest}: {e}")
+        emit({"ok": False, "message": "Nothing in that backup matches that path."}, a.json)
+        return 1
+    log(f"restore ok snapshot={a.snapshot} path={a.path!r} to={dest}")
+    emit({"ok": True, "to": str(dest), "files": restored,
+          "message": f"Restored into {dest} (nothing was overwritten)."}, a.json)
+    return 0
+
+
+def cmd_check(a) -> int:
+    cfg, why = need_ready(a)
+    if why:
+        emit({"ok": False, "message": why}, a.json)
+        return 1
+    with RunLock() as got:      # the hourly tick then waits its turn instead of failing on our lock
+        if not got:
+            emit({"ok": False, "busy": True,
+                  "message": "A backup is running. Check its health when it has finished."}, a.json)
+            return 1
+        # a run killed earlier leaves a stale lock behind (restic only ever clears stale ones)
+        p = restic(cfg["repo"], ["unlock"], timeout=300)
+        if p.returncode != TIMED_OUT:
+            p = restic(cfg["repo"], ["check", "--read-data-subset", a.subset], low_priority=True,
+                       timeout=6 * 3600)
+    ok = p.returncode == 0
+    if p.returncode in (TIMED_OUT, 10, 11, 12):
+        # hung, not there, in use by another program, password wrong: nothing was checked, so nothing
+        # was found wrong and the last real result stands
+        why = plain_restic_error(p, cfg["repo"])
+        log(f"check not done: {why}")
+        emit({"ok": False, "busy": p.returncode == 11, "message": why + (
+            " Check its health later." if p.returncode == 11 else " The backup's health was not checked.")}, a.json)
+        return 1
+    entry = {"when": stamp(), "ok": ok, "subset": a.subset,
+             "error": "" if ok else plain_restic_error(p, cfg["repo"], p.stdout)}
+    save_state({"last_check": entry}, only="last_check")
+    log(f"check ok={ok}: {(p.stdout + p.stderr).strip()[-300:]}")
+    if not ok:
+        notify("Backup check found a problem", entry["error"], urgent=True)
+    emit({"ok": ok, **entry, "message": "The backup is healthy." if ok else entry["error"]}, a.json)
+    return 0 if ok else 1
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def cmd_verify(a) -> int:
+    """bak-restore-test: restore real files from the newest snapshot into a scratch
+    folder and hash-compare them against the live source."""
+    if a.sample < 1:
+        emit({"ok": False, "message": "Give the number of files to test, 1 or more (--sample)."}, a.json)
+        return 2
+    cfg, why = need_ready(a)
+    if why:
+        emit({"ok": False, "message": why}, a.json)
+        return 1
+    snap = a.snapshot or "latest"
+    if not safe_snapshot_id(snap):
+        emit({"ok": False, "message": "That is not a snapshot id."}, a.json)
+        return 2
+    # choose files: an explicit path, or a random sample of files the snapshot holds
+    p = restic(cfg["repo"], ["ls", "--json", "--no-lock", "--recursive", snap, a.path or str(HOME)],
+               timeout=1800)
+    if p.returncode != 0:
+        emit({"ok": False, "message": plain_restic_error(p, cfg["repo"])}, a.json)
+        return 1
+    snap_time = None
+    files = []
+    unnamed = 0
+    for o in json_lines(p.stdout):
+        if o.get("struct_type") == "snapshot":
+            snap_time = parse_stamp(str(o.get("time", ""))[:19])
+        elif o.get("struct_type") == "node" and o.get("type") == "file":
+            # a name that is not valid text cannot be looked up from JSON; restoring its folder works
+            if "\ufffd" in o["path"]:
+                unnamed += 1
+            else:
+                files.append(o["path"])
+    if not files:
+        emit({"ok": False, "message": "That snapshot has no files under that path."}, a.json)
+        return 1
+    rnd = random.Random(a.seed)
+    pick = sorted(rnd.sample(files, min(a.sample, len(files))))
+    work_parent = Path(os.path.expanduser(a.work)) if a.work else (XDG_CACHE / "nyxus" / "restore-test")
+    work_parent.mkdir(parents=True, exist_ok=True)
+    forget_old_tests()
+    work = fresh_dir(work_parent, f"verify-{datetime.fromtimestamp(now()).strftime('%Y%m%d-%H%M%S')}", 0o700)
+    fd = os.open(work, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY)
+    made = folder_id(fd)
+    keep = False
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)      # "still running", see forget_old_tests()
+        except OSError as e:
+            log(f"no lock on {work}: {e}")
+        remember_test(work, made[1])
+        rc, keep = verify_into(work, cfg, a, snap, pick, snap_time, unnamed)
+    finally:
+        # private copies: they stay only when there is something to look at
+        if keep or discard(work, made):
+            remember_test(work, None)
+        os.close(fd)
+    return rc
+
+
+def verify_into(work: Path, cfg: dict, a, snap: str, pick: list, snap_time, unnamed: int) -> tuple[int, bool]:
+    """Restore `pick` into `work`, compare, record and answer. (exit code, keep the copies?)"""
+    got = {}
+    # as arguments, not an --include-file: a file line cannot hold every legal name (newline, ends).
+    # Each batch has its own folder: the one before may have put back a read-only folder.
+    for i in range(0, len(pick), 100):
+        part = work / str(i // 100 + 1)
+        got.update((f, part / f.lstrip("/")) for f in pick[i:i + 100])
+        inc = [x for f in pick[i:i + 100] for x in ("--include", literal_pattern(f))]
+        r = restic(cfg["repo"], ["restore", snap, "--target", str(part), *inc],
+                   low_priority=True, timeout=6 * 3600)
+        if r.returncode != 0:
+            log(f"verify restore failed: {r.stderr.strip()[-400:]}")
+            emit({"ok": False, "message": plain_restic_error(r, cfg["repo"])}, a.json)
+            return 1, False
+    match, mismatch, changed, gone = 0, [], [], []
+    for f in pick:
+        src = Path(f)
+        if not got[f].is_file():
+            mismatch.append({"path": f, "why": "not restored"})
+            continue
+        if not src.exists():
+            gone.append(f)
+            continue
+        try:
+            same = sha256(src) == sha256(got[f])
+        except OSError as e:
+            mismatch.append({"path": f, "why": f"unreadable: {e.strerror}"})
+            continue
+        if same:
+            match += 1
+        elif snap_time is not None and src.stat().st_mtime > snap_time:
+            changed.append(f)   # edited after the backup: not a backup fault
+        else:
+            mismatch.append({"path": f, "why": "content differs"})
+    if not mismatch and not match:
+        emit({"ok": False, "message": "Nothing to compare: every file picked has changed or gone since that "
+              "backup. Back up, then test again."}, a.json)
+        return 1, False
+    ok = not mismatch
+    entry = {"when": stamp(), "ok": ok, "snapshot": snap, "sampled": len(pick), "match": match,
+             "changed_since": len(changed), "gone_since": len(gone), "mismatch": mismatch[:20],
+             "untestable_names": unnamed, "work": "" if ok else str(work)}
+    save_state({"last_verify": entry}, only="last_verify")
+    log(f"verify ok={ok} match={match} mismatch={len(mismatch)} changed={len(changed)}")
+    if not ok:
+        notify("Backup restore test failed", f"{len(mismatch)} file(s) did not come back identical.", urgent=True)
+    emit({"ok": ok, **entry, "message": (f"Restore test passed: {match} of {len(pick)} files came back "
+          f"byte-identical" + (f" ({len(changed)} changed since the backup)" if changed else "") + ".")
+          + (" " + Home.trouble if Home.trouble else "")
+          if ok else f"Restore test FAILED: {len(mismatch)} file(s) differ."}, a.json)
+    return (0 if ok else 1), not ok
+
+
+def cmd_excludes(a) -> int:
+    cfg = load_config()
+    rows = exclude_rows(cfg)
+    emit({"ok": True, "excludes": rows, "always_secret": ALWAYS_SECRET}, a.json,
+         "\n".join(f"{r['pattern']:<50} {r['why']}" for r in rows))
+    return 0
+
+
+SETTABLE = {"include-signing-key": "include_signing_key", "include-music": "include_music"}
+
+
+def cmd_set(a) -> int:
+    key = SETTABLE.get(a.key)
+    if not key:
+        emit({"ok": False, "message": f"Unknown setting {a.key}."}, a.json)
+        return 2
+    cfg = read_json(CONFIG_FILE, {})
+    cfg[key] = a.value == "on"
+    write_json(CONFIG_FILE, cfg)
+    emit({"ok": True, key: cfg[key], "message": f"{a.key} {a.value}"}, a.json)
+    return 0
+
+
+def cmd_schedule(a) -> int:
+    if a.what == "show":
+        emit({"ok": True, **timer_state()}, a.json)
+        return 0
+    sc = tool("systemctl")
+    if not sc:
+        emit({"ok": False, "message": "systemctl not found"}, a.json)
+        return 1
+    verb = ["enable", "--now"] if a.what == "on" else ["disable", "--now"]
+    try:
+        p = subprocess.run([sc, "--user", *verb, TIMER_UNIT], capture_output=True, text=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        emit({"ok": False, **timer_state(),
+              "message": "The schedule could not be changed: systemd did not answer."}, a.json)
+        return 1
+    ts = timer_state()
+    ok = p.returncode == 0
+    emit({"ok": ok, **ts, "message": "" if ok else p.stderr.strip()[-200:]}, a.json)
+    return 0 if ok else 1
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="nyxus-restic-backup", description="Encrypted backup with restic.")
+    p.add_argument("--version", action="version", version=VERSION)
+    sub = p.add_subparsers(dest="verb")
+
+    def add(name, fn, help_):
+        sp = sub.add_parser(name, help=help_)
+        sp.add_argument("--json", action="store_true")
+        sp.set_defaults(fn=fn)
+        return sp
+
+    s = add("status", cmd_status, "last backup, problems, schedule")
+    s.add_argument("--probe", action="store_true", help="also check the backup place is reachable")
+    s = add("setup", cmd_setup, "set the backup place + password (password on stdin)")
+    s.add_argument("--repo", required=True)
+    s.add_argument("--reach-ssh", default="")
+    s.add_argument("--reach-mount", default="")
+    s = add("run", cmd_run, "back up now")
+    s.add_argument("--if-due", action="store_true")
+    s.add_argument("--dry-run", action="store_true")
+    s.add_argument("--quiet", action="store_true")
+    s.add_argument("--timeout", type=int, default=0)
+    add("snapshots", cmd_snapshots, "list backups")
+    s = add("ls", cmd_ls, "list one folder inside a backup")
+    s.add_argument("snapshot")
+    s.add_argument("path", nargs="?", default="")
+    s = add("restore", cmd_restore, "restore a file or folder into a new folder")
+    s.add_argument("snapshot")
+    s.add_argument("path")
+    s.add_argument("--to", required=True)
+    s.add_argument("--timeout", type=int, default=0)
+    s = add("check", cmd_check, "integrity check")
+    s.add_argument("--subset", default="2%")
+    s = add("verify", cmd_verify, "restore test + hash compare")
+    s.add_argument("--snapshot", default="latest")
+    s.add_argument("--path", default="")
+    s.add_argument("--sample", type=int, default=40)
+    s.add_argument("--seed", type=int, default=None)
+    s.add_argument("--work", default="")
+    add("excludes", cmd_excludes, "what is left out and why")
+    s = add("set", cmd_set, "include-signing-key | include-music on|off")
+    s.add_argument("key")
+    s.add_argument("value", choices=["on", "off"])
+    s = add("schedule", cmd_schedule, "the hourly if-due timer")
+    s.add_argument("what", choices=["on", "off", "show"])
+    add("note", cmd_note, "write/show the recovery note")
+    return p
+
+
+def on_signal(sig, _frame):
+    for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(s, signal.SIG_IGN)        # once is enough: let the tidying finish
+    if not Later.hold:
+        raise Stopped(sig)
+    Later.sig = sig
+
+
+def main(argv=None) -> int:
+    def answer(o: dict) -> None:
+        emit(o, "--json" in (sys.argv[1:] if argv is None else argv))
+    try:
+        for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            if signal.getsignal(s) != signal.SIG_IGN:       # nohup stays in force
+                signal.signal(s, on_signal)
+        p = build_parser()
+        a = p.parse_args(argv)
+        sys.stdout.reconfigure(errors="backslashreplace")       # a path need not be valid text
+        if not getattr(a, "fn", None):
+            p.print_help()
+            return 2
+        return a.fn(a)
+    except RuntimeError as e:
+        answer({"ok": False, "message": str(e)})
+        return 1
+    except OSError as e:
+        if e.errno not in FULL or (e.filename and not in_home(str(e.filename))):
+            raise
+        log(f"disk full: {e}")
+        answer({"ok": False, "message": HOME_FULL})
+        return 1
+    except (Stopped, KeyboardInterrupt) as e:       # Ctrl+C before on_signal was in place
+        sig = e.args[0] if isinstance(e, Stopped) else signal.SIGINT
+        try:
+            answer({"ok": False, "stopped": True, "message": "Stopped before it finished."})
+            sys.stdout.flush()
+        except OSError:
+            pass                    # nobody is listening any more
+        signal.signal(sig, signal.SIG_DFL)      # end the way whoever sent it expects
+        os.kill(os.getpid(), sig)
+        return 128 + sig
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Weather
+GenericName=Weather Forecast
+Comment=Current conditions and forecast — glass Weather
+Exec=nyxus-weather
+TryExec=nyxus-weather
+Icon=nyxus-weather
+Terminal=false
+Categories=Utility;
+Keywords=NYXUS;NYX;Weather;forecast;temperature;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=weather

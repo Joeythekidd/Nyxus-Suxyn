@@ -1,0 +1,6 @@
+# OPTIONAL (not applied): make ~/.local/bin/nyxus-lock-weather follow the Weather app's active place.
+# After the line  LOC="${NYX_WEATHER_LOC:-}"  add:
+#   if [[ -z "$LOC" && -r "${CONFIG_HOME}/nyxus/weather.json" ]]; then
+#     LOC="$(jq -r 'select(.lat!=null) | "\(.lat),\(.lon)"' "${CONFIG_HOME}/nyxus/weather.json" 2>/dev/null)"
+#   fi
+# Today the lock screen already finds itself by internet address (wttr.in), so it follows travel on its own.

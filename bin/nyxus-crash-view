@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# nyxus-crash-view — open a readable crash report.                         (Q-035 rec-crash-report)
+#   nyxus-crash-view [DIGEST.json | PID]      no argument = the most recent crash
+# Called by nyxus_crashd.py when a crash notification (or its "View report" button) is clicked.
+# 1. The desktop is up: Settings ▸ Recovery opens on the report (`qs ipc call recovery crash FILE`), which
+#    shows what crashed, where (the coredump's stack), the logs just before it and this system, and saves
+#    it as report-*.txt next to the digests. Nothing is sent anywhere.
+# 2. No shell answering: the same report (recovery-io.py crash-report) in a terminal window.
+# 3. No terminal either: the report on stdout.
+# Supersedes the 2026-11-13 live-only version (terminal + coredumpctl only); its report is kept as the
+# last fallback when recovery-io.py cannot be found.
+set -u
+DIR="${NYXUS_CRASH_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/crashes}"
+arg="${1:-}"
+if [ -z "$arg" ]; then
+  arg="$(ls -t "$DIR"/*.json 2>/dev/null | head -1)"
+  [ -n "$arg" ] || { echo "nyxus-crash-view: no crash reports in $DIR" >&2; exit 1; }
+elif [[ "$arg" =~ ^[0-9]+$ ]]; then          # a PID: the digest crashd wrote for it
+  f="$(grep -lE "\"pid\": *\"$arg\"" "$DIR"/*.json 2>/dev/null | tail -1)"
+  [ -n "$f" ] && arg="$f"
+fi
+[ -f "$arg" ] && arg="$(readlink -f "$arg")"
+
+# 1. the desktop's own Recovery page
+if [ -f "$arg" ] && command -v qs >/dev/null 2>&1; then
+  r="$(timeout 5 qs ipc call recovery crash "$arg" 2>/dev/null)"
+  [ "$r" = "showing" ] && exit 0
+fi
+
+# 2./3. the same report as text
+IO=""
+for c in "${NYXUS_RECOVERY_IO:-}" "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/recovery-io.py" /etc/xdg/quickshell/recovery-io.py; do
+  [ -n "$c" ] && [ -f "$c" ] && { IO="$c"; break; }
+done
+text=""
+if [ -n "$IO" ] && [ -f "$arg" ]; then
+  text="$(python3 "$IO" crash-report "$arg" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("text") or d.get("error",""))')"
+fi
+if [ -z "$text" ]; then
+  pid=""; [ -f "$arg" ] && pid="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("pid") or "")' "$arg" 2>/dev/null)"
+  [[ "$arg" =~ ^[0-9]+$ ]] && pid="$arg"
+  text="NYXUS CRASH REPORT
+$( [ -n "$pid" ] && coredumpctl info "$pid" --no-pager 2>&1 | head -60 || echo "(no process id: see coredumpctl list)")"
+fi
+out="$DIR/report-$(date +%Y%m%d-%H%M%S)-view.txt"
+[ -f "$out" ] || { umask 077; printf '%s\n' "$text" > "$out"; }
+for t in "${TERMINAL:-}" xdg-terminal-exec ghostty kitty alacritty foot; do
+  [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 || continue
+  case "$t" in
+    xdg-terminal-exec) exec "$t" less -R "$out" ;;
+    *) exec "$t" -e less -R "$out" ;;
+  esac
+done
+printf '%s\n' "$text"

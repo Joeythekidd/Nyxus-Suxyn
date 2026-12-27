@@ -1,0 +1,90 @@
+#!/usr/bin/bash -p
+# nyxus-snapshots-private: close the restore points to everybody but administrators (T-0137, W1-22).
+#
+# Every restore point is a whole old system, setuid programs included. The installer mounts them at /.snapshots like any
+# other folder, so every account could walk through old system files and RUN an old sudo or su with a hole an update has
+# since closed. This:
+#   - adds nosuid,nodev to the /.snapshots line in /etc/fstab (and to the mount that is there now);
+#   - makes /.snapshots root's, 0750, with one extra entry: the `wheel` group may read. Settings > Backup, Recovery and
+#     "Browse files" read this folder as the person signed in, so an administrator keeps all of them. A guest or a
+#     standard account does not get in.
+#
+# Run by Calamares inside the new system, after snapper has made its folder, and once by nyxus-tools.install on a
+# computer that was installed before this existed (T-0235). This file is the source of both: the image has it here,
+# the package takes it from here. Safe to run twice. The old fstab is kept beside the new one, and a line that is not
+# understood is left alone. Restore points themselves are never touched. Exit 0 done or nothing to do, 1 something could
+# not be closed (said on stderr).
+set -u
+ROOT=""
+(( EUID != 0 )) && ROOT="${NYXUS_SNAPPRIV_ROOT:-}"          # tests only, never as root
+FSTAB="${ROOT}/etc/fstab"; SNAP="${ROOT}/.snapshots"
+say() { printf '[nyxus-snapshots-private] %s\n' "$*" >&2; }
+if (( EUID != 0 )) && [[ -z "${ROOT}" ]]; then say "this needs root"; exit 2; fi
+if [[ -L "${SNAP}" || ! -d "${SNAP}" ]]; then say "no /.snapshots here, nothing to close"; exit 0; fi
+bad=0
+
+# The one line for /.snapshots: "none", "ok" (nothing to add), "add", or why it is left alone. A line this does not
+# know in every part is not touched: with a broken fstab the computer may not start.
+line_state() {
+  awk '
+    /^[[:space:]]*#/ { next }
+    $2 ~ /^\/\.snapshots\/*$/ {
+      if (++lines > 1) next
+      if (NF < 4 || NF > 6 || $5 !~ /^[0-9]*$/ || $6 !~ /^[0-9]*$/) { why = "it does not have the usual fields"; next }
+      if ($4 !~ /^[A-Za-z0-9_=\/@.:%+-]+(,[A-Za-z0-9_=\/@.:%+-]+)*$/) { why = "its options are written in an unusual way"; next }
+      n = split($4, o, ","); suid = dev = 0
+      for (i = 1; i <= n; i++) {
+        if (o[i] == "suid" || o[i] == "dev") { why = "somebody set \"" o[i] "\" there"; next }
+        if (o[i] == "nosuid") suid = 1
+        if (o[i] == "nodev") dev = 1
+      }
+      why = (suid && dev) ? "ok" : "add"
+    }
+    END { print (lines == 0) ? "none" : (lines > 1) ? "there is more than one line for it" : why }' "$1"
+}
+
+if [[ -e "${FSTAB}" || -L "${FSTAB}" ]]; then
+  state="there is no plain file at that place"
+  [[ ! -f "${FSTAB}" || -L "${FSTAB}" ]] || state="$(line_state "${FSTAB}")" || state="it could not be read"
+  case "${state}" in
+    none|ok) ;;
+    add)
+      new="$(mktemp "${FSTAB}.XXXXXX")" || { say "cannot write next to ${FSTAB}"; exit 1; }
+      old="${FSTAB}.nyxus-before-$(date +%Y%m%d-%H%M%S)-$$"
+      # only field 4 of that line; every other byte stays as it is
+      if awk '
+          $0 !~ /^[[:space:]]*#/ && $2 ~ /^\/\.snapshots\/*$/ {
+            add = ""
+            if (("," $4 ",") !~ /,nosuid,/) add = add ",nosuid"
+            if (("," $4 ",") !~ /,nodev,/) add = add ",nodev"
+            if (match($0, /^[[:space:]]*[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+/))
+              $0 = substr($0, 1, RLENGTH) add substr($0, RLENGTH + 1)
+          }
+          { print }' "${FSTAB}" > "${new}" \
+         && [[ "$(line_state "${new}")" == ok && "$(wc -l < "${new}")" -ge "$(wc -l < "${FSTAB}")" ]]; then
+        # the old one stays beside it, under a name that says what it is
+        chmod --reference="${FSTAB}" "${new}" && { (( EUID != 0 )) || chown --reference="${FSTAB}" "${new}"; } \
+          && cp -p -- "${FSTAB}" "${old}" && cmp -s "${FSTAB}" "${old}" && sync "${new}" "${old}" && mv -f "${new}" "${FSTAB}" \
+          && say "fstab: /.snapshots is mounted nosuid,nodev from now on (the file as it was: ${old})" \
+          || { say "WARN could not replace ${FSTAB}"; rm -f "${new}"; bad=1; }
+      else
+        say "WARN could not work out the new ${FSTAB}; it is unchanged"; rm -f "${new}"; bad=1
+      fi ;;
+    *) say "WARN ${FSTAB} is unchanged, its line for /.snapshots was not understood: ${state:-it could not be read}. Add nosuid,nodev to the options there by hand"
+       bad=1 ;;
+  esac
+fi
+
+if [[ -z "${ROOT}" ]] && mountpoint -q /.snapshots; then
+  mount -o remount,nosuid,nodev /.snapshots || { say "WARN /.snapshots could not be remounted; the fstab line applies at the next start"; }
+fi
+
+(( EUID != 0 )) || chown root:root "${SNAP}" || bad=1
+chmod 0750 "${SNAP}" || bad=1
+if ! setfacl -m g:wheel:r-x "${SNAP}"; then
+  say "WARN no administrator entry on /.snapshots: Settings > Backup will ask for a password to list restore points"
+fi
+# what counts is the result
+if [[ "$(stat -c '%a' "${SNAP}")" != 750 ]]; then say "WARN /.snapshots is still $(stat -c '%a' "${SNAP}")"; bad=1; fi
+(( bad )) || say "restore points: administrators only"
+exit "${bad}"

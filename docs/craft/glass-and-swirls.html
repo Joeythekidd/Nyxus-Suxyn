@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Glass and swirls: behind the glass of Nyxus Suxyn</title>
+  <meta name="description" content="The smoke in the bar of Nyxus Suxyn is a real fluid and its black glass is worked out per pixel. This page runs both live: pick a solver stage and see its buffer, take the glass apart, and see how it fades into black without a step." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Glass and swirls: behind the glass of Nyxus Suxyn" />
+  <meta property="og:description" content="The smoke in the bar of Nyxus Suxyn is a real fluid and its black glass is worked out per pixel. This page runs both live: pick a solver stage and see its buffer, take the glass apart, and see how it fades into black without a step." />
+  <meta property="og:url" content="https://nyxussuxyn.com/craft/glass-and-swirls.html" />
+
+  <!-- One file. Its only script is its own, written into this page: it draws the live pieces below and
+       loads nothing. The policy above lets the page load its own pictures and clips and nothing else.
+       The numbers from the source are read back by tests/test_show_page_craft.py on every run. -->
+  <style>
+    :root {
+      /* black first, white as the light, a little dark wine */
+      --void: #000000; --onyx: #000000; --ink: #f6f5f6; --label: #dedcde; --dim: #a9a5aa; --light: #ffffff;
+      --wine: #701848; --wine-deep: #340e28;
+      --rim: rgba(255, 255, 255, .16); --rim-soft: rgba(255, 255, 255, .08);
+      --glass: linear-gradient(180deg, rgba(22, 9, 17, .78) 0%, rgba(6, 3, 5, .92) 100%);
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      --pad: clamp(18px, 5vw, 72px);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 62px; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--void); color: var(--ink); font: 400 17px/1.6 var(--font-body); overflow-x: hidden; }
+    a { color: var(--light); text-underline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--light); outline-offset: 3px; border-radius: 6px; }
+    .wrap { width: 100%; max-width: 1480px; margin: 0 auto; padding: 0 var(--pad); }
+    .skip { position: absolute; left: -9999px; } .skip:focus { left: 12px; top: 12px; z-index: 40; background: #000; padding: 8px 12px; }
+
+    nav { position: fixed; inset: 0 0 auto 0; z-index: 30; background: linear-gradient(180deg, rgba(0,0,0,.82), rgba(0,0,0,0)); }
+    nav .wrap { display: flex; align-items: center; gap: 18px; padding-top: 12px; padding-bottom: 18px; font-size: 13px; }
+    nav a { color: var(--dim); white-space: nowrap; text-decoration: none; padding: 4px 0; }
+    nav a:hover, nav a[aria-current] { color: var(--light); }
+    nav a[aria-current] { box-shadow: 0 1px 0 var(--light); }
+    nav .back { flex: none; color: var(--light); font-weight: 600; padding: 4px 12px; border: 1px solid var(--rim); border-radius: 999px; background: rgba(0, 0, 0, .5); }
+    nav .links { flex: 1 1 auto; min-width: 0; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+    nav .links::-webkit-scrollbar { display: none; }
+
+    /* the opening: the fluid itself, the whole screen */
+    .hero { position: relative; min-height: 100vh; min-height: 100svh; display: flex; align-items: flex-end; background: #000; overflow: hidden; }
+    .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: pan-y; }
+    .hero .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0) 38%, rgba(0,0,0,.78) 100%); }
+    .hero .copy { position: relative; pointer-events: none; padding-top: 120px; padding-bottom: clamp(34px, 7vh, 84px); }
+    .hero .copy a, .hero .copy button { pointer-events: auto; }
+    .mark { margin: 0 0 14px; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--label); }
+    h1 { margin: 0; font-size: clamp(46px, 9.4vw, 148px); line-height: .94; letter-spacing: -.035em; font-weight: 700; }
+    .lede { margin: 26px 0 0; max-width: 34ch; font-size: clamp(19px, 2.1vw, 28px); line-height: 1.32; color: var(--light); }
+    .where { margin: 18px 0 0; max-width: 62ch; font-size: 14px; color: var(--dim); }
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .ids li { border: 1px solid var(--rim); background: rgba(0,0,0,.5); padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--label); }
+
+    /* one idea a screen */
+    section.screen { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; padding: clamp(84px, 12vh, 150px) 0; border-top: 1px solid var(--rim-soft); }
+    section.screen > .wrap { display: grid; gap: clamp(26px, 4vw, 64px); align-items: center; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+    section.screen.flip > .wrap { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    section.screen.flip > .wrap > .say { order: 2; }
+    section.screen.one > .wrap { grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 901px) { #swirl > .wrap { align-items: start; } #swirl .stay { position: sticky; top: 76px; }
+      #curl > .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } #plum > .wrap { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+    #made > .wrap { align-items: start; }
+    .made { list-style: none; margin: 0; padding: 0; border-left: 1px solid rgba(112, 24, 72, .9); }
+    .made li { position: relative; padding: 0 0 26px 28px; } .made li:last-child { padding-bottom: 0; }
+    .made li::before { content: ""; position: absolute; left: -5px; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: #701848; }
+    .made li.no::before { background: var(--void, #000); box-shadow: inset 0 0 0 1.5px #a08a96; }
+    .made time { display: block; font-size: 12px; letter-spacing: .08em; color: var(--dim); }
+    .made b { display: block; margin: 3px 0 4px; font-size: 18px; color: var(--light); }
+    .made span { display: block; max-width: 62ch; font-size: 15px; line-height: 1.55; color: var(--label); }
+    .eyebrow { margin: 0 0 14px; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--dim); }
+    h2 { margin: 0; font-size: clamp(32px, 4.6vw, 68px); line-height: 1.02; letter-spacing: -.028em; font-weight: 700; text-wrap: balance; }
+    h3 { margin: 30px 0 8px; font-size: 18px; }
+    .sub { margin: 20px 0 0; max-width: 52ch; color: var(--label); font-size: clamp(16px, 1.25vw, 19px); }
+    .src { margin: 18px 0 0; font-size: 13.5px; color: var(--dim); max-width: 70ch; }
+    code, kbd { font-family: var(--font-mono); font-size: .9em; overflow-wrap: anywhere; }
+
+    .big { display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 34px 0 0; padding: 0; list-style: none; }
+    .big li { font-size: 13.5px; line-height: 1.4; color: var(--dim); border-top: 1px solid var(--rim); padding-top: 12px; }
+    .big b { display: block; white-space: nowrap; color: var(--light); font-size: clamp(30px, 3.3vw, 54px); line-height: 1; letter-spacing: -.03em; font-weight: 700; margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+
+    /* a live piece */
+    .piece { position: relative; border: 1px solid var(--rim); border-radius: 18px; background: #000; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 30px 80px rgba(52, 14, 40, .28); }
+    .piece canvas { display: block; width: 100%; height: auto; touch-action: pan-y; }
+    .piece .tag { position: absolute; left: 14px; top: 12px; font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--label); background: rgba(0,0,0,.6); border: 1px solid var(--rim-soft); border-radius: 999px; padding: 3px 10px; pointer-events: none; }
+    .piece .tag.r { left: auto; right: 14px; }
+    .under { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin: 16px 0 0; font-size: 14px; color: var(--label); }
+    .under output { color: var(--light); font-variant-numeric: tabular-nums; font-weight: 600; }
+    .under label { display: flex; align-items: center; gap: 12px; flex: 1 1 260px; }
+    .cap { margin: 14px 0 0; min-height: 3.1em; font-size: 15px; color: var(--label); max-width: 60ch; }
+    .cap b { color: var(--light); }
+    input[type=range] { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 120px; height: 26px; background: transparent; margin: 0; }
+    input[type=range]::-webkit-slider-runnable-track { height: 2px; background: var(--rim); }
+    input[type=range]::-moz-range-track { height: 2px; background: var(--rim); }
+    input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -8px; border-radius: 50%; background: #fff; border: 0; }
+    input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 0; }
+    button.pick { font: 600 13px/1 var(--font-body); color: var(--light); background: rgba(0,0,0,.5); border: 1px solid var(--rim); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+    button.pick[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
+
+    /* the ten stages: a list you can pick from */
+    .steps { list-style: none; counter-reset: s; margin: 26px 0 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .steps li { counter-increment: s; position: relative; padding: 9px 12px 9px 42px; border: 1px solid var(--rim-soft); border-radius: 10px; font-size: 12.5px; line-height: 1.35; color: var(--dim); }
+    .steps li::before { content: counter(s); position: absolute; left: 11px; top: 9px; width: 21px; height: 21px; border-radius: 50%; border: 1px solid var(--rim); color: var(--light); font-size: 11px; font-weight: 600; display: grid; place-items: center; }
+    .steps b { display: block; color: var(--light); font-size: 14px; }
+    .steps li.last { grid-column: 1 / -1; }
+    .steps li.last::before { content: "\25D0"; }
+    .js .steps li { cursor: pointer; }
+    .js .steps li:hover { border-color: var(--rim); }
+    .steps li.on { border-color: #fff; background: var(--glass); color: var(--label); }
+    .steps li.on::before { background: #fff; color: #000; border-color: #fff; }
+
+    /* our own GLSL, a line at a time */
+    pre.glsl { margin: 0; padding: 16px 0; border: 1px solid var(--rim-soft); border-radius: 14px; background: #050305; color: var(--dim); font-family: var(--font-mono); font-size: clamp(10px, .8vw, 12.5px); line-height: 1.75; overflow-x: auto; white-space: pre; tab-size: 4; }
+    pre.glsl .ln { display: inline-block; min-width: 100%; padding: 0 18px; border-left: 2px solid transparent; }
+    pre.glsl .ln.c { color: #77727a; }
+    .js pre.glsl .ln[data-say] { cursor: default; }
+    pre.glsl .ln.lit { color: #fff; background: rgba(112, 24, 72, .34); border-left-color: #fff; }
+    .says { margin: 14px 0 0; min-height: 3.2em; font-size: 15px; color: var(--label); max-width: 58ch; }
+
+    /* the glass, in its five parts */
+    .stage3d { position: relative; perspective: 1500px; height: clamp(300px, 46vw, 600px); display: grid; place-items: center; --s: 0; }
+    .stack { position: relative; width: min(72%, 540px); aspect-ratio: 16 / 10; transform-style: preserve-3d; transform: rotateX(calc(var(--s) * 60deg)) rotateZ(calc(var(--s) * -34deg)); }
+    .stack canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; }
+    .stack .sheet { transform: translateZ(calc(var(--s) * var(--k) * 1px)); opacity: var(--o, 0); outline: 1px solid rgba(255,255,255,.22); outline-offset: -1px; background: rgba(0,0,0,.34); transition: outline-color .3s, filter .3s; }
+    .stack .sheet.hot { outline-color: #fff; filter: brightness(1.5); }
+    .stack .whole { opacity: var(--w, 1); }
+    .parts { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 6px; }
+    .parts li { border-left: 2px solid var(--rim); padding: 5px 0 5px 14px; font-size: 14px; color: var(--dim); }
+    .parts li b { color: var(--light); margin-right: 8px; }
+    .js .parts li { cursor: default; }
+    .parts li.hot { border-left-color: #fff; color: var(--label); }
+
+    details { margin: 26px 0 0; border-top: 1px solid var(--rim-soft); max-width: 78ch; }
+    summary { cursor: pointer; padding: 14px 0; font-size: 14px; font-weight: 600; color: var(--label); }
+    details p, details li { font-size: 15px; color: var(--label); }
+    details ul { margin: 12px 0 0; padding-left: 20px; }
+    details li { margin-top: 8px; } details li b { color: var(--light); }
+    figure { margin: 22px 0 0; }
+    .frame { border-radius: 12px; overflow: hidden; border: 1px solid var(--rim); background: #000; }
+    .frame img, .frame video { display: block; width: 100%; height: auto; }
+    figcaption { margin-top: 10px; font-size: 13.5px; color: var(--dim); }
+    .scroll { overflow-x: auto; margin: 18px 0 0; border: 1px solid var(--rim-soft); border-radius: 12px; }
+    table { border-collapse: collapse; width: 100%; min-width: 420px; font-size: 14px; }
+    caption { text-align: left; padding: 12px 16px 0; font-size: 12px; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
+    th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--rim-soft); }
+    tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+    td.n { font-variant-numeric: tabular-nums; font-family: var(--font-mono); font-size: 13px; }
+    .ramp { background-origin: border-box; background-repeat: no-repeat; height: 46px; border-radius: 10px; border: 1px solid var(--rim); }
+    .stops { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 12px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 11.5px; color: var(--dim); }
+    .stops li { margin: 0; font-size: 11.5px; color: var(--dim); }
+    .stops i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; border: 1px solid var(--rim); vertical-align: -1px; }
+    .rules { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 0; }
+    .rules li { border-top: 1px solid var(--rim-soft); padding: 12px 0; font-size: 15px; color: var(--dim); }
+    .rules b { color: var(--light); margin-right: 8px; }
+    .nexts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 28px; }
+    .next { display: block; padding: 20px 22px; border-radius: 14px; border: 1px solid var(--rim); background: var(--glass); text-decoration: none; }
+    .next:hover { border-color: #fff; }
+    .next b { display: block; color: var(--light); font-size: 18px; } .next span { color: var(--dim); font-size: 14px; }
+    footer { border-top: 1px solid var(--rim-soft); padding: 34px 0 60px; font-size: 13.5px; color: var(--dim); }
+    footer p { margin: 0 0 10px; max-width: 90ch; }
+
+    html:not(.js) .live { display: none; }
+    html.js .nojs { display: none; }
+    @media (max-width: 900px) {
+      section.screen { min-height: 0; padding: 72px 0; }
+      section.screen > .wrap, section.screen.flip > .wrap { grid-template-columns: minmax(0, 1fr); }
+      section.screen.flip > .wrap > .say { order: -1; }
+      .piece .tag { font-size: 10px; letter-spacing: .08em; left: 10px; top: 10px; } .piece .tag.r { right: 10px; }
+      .steps { grid-template-columns: minmax(0, 1fr); }
+      table { min-width: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .stack .sheet { transition: none; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+<nav aria-label="Behind the glass">
+  <div class="wrap">
+    <a class="back" href="../">&larr; Showcase</a>
+    <div class="links"><a href="glass-and-swirls.html" aria-current="page">Glass and swirls</a><a href="living-sky-and-4k.html">Living sky and 4K</a><a href="window-craft-and-settings.html">Windows and Settings</a><a href="safety-and-architecture.html">Safety and architecture</a></div>
+  </div>
+</nav>
+
+<header class="hero">
+  <canvas id="sim" class="live" width="960" height="540" role="img" aria-label="Soft, matte smoke moving slowly over a black screen, black with a body of dark wine. It swirls where the pointer or a finger moves through it."></canvas>
+  <div class="shade"></div>
+  <div class="copy wrap">
+    <p class="mark">Behind the glass &middot; 1 of 4 &middot; Glass and swirls</p>
+    <h1>Black from<br />the glass</h1>
+    <p class="lede">The smoke behind these words is not a film. It is a fluid, being solved right now. <span class="live">Move through it.</span></p>
+    <ul class="ids" aria-label="At a glance"><li>10 solver stages</li><li>22 pressure rounds in 6 passes</li><li>16-bit light</li><li>Black stays exactly black</li><li>Stops when you cannot see it</li></ul>
+    <p class="where"><span class="live" id="where">A browser version of the solver in the desktop's bar: the same ten stages, written in JavaScript on a small grid. On the desktop they run as shaders on the graphics card. The smoke here is three times as bright as on the bar, so that a page can show it.</span>
+      <span class="nojs">The moving pieces of this page are drawn by its own script. Without it you see the words, the numbers and the recordings.</span></p>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="screen" id="swirl">
+  <div class="wrap">
+    <div class="say">
+      <p class="eyebrow">The fluid</p>
+      <h2>One step, ten stages, then light</h2>
+      <p class="sub"><span class="live">Pick a stage. The picture is that stage's own buffer, taken from the simulation running at the top of this page.</span>
+        <span class="nojs">Each step of the bar's fluid goes through these ten stages, and an eleventh pass draws it.</span></p>
+      <ol class="steps"><li><b>Push</b>Pointer strokes and slow stirrers are added to the flow.</li><li><b>Curl</b>How fast is each spot turning?</li><li><b>Keep the whirls</b>Vorticity confinement feeds the small eddies, so smoke curls and does not smear.</li><li><b>Divergence</b>Where is the flow piling up?</li><li><b>Warm start</b>Begin from 0.8 of the last answer, not from zero.</li><li class="heavy"><b>Pressure</b>22 Jacobi rounds, packed into 6 passes.</li><li><b>Projection</b>Take the pressure out. What is left only swirls.</li><li><b>Carry the flow</b>The flow moves itself along.</li><li><b>Paint</b>New smoke and plum are laid in.</li><li><b>Carry the paint</b>The paint rides the finished flow.</li><li class="last"><b>Show it</b>The last pass. The middle of the smoke is lit in a soft, dark wine. Its thickest folds and the empty glass stay black.</li></ol>
+      <p class="src">Ten stages, 15 passes, plus the one that draws. Every buffer between them holds 16-bit floats.</p>
+    </div>
+    <div class="stay">
+      <div class="piece live"><canvas id="view" width="960" height="540" role="img" aria-label="The buffer of the chosen solver stage, drawn from the running simulation."></canvas><span class="tag" id="viewtag">Show it</span></div>
+      <p class="cap live" id="viewcap"></p>
+      <div class="under live">
+        <label>Pressure rounds <input type="range" id="rounds" min="0" max="22" step="1" value="22" aria-describedby="left" /></label>
+        <span><output id="roundsout">22</output> of 22 &middot; piling-up undone in this step: <output id="left">0 %</output></span>
+      </div>
+      <p class="src live">What one step leaves goes into the next, which starts from 0.8 of this answer. Measured in this browser version, not on the desktop.</p>
+      <ul class="big" aria-label="The desktop's solver in numbers">
+        <li><b>96</b>cells on the short side of the grid that holds the flow</li>
+        <li><b>224</b>cells on the short side of the grid that holds the smoke</li>
+        <li><b>22</b>rounds of pressure in every step</li>
+        <li><b>16-bit</b>floats in every buffer</li>
+      </ul>
+      <details>
+        <summary>Read more: where it came from, the two grids, and why pressure is the interesting stage</summary>
+        <p>There is no video and no loop in the bottom bar. A small Navier-Stokes solver runs on the graphics card and works out how the smoke moves, step by step. Point at the bar and you push the fluid. It started as a port of Pavel Dobryakov's open WebGL fluid simulation, whose licence is kept in the source, and was rebuilt for Qt Quick.</p>
+        <p>The flow is smooth, so it is solved on a coarse grid: 96 cells on the short side. The smoke is what you look at, so it rides on a finer grid: 224 cells on the short side and up to 2,304 along the bar, made finer again on a screen with more pixels. Measured while it was built, the two passes that carry the smoke cost more than all 22 rounds of pressure together. So a slower computer gets a coarser smoke grid (160 or 112 cells) and keeps the whole pressure solve.</p>
+        <p>Pressure is what makes a fluid a fluid: push here and it must give way over there. Solving it takes 22 rounds, and each round used to be a pass of its own. Most of what a pass costs is the processor setting it up, not the card drawing it. So a generator writes a shader that does four rounds at once: 4 + 4 + 4 + 4 + 4 + 2. That is 6 passes in place of 22, about 1,300 fewer passes a second on a 165 Hz screen, and a graphics-card test compares the result with the long way bit for bit.</p>
+        <figure>
+<div class="frame"><img src="../assets/shot-bar-swirl.jpg" width="1920" height="92" loading="lazy"
+        alt="The bottom bar with the pointer on it: soft, matte smoke lies low along the glass behind the app signs and the clock, black with a body of dark wine." /></div>
+      <div class="frame clip" style="margin-top:10px"><video src="../assets/clip-bar-swirl.mp4" poster="../assets/shot-bar-swirl.jpg" width="1920" height="92" autoplay loop muted playsinline preload="metadata"
+        aria-label="Eight seconds of the bar. A pointer comes down near the left end, glides right and comes back, and a trail of soft, dark wine smoke follows it."></video></div>
+      <figcaption><strong>The bar's paint, still and moving.</strong> Recorded from the desktop, eight seconds, no sound. You can stir a
+        browser version of it <a href="../">at the top of the front page</a>.</figcaption>
+    </figure>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="screen flip" id="curl">
+  <div class="wrap">
+    <div>
+      <div class="piece live"><canvas id="curlview" width="960" height="600" role="img" aria-label="Where the running fluid is turning: white for one way round, dark wine for the other."></canvas><span class="tag">Curl, live</span></div>
+      <div class="under live"><button class="pick" id="whirls" type="button" aria-pressed="true">Keep the whirls: on</button><span>White turns one way, wine the other.</span></div>
+    </div>
+    <div class="say">
+      <p class="eyebrow">Stage three</p>
+      <h2>What makes the smoke curl</h2>
+      <p class="sub">A grid this small smears its own whirls away. Stage three finds the edge of each whirl and pushes the flow along it.</p>
+<pre class="glsl" aria-label="From swirl_vorticity.frag"><span class="ln c">// swirl_vorticity.frag</span>
+<span class="ln" data-say="Which way does the turning grow? Eight neighbours of each cell answer.">vec2 force = 0.5 * vec2(10.0 * (aT - aB) + 3.0 * ((TR - BR) + (TL - BL)),</span>
+<span class="ln" data-say="Which way does the turning grow? Eight neighbours of each cell answer.">                        10.0 * (aR - aL) + 3.0 * ((TR - TL) + (BR - BL))) / 16.0;</span>
+<span class="ln" data-say="Only the direction is kept. Small whirls get as firm a push as large ones.">force /= length(force) + 0.0001 + 0.005 * 0.25 * (aT + aB + aR + aL);</span>
+<span class="ln" data-say="The push itself. While you point at this line it is switched off in the picture: watch the whirls smear." data-do="nowhirl">force *= curl * C;</span>
+<span class="ln c">...</span>
+<span class="ln" data-say="One bad number would spread to every cell within a few steps. Here it becomes zero.">if (any(isnan(velocity)) || any(isinf(velocity))) velocity = vec2(0.0);</span>
+<span class="ln" data-say="And no speed leaves its limits.">fragColor = vec4(clamp(velocity, -1000.0, 1000.0), 0.0, 1.0);</span></pre>
+      <p class="says live" id="say-curl">Point at a line.</p>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="lit">
+  <div class="wrap">
+    <div class="say">
+      <p class="eyebrow">The light</p>
+      <h2>Matte smoke, not silk</h2>
+      <p class="sub">The last pass asks one thing at each pixel: how thick is the smoke here, against its own average? The middle thickness gets a soft, dark wine. The thickest folds and the empty glass stay black.</p>
+      <ul class="big">
+        <li><b>26</b>of 255: the brightest the wine is set to on the bar</li>
+        <li><b>10</b>of 255: the dim plum around it</li>
+      </ul>
+<pre class="glsl" aria-label="From swirl_view.frag" style="margin-top:24px"><span class="ln c">// swirl_view.frag</span>
+<span class="ln">float T = clamp(hC / max(shadow.z * hBar, 1e-6), 0.0, 1.5);</span>
+<span class="ln">float core2 = 1.0 - smoothstep(0.0, filament.z, abs(T - filament.y));</span>
+<span class="ln">float line2 = (filament.x / 255.0) * core2 * core2 * core2;</span></pre>
+      <p class="src">Because it is measured against the average, more smoke does not mean more light. An earlier version lit a thin line, 96 levels bright, along every fold. It shone like silk, so the wine became the body of the smoke itself: eight times as wide, at about a quarter of the light.</p>
+    </div>
+    <div>
+      <div class="piece live"><canvas id="split" width="960" height="420" role="img" aria-label="The same fluid twice: on the left what the solver holds, as grey smoke; on the right what is shown, black with a soft body of dark wine."></canvas><span class="tag">The solver holds</span><span class="tag r">You see</span></div>
+      <div class="under live"><label>Slide between the two <input type="range" id="splitat" min="0" max="100" step="1" value="50" /></label></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen flip" id="material">
+  <div class="wrap">
+    <div>
+      <div class="stage3d live" id="glass">
+        <div class="stack">
+          <canvas class="whole" width="640" height="400" role="img" aria-label="One pool of black glass drawn by a browser version of the desktop's glass shader: a dark rim, a lifted face and a deeper middle. It comes apart into five sheets, one for each part."></canvas>
+          <canvas class="sheet" data-part="feather" width="640" height="400" aria-hidden="true"></canvas>
+          <canvas class="sheet" data-part="lip" width="640" height="400" aria-hidden="true"></canvas>
+          <canvas class="sheet" data-part="wall" width="640" height="400" aria-hidden="true"></canvas>
+          <canvas class="sheet" data-part="face" width="640" height="400" aria-hidden="true"></canvas>
+          <canvas class="sheet" data-part="core" width="640" height="400" aria-hidden="true"></canvas>
+        </div>
+      </div>
+      <div class="under live">
+        <label>Together <input type="range" id="apart" min="0" max="100" step="1" value="0" aria-label="Take the glass apart" /> Apart</label>
+        <button class="pick" id="asis" type="button" aria-pressed="false">As dark as on the desktop</button>
+      </div>
+      <figure class="nojs">
+        <div class="frame"><img src="../assets/craft-black-glass.jpg" width="1280" height="640" loading="lazy"
+          alt="Two pools of glass side by side on black, drawn in grey so the shape can be seen. The left one has a dark rim, a lifted face and a deeper middle. The right one is a recess that falls away to black in the centre." /></div>
+        <figcaption>The glass shader, turned up. Left, a raised body. Right, a recess.</figcaption>
+      </figure>
+    </div>
+    <div class="say">
+      <p class="eyebrow">The material</p>
+      <h2>Black is not a colour here. It is a depth.</h2>
+      <p class="sub">Each dark pool is worked out as a body of thick glass: how much glass does your line of sight cross at this pixel? <span class="live">Scroll, or drag, and it comes apart.</span></p>
+      <ul class="parts">
+        <li data-part="feather"><b>Feather</b>black fades out, and the pool has no outline</li>
+        <li data-part="lip"><b>Lip</b>16 px, the darkest line of sight</li>
+        <li data-part="wall"><b>Side wall</b>13 px of glass, 0.58 of the light</li>
+        <li data-part="face"><b>Face</b>the lifted body, #080207</li>
+        <li data-part="core"><b>Core</b>deeper again: this is where the words sit</li>
+      </ul>
+<pre class="glsl" aria-label="From mbglass.frag" style="margin-top:22px"><span class="ln c">// mbglass.frag</span>
+<span class="ln" data-say="The lip, times the side wall, times the core. Three of the five parts in one line." data-do="part:lip,wall,core">float body = lv * mix(1., .58, wall) * mix(1., veil, core);</span>
+<span class="ln c">...</span>
+<span class="ln" data-say="The whole glass lies between two named blacks. No pixel is lighter than the one or darker than the other." data-do="part:face">vec3 col = mix(floorC.rgb, jet.rgb, lvl);</span></pre>
+      <p class="says live" id="say-glass">Shown as brightness and turned up, so you can see the shape. On the desktop every level lies between #000000 and #080207.</p>
+      <details>
+        <summary>Read more: what was left out on purpose, and the wear</summary>
+        <p>A flat black rectangle on a dark desktop looks like a hole. <code>mbglass.frag</code> asks how much glass your line of sight crosses at each pixel, and takes light away to match. It crosses the most at the curved rim, so the rim is darkest. It crosses less over the face, so the face lifts a little.</p>
+        <ul>
+          <li><b>No bevel and no bright edge.</b> On glass this dark, a bright edge reads as a grey outline.</li>
+          <li><b>No shine and no reflections.</b> White is kept for text, values and whatever is switched on.</li>
+          <li><b>No second blur.</b> The black is opaque, so nothing behind it has to be sampled.</li>
+          <li><b>No clock.</b> The shader has no time in it. A pool at rest costs nothing to keep on the screen.</li>
+          <li><b>Worn, like old lacquer.</b> A noise mask thins the black in soft, uneven patches, mostly toward the edges, and the plum shows through. A pool that holds a reading is worn only at its rim, so white text always has solid black under it.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="plum">
+  <div class="wrap">
+    <div class="say">
+      <p class="eyebrow">The fade</p>
+      <h2>Into black, without a step</h2>
+      <p class="sub">A screen has 256 levels of each colour, and the darkest glass fades through only the last few. So it is kept at 16 bits a channel, and leaves through one level of noise that is fixed to the pixel.</p>
+<pre class="glsl" aria-label="From plumkey.frag" style="margin-top:24px"><span class="ln c">// plumkey.frag</span>
+<span class="ln" data-say="A noise that is even from pixel to pixel, and never moves: it is worked out from where the pixel is.">float ign(vec2 p) {</span>
+<span class="ln" data-say="A noise that is even from pixel to pixel, and never moves: it is worked out from where the pixel is.">    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));</span>
+<span class="ln">}</span>
+<span class="ln">vec3 ditherTri(vec3 pm) {</span>
+<span class="ln" data-say="From minus one to one.">    float u = ign(gl_FragCoord.xy) * 2.0 - 1.0;</span>
+<span class="ln" data-say="Bent into a triangle: small values are common, large ones rare. That takes a step away where plain noise would only move it.">    float t = sign(u) * (1.0 - sqrt(1.0 - abs(u)));</span>
+<span class="ln" data-say="The promise. The noise shrinks to nothing as the light does. While you point here the picture drops that guard: see the black lift at the left end." data-do="noguard">    return max(pm + (t / 255.0) * min(vec3(1.0), min(pm, 1.0 - pm) * 255.0), 0.0);</span>
+<span class="ln">}</span></pre>
+      <p class="says live" id="say-fade">Point at a line.</p>
+    </div>
+    <div>
+      <div class="piece live"><canvas id="fade" width="960" height="360" role="img" aria-label="A ramp from black to a very dark grey, drawn twice. On the left in plain 8 bits it falls into flat bands. On the right, from 16 bits through one level of noise, it has no steps."></canvas><span class="tag">8 bits</span><span class="tag r">16 bits + noise</span></div>
+      <div class="under live">
+        <label>Slide between the two <input type="range" id="fadeat" min="0" max="100" step="1" value="50" /></label>
+        <button class="pick" id="fadeup" type="button" aria-pressed="true">Turned up 40 times</button>
+      </div>
+      <p class="src live">Switch the button off and you see the six real levels, as your own screen shows them.</p>
+      <details>
+        <summary>Read more: every brightness has exactly one plum</summary>
+        <p>Layered glass picks up stray colour. Stack enough of it and the middle tones drift toward teal. <code>plumkey.frag</code> stops that. It reads only how bright a pixel is and looks up its colour on one scale, from black through plum to white. Depth and light survive. The wrong hue cannot.</p>
+        <div class="ramp" style="background:linear-gradient(90deg,#000000 0%,#060205 3.1%,#0f060d 7.8%,#170813 12.2%,#1a0915 13.3%,#1d0a18 15.3%,#220a1b 17.6%,#46102e 36.1%,#701848 56.9%,#ca7aa0 80%,#ffffff 100%)" role="img" aria-label="The plum scale: black on the left, deepening through plum and wine, to white on the right."></div>
+        <ul class="stops"><li><i style="background:#000000"></i>#000000</li><li><i style="background:#060205"></i>#060205</li><li><i style="background:#0f060d"></i>#0f060d</li><li><i style="background:#170813"></i>#170813</li><li><i style="background:#1a0915"></i>#1a0915</li><li><i style="background:#1d0a18"></i>#1d0a18</li><li><i style="background:#220a1b"></i>#220a1b</li><li><i style="background:#46102e"></i>#46102e</li><li><i style="background:#701848"></i>#701848</li><li><i style="background:#ca7aa0"></i>#ca7aa0</li><li><i style="background:#ffffff"></i>#ffffff</li></ul>
+        <p>The real stops from the shader, at their real places. The noise is never larger than the light it is added to, so black stays exactly black.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="screen one" id="light">
+  <div class="wrap">
+    <div class="say">
+      <p class="eyebrow">The cost</p>
+      <h2>It stops when you cannot see it</h2>
+      <ul class="big">
+        <li><b>0.405 ms</b>one step of the bar's solver, measured on the laptop it was built on (an RTX 3060)</li>
+        <li><b>0.008 ms</b>the pass that draws it</li>
+        <li><b>72</b>steps a second at full quality, 40 and 30 on the two lower levels</li>
+        <li><b>0</b>steps while it is locked, covered, or you are away</li>
+      </ul>
+      <ul class="rules">
+        <li><b>Held when it is out of sight.</b>Locked, under a full-screen window, or behind the music spectrum: nothing steps.</li>
+        <li><b>Held when you are away.</b>After five minutes with no key, no pointer and no music, the smoke holds still.</li>
+        <li><b>One level down on battery.</b>Unplugged, or with the power saver chosen, the solver steps down by itself.</li>
+        <li><b>Reduce motion means a still.</b>One finished frame of the real fluid, not a paused animation. This page does the same.</li>
+      </ul>
+      <details id="timing">
+        <summary>Read more: in step with the screen, and one more piece of glass</summary>
+        <p>Smooth motion needs even steps more than it needs many of them. The bar aims for 72 steps a second and rounds to a whole number of screen frames, so every step stays up for exactly as long as the one before it.</p>
+        <div class="scroll"><table>
+      <caption>What the bar's fluid does on your screen</caption>
+      <thead><tr><th>Screen</th><th>One step every</th><th>Steps a second</th></tr></thead>
+      <tbody>
+        <tr><th>60 Hz</th><td class="n">1 frame</td><td class="n">60</td></tr>
+        <tr><th>120 Hz</th><td class="n">2 frames</td><td class="n">60</td></tr>
+        <tr><th>144 Hz</th><td class="n">2 frames</td><td class="n">72</td></tr>
+        <tr><th>165 Hz</th><td class="n">2 frames</td><td class="n">82.5</td></tr>
+      </tbody></table></div>
+        <p>These are the full quality level. The balanced and light levels aim for 40 and 30, and turning the paint off stops the solver.</p>
+        <p>One more piece of glass is in the source: a small stone, drawn for a Start menu that is no longer offered. <code>ocular_crystal.frag</code> marches a ray up to 128 steps through a shape stored as distances, bends it, and follows it out the back. Nothing on today's desktop shows it. A simpler sibling, <code>gem_crystal.frag</code>, does no marching. The desktop never loads that one: it was used to make material for wallpapers.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="made">
+  <div class="wrap">
+    <div class="say">
+      <p class="eyebrow">How it was made</p>
+      <h2>The swirl was made again and again</h2>
+      <p class="sub">None of this came out right the first time. The source keeps the notes: what was tried, what was measured, and why it was thrown away. These are the steps that changed what you see.</p>
+      <ul class="big">
+        <li><b>11</b>shaders for the swirl alone, over 2,900 lines with their notes</li>
+        <li><b>13</b>treatments of the same smoke, side by side, before one was picked</li>
+      </ul>
+      <p class="src">All dates are in 2026.</p>
+    </div>
+    <ol class="made">
+      <li><time>First</time><b>A shortcut, and it showed</b><span>The flow came from a formula, with no pressure to solve. It gave broad, smooth bands and never a whirl. No tuning could fix that, so the whole solver was rebuilt, stage for stage.</span></li>
+      <li><time datetime="2026-08-11">11 August</time><b>Measured: too expensive</b><span>The moving paint, in the wallpaper and the bar, took 52.9&nbsp;% of one processor core all day long, whether anyone looked or not. Today it stops when nobody can see it and drops a level on battery.</span></li>
+      <li><time datetime="2026-08-18">18 August</time><b>Thirteen kinds of smoke</b><span>One flow, drawn thirteen ways. Black smoke won: you see it by the light it blocks.</span></li>
+      <li class="no"><time datetime="2026-08-30">30 August</time><b>Smoke that bends light. Built, measured, removed</b><span>The bar's glass was bent through the smoke. With ten times the bending, the contrast went from 16.81 to 16.74: smooth black has nothing in it to bend. It was taken out again, and the note stayed.</span></li>
+      <li><time datetime="2026-08-31">31 August</time><b>Stirred sideways</b><span>The slow stirrers pushed the smoke along, so it made ribbons. Now they push across their own path as well, and that rolls it up into whirls.</span></li>
+      <li><time datetime="2026-12-01">1 December</time><b>Smooth at last</b><span>The steps ran on a clock of their own. Some stayed up for one frame and some for three, and the eye saw it lag. Now they count the screen's own frames.</span></li>
+      <li><time datetime="2026-12-24">24 December</time><b>From silk to matte, in one day</b><span>First the smoke turned black with a thin, bright wine line in it. It shone like silk. By the afternoon the line was gone, and the wine was in the smoke itself.</span></li>
+    </ol>
+  </div>
+</section>
+
+<section class="screen one" id="checked">
+  <div class="wrap">
+    <div class="say">
+      <p class="eyebrow">Checked</p>
+      <h2>The numbers from the source are held by a test</h2>
+      <p class="sub">A test reads this page and the source together, and fails when they disagree: the lip, the wall, each stop of the scale, the ten stages, the 22 rounds and their six passes, the two grids, the light of the smoke, the measurements in its history, and every line of GLSL quoted here.</p>
+      <p class="src">Two things were worked out by hand, and no test holds them: the two timings of a step, which were measured, and the count of passes saved on a 165 Hz screen, which is arithmetic from the numbers above.</p>
+      <details>
+        <summary>Read more: the files and the tests</summary>
+        <p>In the source: <code>quickshell/shaders/mbglass.frag</code>, <code>mbwear.frag</code>, <code>plumkey.frag</code>,
+          <code>swirl_*.frag</code>, <code>gen-swirl-pressure.py</code>, and <code>quickshell/Swirl.qml</code>, which wires the stages together.
+          The tests: <code>tests/test_show_page_craft.py</code>, <code>tests/test_bar_swirl_t0057.py</code>, <code>quickshell/tests/test_fable_swirls_4k.py</code>
+          and <code>quickshell/tests/swirl_pressure_bits.py</code>, which compares the packed pressure shader bit for bit with 22 single rounds.</p>
+      </details>
+      <div class="nexts" id="more"><a class="next" href="living-sky-and-4k.html"><b>Living sky and 4K</b><span>The black starfield and the wallpapers</span></a><a class="next" href="window-craft-and-settings.html"><b>Windows and Settings</b><span>Alt+Tab, snapping, search, the clipboard and one Settings app</span></a><a class="next" href="safety-and-architecture.html"><b>Safety and architecture</b><span>Snapshots, guards, permissions and three checks</span></a></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>What this page describes.</strong> Nyxus Suxyn 2.0. Version 1.0 is older. The shaders here are in both. The smoother fade to black came with 2.0.</p>
+    <p>The moving pieces on this page are browser versions of the desktop's shaders, drawn by the page's own script. It loads nothing from another site. Made by Joseph Anthony, with the help of AI. Nyxus Suxyn is open under the GPL-3.0-or-later licence. Source:
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.</p>
+    <p><a href="../">Back to the showcase</a> &middot; <a href="../#craft">Behind the glass</a> &middot;
+      <a href="../control-hub/">Control Hub</a> &middot; <a href="../pocket/">Pocket</a></p>
+  </div>
+</footer>
+<script>
+/* The page's own script. It draws the live pieces: a browser version of the bar's fluid solver (the same ten
+   stages, in JavaScript on a small grid), of the glass shader's arithmetic, and of the dither. It loads nothing.
+   One simulation runs, only while a picture of it is on screen and the tab is in front. Under Reduce motion it
+   settles once and holds one still frame. */
+(function () {
+  "use strict";
+  var doc = document, root = doc.documentElement;
+  var hero = doc.getElementById("sim");
+  if (!hero || !hero.getContext || !hero.getContext("2d") || typeof Float32Array !== "function") { return; }
+  root.className = (root.className ? root.className + " " : "") + "js";
+  var calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
+  function byId(id) { return doc.getElementById(id); }
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+
+  /* ── the solver ─────────────────────────────────────────────────────────────────────────────── */
+  var NX = 0, NY = 0, W = 0, SZ = 0;
+  var u, v, u0, v0, cu, dv, dvA, pr, pr0, dye, dye0;
+  var rounds = 22, whirl = 3.2, whirlHeld = false, leftover = 1;
+  var splats = [], clock = 0, DT = 1 / 30;
+  function build(nx, ny) {
+    NX = nx; NY = ny; W = NX + 2; SZ = W * (NY + 2);
+    u = new Float32Array(SZ); v = new Float32Array(SZ); u0 = new Float32Array(SZ); v0 = new Float32Array(SZ);
+    cu = new Float32Array(SZ); dv = new Float32Array(SZ); dvA = new Float32Array(SZ);
+    pr = new Float32Array(SZ); pr0 = new Float32Array(SZ); dye = new Float32Array(SZ); dye0 = new Float32Array(SZ);
+  }
+  function edges(a) {                              /* a wall: the cell outside mirrors the one inside */
+    var x, y;
+    for (x = 1; x <= NX; x++) { a[x] = a[x + W]; a[x + W * (NY + 1)] = a[x + W * NY]; }
+    for (y = 0; y <= NY + 1; y++) { a[W * y] = a[1 + W * y]; a[NX + 1 + W * y] = a[NX + W * y]; }
+  }
+  function walls() {                               /* nothing flows through a wall */
+    var x, y;
+    for (x = 0; x <= NX + 1; x++) { u[x] = v[x] = 0; u[x + W * (NY + 1)] = v[x + W * (NY + 1)] = 0; v[x + W] = 0; v[x + W * NY] = 0; }
+    for (y = 0; y <= NY + 1; y++) { u[W * y] = v[W * y] = 0; u[NX + 1 + W * y] = v[NX + 1 + W * y] = 0; u[1 + W * y] = 0; u[NX + W * y] = 0; }
+  }
+  function carry(dst, src, U, V, dt, keep) {       /* follow the flow back and take what was there */
+    var x, y, i, px, py, x0, y0, fx, fy, j, hiX = NX + 0.5, hiY = NY + 0.5;
+    for (y = 1; y <= NY; y++) {
+      for (x = 1; x <= NX; x++) {
+        i = x + W * y;
+        px = x - dt * U[i]; py = y - dt * V[i];
+        if (px < 0.5) { px = 0.5; } else if (px > hiX) { px = hiX; }
+        if (py < 0.5) { py = 0.5; } else if (py > hiY) { py = hiY; }
+        x0 = px | 0; y0 = py | 0; fx = px - x0; fy = py - y0; j = x0 + W * y0;
+        dst[i] = keep * ((1 - fx) * ((1 - fy) * src[j] + fy * src[j + W]) + fx * ((1 - fy) * src[j + 1] + fy * src[j + 1 + W]));
+      }
+    }
+  }
+  function lay(s, flow) {                          /* one soft stroke: a push (stage 1) or paint (stage 9) */
+    var r = Math.ceil(s.r * 2.2), x, y, i, dx, dy, fall;
+    var y1 = Math.max(1, Math.floor(s.y - r)), y2 = Math.min(NY, Math.ceil(s.y + r));
+    var x1 = Math.max(1, Math.floor(s.x - r)), x2 = Math.min(NX, Math.ceil(s.x + r));
+    for (y = y1; y <= y2; y++) {
+      for (x = x1; x <= x2; x++) {
+        dx = x - s.x; dy = y - s.y; fall = Math.exp(-(dx * dx + dy * dy) / (s.r * s.r)); i = x + W * y;
+        if (flow) { u[i] += s.fx * fall; v[i] += s.fy * fall; } else { dye[i] = Math.min(1, dye[i] + s.amt * fall); }
+      }
+    }
+  }
+  function step(dt, measure) {
+    var x, y, i, k, n, s, gx, gy, len, c, tmp, w = whirlHeld ? 0 : whirl;
+    for (k = 0; k < splats.length; k++) { lay(splats[k], true); }                                  /* 1 push */
+    for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { i = x + W * y;                           /* 2 curl */
+      cu[i] = 0.5 * ((v[i + 1] - v[i - 1]) - (u[i + W] - u[i - W])); } }
+    if (w > 0) {                                                                                    /* 3 keep the whirls */
+      for (y = 2; y < NY; y++) { for (x = 2; x < NX; x++) { i = x + W * y; c = cu[i];
+        gx = 0.5 * (Math.abs(cu[i + 1]) - Math.abs(cu[i - 1]));
+        gy = 0.5 * (Math.abs(cu[i + W]) - Math.abs(cu[i - W]));
+        len = Math.sqrt(gx * gx + gy * gy) + 1e-5;
+        u[i] += dt * w * (gy / len) * c; v[i] -= dt * w * (gx / len) * c; } }
+    }
+    walls();
+    s = 0;
+    for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { i = x + W * y;                           /* 4 divergence */
+      dv[i] = 0.5 * ((u[i + 1] - u[i - 1]) + (v[i + W] - v[i - W])); s += Math.abs(dv[i]); } }
+    for (i = 0; i < SZ; i++) { pr[i] *= 0.8; }                                                      /* 5 warm start */
+    for (n = 0; n < rounds; n++) {                                                                  /* 6 pressure */
+      edges(pr);
+      for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { i = x + W * y;
+        pr0[i] = 0.25 * (pr[i - 1] + pr[i + 1] + pr[i - W] + pr[i + W] - dv[i]); } }
+      tmp = pr; pr = pr0; pr0 = tmp;
+    }
+    edges(pr);
+    if (measure) {                                 /* what the pressure has not answered yet: its own equation, checked */
+      var a = 0;
+      for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { i = x + W * y;
+        dvA[i] = dv[i] - (pr[i - 1] + pr[i + 1] + pr[i - W] + pr[i + W] - 4 * pr[i]); a += Math.abs(dvA[i]); } }
+      leftover += ((s > 1e-6 ? Math.min(1, a / s) : 0) - leftover) * 0.12;
+    }
+    for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { i = x + W * y;                           /* 7 projection */
+      u[i] -= 0.5 * (pr[i + 1] - pr[i - 1]); v[i] -= 0.5 * (pr[i + W] - pr[i - W]); } }
+    walls();
+    u0.set(u); v0.set(v);                                                                           /* 8 carry the flow */
+    var kv = 1 / (1 + 0.30 * dt), kd = 1 / (1 + 0.34 * dt);
+    carry(u, u0, u0, v0, dt, kv); carry(v, v0, u0, v0, dt, kv);
+    for (i = 0; i < SZ; i++) {                     /* one bad number becomes zero, and no speed leaves its limits */
+      if (u[i] !== u[i] || v[i] !== v[i]) { u[i] = 0; v[i] = 0; }
+      else { if (u[i] > 160) { u[i] = 160; } else if (u[i] < -160) { u[i] = -160; } if (v[i] > 160) { v[i] = 160; } else if (v[i] < -160) { v[i] = -160; } }
+    }
+    walls();
+    for (k = 0; k < splats.length; k++) { lay(splats[k], false); }                                 /* 9 paint */
+    dye0.set(dye); carry(dye, dye0, u, v, dt, kd);                                                  /* 10 carry the paint */
+    splats.length = 0;
+  }
+  /* the slow stirrers: six unseen strokes that wander */
+  var hands = [{ ax: 0.40, ay: 0.30, fx: 0.110, fy: 0.170, px: 0.3, py: 1.1 }, { ax: 0.44, ay: 0.34, fx: 0.071, fy: 0.123, px: 2.2, py: 4.0 },
+               { ax: 0.30, ay: 0.36, fx: 0.053, fy: 0.091, px: 4.4, py: 2.6 }, { ax: 0.46, ay: 0.26, fx: 0.089, fy: 0.061, px: 5.3, py: 0.4 },
+               { ax: 0.36, ay: 0.40, fx: 0.047, fy: 0.139, px: 1.2, py: 3.3 }, { ax: 0.42, ay: 0.38, fx: 0.127, fy: 0.079, px: 3.5, py: 5.6 }];
+  function ambient(t, dt) {
+    var k, h, x, y, r = Math.max(3.4, NY * 0.075);
+    for (k = 0; k < hands.length; k++) {
+      h = hands[k];
+      x = NX * (0.5 + h.ax * Math.sin(t * h.fx * 2.2 + h.px)); y = NY * (0.5 + h.ay * Math.sin(t * h.fy * 2.2 + h.py));
+      if (h.x !== undefined) { splats.push({ x: x, y: y, fx: (x - h.x) * 9, fy: (y - h.y) * 9, amt: 1.1 * dt, r: r }); }
+      h.x = x; h.y = y;
+    }
+  }
+  function sizeGrid() {
+    var w = Math.max(320, hero.clientWidth || window.innerWidth || 960), h = Math.max(320, hero.clientHeight || window.innerHeight || 540);
+    var cells = (w * h < 520000) ? 9000 : 17000, asp = Math.max(0.45, Math.min(2.6, w / h));
+    var ny = Math.round(Math.sqrt(cells / asp)), nx = Math.round(ny * asp);
+    if (nx !== NX || ny !== NY) { build(nx, ny); each(hands, function (h) { h.x = undefined; }); return true; }
+    return false;
+  }
+
+  /* ── drawing a buffer ───────────────────────────────────────────────────────────────────────── */
+  var small = doc.createElement("canvas"), sg = small.getContext("2d");
+  var mid = doc.createElement("canvas"), mg = mid.getContext("2d", { willReadFrequently: true });
+  var img = null, level = 0.02, lightAt = -1, peak = {};
+  function fitSmall() {
+    if (small.width !== NX || small.height !== NY) { small.width = NX; small.height = NY; img = sg.createImageData(NX, NY); mid.width = NX * 4; mid.height = NY * 4; }
+  }
+  function thick() {                               /* the smoke's thickness, as grey, into the small picture */
+    var px = img.data, o = 0, x, y, t, sum = 0, n = 0, i;
+    for (i = 0; i < SZ; i++) { t = dye[i]; if (t > 0.004) { sum += t; n++; } }
+    level += ((n ? sum / n : 0.02) - level) * 0.05;
+    var top = Math.max(0.02, level) * 3.2;
+    for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) {
+      t = Math.min(1, dye[x + W * y] / top) * 255; px[o++] = t; px[o++] = t; px[o++] = t; px[o++] = 255; } }
+    sg.putImageData(img, 0, 0);
+  }
+  /* The last pass, as swirl_view.frag has it: a wide soft band of wine round the middle of the smoke's thickness and a dim
+     plum beside it (Theme.qml, sbThread*). The levels are the bar's own, times BRIGHT, so that a page can show them. */
+  var BRIGHT = 3, LIT = null;
+  function smooth(w, x) { x = Math.min(1, Math.abs(x) / w); return 1 - x * x * (3 - 2 * x); }
+  function lamp() {
+    var k, T, a, b;
+    LIT = new Uint8ClampedArray(256 * 3);
+    for (k = 0; k < 256; k++) {
+      T = k / 255 * 3.2 / 2.2;                     /* thick() measures against 3.2 averages, the shader against 2.2 */
+      a = 26 * Math.pow(smooth(0.55, T - 0.50), 3); b = 10 * Math.pow(smooth(0.22, T - 0.60), 2);
+      LIT[k * 3] = BRIGHT * (a + b); LIT[k * 3 + 1] = BRIGHT * (a * 24 / 112 + b * 0.34); LIT[k * 3 + 2] = BRIGHT * (a * 72 / 112 + b * 0.70);
+    }
+  }
+  function light() {
+    if (lightAt === clock) { return; }
+    lightAt = clock;
+    if (!LIT) { lamp(); }
+    fitSmall(); thick();
+    mg.imageSmoothingEnabled = true; mg.imageSmoothingQuality = "high";
+    mg.drawImage(small, 0, 0, mid.width, mid.height);
+    var big = mg.getImageData(0, 0, mid.width, mid.height), d = big.data, o, k;
+    for (o = 0; o < d.length; o += 4) { k = d[o] * 3; d[o] = LIT[k]; d[o + 1] = LIT[k + 1]; d[o + 2] = LIT[k + 2]; }
+    mg.putImageData(big, 0, 0);
+  }
+  function grey(kind) {                            /* a solver buffer, as a picture: white one way, wine the other */
+    fitSmall();
+    var px = img.data, o = 0, x, y, i, t, m = 1e-6, src = kind === "curl" ? cu : kind === "div" ? dv : kind === "left" ? dvA : kind === "press" ? pr : null;
+    if (kind === "flow") {
+      for (i = 0; i < SZ; i++) { t = u[i] * u[i] + v[i] * v[i]; if (t > m) { m = t; } }
+      m = Math.sqrt(m); peak.flow = Math.max(m, (peak.flow || 0) * 0.985);
+      for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { i = x + W * y;
+        t = Math.min(1, Math.sqrt(u[i] * u[i] + v[i] * v[i]) / peak.flow); t = Math.pow(t, 0.7) * 235;
+        px[o++] = t; px[o++] = t; px[o++] = t; px[o++] = 255; } }
+    } else {
+      for (i = 0; i < SZ; i++) { t = src[i] < 0 ? -src[i] : src[i]; if (t > m) { m = t; } }
+      if (kind === "left") { m = 1e-6; for (i = 0; i < SZ; i++) { t = dv[i] < 0 ? -dv[i] : dv[i]; if (t > m) { m = t; } } }   /* on the scale of stage 4 */
+      peak[kind] = Math.max(m, (peak[kind] || 0) * 0.985); m = peak[kind];
+      for (y = 1; y <= NY; y++) { for (x = 1; x <= NX; x++) { t = src[x + W * y] / m;
+        if (t >= 0) { t = Math.pow(Math.min(1, t), 0.6) * 240; px[o++] = t; px[o++] = t; px[o++] = t; }
+        else { t = Math.pow(Math.min(1, -t), 0.6); px[o++] = 112 * t; px[o++] = 24 * t; px[o++] = 72 * t; }
+        px[o++] = 255; } }
+    }
+    sg.putImageData(img, 0, 0);
+  }
+  function show(cv, kind) {
+    var g = cv.getContext("2d");
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+    if (kind === "light") { light(); g.drawImage(mid, 0, 0, cv.width, cv.height); return; }
+    if (kind === "paint") { fitSmall(); thick(); } else { grey(kind); }
+    g.drawImage(small, 0, 0, cv.width, cv.height);
+  }
+  function fit(cv, ratio, cap) {                   /* the canvas takes the size it is shown at */
+    var k = Math.min(2, window.devicePixelRatio || 1), w = Math.min(cap || 1600, Math.max(2, Math.round(cv.clientWidth * k)));
+    var h = ratio ? Math.round(w * ratio) : Math.max(2, Math.round(w * cv.clientHeight / Math.max(1, cv.clientWidth)));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  }
+
+  /* ── the pictures of the one simulation ─────────────────────────────────────────────────────── */
+  var view = byId("view"), curlview = byId("curlview"), split = byId("split"), splitAt = byId("splitat");
+  var stageKind = "light";
+  var views = [
+    { el: hero, seen: true, draw: function () { show(hero, "light"); } },
+    { el: view, seen: false, draw: function () { show(view, stageKind); byId("left").textContent = Math.round((1 - leftover) * 100) + " %"; } },
+    { el: curlview, seen: false, draw: function () { show(curlview, "curl"); } },
+    { el: split, seen: false, draw: function () {
+        var g = split.getContext("2d"), at = Math.round(split.width * (splitAt ? splitAt.value / 100 : 0.5));
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+        fitSmall(); thick(); g.drawImage(small, 0, 0, split.width, split.height);
+        light();
+        g.save(); g.beginPath(); g.rect(at, 0, split.width - at, split.height); g.clip();
+        g.fillStyle = "#000"; g.fillRect(at, 0, split.width - at, split.height);
+        g.drawImage(mid, 0, 0, split.width, split.height); g.restore();
+        g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(at - 1, 0, 2, split.height);
+      } }
+  ];
+  function sizes() {
+    fit(hero, 0, 1600); fit(view, 9 / 16, 1280); fit(curlview, 0.625, 1280); fit(split, 0.4375, 1280);
+  }
+  function drawSeen() { views.forEach(function (w) { if (w.seen) { w.draw(); } }); }
+  function measuring() { return views[1].seen; }
+
+  var raf = 0, last = 0, slow = 0, tuned = 0;
+  function anySeen() { return views.some(function (w) { return w.seen; }); }
+  function frame(ms) {
+    raf = 0;
+    if (doc.hidden || calm.matches || !anySeen()) { return; }
+    if (ms - last >= 30) {
+      var t0 = window.performance && performance.now ? performance.now() : 0;
+      last = ms; clock += DT;
+      ambient(clock, DT); step(DT, measuring()); drawSeen();
+      if (t0 && tuned < 2) {                       /* a slow computer gets a smaller grid, once or twice */
+        slow = slow * 0.92 + (performance.now() - t0) * 0.08;
+        if (clock > 3 && slow > 26) { tuned++; slow = 0; build(Math.round(NX * 0.72), Math.round(NY * 0.72)); each(hands, function (h) { h.x = undefined; }); peak = {}; }
+      }
+    }
+    raf = window.requestAnimationFrame(frame);
+  }
+  function go() { if (!raf && !doc.hidden && !calm.matches && anySeen()) { raf = window.requestAnimationFrame(frame); } }
+  function settle(n, done) {                       /* Reduce motion: the fluid settles once, unseen, then holds one still frame */
+    var left = n;
+    (function chunk() {
+      for (var k = 0; k < 10 && left > 0; k++, left--) { clock += DT; ambient(clock, DT); step(DT, true); }
+      if (left > 0) { window.setTimeout(chunk, 0); } else { done(); }
+    }());
+  }
+  if (typeof window.IntersectionObserver === "function") {
+    var io = new window.IntersectionObserver(function (list) {
+      list.forEach(function (e) {
+        views.forEach(function (w) { if (w.el === e.target) { w.seen = e.isIntersecting; if (w.seen && calm.matches) { w.draw(); } } });
+      });
+      go();
+    });
+    views.forEach(function (w) { io.observe(w.el); });
+  } else { views.forEach(function (w) { w.seen = true; }); }
+  doc.addEventListener("visibilitychange", go);
+  window.addEventListener("resize", function () { sizes(); if (sizeGrid()) { peak = {}; } if (calm.matches) { drawSeen(); } });
+
+  /* the pointer, or a finger: where it goes it pushes the fluid and leaves smoke */
+  function stir(cv) {
+    var at = null;
+    function moved(e) {
+      var box = cv.getBoundingClientRect();
+      if (!box.width || !box.height || calm.matches) { return; }
+      var x = 1 + (e.clientX - box.left) / box.width * NX, y = 1 + (e.clientY - box.top) / box.height * NY;
+      if (at && at.id === e.pointerId && e.timeStamp - at.ms < 250) {
+        var dx = x - at.x, dy = y - at.y, far = Math.sqrt(dx * dx + dy * dy), parts = Math.min(10, Math.max(1, Math.ceil(far / 2))), n;
+        for (n = 1; n <= parts; n++) {
+          splats.push({ x: at.x + dx * n / parts, y: at.y + dy * n / parts, fx: dx * 16 / parts, fy: dy * 16 / parts,
+                        amt: (0.5 + Math.min(1, far / 10)) / parts, r: Math.max(2.2, NY * 0.035) });
+        }
+      }
+      at = { id: e.pointerId, x: x, y: y, ms: e.timeStamp };
+    }
+    cv.addEventListener("pointermove", moved);
+    cv.addEventListener("pointerdown", moved);
+    cv.addEventListener("pointerleave", function () { at = null; });
+  }
+  [hero, view, curlview, split].forEach(stir);
+
+  /* ── the ten stages, to pick from ───────────────────────────────────────────────────────────── */
+  var stages = [
+    ["flow", "The flow, after the push. White is speed."],
+    ["curl", "How fast each spot is turning. White one way, wine the other."],
+    ["curl", "The same picture, after the small whirls were fed."],
+    ["div", "Where the flow piles up, and where it thins. A fluid may do neither."],
+    ["press", "The pressure, starting from 0.8 of the last step's answer."],
+    ["press", "The pressure that undoes the piling up. Move the rounds below and watch it."],
+    ["left", "What the pressure has not undone yet, on the same scale as stage 4. Fewer rounds leave more."],
+    ["flow", "The flow, carried along by itself."],
+    ["paint", "The smoke's thickness, as the solver holds it."],
+    ["paint", "The smoke, carried by the finished flow."],
+    ["light", "The last pass. Thick smoke stays black, and two thin lines are lit."]
+  ];
+  var items = doc.querySelectorAll(".steps li"), tag = byId("viewtag"), cap = byId("viewcap");
+  function pick(n) {
+    each(items, function (li, k) { li.className = li.className.replace(/\s*\bon\b/, "") + (k === n ? " on" : ""); li.setAttribute("aria-pressed", k === n ? "true" : "false"); });
+    stageKind = stages[n][0]; peak = {};
+    tag.textContent = (n < 10 ? (n + 1) + " \u00b7 " : "") + items[n].querySelector("b").textContent;
+    cap.textContent = stages[n][1];
+    if (views[1].seen) { views[1].draw(); }
+  }
+  each(items, function (li, k) {
+    li.setAttribute("role", "button"); li.setAttribute("tabindex", "0");
+    li.addEventListener("click", function () { pick(k); });
+    li.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(k); } });
+  });
+  var roundsIn = byId("rounds");
+  roundsIn.addEventListener("input", function () {
+    rounds = parseInt(roundsIn.value, 10) || 0; byId("roundsout").textContent = rounds;
+    if (calm.matches) { settle(20, drawSeen); }
+  });
+  var whirls = byId("whirls");
+  whirls.addEventListener("click", function () {
+    var on = whirls.getAttribute("aria-pressed") !== "true";
+    whirls.setAttribute("aria-pressed", on ? "true" : "false"); whirls.textContent = "Keep the whirls: " + (on ? "on" : "off");
+    whirl = on ? 3.2 : 0;
+    if (calm.matches) { settle(40, drawSeen); }
+  });
+  splitAt.addEventListener("input", function () { views[3].draw(); });
+
+  /* ── the glass: mbglass.frag's arithmetic, a part at a time ─────────────────────────────────── */
+  var glass = byId("glass"), apart = byId("apart"), asis = byId("asis"), drawnGlass = false, handHeld = false, plain = false;
+  function sdRB(px, py, bx, by, r) {
+    var qx = Math.abs(px) - bx + r, qy = Math.abs(py) - by + r, ox = Math.max(qx, 0), oy = Math.max(qy, 0);
+    return Math.min(Math.max(qx, qy), 0) + Math.sqrt(ox * ox + oy * oy) - r;
+  }
+  function sstep(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function erfc(x) {
+    var a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+    var y = (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a);
+    return x >= 0 ? y : 2 - y;
+  }
+  function lipLevel(lip) { return Math.exp(-0.59 * (Math.sqrt(1 + lip * lip * 2.9) - 1) * 2.2) * mix(1, 0.55, sstep(0.6, 1, lip)); }
+  function paintGlass() {
+    /* drawn at twice its size: lip 16 px, glass 13 px, core against face 0.40, the rear face shifted 3 px (Theme.qml) */
+    var S = 2, w = 640, h = 400, pad = 84, radius = 14 * S, lipPx = 16 * S, thickPx = 13 * S, veil = 0.40, melt = 3 * S;
+    var blurB = 14 * S, spreadS = 6 * S, featherA = 0.9, shiftX = -3 * S;
+    var cx = w / 2, cy = h / 2, hbx = w / 2 - pad, hby = h / 2 - pad, m = Math.min(hbx, hby), R = Math.min(radius, m);
+    var LIP = Math.max(Math.min(lipPx, m * 0.45), 1), TH = Math.min(thickPx, m * 0.35), soft = Math.max(1.5, TH * 0.38);
+    var rimLevel = lipLevel(1) * 0.58, kf = 1 / Math.max(0.7071 * blurB, 0.001), aEdge = featherA * 0.5 * erfc(-spreadS * kf);
+    var names = ["whole", "feather", "lip", "wall", "face", "core"], out = {}, k;
+    for (k = 0; k < names.length; k++) { out[names[k]] = new Uint8ClampedArray(w * h * 4); }
+    var dark = new Uint8ClampedArray(w * h * 4);
+    var x, y, o = 0, d, inner, lv, dr, wall, innerC, core, a, aOut, dd, lvl, g, body;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++, o += 4) {
+        d = sdRB(x + 0.5 - cx, y + 0.5 - cy, hbx, hby, R); inner = Math.max(-d, 0);
+        lv = lipLevel(1 - Math.max(0, Math.min(1, inner / LIP)));
+        dr = sdRB(x + 0.5 - cx - shiftX * Math.min(1, m / 30), y + 0.5 - cy, Math.max(hbx - TH, 1), Math.max(hby - TH, 1), Math.max(R - TH, (m - TH) * 0.6));
+        wall = sstep(-soft, soft, dr);
+        innerC = Math.max(-sdRB(x + 0.5 - cx, y + 0.5 - cy, hbx, hby, Math.max(R, m * 0.85)), 0);
+        core = sstep(m * 0.40, m * 0.92, innerC) * sstep(14, 56, m);
+        body = lv * mix(1, 0.58, wall) * mix(1, veil, core);
+        aOut = featherA * 0.5 * erfc((d - spreadS) * kf);
+        dd = Math.max(d, 0) / Math.max(melt, 0.5);
+        a = d <= 0 ? Math.max(1, aOut) : aOut + Math.max(1 - aEdge, 0) * Math.exp(-dd * dd);
+        lvl = d <= 0 ? body : rimLevel;
+        /* turned up: the level as light. The feather is black on the desktop, so here it is shown as a faint halo. */
+        g = d <= 0 ? 232 * lvl : 232 * rimLevel * Math.min(1, a) * 0.9;
+        put(out.whole, o, g, g, g, 255);
+        put(dark, o, mix(52, 8 * lvl, Math.min(1, a)), mix(14, 2 * lvl, Math.min(1, a)), mix(40, 7 * lvl, Math.min(1, a)), 255);
+        if (d > 0) { g = 255 * Math.min(1, aOut); put(out.feather, o, 255, 255, 255, g * 0.5); }
+        else {
+          g = 176 * lv; put(out.lip, o, g, g, g, 240);
+          g = 176 * mix(1, 0.58, wall); put(out.wall, o, g, g, g, 240);
+          put(out.face, o, 176, 176, 176, 240);
+          g = 176 * mix(1, veil, core); put(out.core, o, g, g, g, 240);
+        }
+      }
+    }
+    each(glass.querySelectorAll("canvas"), function (cv) {
+      var name = cv.getAttribute("data-part") || "whole", g2 = cv.getContext("2d"), im = g2.createImageData(w, h);
+      im.data.set(name === "whole" && plain ? dark : out[name]); g2.putImageData(im, 0, 0);
+    });
+    paintGlass.dark = dark; paintGlass.whole = out.whole;
+  }
+  function put(a, o, r, g, b, al) { a[o] = r; a[o + 1] = g; a[o + 2] = b; a[o + 3] = al; }
+  function setApart(s) {
+    glass.style.setProperty("--s", s.toFixed(3));
+    var o = sstep(0.02, 0.22, s);
+    glass.style.setProperty("--o", o.toFixed(3)); glass.style.setProperty("--w", (1 - o).toFixed(3));
+  }
+  each(glass.querySelectorAll(".sheet"), function (cv, k) { cv.style.setProperty("--k", String((k - 2) * 58)); });
+  function scrolled() {
+    if (!drawnGlass || handHeld || calm.matches) { return; }
+    var r = glass.getBoundingClientRect(), vh = window.innerHeight || 800, c = r.top + r.height / 2;
+    var s = 1 - Math.min(1, Math.abs(c - vh * 0.5) / (vh * 0.42));
+    s = sstep(0, 1, s); apart.value = Math.round(s * 100); setApart(s);
+  }
+  var ticking = false;
+  window.addEventListener("scroll", function () { if (!ticking) { ticking = true; window.requestAnimationFrame(function () { ticking = false; scrolled(); }); } }, { passive: true });
+  apart.addEventListener("input", function () { handHeld = true; setApart(apart.value / 100); });
+  asis.addEventListener("click", function () {
+    plain = asis.getAttribute("aria-pressed") !== "true"; asis.setAttribute("aria-pressed", plain ? "true" : "false");
+    if (!drawnGlass) { return; }
+    var cv = glass.querySelector(".whole"), g2 = cv.getContext("2d"), im = g2.createImageData(cv.width, cv.height);
+    im.data.set(plain ? paintGlass.dark : paintGlass.whole); g2.putImageData(im, 0, 0);
+    if (plain) { handHeld = true; apart.value = 0; setApart(0); }
+    byId("say-glass").textContent = plain ? "As on the desktop: a black pool that melts into dark glass. You feel the shape more than you see it."
+      : "Shown as brightness and turned up, so you can see the shape. On the desktop every level lies between #000000 and #080207.";
+  });
+  function hot(names) {
+    each(glass.querySelectorAll(".sheet"), function (cv) { cv.className = "sheet" + (names.indexOf(cv.getAttribute("data-part")) >= 0 ? " hot" : ""); });
+    each(doc.querySelectorAll(".parts li"), function (li) { li.className = names.indexOf(li.getAttribute("data-part")) >= 0 ? "hot" : ""; });
+    if (names.length && !calm.matches && apart.value < 60) { handHeld = true; apart.value = 100; setApart(1); }
+  }
+  each(doc.querySelectorAll(".parts li"), function (li) {
+    li.setAttribute("tabindex", "0");
+    var on = function () { hot([li.getAttribute("data-part")]); }, off = function () { hot([]); };
+    li.addEventListener("pointerenter", on); li.addEventListener("focus", on); li.addEventListener("pointerleave", off); li.addEventListener("blur", off);
+  });
+  if (typeof window.IntersectionObserver === "function") {
+    new window.IntersectionObserver(function (list, me) {
+      if (list[list.length - 1].isIntersecting) { me.disconnect(); paintGlass(); drawnGlass = true; handHeld = false; scrolled(); if (calm.matches) { apart.value = 100; setApart(1); } }
+    }, { rootMargin: "400px" }).observe(glass);
+  } else { paintGlass(); drawnGlass = true; }
+
+  /* ── the fade: 8 bits against 16 bits and one level of triangular noise (plumkey.frag) ──────── */
+  var fade = byId("fade"), fadeAt = byId("fadeat"), fadeUp = byId("fadeup"), noGuard = false;
+  function fract(x) { return x - Math.floor(x); }
+  function ign(x, y) { return fract(52.9829189 * fract(x * 0.06711056 + y * 0.00583715)); }
+  function paintFade() {
+    fit(fade, 0.375, 1400);
+    var g = fade.getContext("2d"), w = fade.width, h = fade.height, im = g.createImageData(w, h), d = im.data, o = 0, x, y;
+    var top = 5 / 255, gain = fadeUp.getAttribute("aria-pressed") === "true" ? 40 : 1, at = Math.round(w * fadeAt.value / 100), pm, out, uu, t, c;
+    for (y = 0; y < h; y++) {
+      for (x = 0; x < w; x++, o += 4) {
+        pm = top * x / (w - 1);
+        if (x < at) { out = Math.round(pm * 255); }
+        else {
+          uu = ign(x + 0.5, y + 0.5) * 2 - 1; t = (uu < 0 ? -1 : 1) * (1 - Math.sqrt(1 - Math.abs(uu)));
+          out = Math.round(Math.max(pm + (t / 255) * (noGuard ? 1 : Math.min(1, Math.min(pm, 1 - pm) * 255)), 0) * 255);
+        }
+        c = out * gain; d[o] = c; d[o + 1] = c; d[o + 2] = c; d[o + 3] = 255;
+      }
+    }
+    g.putImageData(im, 0, 0);
+    g.fillStyle = "rgba(255,255,255,.85)"; g.fillRect(at - 1, 0, 2, h);
+  }
+  fadeAt.addEventListener("input", paintFade);
+  fadeUp.addEventListener("click", function () {
+    var on = fadeUp.getAttribute("aria-pressed") !== "true"; fadeUp.setAttribute("aria-pressed", on ? "true" : "false"); paintFade();
+  });
+  window.addEventListener("resize", paintFade);
+
+  /* ── our GLSL, a line at a time: point at a line and it says what it does ───────────────────── */
+  each(doc.querySelectorAll("pre.glsl"), function (pre) {
+    var sec = pre.parentNode, says = sec.querySelector(".says"), rest = says ? says.textContent : "";
+    each(pre.querySelectorAll(".ln[data-say]"), function (ln) {
+      ln.setAttribute("tabindex", "0");
+      function on() {
+        ln.className += " lit"; if (says) { says.textContent = ln.getAttribute("data-say"); }
+        var what = ln.getAttribute("data-do") || "";
+        if (what === "nowhirl") { whirlHeld = true; }
+        if (what === "noguard") { noGuard = true; paintFade(); }
+        if (what.indexOf("part:") === 0) { hot(what.slice(5).split(",")); }
+      }
+      function off() {
+        ln.className = ln.className.replace(/\s*\blit\b/g, ""); if (says) { says.textContent = rest; }
+        var what = ln.getAttribute("data-do") || "";
+        if (what === "nowhirl") { whirlHeld = false; }
+        if (what === "noguard") { noGuard = false; paintFade(); }
+        if (what.indexOf("part:") === 0) { hot([]); }
+      }
+      ln.addEventListener("pointerenter", on); ln.addEventListener("focus", on);
+      ln.addEventListener("pointerleave", off); ln.addEventListener("blur", off);
+    });
+  });
+
+  /* ── start ──────────────────────────────────────────────────────────────────────────────────── */
+  sizes(); sizeGrid(); paintFade(); pick(10);
+  function still() {
+    byId("where").textContent = "Reduce motion is on, so this is one still frame of the fluid: a browser version of the solver in the desktop's bar, settled once and held.";
+    settle(150, drawSeen);
+  }
+  if (calm.matches) { still(); } else { settle(40, function () { drawSeen(); go(); }); }
+  if (calm.addEventListener) { calm.addEventListener("change", function () { if (calm.matches) { still(); } else { go(); } }); }
+}());
+</script>
+</body>
+</html>

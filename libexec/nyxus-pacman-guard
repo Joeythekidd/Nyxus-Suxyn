@@ -1,0 +1,122 @@
+#!/usr/bin/bash -p
+# NYXUS · pacman PreTransaction guard (audit C1 + C3), run as root by pacman itself through
+#   /etc/pacman.d/hooks/00-nyxus-guard-upgrade.hook   nyxus-pacman-guard upgrade
+#   /etc/pacman.d/hooks/00-nyxus-guard-remove.hook    nyxus-pacman-guard remove
+# The packages come on stdin, one name per line (NeedsTargets). Exit 0 = go on, 1 = stop the
+# transaction (AbortOnFail): nothing has been changed then. It changes nothing itself.
+#
+#   upgrade  stop when nyxus-pin-check says a library the Hyprland pin links would DISAPPEAR, or
+#            nyxus-qt-guard says Qt and quickshell would be out of step (its HOLD as well: a hook
+#            cannot hold part of a transaction back, nyxus-update can, so the message names it).
+#            A check that could not run (offline, a tool missing) warns and goes on.
+#            Only a sync upgrade is checked: `pacman -U` puts chosen files in, often to repair
+#            exactly this, and the pin check only knows what the repositories have.
+#   remove   stop for a protected package. In a sync or -U a "removed" package is one that another
+#            package replaces, so it goes on there. When it cannot be told (a program that uses
+#            libalpm and is not pacman), it counts as a removal.
+#
+# NYXUS_GUARD_SKIP=1 goes on whatever is found; =pin leaves out the pin check alone, which is what
+# `nyxus-update --ignore-pin` asks for (nyxus-updater-helper upgrade --ignore-pin).
+# TEST HOOKS, ignored as real root: NYXUS_GUARD_PIN · NYXUS_GUARD_QT · NYXUS_GUARD_PACMAN · NYXUS_GUARD_CALLER
+set -u
+umask 022
+IFS=$' \t\n'
+SKIP="${NYXUS_GUARD_SKIP:-0}"
+_nyx_real_root() {
+  (( EUID == 0 )) || return 1
+  local m; m=$(< /proc/self/uid_map) || return 0
+  [[ "$m" =~ ^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295 ]]
+}
+if _nyx_real_root; then
+  PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin'; export PATH
+  for _v in $(compgen -e); do [[ "$_v" == NYXUS_* ]] && unset "$_v"; done
+fi
+PACMAN="${NYXUS_GUARD_PACMAN:-/usr/bin/pacman}"
+say() { printf 'nyxus-guard: %s\n' "$*" >&2; }
+stop() {
+  if [[ "$SKIP" == 1 ]]; then say "going on because NYXUS_GUARD_SKIP=1 was given."; exit 0; fi
+  say "Nothing was changed. To do it anyway: sudo NYXUS_GUARD_SKIP=1 pacman ..."; exit 1
+}
+# only a root-owned program is run as root
+tool() {   # tool NAME OVERRIDE
+  [[ -n "$2" ]] && { printf '%s' "$2"; return 0; }
+  local d
+  for d in /usr/local/bin /usr/local/sbin /usr/bin; do
+    [[ -x "$d/$1" && "$(stat -Lc %u -- "$d/$1")" == 0 ]] && { printf '%s' "$d/$1"; return 0; }
+  done
+  return 1
+}
+# What was pacman asked to do? sync | upgrade-file | remove | unknown, read from the pacman that runs this hook.
+operation() {
+  local f="${NYXUS_GUARD_CALLER:-/proc/$PPID/cmdline}" a
+  local -a argv=()
+  [[ -r "$f" ]] && mapfile -d '' -t argv < "$f"
+  (( ${#argv[@]} )) || { echo unknown; return; }
+  [[ "${argv[0]##*/}" == pacman ]] || { echo unknown; return; }
+  for a in "${argv[@]:1}"; do
+    case "$a" in
+      --sync) echo sync; return ;;
+      --upgrade) echo upgrade-file; return ;;
+      --remove) echo remove; return ;;
+      --*) ;;
+      -*R*) echo remove; return ;;
+      -*S*) echo sync; return ;;
+      -*U*) echo upgrade-file; return ;;
+    esac
+  done
+  echo unknown
+}
+
+mapfile -t PKGS < <(grep -E '^[a-z0-9@_+][a-z0-9@._+-]*$')
+(( ${#PKGS[@]} )) || exit 0
+OP="$(operation)"
+case "${1:-}" in
+  remove)
+    [[ "$OP" == sync || "$OP" == upgrade-file ]] && exit 0
+    say "this computer needs ${PKGS[*]} to start, sign in, get online or be repaired."
+    stop
+    ;;
+  upgrade)
+    [[ "$OP" == upgrade-file ]] && exit 0
+    BAD=0
+    if [[ "$SKIP" == pin ]]; then say "the Hyprland pin check was left out on request."
+    elif PIN="$(tool nyxus-pin-check "${NYXUS_GUARD_PIN:-}")"; then
+      OUT="$(printf '%s\n' "${PKGS[@]}" | "$PIN" --quiet --pending - 2>&1)"; RC=$?
+      if (( RC == 1 )) && grep -q '^WILL DISAPPEAR' <<<"$OUT"; then
+        say "this upgrade would break the pinned Hyprland, and nobody could sign in:"
+        printf '%s\n' "$OUT" >&2; BAD=1
+      elif (( RC != 0 )); then       # 1 with only "MISSING NOW": already broken, and an upgrade may be the repair
+        say "warning: the Hyprland pin check did not pass or could not run (exit $RC); going on:"
+        printf '%s\n' "$OUT" >&2
+      fi
+    else
+      say "warning: nyxus-pin-check is not installed, so the Hyprland pin was not checked."
+    fi
+    LINES_=()
+    for p in "${PKGS[@]}"; do
+      [[ "$p" == qt6-* || "$p" == quickshell ]] || continue
+      OLD="$("$PACMAN" -Q -- "$p" | awk '{print $2; exit}')"
+      NEW="$(LC_ALL=C "$PACMAN" -Si -- "$p" | sed -n 's/^Version *: *//p' | head -n 1)"
+      [[ -n "$OLD" && -n "$NEW" ]] && LINES_+=("$p $OLD -> $NEW")
+    done
+    if (( ${#LINES_[@]} )); then
+      if QT="$(tool nyxus-qt-guard "${NYXUS_GUARD_QT:-}")"; then
+        OUT="$(printf '%s\n' "${LINES_[@]}" | "$QT" --pending - 2>&1)"; RC=$?
+        if (( RC == 4 || RC == 5 )); then
+          say "this upgrade would put Qt and quickshell (the desktop, lock and login screens) out of step:"
+          printf '%s\n' "$OUT" >&2
+          (( RC == 4 )) && say "nyxus-update holds the Qt packages back and updates everything else."
+          BAD=1
+        elif (( RC != 0 )); then
+          say "warning: the Qt check could not run (exit $RC); going on:"
+          printf '%s\n' "$OUT" >&2
+        fi
+      else
+        say "warning: nyxus-qt-guard is not installed, so the Qt match was not checked."
+      fi
+    fi
+    (( BAD )) && stop
+    exit 0
+    ;;
+  *) say "usage: nyxus-pacman-guard upgrade|remove  (package names on stdin)"; exit 2 ;;
+esac

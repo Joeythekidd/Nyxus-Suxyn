@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""nyxus-safe-keycheck — is Shift held right now, as the desktop starts?            Q-035 rec-safe-mode
+
+    nyxus-safe-keycheck [--wait SECONDS]      exit 0 = Shift is held (start the SAFE session), 1 = not
+
+Called by nyxus-session-start, on the console the display manager started the session on, before
+Hyprland. Two readers, both read-only and both failing CLOSED (anything unclear = normal session):
+  1. the console's own shift state: ioctl(stdin, TIOCLINUX, TIOCL_GETSHIFTSTATE). Needs stdin to be
+     the virtual console the session runs on (greetd's session worker hands it over); a pipe, a pty or
+     a closed stdin simply answers "no".
+  2. the keyboards themselves: ioctl(EVIOCGKEY) on the /dev/input/event* devices that sysfs lists
+     with a Shift key and that this account may read (none unless the account is in the `input`
+     group). They are opened ONCE, not on every poll; other input devices are never opened.
+It polls for up to --wait seconds (default 0.3) so a Shift pressed as the greeter hands over counts.
+nyxus-session-start runs it under `timeout -k 0.5 3`, so even a stuck check costs under 4 s.
+Test hook: NYXUS_SAFE_KEYCHECK_STATE=<int> stands in for the console shift state (bit 0 = Shift).
+"""
+from __future__ import annotations
+
+import fcntl
+import glob
+import os
+import struct
+import sys
+import time
+
+TIOCLINUX = 0x541C
+TIOCL_GETSHIFTSTATE = 6
+KEY_LEFTSHIFT, KEY_RIGHTSHIFT = 42, 54
+KEY_MAX = 0x2FF
+EVIOCGKEY_LEN = (KEY_MAX + 7) // 8
+
+
+def _ioc_read(nr: int, size: int) -> int:     # _IOR('E', nr, size) on Linux
+    return (2 << 30) | (size << 16) | (ord("E") << 8) | nr
+
+
+EVIOCGKEY = _ioc_read(0x18, EVIOCGKEY_LEN)
+
+
+def console_shift() -> bool:
+    fake = os.environ.get("NYXUS_SAFE_KEYCHECK_STATE")
+    if fake is not None:
+        try:
+            return bool(int(fake) & 1)
+        except ValueError:
+            return False
+    try:
+        if not os.isatty(0):
+            return False
+        buf = bytearray([TIOCL_GETSHIFTSTATE])
+        fcntl.ioctl(0, TIOCLINUX, buf, True)
+        return bool(buf[0] & 1)                  # KG_SHIFT
+    except OSError:
+        return False
+
+
+def _has_shift_key(dev: str) -> bool:
+    """True when sysfs says this event device has a Shift key (a keyboard). Reading sysfs opens no
+    device, so mice, touchpads, cameras and sensors are never woken up."""
+    name = os.path.basename(dev)
+    try:
+        with open(f"/sys/class/input/{name}/device/capabilities/key", encoding="ascii") as f:
+            words = f.read().split()
+    except OSError:
+        return False
+    bits = 0
+    for w in words:                      # most-significant word first, each a hex long
+        try:
+            bits = (bits << 64) | int(w, 16)
+        except ValueError:
+            return False
+    return bool(bits >> KEY_LEFTSHIFT & 1 or bits >> KEY_RIGHTSHIFT & 1)
+
+
+def open_keyboards() -> list[int]:
+    """Open, once, the keyboards this account may read (normally none: the device ACLs keep them
+    root/input only; an account in the `input` group can read them)."""
+    if os.environ.get("NYXUS_SAFE_KEYCHECK_STATE") is not None:
+        return []
+    fds = []
+    for dev in sorted(glob.glob("/dev/input/event*")):
+        if not os.access(dev, os.R_OK) or not _has_shift_key(dev):
+            continue
+        try:
+            fds.append(os.open(dev, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC))
+        except OSError:
+            continue
+    return fds
+
+
+def keyboard_shift(fds: list[int]) -> bool:
+    for fd in fds:
+        try:
+            buf = bytearray(EVIOCGKEY_LEN)
+            fcntl.ioctl(fd, EVIOCGKEY, buf, True)
+            for k in (KEY_LEFTSHIFT, KEY_RIGHTSHIFT):
+                if buf[k // 8] & (1 << (k % 8)):
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def main(argv: list[str]) -> int:
+    wait = 0.3
+    if "--wait" in argv:
+        try:
+            wait = max(0.0, min(5.0, float(argv[argv.index("--wait") + 1])))
+        except (IndexError, ValueError):
+            print("usage: nyxus-safe-keycheck [--wait SECONDS]", file=sys.stderr)
+            return 2
+    end = time.monotonic() + wait
+    fds = open_keyboards()
+    try:
+        while True:
+            if console_shift() or keyboard_shift(fds):
+                return 0
+            if time.monotonic() >= end:
+                return 1
+            time.sleep(0.05)
+    finally:
+        for fd in fds:
+            os.close(fd)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>network-server</title>
+<defs>
+<radialGradient id="sh"><stop offset="0" stop-color="#000000" stop-opacity="0.6"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<ellipse cx="128" cy="228" rx="86" ry="9" fill="url(#sh)"/>
+<path d="M128 166v30M64 206h128" fill="none" stroke="url(#p)" stroke-width="9" stroke-linecap="round"/>
+<circle cx="128" cy="206" r="13" fill="#08070A"/>
+<rect x="38" y="40" width="180" height="60" rx="17" fill="url(#p)"/>
+<circle cx="70" cy="70" r="7.5" fill="#08070A"/>
+<circle cx="95" cy="70" r="7.5" fill="#08070A"/>
+<path d="M136 70h54" fill="none" stroke="#08070A" stroke-width="8" stroke-linecap="round"/>
+<rect x="38" y="108" width="180" height="60" rx="17" fill="url(#p)"/>
+<circle cx="70" cy="138" r="7.5" fill="#08070A"/>
+<circle cx="95" cy="138" r="7.5" fill="#08070A"/>
+<path d="M136 138h54" fill="none" stroke="#08070A" stroke-width="8" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,5 @@
+# Known-failing tests (ratchet). Format:  test-name|why it fails and what would fix it
+# Every test in tests/ that passes in scripts/run-tests.sh is gated; a test listed here is reported KNOWN-FAIL
+# and does not fail the gate. When a listed test starts passing, run-tests.sh reports FIXED and FAILS until the
+# line is removed here, so this list can only shrink. Never add a line to hide a regression: fix the code or the test.
+# (empty on 2026-12-12: all 61 runnable tests pass)

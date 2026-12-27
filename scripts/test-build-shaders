@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Regression tests: rebuilt qsb resources must not inherit mktemp's 0600 mode, and --check knows the
+# .open / .round builds of a source (T-0060) without letting a real orphan or a stale variant through.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+FIXTURE="$TMP/repo"
+mkdir -p "$FIXTURE/scripts" "$FIXTURE/quickshell/shaders" "$TMP/bin"
+cp "$ROOT/scripts/build-shaders.sh" "$FIXTURE/scripts/"
+printf 'void main() {}\n' > "$FIXTURE/quickshell/shaders/sample.frag"
+printf 'stale bundle\n' > "$FIXTURE/quickshell/shaders/sample.frag.qsb"
+
+# The production script only needs qsb's dump count and output path. This fake
+# keeps the test independent of Qt while preserving mktemp's private mode.
+cat > "$TMP/bin/qsb" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "${1:-}" = --dump ]; then
+  if grep -q 'six builds' "$2" 2>/dev/null; then printf '  Shader 0\n  Shader 1\n  Shader 2\n  Shader 3\n  Shader 4\n  Shader 5\n'; exit 0; fi
+  printf '  Shader 0\n  Shader 1\n'
+  exit 0
+fi
+macro=""
+while [ "$#" -gt 0 ]; do
+  if [ "$1" = -D ]; then
+    shift
+    macro=" -D $1"
+  elif [ "$1" = --output ]; then
+    shift
+    printf 'rebuilt bundle%s\n' "$macro" > "$1"
+    exit 0
+  fi
+  shift
+done
+exit 2
+EOF
+chmod 0755 "$TMP/bin/qsb"
+
+PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" sample >/dev/null
+[ "$(stat -c '%a' "$FIXTURE/quickshell/shaders/sample.frag.qsb")" = 644 ] || {
+  echo "FAIL: rebuilt shader inherited mktemp's private mode" >&2
+  exit 1
+}
+
+echo "build-shaders: rebuilt resources are mode 0644"
+
+# --- T-0060: the .open / .round builds ------------------------------------------------------------------------------
+S="$FIXTURE/quickshell/shaders"
+run_check() { PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" --check 2>&1; }
+expect() {  # expect <rc> <text that must be in the output> <what is being tested>
+  local want="$1" text="$2" what="$3" out rc=0
+  out="$(run_check)" || rc=$?
+  if [ "$rc" != "$want" ] || { [ -n "$text" ] && ! grep -qF -- "$text" <<<"$out"; }; then
+    echo "FAIL: $what (rc $rc, wanted $want with '$text')" >&2; echo "$out" >&2; exit 1
+  fi
+  echo "build-shaders: $what"
+}
+printf '#version 440\n#ifdef NYX_OPEN_TOP\n#endif\nvoid main() {}\n' > "$S/bar.frag"
+printf '#version 440\n#ifdef NYX_ROUND_MASK\n#endif\nvoid main() {}\n' > "$S/sky.frag"
+
+# 1. A full rebuild writes the plain build and each variant the source declares, the variant with its macro set.
+PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" >/dev/null
+[ "$(cat "$S/bar.open.frag.qsb")" = "rebuilt bundle -D NYX_OPEN_TOP" ] && [ "$(cat "$S/sky.round.frag.qsb")" = "rebuilt bundle -D NYX_ROUND_MASK" ] \
+  && [ "$(cat "$S/bar.frag.qsb")" = "rebuilt bundle" ] && [ ! -e "$S/bar.round.frag.qsb" ] && [ ! -e "$S/sample.open.frag.qsb" ] \
+  && [ "$(stat -c '%a' "$S/bar.open.frag.qsb")" = 644 ] || { echo "FAIL: a rebuild did not write exactly the declared variants" >&2; ls -l "$S" >&2; exit 1; }
+echo "build-shaders: a rebuild writes each declared variant with its macro, mode 0644, and no other"
+expect 0 "no orphans" "--check passes a tree whose variants are current (they are not orphans)"
+
+# 2. A variant built without its macro (or left behind after an edit) is stale.
+printf 'rebuilt bundle\n' > "$S/bar.open.frag.qsb"
+expect 1 "STALE    bar.open.frag" "--check fails a variant that does not match its source built with the macro"
+PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" bar >/dev/null
+expect 0 "no orphans" "rebuilding one shader by name rebuilds its variant too"
+
+# 3. A declared variant whose .qsb is missing fails the check.
+rm -f "$S/sky.round.frag.qsb"
+expect 1 "STALE    sky.round.frag" "--check fails a declared variant that has no .qsb"
+PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" >/dev/null
+
+# 4. Real orphans are still orphans: no parent source, or a parent that does not declare that variant.
+printf 'x\n' > "$S/gone.open.frag.qsb"
+expect 1 "ORPHAN   gone.open.frag.qsb" "--check still reports a variant .qsb with no parent source"
+rm -f "$S/gone.open.frag.qsb"; printf 'x\n' > "$S/sample.round.frag.qsb"
+expect 1 "ORPHAN   sample.round.frag.qsb" "--check still reports a variant .qsb whose parent does not declare it"
+rm -f "$S/sample.round.frag.qsb"; printf 'x\n' > "$S/nosource.frag.qsb"
+expect 1 "ORPHAN   nosource.frag.qsb" "--check still reports a plain .qsb with no source"
+rm -f "$S/nosource.frag.qsb"
+expect 0 "no orphans" "the tree is clean again"
+
+# 5. A .qsb somebody built with other flags is reported and left as it is, in both modes (it used to be rebuilt as
+#    "330" only, which dropped the targets it had).
+printf '#version 440\nvoid main() {}\n' > "$S/hand.frag"; printf 'six builds\n' > "$S/hand.frag.qsb"
+expect 1 "FAIL     hand.frag" "--check reports a .qsb whose target set it does not know"
+PATH="$TMP/bin:$PATH" bash "$FIXTURE/scripts/build-shaders.sh" >/dev/null 2>&1 && { echo "FAIL: a rebuild with an unknown target set exited 0" >&2; exit 1; }
+[ "$(cat "$S/hand.frag.qsb")" = "six builds" ] || { echo "FAIL: a rebuild overwrote a .qsb whose target set it does not know" >&2; exit 1; }
+echo "build-shaders: a rebuild leaves that file untouched and exits non-zero"

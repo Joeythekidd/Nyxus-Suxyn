@@ -1,0 +1,23 @@
+[Unit]
+# LIVE image only. While the installer is open, sets the live desktop's keyboard for the page it is on: US for the disk
+# passphrase, as GRUB asks for it, and the picked layout for the password, as the login screen asks for it (T-0137,
+# W4-03). /run/nyxus-install-keymap is where the installer's pages and this talk to each other, and where the install
+# finds what the password was typed with; it outlives a restart of this service.
+# The installer removes this unit from the installed system (shellprocess.conf).
+Description=Nyxus live keyboard follows the installer (live image only)
+ConditionDirectoryNotEmpty=/run/archiso
+After=nyxus-live-user.service
+Requires=nyxus-live-user.service
+
+[Service]
+User=nyx
+ExecStart=/usr/local/bin/nyxus-install-keymap follow
+RuntimeDirectory=nyxus-install-keymap
+RuntimeDirectoryPreserve=yes
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS lock screen PIN polkit policy   rev 2026-12-22 (T-0056)
+
+     Every action names ONE program, the root-owned /usr/local/libexec/nyxus-pin-helper, and ONE verb of it
+     (org.freedesktop.policykit.exec.argv1). The helper works on the caller's own account only.
+
+     set asks for the caller's OWN password every time (auth_self, never kept). Without that, a minute at an
+     unlocked computer would be enough to leave a PIN behind.
+
+     The others need no password, because the lock screen cannot ask for one: status, verify (the helper counts the
+     tries and pauses), account, and remove (it only takes a way in away).
+
+     Only the person at the screen: a remote or background session is refused, not asked.
+
+     EVERY action must carry argv1. One without it would match every verb.
+     (No double hyphen anywhere in this comment: XML forbids it.)
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="com.nyxus.pin.status">
+    <description>See whether a lock screen PIN is set</description>
+    <message>Authentication is required to read the lock screen PIN's state</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-pin-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">status</annotate>
+  </action>
+
+  <action id="com.nyxus.pin.verify">
+    <description>Check a lock screen PIN</description>
+    <message>Authentication is required to check the lock screen PIN</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-pin-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">verify</annotate>
+  </action>
+
+  <action id="com.nyxus.pin.account">
+    <description>Check that your account may unlock the screen</description>
+    <message>Authentication is required to check your account</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-pin-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">account</annotate>
+  </action>
+
+  <action id="com.nyxus.pin.set">
+    <description>Set your lock screen PIN</description>
+    <message>Enter your password to set a PIN for the lock screen</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-pin-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set</annotate>
+  </action>
+
+  <action id="com.nyxus.pin.remove">
+    <description>Remove your lock screen PIN</description>
+    <message>Authentication is required to remove your lock screen PIN</message>
+    <icon_name>dialog-password</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-pin-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove</annotate>
+  </action>
+</policyconfig>

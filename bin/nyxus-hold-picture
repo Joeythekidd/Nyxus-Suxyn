@@ -1,0 +1,43 @@
+#!/bin/bash
+# nyxus-hold-picture prepare|show|keep — the sign-in planet stays on the screen while one program hands it to the next.
+#
+# Between the sign-in's compositor and the desktop's there is a moment when neither has the screen. The kernel then
+# shows the console's own picture (/dev/fb0), which is black: the black flash after signing in. So that picture is the
+# planet as well. `prepare` (the sign-in, once per screen size) writes the still in the console's format to a cache
+# file; `show` copies it to the console, `keep` does so for 1.5 s or longer (some seconds on a very large screen), across
+# greetd's own wiping of the console. Whoever has the screen is not disturbed: the console's picture is only seen when
+# nobody else draws.
+# `show` ends with 1 when it could not: then the moment is black, as it always was. Nothing waits for any of this.
+STILL="${NYXUS_STILL:-/usr/share/nyxus-greeter/stars-earth-still.png}"
+KEEP="${NYXUS_HOLD_DIR:-/var/cache/nyxus-hold}"
+FB="${NYXUS_FB:-/dev/fb0}"
+SYS="${NYXUS_FB_SYS:-/sys/class/graphics/fb0}"
+no=1; [[ "${1:-}" == prepare ]] && no=0
+
+IFS=, read -r w h 2>/dev/null <"$SYS/virtual_size" || exit $no
+read -r stride 2>/dev/null <"$SYS/stride" || exit $no
+read -r bits 2>/dev/null <"$SYS/bits_per_pixel" || exit $no
+[[ "$w,$h,$stride,$bits" =~ ^[1-9][0-9]{2,4},[1-9][0-9]{2,4},[1-9][0-9]{3,5},32$ ]] && (( stride % 4 == 0 && stride >= w * 4 )) || exit $no
+raw="$KEEP/${w}x${h}-${stride}.raw"
+
+case "${1:-}" in
+  prepare)
+    [[ -r "$STILL" && -w "$KEEP" ]] && command -v magick >/dev/null 2>&1 || exit 0
+    [[ -s "$raw" && "$raw" -nt "$STILL" ]] && exit 0
+    new="$raw.$$"
+    if nice magick "$STILL" -resize "${w}x${h}^" -gravity center -extent "${w}x${h}" -background black \
+         -gravity northwest -extent "$((stride / 4))x${h}" -depth 8 "bgra:$new" && [[ "$(stat -c %s "$new")" == "$((stride * h))" ]]; then
+      chmod 644 "$new" && mv -f "$new" "$raw"
+    else
+      rm -f "$new"
+    fi ;;
+  show | keep)
+    { [[ -c "$FB" || -n "${NYXUS_FB:-}" ]] && [[ -w "$FB" && -r "$raw" && "$(stat -c %s "$raw")" == "$((stride * h))" ]]; } || exit 1
+    { printf '\033[?25l' >/dev/tty; } 2>/dev/null          # no text cursor in the picture
+    cat "$raw" 2>/dev/null >"$FB" || exit 1
+    # 150 naps of 0.01 s: a busy machine takes longer over them, never less, so it cannot fall behind the wiping. Not by the
+    # computer's clock: that may be set in this very moment.
+    if [[ "$1" == keep ]]; then for _ in {1..150}; do sleep 0.01; cat "$raw" 2>/dev/null >"$FB"; done; fi ;;
+  *) echo "usage: nyxus-hold-picture prepare|show|keep" >&2; exit 2 ;;
+esac
+exit 0

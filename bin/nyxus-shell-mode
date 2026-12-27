@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# nyxus-shell-mode — which copy of the desktop this account runs.
+#
+# With the nyxus-shell package the desktop lives in /usr/share/nyxus/quickshell
+# and /etc/xdg/quickshell points at it. Quickshell loads
+#   ~/.config/quickshell/shell.qml    if it exists   ("own copy": never updated)
+#   /etc/xdg/quickshell/shell.qml     otherwise      ("system": follows updates)
+#
+#   nyxus-shell-mode [status] [--json]   say which one runs
+#   nyxus-shell-mode use-system          move ~/.config/quickshell aside to
+#                                        ~/.config/quickshell.own-<stamp> (kept,
+#                                        never deleted) so the system desktop runs
+#   nyxus-shell-mode use-own             copy the system desktop into
+#                                        ~/.config/quickshell to customise it
+#                                        (it stops receiving updates)
+# Changes take effect the next time the shell starts (log out and back in).
+# On the system desktop ~/.config/quickshell is gone, or holds only links to the few system files that settings an
+# account made earlier name there (LINKS below). It is no copy: what makes one is shell.qml.
+# The Nyxus card in Settings > Updates and the Updater's NYXUS filter live in
+# the packaged desktop / apps; an account on its own copy sees its copy's page.
+set -euo pipefail
+
+CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
+USER_DIR="${CFG}/quickshell"
+SYS_DIR=/usr/share/nyxus/quickshell
+# What the settings of a Nyxus 1.0 account name inside ~/.config/quickshell. Those files are the person's and no update
+# changes them, so use-system leaves links: Ctrl+Alt+Delete (hypr/hyprland.conf) and the picture behind a desktop icon
+# (gtk-4.0/gtk.css). New accounts name the system's files and need none.
+LINKS=(scripts/nyxus-session-end textures/crystal-well.png)
+
+mode() {
+  if [[ -f "${USER_DIR}/shell.qml" ]]; then echo own
+  elif [[ -f "${SYS_DIR}/shell.qml" ]]; then echo system
+  else echo none
+  fi
+}
+
+# Nothing in ~/.config/quickshell but our own links (and folders)?
+only_links() {
+  local rel to
+  [[ -d "${USER_DIR}" && ! -L "${USER_DIR}" ]] || return 1
+  while IFS= read -r -d '' rel && IFS= read -r -d '' to; do
+    [[ "${to}" == "${SYS_DIR}/${rel}" ]] || return 1
+  done < <(find "${USER_DIR}" -mindepth 1 ! -type d -printf '%P\0%l\0')
+}
+
+make_links() {
+  local f
+  for f in "${LINKS[@]}"; do
+    [[ -e "${SYS_DIR}/${f}" && ! -L "${USER_DIR}/${f}" ]] || continue
+    { mkdir -p -- "${USER_DIR}/${f%/*}" && ln -s -- "${SYS_DIR}/${f}" "${USER_DIR}/${f}"; } \
+      || echo "Could not make the link ${USER_DIR}/${f}; older settings that name it do nothing until it is there." >&2
+  done
+}
+
+sys_version() {
+  pacman -Q nyxus-shell 2>/dev/null | awk '{print $2}' || true
+}
+
+case "${1:-status}" in
+  status)
+    m="$(mode)"; v="$(sys_version)"
+    if [[ "${2:-}" == "--json" ]]; then
+      printf '{"mode":"%s","user_dir":"%s","system_dir":"%s","system_installed":%s,"system_version":"%s"}\n' \
+        "${m}" "${USER_DIR}" "${SYS_DIR}" \
+        "$([[ -f "${SYS_DIR}/shell.qml" ]] && echo true || echo false)" "${v}"
+    else
+      case "${m}" in
+        own)    echo "This account runs its own copy: ${USER_DIR} (Nyxus updates do not change it)." ;;
+        system) echo "This account runs the system desktop: ${SYS_DIR} (nyxus-shell ${v:-?}, follows updates)." ;;
+        none)   echo "No desktop config found (neither ${USER_DIR}/shell.qml nor ${SYS_DIR}/shell.qml)." ;;
+      esac
+    fi
+    ;;
+  use-system)
+    [[ -f "${SYS_DIR}/shell.qml" ]] || { echo "The nyxus-shell package is not installed (${SYS_DIR} missing)." >&2; exit 3; }
+    if [[ ! -e "${USER_DIR}" ]] || only_links; then make_links; echo "Already on the system desktop."; exit 0; fi
+    dest="${USER_DIR}.own-$(date +%Y%m%d-%H%M%S)"
+    mv -- "${USER_DIR}" "${dest}"
+    make_links
+    echo "Moved your copy to ${dest} (kept). The system desktop runs from the next login."
+    ;;
+  use-own)
+    [[ -f "${SYS_DIR}/shell.qml" ]] || { echo "${SYS_DIR} is missing; nothing to copy." >&2; exit 3; }
+    if only_links; then find "${USER_DIR}" -depth \( -type l -o -type d \) -delete; fi
+    if [[ -e "${USER_DIR}" ]]; then echo "${USER_DIR} already exists; not overwriting it." >&2; exit 4; fi
+    cp -a -- "${SYS_DIR}" "${USER_DIR}"
+    echo "Copied the system desktop to ${USER_DIR}. It is yours now and Nyxus updates will not change it."
+    ;;
+  -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) echo "usage: nyxus-shell-mode [status [--json] | use-system | use-own]" >&2; exit 2 ;;
+esac

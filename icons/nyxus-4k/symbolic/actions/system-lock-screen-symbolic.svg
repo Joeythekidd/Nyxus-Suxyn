@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>system-lock-screen-symbolic</title>
+<path d="M46 24A14 14 0 0 0 18 24A3 3 0 0 0 24 24A8 8 0 0 1 40 24A3 3 0 0 0 46 24ZM18 24L18 31A3 3 0 0 0 24 31L24 24A3 3 0 0 0 18 24ZM40 24L40 31A3 3 0 0 0 46 31L46 24A3 3 0 0 0 40 24Z" fill="#FFFFFF"/>
+<path d="M19 28A8 8 0 0 0 11 36V49A8 8 0 0 0 19 57H45A8 8 0 0 0 53 49V36A8 8 0 0 0 45 28ZM32 36a4.5 4.5 0 0 1 2.2 8.4V49a2.2 2.2 0 0 1-4.4 0v-4.6A4.5 4.5 0 0 1 32 36z" fill="#FFFFFF" fill-rule="evenodd"/>
+</svg>

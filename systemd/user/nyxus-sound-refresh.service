@@ -1,0 +1,13 @@
+[Unit]
+Description=Restart the sound system after an update (waits until nothing is playing)
+Documentation=file:///usr/local/bin/nyxus-sound-refresh
+
+[Service]
+Type=oneshot
+# give pacman time to finish replacing every file of the update before checking
+ExecStartPre=/usr/bin/sleep 90
+# T-0034 (PRP-0032): a fresh install has the tool in /usr/local/bin (build-iso stages repo/bin there) and no
+# ~/.local/bin; a dev machine may have only ~/.local/bin. ExecSearchPath tries them in that order.
+ExecSearchPath=/usr/local/bin:%h/.local/bin:/usr/bin
+ExecStart=nyxus-sound-refresh
+TimeoutStartSec=13h

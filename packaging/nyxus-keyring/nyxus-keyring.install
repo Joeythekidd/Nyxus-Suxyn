@@ -1,0 +1,45 @@
+# The updater of the 1.0 images cannot repair a package that a power cut left half unpacked, and from the next release
+# on it then refuses every update. So today's updater takes its place before the first file of the first Nyxus package
+# is unpacked: pre_install takes it out of the package file pacman has just checked. Where nyxus-tools is whole, its
+# own copies are in place and nothing is done; the same on a computer without a Nyxus updater.
+_nyxus_new_updater() { # $1 = version that is being unpacked ('' = it is there), $2 = root folder ('' on a real system)
+  local version="${1:-}" root="${2:-}" from=usr/lib/nyxus/repair tmp d f n
+  for d in "${root}"/var/lib/pacman/local/nyxus-tools-*-*/; do
+    [[ -s "${d}desc" && -s "${d}files" ]] && return 0
+  done
+  [[ -e "${root}/usr/local/bin/nyxus-update" || -e "${root}/usr/local/libexec/nyxus-updater-helper" ]] || return 0
+  tmp="$(mktemp -d)" || return 0
+  if [[ -z "${version}" ]]; then
+    cp -- "${root}/${from}/"nyxus-update* "${tmp}/"
+  else
+    while read -r d; do
+      for f in "${root}${d%/}/nyxus-keyring-${version}-"*.pkg.tar*; do
+        [[ -f "${f}" && "${f}" != *.sig ]] || continue
+        bsdtar -xf "${f}" -C "${tmp}" --strip-components 4 "${from}/nyxus-update" "${from}/nyxus-updater-helper" && break 2
+      done
+    done < <(pacman-conf CacheDir)
+  fi
+  if [[ -s "${tmp}/nyxus-update" && -s "${tmp}/nyxus-updater-helper" ]]; then
+    for n in libexec/nyxus-updater-helper bin/nyxus-update; do      # the updater last: it needs the helper
+      install -Dm755 -- "${tmp}/${n##*/}" "${root}/usr/local/${n}.nyxus-new" && sync -- "${root}/usr/local/${n}.nyxus-new" \
+        && mv -fT -- "${root}/usr/local/${n}.nyxus-new" "${root}/usr/local/${n}" || break
+    done
+  fi
+  rm -rf -- "${tmp}"
+  return 0
+}
+
+pre_install() { _nyxus_new_updater "$1"; }
+pre_upgrade() { _nyxus_new_updater "$1"; }
+
+post_install() {
+  _nyxus_new_updater
+  if [[ -d /etc/pacman.d/gnupg ]]; then
+    pacman-key --populate nyxus >/dev/null 2>&1 \
+      && echo ":: nyxus-keyring: Nyxus signing key trusted (pacman-key --populate nyxus)" \
+      || echo ":: nyxus-keyring: pacman-key --populate nyxus failed; run it as root" >&2
+  else
+    echo ":: nyxus-keyring: no pacman keyring yet; run 'pacman-key --init && pacman-key --populate archlinux nyxus'" >&2
+  fi
+}
+post_upgrade() { post_install; }

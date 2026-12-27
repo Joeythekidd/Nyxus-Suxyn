@@ -1,0 +1,21 @@
+[Unit]
+Description=NYXUS daily backup (nyxus-backup), when a backup place is reachable
+Documentation=file:///usr/share/doc/nyxus
+After=graphical-session.target network-online.target
+# system accounts (the greeter) never run user backups
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+# --if-reachable: a day when the drive is in a drawer, or nothing is set up yet, is an ordinary day: exit 0, no
+# failed unit. No --notify, so those days raise no toast either. A backup that really FAILED (a refused or
+# unwritable drive, an rsync error) still exits non-zero: the unit is marked failed and the reason is in the journal
+# and in `nyxus-backup status`, which Settings > Backup shows. No leading "-" and no "|| true" here, on purpose.
+ExecStart=/usr/bin/env nyxus-backup run --if-reachable --quiet
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+StandardOutput=journal
+StandardError=journal
+# a first copy to a slow USB drive can take hours; a hung drive must still let go one day
+TimeoutStartSec=12h

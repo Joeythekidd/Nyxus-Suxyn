@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Help: install and use Nyxus Suxyn</title>
+  <meta name="description" content="Download Nyxus Suxyn 2.0, check the file, write the stick, install, and find your way on the first day. With answers for when something goes wrong." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Help: install and use Nyxus Suxyn" />
+  <meta property="og:description" content="Download Nyxus Suxyn 2.0, check the file, write the stick, install, and find your way on the first day. With answers for when something goes wrong." />
+  <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
+  <meta property="og:url" content="https://nyxussuxyn.com/help/" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="../site.css" />
+  <!-- No scripts, no outside fonts, nothing from another site. tests/test_site_pages.py holds the page to that and to its facts. -->
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="top" aria-label="Pages">
+  <div class="wrap">
+    <a class="brand" href="../">Nyxus Suxyn</a>
+    <div class="menu">
+      <a href="../built/">How it&rsquo;s built</a>
+      <a href="../security/">Security</a>
+      <a href="./" aria-current="page">Help</a>
+      <a href="../news/">News</a>
+      <a href="../story/">Story</a>
+    </div>
+    <a class="now" href="../#get">Get it</a>
+  </div>
+</nav>
+
+<header>
+  <div class="sky">
+    <img src="../live/horizon.webp" alt="" width="1920" height="380" />
+    <div class="wrap">
+      <h1>Help.</h1>
+      <p class="lede">From the download to your first day. And what to do when something is wrong.</p>
+    </div>
+  </div>
+  <div class="wrap">
+    <ul class="jump">
+      <li><a href="#need">What you need</a></li>
+      <li><a href="#download">Download</a></li>
+      <li><a href="#check">Check the file</a></li>
+      <li><a href="#stick">Write the stick</a></li>
+      <li><a href="#install">Install</a></li>
+      <li><a href="#questions">Questions</a></li>
+      <li><a href="#wrong">When something is wrong</a></li>
+      <li><a href="#report">Report a problem</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="wide">
+  <div class="wrap">
+    <p class="note warn"><b>Installing erases the disk you choose.</b> Everything on it is gone, and that cannot be undone. Copy what you want to keep to another disk first. A spare computer is the best place to start.</p>
+  </div>
+</section>
+<section id="need">
+  <div class="wrap two">
+    <h2>What you need</h2>
+    <div class="body">
+      <dl class="rows">
+        <div><dt>Computer</dt><dd>A 64-bit PC (x86-64) with UEFI. <small>BIOS start is built in, but not regularly tested.</small></dd></div>
+        <div><dt>Memory</dt><dd>4 GB. 8 GB is better.</dd></div>
+        <div><dt>Disk</dt><dd>25 GB. 40 GB or more is better.</dd></div>
+        <div><dt>Graphics</dt><dd>Intel, AMD or NVIDIA. <small>NVIDIA cards older than GTX 16xx and RTX 20xx run on the open nouveau driver, which is slower.</small></dd></div>
+        <div><dt>USB stick</dt><dd>8 GB or larger. Writing the image erases the stick.</dd></div>
+      </dl>
+      <p>This is early software. It has been tested in a virtual machine and on its author&rsquo;s own laptops, and nowhere else yet.</p>
+    </div>
+  </div>
+</section>
+<section id="download">
+  <div class="wrap two">
+    <h2><i>1</i>Download</h2>
+    <div class="body">
+      <!-- release:image-html -->
+    <div class="note">
+      <b>Version 2.0.0, image <code>2026.12.27</code>.</b>
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso">nyxus-suxyn-2026.12.27-x86_64.iso</a>,
+      6.0&nbsp;GiB, for x86-64 PCs. It is signed.
+    </div>
+    <!-- /release:image-html -->
+      <p><!-- release:sum-html -->The SHA-256 is <code class="long">d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360</code>.<!-- /release:sum-html --></p>
+      <!-- release:files-html -->
+    <p class="sub">
+      The files beside it:
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sha256">.sha256</a>,
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sig">.sig</a>,
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.b2">.b2</a> (a second checksum) and
+      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.buildinfo">.buildinfo</a> (how the image was made).
+    </p>
+    <!-- /release:files-html -->
+      <p>Put the image, these files and the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/raw/main/packaging/keys/nyxus-signing.asc">public key</a> in one folder.</p>
+    </div>
+  </div>
+</section>
+<section id="check">
+  <div class="wrap two">
+    <h2><i>2</i>Check the file</h2>
+    <div class="body">
+      <p>This shows two things: the file arrived whole, and it is the one that was built. On Linux, open a terminal in that folder:</p>
+      <!-- release:check-html -->
+    <pre><code>sha256sum -c nyxus-suxyn-2026.12.27-x86_64.iso.sha256
+gpg --import nyxus-signing.asc
+gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40
+gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64.iso</code></pre>
+    <!-- /release:check-html -->
+      <p>The first line must end with <b>OK</b>. The last one must say <b>Good signature</b>. The key&rsquo;s fingerprint must be the one above: compare it with a second source, for example the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/packaging/keys/FINGERPRINT">file on GitHub</a>.</p>
+      <p>On Windows, <code>certutil -hashfile</code> with the name of the image and <code>SHA256</code> prints the number to compare with the SHA-256 above.</p>
+      <p>Something does not match? Do not use the file. Download it again.</p>
+    </div>
+  </div>
+</section>
+<section id="stick">
+  <div class="wrap two">
+    <h2><i>3</i>Write the stick</h2>
+    <div class="body">
+      <ul class="rows">
+        <li><b>On Windows</b><span>Rufus, in DD mode.</span></li>
+        <li><b>On Linux</b><span>GNOME Disks, with Restore Disk Image.</span></li>
+        <li><b>In a terminal</b><span>The command below.</span></li>
+      </ul>
+      <!-- release:write-html -->
+    <pre><code>sudo dd if=nyxus-suxyn-2026.12.27-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
+    <!-- /release:write-html -->
+      <p><code>/dev/sdX</code> stands for the whole stick, not for a part of it. Look with <code>lsblk</code> first: the command does not ask, and the wrong name erases the wrong disk.</p>
+    </div>
+  </div>
+</section>
+<section id="start">
+  <div class="wrap two">
+    <h2><i>4</i>Start from it</h2>
+    <div class="body">
+      <ol class="count">
+        <li><b>Turn Secure Boot off</b> in the computer&rsquo;s setup screen. The stick is not signed for it. Does the computer have Windows? Save its BitLocker recovery key first: Windows may ask for it afterwards.</li>
+        <li><b>Open the boot menu</b> while the computer starts, and choose the stick. On many computers the key is <kbd>F12</kbd>.</li>
+        <li><b>The desktop starts by itself.</b> Look around as long as you like. Nothing is written to the computer&rsquo;s disk yet.</li>
+      </ol>
+      <p>If the screen stays black, start again and choose <b>Basic Graphics (nomodeset)</b>. If the desktop on the stick asks for a password, it is <code>nyx</code>.</p>
+    </div>
+  </div>
+</section>
+<section id="install">
+  <div class="wrap two">
+    <h2><i>5</i>Install</h2>
+    <div class="body">
+      <p>Open <b>Install Nyxus Suxyn</b> on the desktop. It asks these things, in this order:</p>
+      <ol class="count">
+        <li><b>Language and time zone.</b></li>
+        <li><b>The disk.</b> Erase disk wipes the whole disk you pick. Read its name and its size twice.</li>
+        <li><b>Encrypt system,</b> on the same page. It locks the disk with a passphrase. It is off unless you tick it, and it cannot be added later. The passphrase is typed with a US keyboard. Nobody can recover a forgotten passphrase: without it, everything on the disk is lost. Write it down and keep it somewhere safe.</li>
+        <li><b>Your keyboard.</b></li>
+        <li><b>Your name and your passwords.</b> Eight characters or more.</li>
+        <li><b>The summary.</b> This is the last moment to stop.</li>
+      </ol>
+      <p>Then it works for about twenty minutes. On a laptop, plug in the charger.</p>
+    </div>
+  </div>
+</section>
+<section id="first">
+  <div class="wrap two">
+    <h2><i>6</i>First start</h2>
+    <div class="body">
+      <p>Restart, take the stick out and sign in. A short welcome runs once: your picture, Wi-Fi, a wallpaper, your privacy. Every step can be skipped.</p>
+      <figure><div class="frame"><img src="../assets/shot-welcome-wallpaper.jpg" alt="Step five of the Welcome, titled Pick a wallpaper: a glass card with eight wallpapers in two rows of four. They show the edge of a banded planet, a black hole with its bright disc, a sky crossed by meteors, a bridge of glass running to the horizon, the lit edge of a planet, a pillar of dust, a ringed planet in eclipse, and a planet with its moon." width="1600" height="1000" loading="lazy" /></div><figcaption>The welcome: pick a wallpaper.</figcaption></figure>
+      <h3>Five keys to begin with</h3>
+      <dl class="rows">
+        <div><dt><span class="keys"><kbd>Super</kbd> + <kbd>Space</kbd></span></dt><dd>Start: apps, files, search. Super is the key with the Windows logo.</dd></div>
+        <div><dt><span class="keys"><kbd>Super</kbd> + <kbd>I</kbd></span></dt><dd>Settings</dd></div>
+        <div><dt><kbd>F1</kbd></dt><dd>Help for the app you are in</dd></div>
+        <div><dt><span class="keys"><kbd>Super</kbd> + <kbd>/</kbd></span></dt><dd>All shortcuts on one sheet</dd></div>
+        <div><dt><span class="keys"><kbd>Super</kbd> + <kbd>Q</kbd></span></dt><dd>Close the window</dd></div>
+      </dl>
+      <figure><div class="frame"><img src="../assets/shot-help.jpg" alt="The Help app on its home page, titled How can we help. A search box and a list of topics run down the left. On the right are the seventeen apps of the book, each with its icon, then Start here, What's new, Keyboard shortcuts, Something is wrong, Take the tour and Run the welcome again." width="1600" height="1000" loading="lazy" /></div><figcaption>The Help app comes with the system and works without the internet.</figcaption></figure>
+    </div>
+  </div>
+</section>
+<section id="questions">
+  <div class="wrap two">
+    <h2>Questions</h2>
+    <div class="body">
+      <details><summary>Can I try it without installing?</summary><p>Yes. Start from the stick and use the desktop. Nothing is written to the disk until you open the installer and confirm.</p></details>
+      <details><summary>Can I keep Windows beside it?</summary><p>It is possible, but the installer does not lead you through it. Copy everything first. A computer of its own is the safe way.</p></details>
+      <details><summary>Does it run on every computer?</summary><p>It needs a 64-bit Intel or AMD processor (x86-64). ARM computers cannot start it.</p></details>
+      <details><summary>How do updates work?</summary><p>Settings &rarr; Updates shows what is waiting. Nothing installs by itself. Before each update a restore point is made, so there is a way back.</p></details>
+      <details><summary>I have version 1.0. Do I install again?</summary><p>No, you can <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">update from 1.0</a> and keep your files. Read that page in any case: the passwords on a 1.0 computer should be changed.</p></details>
+      <details><summary>I already use Arch with Hyprland.</summary><p>Then you can lay only the shell over your system. The <a href="https://github.com/Joeythekidd/Nyxus-Suxyn#readme">README</a> has the steps and says what they change.</p></details>
+      <details><summary>Can I turn Secure Boot on afterwards?</summary><p>Yes, with keys of your own. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/SECURE-BOOT.md">Secure Boot, step by step</a>.</p></details>
+      <details><summary>Which languages does it speak?</summary><p>English. Right-to-left languages are not supported yet.</p></details>
+      <details><summary>What goes online?</summary><p>There is no telemetry. Some things go online by themselves: the clock, the network check, the search for updates and the Earth pictures on the lock screen. Others ask a server when you use them, such as the weather. The <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/USER-GUIDE.md#privacy">user guide</a> lists the addresses, program by program.</p></details>
+    </div>
+  </div>
+</section>
+<section id="wrong">
+  <div class="wrap two">
+    <h2>When something is wrong</h2>
+    <div class="body">
+      <p>Go down the list and stop as soon as one step helps.</p>
+      <ol class="count">
+        <li><b>One app does not answer.</b> <span class="keys"><kbd>Super</kbd> + <kbd>Q</kbd></span> asks it to close. If it stays, press <span class="keys"><kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>Esc</kbd></span>, pick the app and choose <b>Force quit</b>. What was not saved in it is lost.</li>
+        <li><b>The desktop looks wrong.</b> Sign out and in: <span class="keys"><kbd>Super</kbd> + <kbd>X</kbd></span>, then Log out.</li>
+        <li><b>The screen is black.</b> <span class="keys"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F2</kbd></span> opens a text screen. <span class="keys"><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F1</kbd></span> goes back.</li>
+        <li><b>It began after an update.</b> Settings &rarr; Updates has an undo for the last one. Settings &rarr; Backup &amp; rollback goes back to a restore point.</li>
+        <li><b>The computer does not reach the desktop.</b> Choose <b>Nyxus Suxyn (recovery)</b> in the menu at the start. It has a safe mode, basic graphics and a console. Keep the stick as well.</li>
+      </ol>
+      <p>A restore point brings back the system, not your files. For those, set up a backup to another drive in Settings &rarr; Backup &amp; rollback.</p>
+    </div>
+  </div>
+</section>
+<section id="report">
+  <div class="wrap two">
+    <h2>Report a problem</h2>
+    <div class="body">
+      <p>Open an <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/issues">issue on GitHub</a> and write:</p>
+      <ul class="rows">
+        <li><b>What you did</b><span>Step by step, so that somebody else can do the same.</span></li>
+        <li><b>What happened</b><span>And what you expected.</span></li>
+        <li><b>Your computer</b><span>The model, the graphics card and the version from Settings &rarr; About.</span></li>
+        <li><b>The health report</b><span>What <code>nyxus-doctor</code> prints in a terminal.</span></li>
+      </ul>
+      <p>An issue is public. Read the report through before you post it, and take out what is private.</p>
+      <p>A security problem does not belong in an issue. The <a href="../security/#report">Security</a> page says where to send it.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+  <nav class="menu" aria-label="Pages, once more">
+    <a href="../">Nyxus Suxyn</a>
+    <a href="../built/">How it&rsquo;s built</a>
+    <a href="../security/">Security</a>
+    <a href="./" aria-current="page">Help</a>
+    <a href="../news/">News</a>
+    <a href="../story/">Story</a>
+    <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
+  </nav>
+    <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented.</p>
+    <p>Made by Joseph Anthony, with the help of AI. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
+    <p>This page runs no script, loads nothing from anywhere else and stores nothing.</p>
+  </div>
+</footer>
+</body>
+</html>

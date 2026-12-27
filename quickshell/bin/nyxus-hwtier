@@ -1,0 +1,469 @@
+#!/usr/bin/env python3
+"""nyxus-hwtier - what this computer is, and which graphics quality tier suits it (other-machines-1212).
+
+The shell has three quality tiers (Theme.qml, "QUALITY TIERS"): full, balanced, light. They change how OFTEN the
+moving parts are drawn and how fine the fog's picture is. They never remove a surface or change a colour.
+
+  nyxus-hwtier --json          detect, print one JSON document (Settings > Display reads it). Writes nothing.
+  nyxus-hwtier --explain       the same in plain words. Writes nothing.
+  nyxus-hwtier --first-boot    a NEW account's first session, before the shell starts: detect (with one short OpenGL
+                               question), remember the result, and write `quality_tier` to settings.json.
+                               Writes only when the key is not set AND the account has no settings yet, so a
+                               computer that is already in use never changes by itself.
+  nyxus-hwtier --first-boot --existing
+                               the same for an account that already has settings; still only when the key is not set.
+
+How the choice is made: graphics, processor and memory each allow a tier, the LOWEST one wins, and every limit is
+reported with its reason. Only the GPU that draws the desktop counts (the one with the built-in panel, else the boot
+GPU), so a sleeping second card is neither counted nor woken: everything is read from /sys and /proc. Graphics speed
+comes from what the hardware reports (AMD: generation, compute units, video memory). Where Intel reports nothing, the
+processor model gives the generation; the list below only names OLD models, so a new one is never taken for old.
+
+Exit: 0 done (also "nothing to write") - 2 bad arguments or run as root with a write asked - 3 settings.json could not
+be read or written (it is then left exactly as it was).
+Test hooks: NYXUS_HWTIER_ROOT (a folder holding sys/ proc/ usr/), NYXUS_HWTIER_EGLINFO (path of the eglinfo to run).
+"""
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.environ.get("NYXUS_HWTIER_ROOT", "").rstrip("/")
+EGLINFO = os.environ.get("NYXUS_HWTIER_EGLINFO", "/usr/bin/eglinfo")
+HOME = os.path.expanduser("~")
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "nyxus")
+STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"), "nyxus")
+SETTINGS = os.path.join(CONFIG, "settings.json")      # the file SettingsStore.qml owns
+RECORD = os.path.join(STATE, "hwtier.json")
+KEY = "quality_tier"
+TIERS = ("light", "balanced", "full")                 # weakest first
+
+INTERNAL = ("eDP", "LVDS", "DSI")
+VENDORS = {"0x8086": "intel", "0x1002": "amd", "0x10de": "nvidia", "0x1af4": "virtual", "0x15ad": "virtual",
+           "0x1234": "virtual", "0x1b36": "virtual", "0x80ee": "virtual", "0x1414": "virtual"}
+# Intel family 6 processor model -> generation of its built-in graphics. OLD models only: a model that is not here is
+# treated as Gen 12 or newer.
+INTEL_OLD = {}
+for _gen, _models in ((6, (42, 45)), (7, (55, 58, 60, 62, 63, 69, 70)), (8, (61, 71, 76, 79, 86)),
+                      (9, (78, 85, 92, 94, 95, 122, 142, 158, 165, 166)), (11, (106, 108, 125, 126, 150, 156))):
+    for _m in _models:
+        INTEL_OLD[_m] = _gen
+INTEL_YEAR = {6: 2011, 7: 2012, 8: 2014, 9: 2015, 11: 2019}
+
+MIN_GL = (3, 3)               # every shader ships GLSL 330 (Qt Quick on desktop OpenGL)
+MIN_GLES = (3, 0)             # Hyprland asks for ES 3.2 and falls back to 3.0
+MIN_RAM_GIB = 7.0             # an "8 GB" computer, after what the kernel keeps and with the part lent to the graphics added back
+WIDE_PIXELS = 5_500_000       # more than a 2560x1600 panel plus a spare; a 4K screen is 8.3 million
+
+
+def path(p):
+    return ROOT + p
+
+
+def rd(p):
+    try:
+        with open(path(p), encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def rd_int(p):
+    try:
+        return int(rd(p))
+    except (TypeError, ValueError):
+        return None
+
+
+# ---------- graphics ----------
+def pci_name(vendor, device):
+    """The name from hwdata's list. lspci would read the config space of every matching card and wake a sleeping one."""
+    want, inside = "\t" + device[2:].lower() + "  ", False
+    try:
+        with open(path("/usr/share/hwdata/pci.ids"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line[:1] not in "\t#\n":
+                    if inside:
+                        break
+                    inside = line.startswith(vendor[2:].lower() + "  ")
+                elif inside and line.startswith(want):
+                    return line[len(want):].strip()
+    except OSError:
+        pass
+    return None
+
+
+def kfd_nodes():
+    """AMD's own description of its GPUs (world-readable): render minor -> generation and compute units."""
+    out = {}
+    for p in glob.glob(path("/sys/class/kfd/kfd/topology/nodes/*/properties")):
+        try:
+            with open(p, encoding="utf-8") as f:
+                d = dict(l.split(None, 1) for l in f if len(l.split()) == 2)
+            d = {k: int(v) for k, v in d.items() if v.strip().isdigit()}
+        except (OSError, ValueError):
+            continue
+        if d.get("simd_count", 0) > 0 and d.get("simd_per_cu", 0) > 0:
+            out[d.get("drm_render_minor")] = {"gfx": d.get("gfx_target_version", 0),
+                                              "cu": d["simd_count"] // d["simd_per_cu"]}
+    return out
+
+
+def gpus():
+    out, kfd = [], kfd_nodes()
+    drm = path("/sys/class/drm")
+    try:
+        names = sorted(os.listdir(drm))
+    except OSError:
+        return out
+    for name in names:
+        if not re.fullmatch(r"card\d+", name):
+            continue
+        dev = f"/sys/class/drm/{name}/device"
+        vid, did = rd(f"{dev}/vendor"), rd(f"{dev}/device")
+        if not vid or not did:
+            continue                                # simpledrm / efifb: no card behind it
+        real = os.path.realpath(path(dev))
+        pci = os.path.basename(real)
+        drv = os.path.join(real, "driver")
+        driver = os.path.basename(os.path.realpath(drv)) if os.path.exists(drv) else None
+        vendor = VENDORS.get(vid.lower(), "other")
+        conns = []
+        for c in names:
+            if c.startswith(name + "-") and "Writeback" not in c:
+                mode = (rd(f"/sys/class/drm/{c}/modes") or "").split("\n")[0]
+                m = re.match(r"(\d+)x(\d+)", mode)
+                conns.append({"name": c[len(name) + 1:], "connected": rd(f"/sys/class/drm/{c}/status") == "connected",
+                              "width": int(m.group(1)) if m else 0, "height": int(m.group(2)) if m else 0})
+        g = {"card": name, "pci": pci, "vendor": vendor, "device_id": did, "driver": driver,
+             "name": pci_name(vid, did), "boot": rd(f"{dev}/boot_vga") == "1", "connectors": conns,
+             "integrated": None, "vram_mib": None, "generation": None, "compute_units": None}
+        if vendor == "intel":
+            g["integrated"] = pci.startswith("0000:00:")
+        elif vendor == "nvidia":
+            g["integrated"] = False
+        elif vendor == "amd":
+            # the "vddnb" (north bridge) voltage exists only on processors with built-in graphics
+            labels = [rd(p[len(ROOT):]) for p in glob.glob(path(f"{dev}/hwmon/hwmon*/in*_label"))]
+            g["integrated"] = "vddnb" in labels if labels else None
+            v = rd_int(f"{dev}/mem_info_vram_total")
+            g["vram_mib"] = v // 1048576 if v else None
+            for r in glob.glob(os.path.join(real, "drm", "renderD*")):
+                k = kfd.get(int(os.path.basename(r)[7:]))
+                if k:
+                    g["generation"], g["compute_units"] = k["gfx"], k["cu"]
+        out.append(g)
+    return out
+
+
+def drawing_gpu(gs):
+    """The GPU the desktop is drawn on: the one with the built-in panel, else the boot GPU, else one with a screen."""
+    def on(g, internal):
+        return any(c["connected"] and (not internal or c["name"].split("-")[0] in INTERNAL) for c in g["connectors"])
+    for test in (lambda g: on(g, True), lambda g: g["boot"], lambda g: on(g, False)):
+        for g in gs:
+            if test(g):
+                return g
+    return gs[0] if gs else None
+
+
+def probe_gl(gpu):
+    """One short question to the OpenGL driver (first boot only). None = not asked or no answer."""
+    if not os.access(EGLINFO, os.X_OK):
+        return None
+    env = dict(os.environ)
+    mesa = "/usr/share/glvnd/egl_vendor.d/50_mesa.json"
+    if gpu and gpu["driver"] != "nvidia" and os.path.exists(mesa):
+        env["__EGL_VENDOR_LIBRARY_FILENAMES"] = mesa       # keep NVIDIA's driver (and a sleeping card) out of it
+        env["DRI_PRIME"] = "pci-" + re.sub(r"[:.]", "_", gpu["pci"])
+    try:
+        r = subprocess.run([EGLINFO, "-B", "-p", "surfaceless"], env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, errors="replace", timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+    def ver(rx):
+        m = re.search(rx, r.stdout)
+        return m and [int(m.group(1)), int(m.group(2))]
+    ren = re.search(r"core profile renderer: (.+)", r.stdout) or re.search(r"ES profile renderer: (.+)", r.stdout)
+    gl, es = ver(r"core profile version: (\d+)\.(\d+)"), ver(r"ES profile version: OpenGL ES (\d+)\.(\d+)")
+    if not ren and not gl and not es:
+        return None
+    ren = ren.group(1).strip() if ren else ""
+    return {"pci": gpu["pci"] if gpu else None, "renderer": ren, "gl": gl, "gles": es,
+            "software": bool(re.search(r"llvmpipe|softpipe|swrast|software", ren, re.I))}
+
+
+def vulkan(gpu):
+    """Is a Vulkan driver for this GPU installed? The shell draws with OpenGL; games and video tools ask for this."""
+    want = {"amd": "radeon", "intel": "intel", "nvidia": "nvidia"}.get(gpu["vendor"]) if gpu else None
+    if gpu and gpu["driver"] == "nouveau":
+        want = "nouveau"
+    for f in sorted(glob.glob(path("/usr/share/vulkan/icd.d/*.json"))) if want else []:
+        if want in os.path.basename(f) and not (want == "intel" and "hasvk" in f):
+            try:
+                with open(f, encoding="utf-8") as fh:
+                    return {"driver": os.path.basename(f), "api": json.load(fh)["ICD"]["api_version"]}
+            except (OSError, ValueError, KeyError, TypeError):
+                return {"driver": os.path.basename(f), "api": None}
+    return None
+
+
+# ---------- processor, memory ----------
+def cpu():
+    info, pairs, threads = {}, set(), 0
+    phys = None
+    for line in (rd("/proc/cpuinfo") or "").split("\n"):
+        k, _, v = line.partition(":")
+        k, v = k.strip(), v.strip()
+        if k == "processor":
+            threads += 1
+        elif k == "physical id":
+            phys = v
+        elif k == "core id":
+            pairs.add((phys, v))
+        elif k:
+            info.setdefault(k, v)
+
+    def num(k):
+        try:
+            return int(info.get(k, ""))
+        except ValueError:
+            return None
+    flags = info.get("flags", "").split()
+    return {"name": re.sub(r"\s+", " ", re.sub(r"\((R|TM)\)", "", info.get("model name", ""))).strip(),
+            "vendor": {"GenuineIntel": "intel", "AuthenticAMD": "amd"}.get(info.get("vendor_id"), "other"),
+            "family": num("cpu family"), "model": num("model"), "threads": threads,
+            "cores": len(pairs) or num("cpu cores") or threads, "avx2": "avx2" in flags}
+
+
+def memory(gs):
+    """gib: what programs can use (the tier goes by this). fitted_gib: with the part AMD built-in graphics set aside
+    (512 MB to 2 GB or more), which MemTotal leaves out (the minimum goes by this)."""
+    m = re.search(r"^MemTotal:\s+(\d+) kB", rd("/proc/meminfo") or "", re.M)
+    if not m:
+        return {"gib": None, "fitted_gib": None}
+    g = int(m.group(1)) / 1048576
+    lent = sum(x["vram_mib"] or 0 for x in gs if x["integrated"]) / 1024
+    return {"gib": round(g, 1), "fitted_gib": round(g + lent, 1)}
+
+
+# ---------- the choice ----------
+def grade_gpu(g, c, gl, pixels):
+    """-> (tier, code, words)"""
+    if g is None:
+        return "light", "gpu_none", "no graphics card was found, so the processor has to draw everything"
+    if g["vendor"] == "virtual":
+        return "light", "gpu_virtual", "this is a virtual machine's graphics"
+    if g["driver"] is None:
+        return "light", "gpu_no_driver", "no driver is loaded for the graphics card"
+    if gl and gl["software"]:
+        return "light", "gpu_software", "OpenGL is running on the processor, not on the graphics card"
+    if g["driver"] in ("nouveau", "radeon"):
+        return "light", "gpu_legacy", "this card only has the older open driver, which runs it slowly"
+    if gl and gl["gles"] and gl["gles"] < [3, 2]:
+        return "light", "gpu_old_gl", "the graphics only offer OpenGL ES %d.%d" % tuple(gl["gles"])
+
+    name = g["name"] or ""
+    if g["vendor"] == "nvidia":
+        tier, code, words = "full", "gpu_fast", "a separate graphics card draws the desktop"
+    elif g["vendor"] == "amd" and g["integrated"] is False:
+        v = g["vram_mib"]
+        tier = "balanced" if v is None else "full" if v >= 3800 else "balanced" if v >= 1900 else "light"
+        code = "gpu_fast" if tier == "full" else "gpu_vram"
+        words = ("a separate graphics card draws the desktop" if tier == "full"
+                 else "the graphics card's memory could not be read" if v is None
+                 else "the graphics card has %.0f GB of its own memory" % (v / 1024))
+    elif g["vendor"] == "amd":
+        gfx, cu = g["generation"] or 0, g["compute_units"] or 0
+        if gfx >= 100300 and cu >= 6:
+            tier, code, words = "full", "gpu_fast", "the built-in graphics are recent and fast (%d units)" % cu
+        elif gfx and gfx < 90000:
+            tier, code, words = "light", "gpu_old", "the built-in graphics are from before 2017"
+        else:
+            tier, code, words = "balanced", "gpu_builtin", "the built-in graphics are small or a few years old"
+    elif g["vendor"] == "intel" and g["integrated"] is False:
+        tier, code, words = "full", "gpu_fast", "a separate graphics card draws the desktop"
+    elif g["vendor"] == "intel":
+        gen = INTEL_OLD.get(c["model"], 12) if c["vendor"] == "intel" and c["family"] == 6 else 12
+        g["generation"] = gen if gen < 12 else None
+        if gen <= 8:
+            tier, code, words = "light", "gpu_old", "the built-in graphics are from before 2015"
+        elif gen >= 12 and re.search(r"Iris Xe|\bArc\b", name):
+            tier, code, words = "full", "gpu_fast", "the built-in graphics are recent and fast"
+        else:
+            tier, code, words = "balanced", "gpu_builtin", "the built-in graphics are small or a few years old"
+    else:
+        return "balanced", "gpu_unknown", "this graphics card is not one Nyxus knows"
+    if pixels > WIDE_PIXELS and g["integrated"] is not False and tier != "light":
+        tier = TIERS[TIERS.index(tier) - 1]
+        code, words = "gpu_pixels", "built-in graphics have %.1f million pixels to fill" % (pixels / 1e6)
+    return tier, code, words
+
+
+def grade_cpu(c):
+    if c["threads"] == 0:
+        return "balanced", "cpu_unknown", "the processor could not be read"
+    if c["threads"] < 4:
+        return "light", "cpu_few", "the processor has only %d threads" % c["threads"]
+    if not c["avx2"]:
+        return "light", "cpu_old", "the processor is an early or low-power model (no AVX2)"
+    if c["threads"] < 8 and c["cores"] < 6:
+        return "balanced", "cpu_small", "the processor has %d cores" % c["cores"]
+    return "full", "cpu_fast", "%d cores, %d threads" % (c["cores"], c["threads"])
+
+
+def grade_ram(m):
+    g = m["gib"]
+    if g is None:
+        return "balanced", "ram_unknown", "the memory could not be read"
+    if g < 5.5:
+        return "light", "ram_low", "%.1f GB of memory; the desktop itself uses about 2" % g
+    if g < 11:
+        return "balanced", "ram_mid", "%.1f GB of memory" % g
+    return "full", "ram_plenty", "%.1f GB of memory" % g
+
+
+def minimum(g, gl, m):
+    miss = []
+    if g is None or g["driver"] is None:
+        miss.append({"code": "driver", "need": "a graphics card with a loaded driver", "have": None})
+    if gl and gl["gl"] and tuple(gl["gl"]) < MIN_GL:
+        miss.append({"code": "opengl", "need": "OpenGL %d.%d" % MIN_GL, "have": "%d.%d" % tuple(gl["gl"])})
+    if gl and gl["gles"] and tuple(gl["gles"]) < MIN_GLES:
+        miss.append({"code": "opengl", "need": "OpenGL ES %d.%d" % MIN_GLES, "have": "%d.%d" % tuple(gl["gles"])})
+    if m["fitted_gib"] is not None and m["fitted_gib"] < MIN_RAM_GIB:
+        miss.append({"code": "memory", "need": "8 GB of memory", "have": "%.1f GB" % m["fitted_gib"]})
+    return {"ok": not miss, "missing": miss}
+
+
+def load_json(p):
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def detect(ask_gl):
+    gs, c = gpus(), cpu()
+    m = memory(gs)
+    g = drawing_gpu(gs)
+    if ask_gl:
+        gl = probe_gl(g)
+    else:                                            # what first boot was told, if it is still the same card
+        gl = (load_json(RECORD) or {}).get("gl")
+        if not (isinstance(gl, dict) and g and gl.get("pci") == g["pci"]
+                and {"renderer", "gl", "gles", "software"} <= gl.keys()):
+            gl = None
+    screens = [dict(gpu=x["card"], **k) for x in gs for k in x["connectors"] if k["connected"]]
+    pixels = sum(s["width"] * s["height"] for s in screens)
+    parts = [("graphics",) + grade_gpu(g, c, gl, pixels), ("processor",) + grade_cpu(c), ("memory",) + grade_ram(m)]
+    tier = min((p[1] for p in parts), key=TIERS.index)
+    cur = (load_json(SETTINGS) or {}).get(KEY)
+    return {"schema": 1, "tier": tier, "setting": cur if cur in TIERS else None,
+            "reasons": [{"part": p, "allows": t, "code": k, "text": w} for p, t, k, w in parts],
+            "graphics": g, "other_graphics": [x for x in gs if x is not g], "processor": c, "memory": m,
+            "screens": screens, "gl": gl, "vulkan": vulkan(g), "minimum": minimum(g, gl, m)}
+
+
+# ---------- writing ----------
+def write_json(p, doc, mode):
+    """Whole file or nothing: a temporary file beside it, then a rename."""
+    p = os.path.realpath(p)
+    os.makedirs(os.path.dirname(p), mode=0o700, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".hwtier-", dir=os.path.dirname(p))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(doc, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, p)
+    except OSError:
+        os.unlink(tmp)
+        raise
+
+
+def first_boot(existing):
+    if os.geteuid() == 0:
+        print("nyxus-hwtier: --first-boot is per account; run it as the person who signs in, not as root", file=sys.stderr)
+        return 2
+    try:
+        with open(SETTINGS, encoding="utf-8") as f:
+            raw, mode = f.read(), os.fstat(f.fileno()).st_mode & 0o777
+    except FileNotFoundError:
+        raw, mode = "", 0o600
+    except (OSError, ValueError) as e:
+        print(f"nyxus-hwtier: settings could not be read, left alone: {e}", file=sys.stderr)
+        return 3
+    try:
+        cur = json.loads(raw) if raw.strip() else {}
+        if not isinstance(cur, dict):
+            raise ValueError("not a settings document")
+    except ValueError as e:
+        print(f"nyxus-hwtier: settings.json is not readable JSON, left alone: {e}", file=sys.stderr)
+        return 3
+    why = ("already set" if KEY in cur else
+           "this account already has settings (--existing to choose anyway)"
+           if set(cur) - {"schema_version"} and not existing else "")
+    if why:                                          # every later sign-in ends here: one small read, nothing probed
+        print(f"nyxus-hwtier: nothing written: {why}")
+        return 0
+    doc = detect(True)
+    cur[KEY] = doc["setting"] = doc["tier"]
+    try:
+        write_json(SETTINGS, cur, mode)
+    except OSError as e:
+        print(f"nyxus-hwtier: settings could not be written: {e}", file=sys.stderr)
+        return 3
+    doc["when"] = int(time.time())
+    try:
+        write_json(RECORD, doc, 0o600)
+    except OSError as e:
+        print(f"nyxus-hwtier: the result could not be remembered: {e}", file=sys.stderr)
+    print(f"nyxus-hwtier: {doc['tier']} (written)")
+    return 0
+
+
+def explain(d):
+    g, out = d["graphics"], []
+    out.append(f"Suggested quality: {d['tier']}" + (f" (set to {d['setting']})" if d["setting"] else " (not set, so full)"))
+    for r in d["reasons"]:
+        out.append(f"  {r['part']}: allows {r['allows']}, {r['text']}")
+    out.append("Draws the desktop: " + (f"{g['name'] or g['device_id']} ({g['vendor']}, driver {g['driver'] or 'none'})"
+                                        if g else "nothing found"))
+    for s in d["screens"]:
+        out.append(f"  screen {s['name']}: {s['width']}x{s['height']}")
+    out.append(f"Processor: {d['processor']['name'] or 'unknown'}")
+    if d["gl"]:
+        out.append("OpenGL: " + " / ES ".join(".".join(map(str, v)) for v in (d["gl"]["gl"], d["gl"]["gles"]) if v))
+    if d["vulkan"]:
+        out.append(f"Vulkan driver: {d['vulkan']['driver']} ({d['vulkan']['api'] or 'version not stated'})")
+    out.append("Minimum: met" if d["minimum"]["ok"] else "Below the minimum: needs " + "; ".join(
+        x["need"] + (f" (this has {x['have']})" if x["have"] else "") for x in d["minimum"]["missing"]))
+    return "\n".join(out)
+
+
+def main(argv):
+    args = argv[1:]
+    if args == ["--json"]:
+        print(json.dumps(detect(False), ensure_ascii=False))
+    elif args == ["--explain"]:
+        print(explain(detect(False)))
+    elif args and args[0] == "--first-boot" and args[1:] in ([], ["--existing"]):
+        return first_boot(bool(args[1:]))
+    else:
+        print("usage: nyxus-hwtier --json | --explain | --first-boot [--existing]", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>battery-level-10-symbolic</title>
+<path d="M11 17A8 8 0 0 0 3 25V39A8 8 0 0 0 11 47H46A8 8 0 0 0 54 39V25A8 8 0 0 0 46 17ZM11 22H46A3 3 0 0 1 49 25V39A3 3 0 0 1 46 42H11A3 3 0 0 1 8 39V25A3 3 0 0 1 11 22ZM58.5 26A2.5 2.5 0 0 0 56 28.5V35.5A2.5 2.5 0 0 0 58.5 38H58.5A2.5 2.5 0 0 0 61 35.5V28.5A2.5 2.5 0 0 0 58.5 26Z" fill="#FFFFFF"/>
+<path d="M12.75 25A1.75 1.75 0 0 0 11 26.75V37.25A1.75 1.75 0 0 0 12.75 39H12.75A1.75 1.75 0 0 0 14.5 37.25V26.75A1.75 1.75 0 0 0 12.75 25Z" fill="#FFFFFF"/>
+</svg>

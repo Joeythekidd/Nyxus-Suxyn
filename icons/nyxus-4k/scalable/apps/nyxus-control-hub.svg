@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>nyxus-control-hub</title>
+<defs>
+<radialGradient id="sh"><stop offset="0" stop-color="#000000" stop-opacity="0.6"/><stop offset="1" stop-color="#000000" stop-opacity="0"/></radialGradient>
+<linearGradient id="pb" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="230"><stop offset="0" stop-color="#121014"/><stop offset="1" stop-color="#040304"/></linearGradient>
+<linearGradient id="pr" gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="230"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.5"/><stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.1"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0.12"/></linearGradient>
+<linearGradient id="p" gradientUnits="userSpaceOnUse" x1="0" y1="58" x2="0" y2="198"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+</defs>
+<ellipse cx="128" cy="234" rx="82" ry="11" fill="url(#sh)"/>
+<path d="M128 18C227.64 18 234 24.36 234 124C234 223.64 227.64 230 128 230C28.36 230 22 223.64 22 124C22 24.36 28.36 18 128 18Z" fill="url(#pb)"/>
+<path d="M128 19.25C226.46 19.25 232.75 25.53 232.75 124C232.75 222.46 226.46 228.75 128 228.75C29.53 228.75 23.25 222.46 23.25 124C23.25 25.53 29.53 19.25 128 19.25Z" fill="none" stroke="url(#pr)" stroke-width="2.5"/>
+<path d="M74 92h108M74 124h108M74 156h108" fill="none" stroke="url(#p)" stroke-width="9" stroke-linecap="round" opacity=".35"/>
+<path d="M74 92h66M74 124h30M74 156h84" fill="none" stroke="url(#p)" stroke-width="9" stroke-linecap="round"/>
+<circle cx="140" cy="92" r="13" fill="url(#p)" stroke="url(#p)" stroke-width="5"/>
+<circle cx="104" cy="124" r="13" fill="url(#p)" stroke="url(#p)" stroke-width="5"/>
+<circle cx="158" cy="156" r="13" fill="url(#p)" stroke="url(#p)" stroke-width="5"/>
+</svg>

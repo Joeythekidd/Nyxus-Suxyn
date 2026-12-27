@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-shader <ember|night|vignette|crt|noir|off|next|status|colorblind>
+#                                    ·   rev 2026-07-11 r2 (Comet-Fire)
+#
+# NYXUS Filters — full-screen GLSL post-processing via Hyprland's
+# decoration:screen_shader. Pure compositor: no daemon, no plugin,
+# nothing to break on update.
+#
+#   ember     comet-fire: warm vibrance + gentle highlight glow
+#   night     warm 3800K color temperature
+#   vignette  cinematic edge falloff
+#   crt       scanlines + chromatic aberration (emulation workspace)
+#   noir      GALAXY: blue-steel grayscale, lifted contrast
+#   colorblind <mode> <severity>
+#             protanopia / deuteranopia / tritanopia correction, severity 0..1.
+#             Daltonization: the colours this eye cannot tell apart are pushed
+#             into the ones it can (see write_colorblind); greys never change
+#   off       back to clean output
+#   next      cycle off → ember → night → vignette → crt → noir → off
+#             While Settings > Accessibility > Colour filter is on, `off`, `next` and the looks keep it on
+#             (it is switched off there, or with `nyxus-shader colorblind off`).
+#   status    print the active filter
+#
+# State persists in ~/.config/nyxus/shader.state and is reapplied at
+# session start by nyxus-signature.conf.
+#
+# Bound: Super+O = next · Super+Shift+O = off
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+export PATH="${HOME}/.local/bin:${PATH}"
+
+SHADER_DIR="${CONFIG_HOME}/hypr/shaders"
+STATE="${CONFIG_HOME}/nyxus/shader.state"
+CB_SHADER="${SHADER_DIR}/nyxus-colour-vision.glsl"
+CYCLE=(off ember night vignette crt noir)
+
+current() { cat "${STATE}" 2>/dev/null || echo off; }
+
+usage() {
+  echo "usage: nyxus-shader <ember|night|vignette|crt|noir|off|next|status|restore|colorblind MODE SEVERITY|generate-colorblind MODE SEVERITY>" >&2
+}
+
+state_dir() { dirname "${STATE}"; }
+
+normalise_severity() {
+  awk -v v="${1:-1}" 'BEGIN {
+    if (v !~ /^[-+]?[0-9]*\.?[0-9]+$/) v = 1;
+    if (v < 0) v = 0;
+    if (v > 1) v = 1;
+    printf "%.2f", v;
+  }'
+}
+
+# ── colour-vision correction (audit F12, 2026-12-22) ─────────────────────────
+# What stood here handed the screen the three matrices below as if they were a correction. They are the opposite: they
+# say what a dichromat SEES (one row, the missing cone, is rebuilt from the other two), and they belong in LMS cone space,
+# not on RGB. Used as the filter they threw a colour channel away: "deuteranopia" at full strength made red and yellow one
+# and the same colour, for everybody.
+#
+# This is the daltonization of Fidaner, Lin and Ozguven (2005), on linear light:
+#   1. sRGB -> linear light -> LMS (the eye's three cones);
+#   2. the simulation row for the missing cone (after Vienot, Brettel and Mollon 1999) gives what this eye sees;
+#   3. original minus seen = what is lost;
+#   4. the lost part is added to the channels this eye still sees (shift_for), then back to sRGB.
+# Greys lose nothing, so text, white and black stay exactly as they are.
+
+# one row per line, LMS -> LMS: what the missing cone's signal looks like, made from the other two
+matrix_for() {
+  case "$1" in
+    protanopia)   printf '%s\n' '0.0 1.05118294 -0.05116099' '0.0 1.0 0.0' '0.0 0.0 1.0' ;;
+    deuteranopia) printf '%s\n' '1.0 0.0 0.0' '0.9513092 0.0 0.04866992' '0.0 0.0 1.0' ;;
+    tritanopia)   printf '%s\n' '1.0 0.0 0.0' '0.0 1.0 0.0' '-0.86744736 1.86727089 0.0' ;;
+    *) return 1 ;;
+  esac
+}
+
+# one row per line, linear RGB -> linear RGB: where the lost part goes. Red-green (protan, deutan) loses its red signal,
+# which goes to green and blue; blue-yellow (tritan) loses its blue signal, which goes to red and green. The error matrix
+# usually copied from the paper adds to BLUE for all three, the channel a tritanope lacks: tested on 400,000 colour pairs,
+# it left more than half of what a tritanope mixes up mixed up. These numbers left 3 % or less, for each of the three.
+shift_for() {
+  case "$1" in
+    protanopia|deuteranopia) printf '%s\n' '0.0 0.0 0.0' '0.7 0.0 0.0' '0.7 0.0 0.0' ;;
+    tritanopia)              printf '%s\n' '0.0 0.0 0.7' '0.0 0.0 0.7' '0.0 0.0 0.0' ;;
+    *) return 1 ;;
+  esac
+}
+
+# three rows on stdin -> the nine numbers GLSL's mat3() wants, which is column by column
+glsl_mat3() {
+  awk '{ for (i = 1; i <= 3; i++) m[NR, i] = $i }
+       END { for (c = 1; c <= 3; c++) printf "    %s, %s, %s%s\n", m[1, c], m[2, c], m[3, c], (c < 3 ? "," : "") }'
+}
+
+write_colorblind() {
+  local mode="$1" severity="$2" dichromat shift
+  dichromat="$(matrix_for "${mode}")" || {
+    echo "nyxus-shader: unknown colour-vision mode '${mode}'" >&2
+    exit 2
+  }
+  dichromat="$(glsl_mat3 <<<"${dichromat}")"
+  shift="$(shift_for "${mode}" | glsl_mat3)"
+  mkdir -p "${SHADER_DIR}"
+  # "#version 300 es" has to be the very first line: Hyprland links this file with its own GLSL ES 3.00 vertex shader, and
+  # both halves have to be the same version. The old text named none, which means 1.00, and Mesa refuses that pair ("all
+  # shaders must use same shading language version").
+  cat > "${CB_SHADER}" <<EOF
+#version 300 es
+// Nyxus Suxyn: colour-vision correction for ${mode}, written by nyxus-shader (do not edit: it is rewritten).
+// Daltonization (Fidaner, Lin and Ozguven 2005) on linear light: find what this eye cannot see, add it to the
+// channels it can. Greys lose nothing, so they stay as they are. Severity ${severity}: 0 = untouched, 1 = full correction.
+// Every mat3 below is written column by column, as GLSL reads it.
+precision highp float;
+in vec2 v_texcoord;
+uniform sampler2D tex;
+layout(location = 0) out vec4 fragColor;
+
+const float severity = ${severity};
+// linear sRGB -> LMS cone responses (Hunt-Pointer-Estevez, D65), and back
+const mat3 rgb2lms = mat3(
+    0.31399022, 0.15537241, 0.01775239,
+    0.63951294, 0.75789446, 0.10944209,
+    0.04649755, 0.08670142, 0.87256922
+);
+const mat3 lms2rgb = mat3(
+    5.47221205, -1.12524192, 0.02980163,
+    -4.64196011, 2.29317097, -0.19318070,
+    0.16963706, -0.16789520, 1.16364790
+);
+// what ${mode} sees: the missing cone rebuilt from the other two
+const mat3 dichromat = mat3(
+${dichromat}
+);
+// where the lost part goes: into the channels this eye still sees
+const mat3 shift = mat3(
+${shift}
+);
+
+vec3 toLinear(vec3 c) {
+    return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+}
+vec3 toSrgb(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(max(c, 0.0031308), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+void main() {
+    vec4 px = texture(tex, v_texcoord);
+    vec3 light = toLinear(clamp(px.rgb, 0.0, 1.0));
+    vec3 lost = light - lms2rgb * (dichromat * (rgb2lms * light));
+    vec3 corrected = clamp(light + severity * (shift * lost), 0.0, 1.0);
+    fragColor = vec4(toSrgb(corrected), px.a);
+}
+EOF
+  echo "${CB_SHADER}"
+}
+
+apply_path() {
+  local state="$1" path="$2" label="$3"
+  hyprctl keyword decoration:screen_shader "${path}" >/dev/null
+  mkdir -p "$(state_dir)"
+  echo "${state}" > "${STATE}"
+  notify-send -u low -t 2000 "◤ NYXUS ◥ FILTER" "${label}" 2>/dev/null
+  echo "filter: ${state}"
+}
+
+apply_colorblind() {
+  local mode="${1:-off}" severity path pct
+  severity="$(normalise_severity "${2:-1}")"
+  if [[ "${mode}" == "off" || "${severity}" == "0.00" ]]; then
+    apply off
+    return
+  fi
+  path="$(write_colorblind "${mode}" "${severity}")"
+  pct="$(awk -v s="${severity}" 'BEGIN { printf "%d", s * 100 + 0.5 }')"
+  apply_path "colorblind:${mode}:${severity}" "${path}" "colour vision: ${mode} ${pct}%"
+}
+
+# What Settings > Accessibility > Colour filter says: "mode severity" while it is on, nothing otherwise.
+# A screen can have one shader only, so while this is on, no key may put a look (or nothing) in its place:
+# the correction is an aid, the look is a taste (the same rule nyxus-session-start applies at sign-in).
+filter_setting() {
+  command -v python3 >/dev/null 2>&1 || return 0
+  python3 -I - "${CONFIG_HOME}/nyxus/settings.json" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as f:
+        doc = json.load(f)
+    mode = doc.get("colour_vision_filter")
+    sev = doc.get("colour_vision_severity", 0.70)
+except (OSError, ValueError, AttributeError):
+    sys.exit(0)
+if isinstance(sev, bool) or not isinstance(sev, (int, float)) or sev != sev:
+    sev = 0.70                                    # the page's own default
+sev = "%.2f" % max(0.0, min(1.0, float(sev)))
+if mode in ("protanopia", "deuteranopia", "tritanopia") and sev != "0.00":
+    print(mode, sev)
+PY
+}
+
+# True (and the correction put back, with a word about it) when the colour filter is on.
+keep_filter() {
+  local mode="" severity=""
+  read -r mode severity <<< "$(filter_setting)"
+  [[ -n "${mode}" ]] || return 1
+  apply_colorblind "${mode}" "${severity}"
+  notify-send -u low -t 4000 "◤ NYXUS ◥ FILTER" \
+    "Screen looks stay off while the colour filter is on (Settings > Accessibility)." 2>/dev/null
+  return 0
+}
+
+apply() {
+  local name="$1"
+  if [[ "${name}" == "off" ]]; then
+    hyprctl keyword decoration:screen_shader "[[EMPTY]]" >/dev/null
+  else
+    [[ -r "${SHADER_DIR}/${name}.glsl" ]] || {
+      echo "nyxus-shader: no shader '${name}'" >&2; exit 1; }
+    hyprctl keyword decoration:screen_shader "${SHADER_DIR}/${name}.glsl" >/dev/null
+  fi
+  mkdir -p "$(state_dir)"
+  echo "${name}" > "${STATE}"
+  # Sign-in runs `restore`: that nothing is on is no news there, only a puzzle on somebody's first day.
+  [[ "${name}" == off && "${2:-}" == restore ]] || notify-send -u low -t 2000 "◤ NYXUS ◥ FILTER" \
+    "$([[ ${name} == off ]] && echo 'filters off' || echo "${name^^} engaged")" 2>/dev/null
+  echo "filter: ${name}"
+}
+
+case "${1:-status}" in
+  status) current ;;
+  restore)
+    # NIGHT is a transient comfort toggle (Hub "Night" tile / quick-settings
+    # night-light), NOT a persistent look. Restoring it at session start gave
+    # every login an orange/yellow haze (rev 2026-07-15 regression). Logins
+    # always start clean; artistic filters (ember/vignette/crt/noir) still
+    # persist by design.
+    saved="$(current)"
+    if [[ "${saved}" == "night" ]]; then
+      echo "off" > "${STATE}"
+      saved="off"
+    fi
+    if [[ "${saved}" == colorblind:* ]]; then
+      IFS=: read -r _ mode severity <<< "${saved}"
+      apply_colorblind "${mode}" "${severity}"
+    else
+      apply "${saved}" restore
+    fi
+    ;;
+  generate-colorblind)
+    mode="${2:-off}"
+    severity="$(normalise_severity "${3:-1}")"
+    [[ "${mode}" == "off" ]] && { echo "[[EMPTY]]"; exit 0; }
+    write_colorblind "${mode}" "${severity}" >/dev/null
+    echo "${CB_SHADER}"
+    ;;
+  colorblind)
+    apply_colorblind "${2:-off}" "${3:-1}"
+    ;;
+  protanopia|deuteranopia|tritanopia) apply_colorblind "$1" "${2:-1}" ;;
+  next)
+    keep_filter && exit 0
+    cur="$(current)"; idx=0
+    for i in "${!CYCLE[@]}"; do [[ "${CYCLE[$i]}" == "${cur}" ]] && idx=$i; done
+    apply "${CYCLE[$(( (idx + 1) % ${#CYCLE[@]} ))]}"
+    ;;
+  ember|night|vignette|crt|noir|off) keep_filter || apply "$1" ;;
+  *) usage; exit 2 ;;
+esac

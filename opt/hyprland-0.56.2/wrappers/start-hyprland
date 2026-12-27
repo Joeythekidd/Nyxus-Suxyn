@@ -1,0 +1,15 @@
+#!/bin/sh
+# NYXUS interim pin: Hyprland 0.56.2, system-wide (installed to /usr/local/bin).
+# Arch's hyprland 0.57+ only reads hyprland.lua and ignores hyprland.conf, so
+# a new install would log into a stock default desktop. /usr/local/bin comes
+# before /usr/bin on PATH (and nyxus-session-start enforces that), so this
+# wrapper wins over the system 0.57 binary. If the pin is missing it falls
+# through to the system binary rather than failing the login.
+# Replaced by the Lua config on branch feat/hypr-lua; see
+# opt/hyprland-0.56.2/README in the Nyxus-Suxyn repo.
+PIN=/opt/hyprland-0.56.2
+if [ -x "${PIN}/bin/start-hyprland" ]; then
+  export LD_LIBRARY_PATH="${PIN}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  exec "${PIN}/bin/start-hyprland" "$@"
+fi
+exec /usr/bin/start-hyprland "$@"

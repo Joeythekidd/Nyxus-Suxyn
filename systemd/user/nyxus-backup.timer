@@ -1,0 +1,15 @@
+[Unit]
+Description=Daily NYXUS backup (off until switched on)
+ConditionUser=!@system
+
+[Timer]
+OnCalendar=daily
+# the computer was off or asleep at the hour: run once, soon after it is back
+Persistent=true
+RandomizedDelaySec=30min
+AccuracySec=5min
+
+[Install]
+# DEFAULT OFF: not in 80-nyxus.preset. Switched on per user by `nyxus-backup schedule on`, which is what the
+# "Back up every day" switch in Settings > Backup runs.
+WantedBy=timers.target

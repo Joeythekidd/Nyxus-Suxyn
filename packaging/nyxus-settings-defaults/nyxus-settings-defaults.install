@@ -1,0 +1,142 @@
+_state=/var/lib/nyxus/presets-applied
+
+# Apply `systemctl --global preset` to every unit the preset names that has
+# not been preset before. First install: all of them (an ISO install already
+# has them enabled, so this changes nothing there). Upgrade: only units that
+# are new in this version, so a unit an admin turned off stays off.
+_nyxus_preset_new_units() {
+  local preset=/etc/systemd/user-preset/80-nyxus.preset u
+  [[ -r "${preset}" ]] || return 0
+  # Opt-out for machines migrated onto the channel that never ran these
+  # units (the owner's machines): install the unit files, enable nothing.
+  # Units can then be enabled one at a time. Remove the file to opt back in
+  # (the next upgrade presets whatever was never preset).
+  if [[ -e /etc/nyxus/no-auto-preset ]]; then
+    echo ":: nyxus-settings-defaults: /etc/nyxus/no-auto-preset present — unit files installed, none enabled"
+    return 0
+  fi
+  install -d -m755 /var/lib/nyxus
+  touch "${_state}"
+  while read -r verb u _; do
+    [[ "${verb}" == enable || "${verb}" == disable ]] || continue
+    grep -qxF -- "${u}" "${_state}" && continue
+    if [[ -e "/etc/systemd/user/${u}" || -e "/usr/lib/systemd/user/${u}" ]]; then
+      if systemctl --global preset "${u}" >/dev/null 2>&1; then
+        echo ":: nyxus-settings-defaults: preset ${u} (${verb})"
+        printf '%s\n' "${u}" >> "${_state}"
+      else
+        echo ":: nyxus-settings-defaults: could not preset ${u}" >&2
+      fi
+    fi
+  done < "${preset}"
+}
+
+# T-0007: the rules moved from /etc/polkit-1/rules.d to /usr/share/polkit-1/rules.d. polkit reads both and
+# a file in /etc wins over the same name in /usr/share, so an old Nyxus copy left in /etc (the ISO puts one
+# there, unowned by any package) would hide every later version of the rule. A copy that is byte-for-byte a
+# version Nyxus shipped is renamed aside (<name>.nyxus-moved-<stamp>; polkit only reads *.rules). Nothing
+# is deleted. A copy that matches no shipped version is an admin's edit: it is left in place and named.
+_nyxus_polkit_known() { # $1 rule name -> every sha256 Nyxus ever shipped for it
+  case "$1" in
+    49-nyxus-no-keep-python.rules) echo 1c0f7e16a4b967a072108a678fcf60be7218bbe70bf004059d1c36f023a13422 ;;
+    50-nyxus-udisks.rules)         echo 36e03a45274144647e9ecdf8eb47d8f9cc09dcb6483ea818c1b7d839b1abcc43 ;;
+  esac
+}
+_nyxus_polkit_rules_home() {
+  local v e n s stamp
+  stamp="$(date +%Y%m%d%H%M%S)"
+  for v in /usr/share/polkit-1/rules.d/*nyxus*.rules; do
+    [[ -f "${v}" ]] || continue
+    n="${v##*/}"; e="/etc/polkit-1/rules.d/${n}"
+    # The old package listed /etc/.../50-nyxus-udisks.rules in backup=(). On the upgrade that drops it, pacman
+    # renames an EDITED copy to <name>.pacsave, which polkit never reads, so the admin's edit would silently stop
+    # working. Only an edited file gets a .pacsave, so put it back (unless it is byte-for-byte a version Nyxus
+    # shipped); the check below then names it as the local version that overrides ours.
+    if [[ ! -e "${e}" && ! -L "${e}" && -f "${e}.pacsave" && ! -L "${e}.pacsave" ]]; then
+      s="$(sha256sum "${e}.pacsave" | cut -d' ' -f1)"
+      if ! cmp -s "${e}.pacsave" "${v}" && ! _nyxus_polkit_known "${n}" | grep -qx "${s}"; then
+        mv -n "${e}.pacsave" "${e}" \
+          && echo ":: nyxus-settings-defaults: your edited ${e} (saved by pacman as .pacsave when the rule moved to ${v%/*}) is active again"
+      fi
+    fi
+    [[ -e "${e}" || -L "${e}" ]] || continue
+    if [[ -f "${e}" && ! -L "${e}" ]]; then
+      s="$(sha256sum "${e}" | cut -d' ' -f1)"
+      if cmp -s "${e}" "${v}" || _nyxus_polkit_known "${n}" | grep -qx "${s}"; then
+        mv -n "${e}" "${e}.nyxus-moved-${stamp}" \
+          && echo ":: nyxus-settings-defaults: old Nyxus copy ${e} set aside (${e##*/}.nyxus-moved-${stamp}); ${v} is used"
+        continue
+      fi
+    fi
+    echo ":: nyxus-settings-defaults: ${e} is a local version and overrides ${v} (left as it is)"
+  done
+}
+
+# PRP-0257: images up to 2026.12.20 installed /etc/shadow and /etc/gshadow readable by every account. Close them
+# now, not at the next boot. The helper changes nothing on a system that is already right, and says what it did
+# and that passwords should be changed when it was not. It is this package's own copy: when this script does not
+# get to run, nyxus-shadow-repair.service or 20-nyxus-shadow.hook runs the same one.
+_nyxus_shadow_repair() {
+  local h="${1:-/usr/lib/nyxus/repair/nyxus-shadow-repair}"
+  if [[ ! -x "${h}" ]]; then
+    echo ":: nyxus-settings-defaults: ${h} is missing; the password files are checked at the next boot" >&2
+    return 0
+  fi
+  "${h}" || echo ":: nyxus-settings-defaults: the password files need a look by hand. Run: sudo ${h}" >&2
+}
+
+# An image copies these files into /etc without a package. When this package takes them over, pacman finds a file
+# it did not install, keeps it and puts the new one beside it as .pacnew. That is right for a file an admin edited.
+# A file that is byte for byte what a released image put there was edited by nobody: the new version takes its
+# place, or new accounts would start with old settings for ever.
+# Only the files named in shipped.sha256 are touched, never anything under /home, and only once: when it is done a
+# mark is written, and from then on an old file is an old file somebody put back. An install that was cut off before
+# this ran, or where it could not finish, has no mark, and the next update does it.
+# nyxus-desktop-defaults.install has the same function; tests/test_t0138_look_packages.py compares the two.
+_nyxus_take_over() { # $1 = package, $2 = root folder ('' on a real system)
+  local me="$1" root="${2:-}" list mark sum rel f seen=" " taken=0 failed=0
+  list="${root}/usr/share/nyxus/${me#nyxus-}/shipped.sha256"
+  mark="${root}/var/lib/nyxus/${me#nyxus-}-taken-over"
+  [[ -r "${list}" && ! -e "${mark}" ]] || return 0
+  while read -r sum rel; do
+    [[ -n "${rel}" && "${sum}" != \#* && "${seen}" != *" ${rel} "* ]] || continue
+    seen+="${rel} "
+    case "${rel}" in /*) f="${root}${rel}" ;; *) f="${root}/etc/skel/${rel}" ;; esac
+    [[ -f "${f}" && ! -L "${f}" && -f "${f}.pacnew" && ! -L "${f}.pacnew" ]] || continue
+    if ! sum="$(sha256sum < "${f}")"; then
+      failed=$((failed + 1))
+    elif grep -qxF -- "${sum%% *}  ${rel}" "${list}"; then
+      if mv -f -- "${f}.pacnew" "${f}"; then taken=$((taken + 1)); else failed=$((failed + 1)); fi
+    else
+      echo ":: ${me}: ${f} was edited here and is kept; the new version is ${rel##*/}.pacnew"
+    fi
+  done < "${list}"
+  (( taken == 0 )) || echo ":: ${me}: ${taken} unedited settings file(s) from the install image brought up to date"
+  if (( failed )); then
+    echo ":: ${me}: ${failed} settings file(s) could not be brought up to date; the next update tries again" >&2
+  else
+    mkdir -p -- "${mark%/*}" && : > "${mark}"
+  fi
+  return 0
+}
+
+post_install() {
+  _nyxus_shadow_repair
+  _nyxus_take_over nyxus-settings-defaults
+  _nyxus_polkit_rules_home
+  _nyxus_preset_new_units
+  echo ":: nyxus-settings-defaults: running sessions pick up unit changes at next login"
+}
+
+post_upgrade() {
+  _nyxus_shadow_repair
+  _nyxus_take_over nyxus-settings-defaults
+  _nyxus_polkit_rules_home
+  _nyxus_preset_new_units
+}
+
+pre_remove() {
+  # Leave enablement alone on purpose: removing the package removes the unit
+  # files, and systemd ignores dangling enablement links. Nothing is deleted.
+  :
+}

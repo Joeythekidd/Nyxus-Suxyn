@@ -1,0 +1,295 @@
+/* NYXUS · swaync
+ *
+ * Black glass, white letters and a little dark wine. The Nyxus shell shows the notifications; swaync.service is
+ * masked, so this shows only when a person starts swaync.
+ *
+ * The bar at the left says how urgent a notice is, by width and by colour: low is grey (2px), normal is wine (3px),
+ * critical is red (4px); a notice that floats by itself is wine unless it is critical. The bar and the handle of the
+ * scroll bar stand out 3:1 or more from the card; the frames are decoration and need not. nyxus-apply-accent puts
+ * another accent in the place of the wine when one is chosen.
+ */
+
+* {
+    font-family: "Inter", sans-serif;
+    border-radius: 3px;
+    box-shadow: none;
+    text-shadow: none;
+}
+
+/* ── THE WIDGET FACE: the ground ramp over the paint, over a floor nothing shows through, with a thin white line round it. */
+.control-center {
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #0b090d;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.38),
+            rgba(244, 241, 246, 0.38)),
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.52),
+            rgba(5, 4, 7, 0.00)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.055),
+            rgba(244, 241, 246, 0.000)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.050) 0%,
+            rgba(168, 164, 172, 0.012) 30%,
+            rgba(5, 4, 7, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(157, 58, 111, 0.100) 0%,
+            rgba(157, 58, 111, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(112, 24, 72, 0.070) 0%,
+            rgba(112, 24, 72, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(112, 24, 72, 0.085) 0%,
+            rgba(112, 24, 72, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.84) 0%,
+            rgba(4, 3, 5, 0.89) 50%,
+            rgba(3, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(5, 4, 7, 0.34), rgba(5, 4, 7, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(244, 241, 246, 0.18);
+    box-shadow: 0 0 0 1px rgba(244, 241, 246, 0.05);
+    color: #f4f1f6;
+    padding: 14px;
+    margin: 6px;
+}
+
+.control-center-list { background: transparent; }
+.notification-row { background: transparent; padding: 4px 0; }
+
+/* Inside the control-center card: same stack, but the glow-less variant —
+ * two shadows nested on one panel is a smear (widget_face glow=False). */
+.notification {
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #0b090d;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.38),
+            rgba(244, 241, 246, 0.38)),
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.52),
+            rgba(5, 4, 7, 0.00)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.055),
+            rgba(244, 241, 246, 0.000)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.050) 0%,
+            rgba(168, 164, 172, 0.012) 30%,
+            rgba(5, 4, 7, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(157, 58, 111, 0.100) 0%,
+            rgba(157, 58, 111, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(112, 24, 72, 0.070) 0%,
+            rgba(112, 24, 72, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(112, 24, 72, 0.085) 0%,
+            rgba(112, 24, 72, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.84) 0%,
+            rgba(4, 3, 5, 0.89) 50%,
+            rgba(3, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(5, 4, 7, 0.34), rgba(5, 4, 7, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(244, 241, 246, 0.18);
+    box-shadow: 0 0 0 1px rgba(244, 241, 246, 0.05);
+    margin: 6px 0;
+    padding: 12px;
+}
+.notification.low { border-left: 2px solid #7e7a84; }
+.notification.normal { border-left: 3px solid #9d3a6f; }
+.notification.critical { border-color: #ff5c7a; border-left: 4px solid #ff5c7a; }
+
+.summary { color: #f4f1f6; font-weight: 700; font-size: 13px; letter-spacing: 1px; }
+.body { color: #f4f1f6; opacity: 0.92; font-size: 12px; margin-top: 4px; }
+.time { color: rgba(244, 241, 246, 0.55); font-size: 10px; letter-spacing: 1px; }
+
+.close-button {
+    background: transparent;
+    color: rgba(244, 241, 246, 0.55);
+    border: 1px solid #0b090d;
+    min-width: 22px;
+    min-height: 22px;
+}
+.close-button:hover {
+    color: #050407;
+    background: #ff5c7a;
+    border-color: #ff5c7a;
+}
+
+.widget-title > label {
+    color: #f4f1f6;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+.widget-title > button {
+    background: transparent;
+    color: rgba(244, 241, 246, 0.55);
+    border: 1px solid #0b090d;
+    padding: 4px 14px;
+}
+.widget-title > button:hover {
+    color: #050407;
+    background: #f4f1f6;
+    border-color: #f4f1f6;
+}
+
+.widget-dnd > switch { background: #2a262d; }
+.widget-dnd > switch:checked { background: #f4f1f6; }
+.widget-dnd > switch slider { background: #050407; }
+
+.floating-notifications { background: transparent; }
+.floating-notifications.background .notification {
+    /* Free-floating popup — full face with the glow, it has no parent card. */
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #0b090d;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.38),
+            rgba(244, 241, 246, 0.38)),
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.52),
+            rgba(5, 4, 7, 0.00)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.055),
+            rgba(244, 241, 246, 0.000)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.050) 0%,
+            rgba(168, 164, 172, 0.012) 30%,
+            rgba(5, 4, 7, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(157, 58, 111, 0.100) 0%,
+            rgba(157, 58, 111, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(112, 24, 72, 0.070) 0%,
+            rgba(112, 24, 72, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(112, 24, 72, 0.085) 0%,
+            rgba(112, 24, 72, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.84) 0%,
+            rgba(4, 3, 5, 0.89) 50%,
+            rgba(3, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(5, 4, 7, 0.34), rgba(5, 4, 7, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(244, 241, 246, 0.18);
+    box-shadow: 0 0 0 1px rgba(244, 241, 246, 0.05);
+    border-left: 3px solid #9d3a6f;
+}
+.floating-notifications.background .notification.critical {
+    border: 1px solid #ff5c7a;
+    /* 4px, matching `.notification.critical` — the popup and the list entry are
+     * the same notification and must not disagree about how urgent it is. */
+    border-left: 4px solid #ff5c7a;
+}
+
+.widget-mpris,
+.widget-volume,
+.widget-backlight {
+    /* Tiles inside the control-center card — glow-less stack, like the
+     * list notifications above. Was a flat #050407 on an invisible
+     * #0b090d edge. TRK-3371. */
+    /* 0 · the OPAQUE FLOOR (was `transparent` — layer 0 missing). */
+    background: #0b090d;
+    background-image:
+        /* 3 · the GLASS EDGE, `GlassEdge.qml` at `body: 0`: crown, lip,
+         * sheen, glaze, bleed. this sheet had the paint and the
+         * ramp and none of the edge. */
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.38),
+            rgba(244, 241, 246, 0.38)),
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.52),
+            rgba(5, 4, 7, 0.00)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.055),
+            rgba(244, 241, 246, 0.000)),
+        linear-gradient(to bottom,
+            rgba(244, 241, 246, 0.050) 0%,
+            rgba(168, 164, 172, 0.012) 30%,
+            rgba(5, 4, 7, 0.130) 100%),
+        radial-gradient(ellipse 62% 48% at 17% 11%,
+            rgba(157, 58, 111, 0.100) 0%,
+            rgba(157, 58, 111, 0.000) 70%),
+        radial-gradient(ellipse 44% 58% at 83% 74%,
+            rgba(112, 24, 72, 0.070) 0%,
+            rgba(112, 24, 72, 0.000) 72%),
+        radial-gradient(ellipse 72% 38% at 52% 97%,
+            rgba(112, 24, 72, 0.085) 0%,
+            rgba(112, 24, 72, 0.000) 68%),
+        /* 2 · the GROUND ramp, then 1 · the PAINT */
+        linear-gradient(to bottom,
+            rgba(5, 4, 7, 0.84) 0%,
+            rgba(4, 3, 5, 0.89) 50%,
+            rgba(3, 2, 4, 0.93) 100%),
+        linear-gradient(to bottom, rgba(5, 4, 7, 0.34), rgba(5, 4, 7, 0.34));
+    background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
+                     100% 100%, 100% 100%, 100% 100%,
+                     100% 100%, 100% 100%;
+    background-position: 0 0, 0 1px, 0 4px, 0 0,
+                         0 0, 0 0, 0 0,
+                         0 0, 0 0;
+    background-repeat: no-repeat;
+    border: 1px solid rgba(244, 241, 246, 0.18);
+    box-shadow: 0 0 0 1px rgba(244, 241, 246, 0.05);
+    padding: 10px 12px;
+    color: #f4f1f6;
+}
+.widget-mpris-title { color: #f4f1f6; font-weight: 700; }
+.widget-mpris-subtitle { color: rgba(244, 241, 246, 0.55); font-size: 11px; }
+
+slider trough {
+    background: #0b090d;
+    min-height: 4px;
+}
+slider trough highlight { background: #f4f1f6; }
+slider { background: transparent; color: #f4f1f6; }
+
+/* Scrollbar — the one unthemed element in this surface (2026-08-14): the
+ * control-center list scrolls whenever notifications overflow, on a stock
+ * grey bar. */
+scrollbar { background-color: transparent; }
+scrollbar trough { background-color: transparent; border: none; }
+scrollbar slider {
+    background-color: #9d3a6f;
+    border-radius: 4px;
+    min-width: 8px;
+    min-height: 32px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+scrollbar slider:hover  { background-color: #b3608a; }
+scrollbar slider:active { background-color: #f4f1f6; }

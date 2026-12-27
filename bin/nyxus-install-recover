@@ -1,0 +1,247 @@
+#!/usr/bin/env bash
+# Nyxus Suxyn — recover the live session after a failed install.
+#
+# ── why this exists ─────────────────────────────────────────────────────
+# Calamares has no transactional rollback and no on-failure hook. Its
+# sequence is strictly linear: if a module fails, everything after it is
+# skipped — and `umount` is the LAST entry in that sequence. So the exact
+# moment you most need the target unmounted is the one moment Calamares
+# will not do it.
+#
+# What that leaves behind is not obvious to the person it happens to. The
+# target root stays mounted on a temp directory, with /proc, /sys, /dev,
+# /dev/pts, /run and /run/udev bound underneath it, plus /boot, EFI and any
+# LUKS mapping the installer opened. Trying again then fails in a new and
+# more confusing way, because the partitioner cannot touch a disk that is
+# still in use. Upstream's own deploy guide says distributions are expected
+# to ship a recovery path for this. This is ours.
+#
+# It CANNOT undo a format. Nothing can. What it does is put the live session
+# back into a state where you can try again, and say plainly what happened
+# to the disk so nobody is guessing.
+#
+#   nyxus-install-recover            show what is mounted, then ask
+#   nyxus-install-recover --check    show only, change nothing, exit 1 if dirty
+#   nyxus-install-recover --yes      no questions
+#
+# ── the safety rule ─────────────────────────────────────────────────────
+# A tool that unmounts things is one bad glob away from tearing down the
+# live session that is running it. So every candidate is checked against a
+# refusal list before it is touched, and anything that is not clearly a
+# Calamares target is left alone. Being too cautious here costs a reboot.
+# Being too eager costs the session mid-recovery.
+set -uo pipefail
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+PROG=${0##*/}
+TARGET_GLOB=${NYXUS_RECOVER_GLOB:-/tmp/calamares-root-*}
+UMOUNT=${NYXUS_UMOUNT:-umount}
+
+MODE=ask
+for a in "$@"; do
+    case "$a" in
+        --check) MODE=check ;;
+        --yes|-y) MODE=yes ;;
+        -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) printf '%s: unknown option: %s\n' "$PROG" "$a" >&2; exit 2 ;;
+    esac
+done
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf '%s: %s\n' "$PROG" "$*" >&2; }
+
+# Where Calamares left its account of what went wrong.
+#
+# On a FAILED install this log is the only record that survives: the
+# `preservefiles` module, which would have copied it onto the target, sits
+# after the failing step in the sequence and never runs. It is also in the
+# live session's tmpfs, so it dies with the next reboot. Anyone who wants the
+# failure diagnosed has to be told where it is before they restart.
+report_log() {
+    local l
+    for l in "${CACHE_HOME}/calamares/session.log" \
+             /root/.cache/calamares/session.log \
+             /var/log/Calamares.log; do
+        [[ -r $l ]] || continue
+        say
+        say "The installer's own log of the failure is at:"
+        say "    $l"
+        say "It is in the live session's memory and will be GONE after a reboot."
+        say "Copy it to a USB stick first if you want the failure looked at."
+        return
+    done
+}
+
+# Paths this tool must never unmount, no matter what turns up in the scan.
+# `/run/archiso` is where the live medium itself lives: unmounting it takes
+# the running system's own filesystem away mid-command.
+never_touch() {
+    local p=$1
+    case "$p" in
+        /|/proc|/sys|/dev|/run|/tmp|/run/archiso|/run/archiso/*|/oldroot|/oldroot/*)
+            return 0 ;;
+    esac
+    [[ -z $p ]] && return 0
+    return 1
+}
+
+# Mount points under a target root, DEEPEST FIRST.
+#
+# Order is the whole job. /tmp/x cannot be unmounted while /tmp/x/dev/pts is
+# still mounted, so a shallow-first pass fails on every nested mount and then
+# reports success for the ones it did manage. Sorting by path depth and then
+# by length descending gives a strict child-before-parent order.
+mounts_under() {
+    local root=$1
+    if command -v findmnt >/dev/null 2>&1; then
+        findmnt -rn -o TARGET 2>/dev/null
+    else
+        awk '{print $2}' /proc/self/mounts 2>/dev/null
+    fi | while read -r m; do
+        [[ $m == "$root" || $m == "$root"/* ]] && printf '%s\n' "$m"
+    done | awk '{ print gsub(/\//,"/") "\t" length($0) "\t" $0 }' \
+         | sort -k1,1nr -k2,2nr | cut -f3-
+}
+
+# A target root must LOOK like one. Without this the tool is only as safe as
+# whatever glob it was handed: point it at "/" and `mounts_under` happily
+# returns every mount on the machine, and /home is not on the refusal list.
+# Requiring the calamares-root- name means a wrong glob finds nothing instead
+# of finding everything.
+looks_like_target() {
+    local base=${1##*/}
+    [[ $1 != / ]] && [[ $base == calamares-root-* ]]
+}
+
+targets() {
+    local t
+    for t in $TARGET_GLOB; do
+        [[ -d $t ]] || continue
+        looks_like_target "$t" || { warn "refusing non-target path: $t"; continue; }
+        printf '%s\n' "$t"
+    done
+}
+
+# ── survey ──────────────────────────────────────────────────────────────
+mapfile -t ROOTS < <(targets)
+
+declare -a DIRTY=()
+for root in "${ROOTS[@]:-}"; do
+    [[ -n ${root:-} ]] || continue
+    while read -r m; do
+        [[ -n $m ]] || continue
+        never_touch "$m" && continue
+        DIRTY+=("$m")
+    done < <(mounts_under "$root")
+done
+
+# LUKS mappings the installer opened. `cryptsetup status` is only consulted,
+# never guessed at from device names.
+declare -a LUKS=()
+if command -v dmsetup >/dev/null 2>&1 && command -v cryptsetup >/dev/null 2>&1; then
+    while read -r name; do
+        [[ -n $name ]] || continue
+        cryptsetup status "$name" >/dev/null 2>&1 && LUKS+=("$name")
+    done < <(dmsetup ls --target crypt 2>/dev/null | awk '$1 != "No" {print $1}')
+fi
+
+if (( ${#DIRTY[@]} == 0 )) && (( ${#LUKS[@]} == 0 )); then
+    if (( ${#ROOTS[@]} == 0 )); then
+        say "Nothing to recover — no install target is mounted."
+    else
+        say "Nothing to recover — the install target is already unmounted."
+    fi
+    say
+    say "If an install failed, the disk may still hold a PARTIAL system."
+    say "Start the installer again and let it partition the disk from scratch;"
+    say "do not boot the half-written install."
+    report_log
+    exit 0
+fi
+
+say "A failed or interrupted install has left things mounted."
+say
+say "Still mounted:"
+for m in "${DIRTY[@]:-}"; do [[ -n ${m:-} ]] && say "    $m"; done
+if (( ${#LUKS[@]} )); then
+    say
+    say "Encrypted volumes still open:"
+    for n in "${LUKS[@]}"; do say "    /dev/mapper/$n"; done
+fi
+say
+say "Until these are released the installer cannot touch the disk again,"
+say "which is why a second attempt fails with a different error."
+
+if [[ $MODE == check ]]; then
+    say
+    say "(--check: nothing was changed.)"
+    exit 1
+fi
+
+if [[ $MODE == ask ]]; then
+    say
+    printf 'Release them now? [y/N] '
+    read -r reply || reply=""
+    case "$reply" in
+        y|Y|yes|YES) ;;
+        *) say "Left alone."; exit 1 ;;
+    esac
+fi
+
+# ── release ─────────────────────────────────────────────────────────────
+say
+failed=0
+for m in "${DIRTY[@]:-}"; do
+    [[ -n ${m:-} ]] || continue
+    never_touch "$m" && continue
+    if "$UMOUNT" "$m" 2>/dev/null; then
+        say "  released  $m"
+        continue
+    fi
+    # Busy usually means something in the live session still has a file open
+    # under the target — a shell that was cd'd there, or a leftover helper.
+    # A lazy unmount detaches it now and cleans up when the last user lets
+    # go, which is enough for the partitioner to proceed.
+    if "$UMOUNT" -l "$m" 2>/dev/null; then
+        say "  released  $m  (was busy — detached)"
+        continue
+    fi
+    warn "could not release $m"
+    failed=1
+done
+
+for n in "${LUKS[@]:-}"; do
+    [[ -n ${n:-} ]] || continue
+    if cryptsetup close "$n" 2>/dev/null; then
+        say "  closed    /dev/mapper/$n"
+    else
+        warn "could not close /dev/mapper/$n"
+        failed=1
+    fi
+done
+
+# Swap the installer enabled on the target disk keeps the partition in use.
+if [[ -r /proc/swaps ]]; then
+    while read -r dev _type _size _used _prio; do
+        [[ $dev == /dev/* ]] || continue
+        if swapoff "$dev" 2>/dev/null; then
+            say "  swapoff   $dev"
+        fi
+    done < <(tail -n +2 /proc/swaps)
+fi
+
+say
+if (( failed )); then
+    say "Some things could not be released. A reboot of the live session will"
+    say "clear all of it — nothing on the disk changes either way."
+    report_log
+    exit 1
+fi
+
+say "Done. The disk is free and the installer can run again."
+say
+say "Note what this did NOT do: it cannot un-format a partition. If the"
+say "install got as far as writing files, that disk holds a partial system."
+say "Let the installer partition it again rather than installing on top."
+report_log
+exit 0

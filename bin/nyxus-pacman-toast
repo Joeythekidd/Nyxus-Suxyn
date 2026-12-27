@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Pacman PostTransaction hook → notify all logged-in NYXUS users.
+#
+# It must never hold pacman up (T-0083, 2026-12-21). notify-send waits for its answer for up to 25 s
+# per user, and without a notification daemon the bus first tries to start one, so a transaction could
+# sit there for a minute with everything already installed. Now:
+#   · whatever a desktop does, pacman gets exit code 0 after 1.7 s at most (the two limits below added
+#     up). A desktop that answers late still gets its toast: its job goes on alone, for 9 s at most;
+#   · only a desktop whose notification daemon is already running is asked. Nothing gets started: a
+#     dunst or swaync that the bus brings up here would keep the Nyxus shell from showing notifications;
+#   · desktops are found by their session bus, not by asking logind, which may be the very thing
+#     that was just upgraded.
+# NYXUS_TOAST_RUN is a test hook: the folder to look in instead of /run/user.
+RUN="${NYXUS_TOAST_RUN:-/run/user}"
+me="$(id -u)"
+
+# How many packages: pacman writes one name per line to stdin and closes it. Read from fd 0 itself:
+# it is a socket, and opening /dev/stdin on a socket fails (the toast said 0 every time).
+count=0
+[[ -t 0 ]] || count="$(timeout 0.5 grep -c .)"
+
+# pacman waits until the LAST holder of a hook's output has closed it, not just for the hook itself.
+exec </dev/null >/dev/null 2>&1
+
+as_user() {   # command… : run it as the owner of toast's bus, with that bus and nothing of root's environment
+  local drop=()
+  # setpriv, not sudo or runuser: it becomes the command, so ending it ends the command.
+  (( me == 0 )) && drop=(setpriv --reuid "${uid}" --regid "${gid}" --clear-groups --)
+  timeout -k 0.5 4 "${drop[@]}" env -i PATH="${PATH}" XDG_RUNTIME_DIR="${dir}" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=${dir}/bus" "$@"
+}
+
+toast() {   # /run/user/UID
+  local dir="$1" uid="${1##*/}" gid
+  [[ "${uid}" != *[!0-9]* && -S "${dir}/bus" ]] && gid="$(stat -c %g -- "${dir}")" || return 0
+  (( me == 0 || me == uid )) || return 0
+  [[ "$(as_user busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+        NameHasOwner s org.freedesktop.Notifications)" == "b true" ]] || return 0
+  as_user notify-send -a "NYXUS" -i system-software-update \
+    "System update complete" "${count:-0} package transaction(s) processed."
+}
+
+# Everybody at once. `read` returns as soon as the last job has ended, and after 1.2 s regardless.
+read -r -t 1.2 _ < <(for dir in "${RUN}"/[0-9]*; do toast "${dir}" & done; wait)
+exit 0

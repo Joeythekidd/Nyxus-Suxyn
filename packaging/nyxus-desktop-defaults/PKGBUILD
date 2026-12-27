@@ -1,0 +1,81 @@
+# Nyxus OS — the desktop's settings files for new accounts.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+#   /etc/skel/.config/{hypr,gtk-3.0,gtk-4.0,qt5ct,qt6ct,ghostty,...}    (every file in backup=)
+#   /etc/skel/.config/{autostart/*,user-dirs.*}, /etc/skel/.local/...   single files, same
+#   /usr/share/applications/nyxus-*.desktop      the launchers, for every account
+#   /etc/xdg/mimeapps.list, /etc/environment.d/*, /etc/xdg-desktop-portal/*portals.conf    in backup= as well
+#   /usr/share/xdg-desktop-portal/portals/nyxus.portal
+#   /usr/share/nyxus/desktop-defaults/shipped.sha256                    what released images put there
+#
+# The same files iso-builder/build-iso.sh stages, without hypr/walls: the
+# pictures are nyxus-wallpapers, in /usr/share, where every account finds them.
+# The three autostart entries and the notification activator are written by
+# build-iso.sh itself; skel/ here holds the same files, and
+# tests/test_t0138_look_packages.py compares the two.
+#
+# Who gets what on an update:
+#   a new account        the current files (useradd copies /etc/skel)
+#   an existing account  no file of it is touched: ~/.config belongs to the person, and
+#                        wins over the launchers and defaults above.
+#   an edited /etc file  kept. pacman puts the new version beside it (.pacnew).
+source "${startdir}/common.sh"
+
+pkgname=nyxus-desktop-defaults
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS desktop settings for new accounts (Hyprland, GTK, Qt, terminals) and app launchers'
+arch=(any)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+# MIT: the cava shaders (docs/ASSET-LICENCES.md).
+license=('GPL-3.0-or-later' 'MIT')
+depends=(nyxus-tools)
+# Not depends: on a computer where one of these cannot be installed (its folder was moved and linked), the settings
+# still can. The updater asks for all three by name.
+optdepends=('nyxus-look: the icon, cursor and sound themes the settings name'
+            'nyxus-wallpapers: the pictures the settings name')
+install=nyxus-desktop-defaults.install
+changelog=nyxus-desktop-defaults.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+_configs=(gtk-3.0 gtk-4.0 qt5ct qt6ct ghostty rofi wlogout dunst swaync alacritty kitty cava btop)
+
+package() {
+  cd "${srcdir}/nyxus"
+  local skel="${pkgdir}/etc/skel/.config" c f
+  for c in "${_configs[@]}"; do
+    nyxus_copy_tree "${c}" "${skel}/${c}"
+  done
+  # One picture path in gtk.css, changed by the script the image uses: other bytes here would be "an edited file"
+  # there, and no update would ever reach it (T-0159).
+  bash iso-builder/gtk-picture-path.sh "${skel}/gtk-4.0/gtk.css"
+  # hypr: its files and folders, except walls.
+  for f in hypr/*; do
+    case "${f}" in hypr/walls) continue ;; esac
+    if [[ -d "${f}" ]]; then nyxus_copy_tree "${f}" "${skel}/${f}"
+    else install -Dm644 "${f}" "${skel}/${f}"; fi
+  done
+  nyxus_copy_tree packaging/nyxus-desktop-defaults/skel "${pkgdir}/etc/skel"
+  # user-dirs.dirs names no folder on purpose: the first sign-in makes them, in the language of the account.
+  for f in .config/user-dirs.dirs .config/user-dirs.locale .local/state/nyxus/firstrun.json; do
+    install -Dm644 "iso-builder/profile/airootfs/etc/skel/${f}" "${pkgdir}/etc/skel/${f}"
+  done
+  # What the image puts outside /etc/skel (build-iso.sh: applications/, portals/, and its own etc/).
+  install -Dm644 -t "${pkgdir}/usr/share/applications" applications/nyxus-*.desktop
+  install -Dm644 -t "${pkgdir}/usr/share/xdg-desktop-portal/portals" portals/nyxus.portal
+  install -Dm644 -t "${pkgdir}/etc/xdg-desktop-portal" portals/*portals.conf
+  install -Dm644 -t "${pkgdir}/etc/xdg" iso-builder/profile/airootfs/etc/xdg/mimeapps.list
+  install -Dm644 -t "${pkgdir}/etc/environment.d" iso-builder/profile/airootfs/etc/environment.d/*.conf
+  install -Dm644 packaging/nyxus-desktop-defaults/MIT-cava-shaders.txt \
+    "${pkgdir}/usr/share/licenses/${pkgname}/MIT-cava-shaders.txt"
+  install -Dm644 packaging/nyxus-desktop-defaults/shipped.sha256 \
+    "${pkgdir}/usr/share/nyxus/desktop-defaults/shipped.sha256"
+  # Every settings file is one an admin may have edited, so every one is in backup=.
+  # Worked out from what was just copied: a list kept by hand would miss the next file.
+  # makepkg writes .PKGINFO after package(), in the same shell. (mapfile, not backup+=(...):
+  # makepkg's lint reads such a line on its own and refuses the still empty value.)
+  mapfile -t backup < <(cd "${pkgdir}" && find etc -type f | sort)
+  nyxus_license
+}

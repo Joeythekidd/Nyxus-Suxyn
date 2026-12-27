@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Nyxus security notice
+Comment=Says it when the installer could not switch on the firewall or AppArmor
+Exec=/usr/local/bin/nyxus-baseline-notice
+Icon=security-low
+NoDisplay=true
+Terminal=false

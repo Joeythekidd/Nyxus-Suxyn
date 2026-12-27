@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; media-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'" />
+  <title>Safety and architecture: behind the glass of Nyxus Suxyn</title>
+  <meta name="description" content="How Nyxus Suxyn stays recoverable: snapshots round every update, guards on packages, one permission per job, a history of settings, and three checks on every change." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Safety and architecture: behind the glass of Nyxus Suxyn" />
+  <meta property="og:description" content="How Nyxus Suxyn stays recoverable: snapshots round every update, guards on packages, one permission per job, a history of settings, and three checks on every change." />
+  <meta property="og:url" content="https://nyxussuxyn.com/craft/safety-and-architecture.html" />
+
+  <!-- One file and no script at all. The policy above lets the page load its own pictures and clips
+       and nothing else. Every number here is read back from the source by
+       tests/test_show_page_craft.py on every run. -->
+  <style>
+    :root {
+      /* the showcase page's own tokens: black pools in dark plum glass, white as the light */
+      --void: #030203; --onyx: #000000; --plum: #12060c; --plum-lit: #2a0a1c; --wine: #630e3c;
+      --ink: #f5f2f4; --label: #e2dce0; --dim: #c6bec3; --light: #ffffff; --accent: #ffffff; --violet: #cf9bb0;
+      --rim: rgba(255, 255, 255, .14); --rim-soft: rgba(255, 255, 255, .07);
+      --glass: linear-gradient(180deg, rgba(42, 10, 28, .62) 0%, rgba(12, 4, 11, .82) 100%);
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
+      --pad: clamp(16px, 4vw, 40px);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 66px; -webkit-text-size-adjust: 100%; }
+    html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-body); }
+    body {
+      line-height: 1.6; overflow-x: hidden;
+      background:
+        radial-gradient(1100px 620px at 86% 12%, rgba(99, 14, 60, .22), transparent 62%),
+        radial-gradient(900px 560px at 8% 46%, rgba(42, 10, 28, .55), transparent 64%),
+        radial-gradient(1000px 700px at 70% 82%, rgba(99, 14, 60, .14), transparent 60%),
+        var(--void);
+    }
+    a { color: var(--light); text-decoration: underline; text-decoration-color: var(--rim); text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--accent); }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+    .skip { position: absolute; left: -9999px; top: 0; background: var(--light); color: var(--onyx); padding: 12px 18px; font-weight: 700; z-index: 100; }
+    .skip:focus { left: 0; }
+    img, video, svg { max-width: 100%; height: auto; display: block; }
+    .wrap { width: min(1160px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    nav { position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px); background: rgba(3,2,3,.86); border-bottom: 1px solid var(--rim-soft); }
+    nav .wrap { display: flex; align-items: center; gap: 18px; padding: 11px 0; font-size: 13px; }
+    nav a { color: var(--dim); white-space: nowrap; text-decoration: none; padding: 4px 0; }
+    nav a:hover, nav a[aria-current] { color: var(--light); }
+    nav a[aria-current] { box-shadow: 0 1px 0 var(--accent); }
+    nav .back { flex: none; color: var(--light); font-weight: 600; padding: 4px 12px; border: 1px solid var(--rim); border-radius: 999px; background: rgba(42, 10, 28, .48); }
+    nav .back:hover { border-color: var(--accent); }
+    nav .links { flex: 1 1 auto; min-width: 0; display: flex; gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 2px 28px 2px 2px;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+    nav .links::-webkit-scrollbar { display: none; }
+
+    header.hero { position: relative; min-height: 74vh; min-height: 74svh; display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; }
+    header.hero.plain { min-height: 0; padding-top: clamp(40px, 10vh, 110px); }
+    header.hero > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    header.hero .veil { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3,2,3,.10) 0%, rgba(3,2,3,.45) 45%, rgba(3,2,3,.7) 100%); -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); }
+    header.hero.plain .veil { display: none; }
+    header.hero .copy { position: relative; padding: 40px 0 clamp(28px, 6vh, 52px); }
+    .mark { letter-spacing: .2em; font-size: clamp(10px, 2.4vw, 12px); color: var(--label); text-transform: uppercase; font-weight: 600; margin: 0; }
+    h1 { font-size: clamp(34px, 7.4vw, 64px); font-weight: 700; color: var(--light); margin: 10px 0 16px; letter-spacing: -.015em; line-height: 1.05; max-width: 17ch; text-wrap: balance; }
+    .lede { max-width: 64ch; color: var(--label); font-size: clamp(16px, 2.2vw, 19px); margin: 0; }
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding: 0; list-style: none; }
+    .ids li { border: 1px solid var(--rim); background: var(--glass); padding: 6px 11px; border-radius: 999px; font-size: 12px; color: var(--label); }
+
+    .toc { display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; counter-reset: t; margin: 0; padding: 20px 0 26px; font-size: 14px; }
+    .toc li { counter-increment: t; color: var(--dim); }
+    .toc li::before { content: counter(t) "\00a0\00a0"; color: var(--violet); font-variant-numeric: tabular-nums; }
+    .toc a { color: var(--label); text-decoration: none; }
+    .toc a:hover { color: var(--light); text-decoration: underline; }
+
+    section { padding: clamp(46px, 8vw, 76px) 0; border-top: 1px solid var(--rim-soft); }
+    .eyebrow { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--dim); font-weight: 600; margin: 0 0 10px; }
+    h2 { font-size: clamp(24px, 4.4vw, 32px); font-weight: 700; margin: 0 0 14px; color: var(--light); letter-spacing: -.01em; line-height: 1.18; text-wrap: balance; }
+    h3 { font-size: clamp(15px, 2.6vw, 17px); font-weight: 700; margin: 34px 0 8px; color: var(--light); }
+    p { margin: 0 0 16px; }
+    .sub { color: var(--label); max-width: 74ch; font-size: clamp(15px, 2vw, 16.5px); }
+    figure { margin: 30px 0 0; }
+    .frame { border: 1px solid var(--rim); border-radius: 14px; overflow: hidden; background: var(--onyx); box-shadow: 0 24px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(99,14,60,.25); }
+    .frame img, .frame video { width: 100%; }
+    figcaption { margin-top: 12px; color: var(--dim); font-size: 14px; max-width: 78ch; }
+    figcaption strong { color: var(--ink); font-weight: 600; }
+    .two { display: grid; gap: 28px; }
+    @media (min-width: 860px) { .two { grid-template-columns: 1fr 1fr; } }
+    .two > * { min-width: 0; margin-top: 30px; }
+
+    .card { border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); box-shadow: inset 0 1px 0 rgba(255,255,255,.06); padding: 20px 22px; }
+    .card h3 { margin-top: 0; }
+    .card p:last-child { margin-bottom: 0; }
+    .card p { color: var(--label); font-size: 15px; }
+    .diagram { padding: 18px; overflow-x: auto; }
+    .diagram svg { width: 100%; min-width: 620px; }
+    svg text { font-family: var(--font-body); fill: #e2dce0; font-size: 13px; }
+    svg text.s { fill: #c6bec3; font-size: 11.5px; }
+    svg text.b { fill: #ffffff; font-weight: 700; }
+
+    .scroll { overflow-x: auto; margin: 26px 0 0; border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); }
+    table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 14.5px; }
+    caption { text-align: left; padding: 14px 18px 4px; color: var(--light); font-weight: 700; }
+    th, td { text-align: left; vertical-align: top; padding: 10px 18px; border-top: 1px solid var(--rim-soft); color: var(--label); }
+    thead th { color: var(--dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; border-top: 0; }
+    tbody th { color: var(--light); font-weight: 600; }
+    td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .steps { list-style: none; counter-reset: s; margin: 28px 0 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); }
+    .steps li { counter-increment: s; position: relative; padding: 14px 16px 14px 48px; border: 1px solid var(--rim-soft); border-radius: 12px; background: var(--glass); font-size: 13.5px; color: var(--label); }
+    .steps li::before { content: counter(s); position: absolute; left: 14px; top: 14px; width: 23px; height: 23px; border-radius: 50%; border: 1px solid var(--rim); color: var(--light); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
+    .steps b { display: block; color: var(--light); font-size: 14.5px; }
+    .steps .heavy { border-color: rgba(207, 155, 176, .55); }
+    .steps li.last { background: var(--onyx); grid-column: 1 / -1; }
+    .steps li.last::before { content: "\25D0"; }
+
+    .rule { border-left: 2px solid var(--accent); padding: 4px 0 4px 18px; margin: 28px 0 0; color: var(--ink); font-size: clamp(16px, 2.3vw, 19px); max-width: 64ch; }
+    ul.plain { list-style: none; padding: 0; margin: 22px 0 0; max-width: 84ch; }
+    ul.plain li { padding: 10px 0 10px 24px; position: relative; color: var(--label); font-size: 15px; border-bottom: 1px solid var(--rim-soft); }
+    ul.plain li::before { content: "\25B8"; position: absolute; left: 0; color: var(--dim); }
+    ul.plain b { color: var(--light); font-weight: 600; }
+    .ramp { background-origin: border-box; background-repeat: no-repeat; height: 74px; border-radius: 12px; border: 1px solid var(--rim); }
+    .stops { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 12px 0 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: 12px; color: var(--dim); }
+    .stops i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; border: 1px solid var(--rim); vertical-align: -1px; }
+    .gallery { display: grid; gap: 18px 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-top: 28px; }
+    .gallery figure { margin: 0; }
+    .gallery figcaption { margin-top: 8px; font-size: 13.5px; }
+    .src { font-size: 14px; color: var(--dim); margin: 26px 0 0; }
+    code, kbd { font-family: var(--font-mono); font-size: .9em; overflow-wrap: anywhere; }
+    kbd { border: 1px solid var(--rim); border-radius: 6px; padding: 2px 7px; background: var(--plum); color: var(--light); font-size: 12px; white-space: nowrap; }
+    .nexts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .next { display: block; text-decoration: none; padding: 18px 20px; border: 1px solid var(--rim-soft); border-radius: 14px; background: var(--glass); }
+    .next:hover { border-color: var(--accent); }
+    .next b { display: block; color: var(--light); }
+    .next span { color: var(--dim); font-size: 14px; }
+    footer { padding: 40px 0 70px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--rim-soft); }
+    footer p { margin: 0 0 10px; max-width: 90ch; }
+    footer a { color: var(--label); }
+    /* on a wide screen the words use the width: the title left, what it means right, and lists in two columns */
+    @media (min-width: 980px) {
+      section > .wrap { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
+      section > .wrap > * { grid-column: 1 / -1; min-width: 0; }
+      section > .wrap > h2:has(+ .sub) { grid-column: 1; }
+      section > .wrap > h2 + .sub { grid-column: 2; align-self: end; margin: 0 0 14px; }
+      section > .wrap > h3 + .sub:has(+ .sub) { grid-column: 1; }
+      section > .wrap > h3 + .sub + .sub { grid-column: 2; }
+      ul.plain { max-width: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
+      ul.plain li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+    @media (max-width: 760px) {
+      nav .wrap { gap: 12px; }
+      table { min-width: 0; font-size: 14px; }
+      th, td { padding: 9px 12px; }
+      thead th { letter-spacing: .06em; }
+      .diagram { padding: 12px; }
+      .diagram svg { min-width: 780px; }
+      .diagram::after { content: "Swipe sideways to see all of it"; display: block; position: sticky; left: 0; width: max-content; padding-top: 6px; color: var(--dim); font-size: 12.5px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .clip { display: none; } }
+    @media print { nav { display: none; } html, body { background: #fff; color: #000; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav aria-label="Behind the glass">
+  <div class="wrap">
+    <a class="back" href="../">&larr; Showcase</a>
+    <div class="links"><a href="glass-and-swirls.html">Glass and swirls</a><a href="living-sky-and-4k.html">Living sky and 4K</a><a href="window-craft-and-settings.html">Windows and Settings</a><a href="safety-and-architecture.html" aria-current="page">Safety and architecture</a></div>
+  </div>
+</nav>
+
+<header class="hero plain">
+
+  <div class="veil"></div>
+  <div class="copy wrap">
+    <p class="mark">Behind the glass &middot; 4 of 4 &middot; Safety and architecture</p>
+    <h1>Built to be undone</h1>
+    <p class="lede">A beautiful desktop that will not start is a black screen. So every update has a way back, every job that touches the system has a permission of its own, and the shell is started again if it falls. These are the nets under the glass, and the way a change is checked before it lands.</p>
+    <ul class="ids" aria-label="At a glance"><li>A snapshot before and after each update</li><li>66 jobs, 66 permission rules</li><li>90 days of settings history</li><li>3 checks before a change goes in</li><li>More than 370 tests</li><li>A shell that is started again</li></ul>
+  </div>
+</header>
+
+<main id="main">
+<div class="wrap">
+  <ol class="toc" aria-label="On this page"><li><a href="#updates">Updates</a></li><li><a href="#changes">What changed?</a></li><li><a href="#permission">Permission</a></li><li><a href="#standing">Staying up</a></li><li><a href="#tests">The tests</a></li><li><a href="#pipeline">How it is made</a></li></ol>
+</div>
+
+<section id="updates">
+  <div class="wrap">
+    <p class="eyebrow">Updates</p>
+    <h2>Every update has a way back</h2>
+    <p class="sub">Nyxus sits on Arch Linux, which moves fast. So an update is treated as something that may go wrong. The system disk is Btrfs, and a snapshot is taken before and
+      after each update.</p>
+    <div class="card diagram" style="margin-top:28px"><svg viewBox="0 0 760 190" role="img" aria-label="The road of an update: a guard checks it, a snapshot is taken, pacman runs with sleep and shutdown held off, a second snapshot is taken, and a self-check records its verdict. If the guard says stop, nothing has changed. If the self-check fails, one step leads back.">
+<g fill="#12060c" stroke="rgba(255,255,255,.22)"><rect x="10" y="30" width="124" height="54" rx="11"/><rect x="166" y="30" width="124" height="54" rx="11"/><rect x="322" y="30" width="124" height="54" rx="11"/><rect x="478" y="30" width="124" height="54" rx="11"/></g><rect x="634" y="30" width="116" height="54" rx="11" fill="#630e3c" stroke="rgba(255,255,255,.4)"/>
+<g stroke="#fff" fill="none"><path d="M134 57h25m-6-4 6 4-6 4M290 57h25m-6-4 6 4-6 4M446 57h25m-6-4 6 4-6 4M602 57h25m-6-4 6 4-6 4"/></g>
+<path d="M692 84v52H228v-45m-5 7 5-7 5 7" stroke="#cf9bb0" stroke-dasharray="5 4" fill="none"/>
+<g text-anchor="middle"><text x="72" y="54" class="b">Check</text><text x="72" y="72" class="s">will it still start?</text><text x="228" y="54" class="b">Snapshot</text><text x="228" y="72" class="s">before</text><text x="384" y="54" class="b">Update</text><text x="384" y="72" class="s">sleep held off</text><text x="540" y="54" class="b">Snapshot</text><text x="540" y="72" class="s">after</text><text x="692" y="54" class="b">Self-check</text><text x="692" y="72" class="s">verdict kept</text><text x="460" y="158">If it is not right: undo that one update, and keep the work you did since</text></g></svg></div>
+    <ul class="plain">
+      <li><b>Undo one update.</b> The normal way back reverts only what that update changed. Work you did afterwards stays.</li>
+      <li><b>Go all the way back.</b> The whole system can return to the snapshot too. That throws away what came after it, so it is refused unless the self-check found the machine might not start, or you insist.</li>
+      <li><b>Not cut short.</b> While packages change, the computer is asked not to sleep, shut down or react to the lid.</li>
+      <li><b>Bounded.</b> Old update snapshots are cleaned up by count. The running system's snapshot and the next start's are never touched.</li>
+    </ul>
+    <h3>Before anything is changed</h3>
+    <div class="two">
+      <div class="card"><h3>A guard on upgrades</h3><p>The shell depends on Qt's private parts, and Hyprland is held at one tested version. An upgrade that breaks either would leave you with no desktop to sign
+        in to. A pacman hook checks for that first and stops the upgrade, whether it came from Settings, a terminal or a script. If it cannot check, for example offline, it says so and goes on.</p></div>
+      <div class="card"><h3>A guard on removals</h3><p>The kernel, the boot loader, the login screen, Hyprland, the network and 13 other entries are protected as <code>HoldPkg</code>. A second hook stops their removal even when they are only being
+        pulled along with something else. You can overrule it, but only by saying so in the command.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="changes">
+  <div class="wrap">
+    <p class="eyebrow">When something breaks</p>
+    <h2>&ldquo;It worked yesterday. What changed?&rdquo;</h2>
+    <p class="sub">The Condition app has a page for exactly that question: <b>Condition &#9656; Changes</b>.</p>
+    <div class="two">
+      <div class="card"><h3>Settings History</h3><p>Every change to a setting is written down: when, which one, the old value, the new value, and which part of the shell did it. Any single change can be undone, even
+        after a restart. If undoing it would not really put things back, it refuses and says why.</p><p>It stays on your machine, readable only by you, for 90 days. Values that look like secrets are never stored. One setting turns it off and empties it.</p></div>
+      <div class="card"><h3>Time Bisect</h3><p>When a program begins to crash, a service fails or the kernel reports a fault, this looks at the packages that changed in the three days before and puts the likeliest first, each with a reason.
+        Where it is safe, it offers to put the earlier version back.</p><p>The page says it plainly: a change shortly before is a hint, not proof.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="permission">
+  <div class="wrap">
+    <p class="eyebrow">Permission</p>
+    <h2>One job, one permission</h2>
+    <p class="sub">The desktop runs as you, not as the administrator. When it has to change the system it asks a small helper to do one named job. There are 66 such jobs in the source, and each has its own rule in
+      <code>polkit/actions/</code>.</p>
+    <div class="scroll"><table>
+      <caption>Who has to type a password</caption>
+      <thead><tr><th>Job</th><th>You, at the screen</th><th>Anyone else</th></tr></thead>
+      <tbody>
+        <tr><th>Screen brightness, keyboard light, power profile, fan mode</th><td>No password</td><td>Administrator password</td></tr>
+        <tr><th>Lock screen PIN: read its state, check it, check your account, remove it</th><td>No password</td><td>Refused</td></tr>
+        <tr><th>Lock screen PIN: set it</th><td>Your own password</td><td>Refused</td></tr>
+        <tr><th>Processor governor, energy preference, boost, battery charge limit, Fn lock</th><td>Administrator password</td><td>Administrator password</td></tr>
+        <tr><th>Ending another program through the helper</th><td>Administrator password</td><td>Administrator password</td></tr>
+        <tr><th>Packages, updates, backups, firewall, accounts, boot</th><td>Administrator password</td><td>Administrator password</td></tr>
+      </tbody></table></div>
+    <p class="src">Eight jobs of 66 need no password, and only in the session you are sitting at: four everyday controls and four for the lock screen PIN. The other 58 ask every time, and none remembers the answer for the next one.</p>
+    <h3>Why eight are free</h3>
+    <p class="sub">A password prompt for screen brightness teaches people to type their password without reading. So the everyday four are free, and each is fenced in: the helper accepts a fixed list of
+      verbs, writes only to known places, and keeps the fan at or above a safe floor. Because the rule is per job, being allowed to dim the screen says nothing about being allowed to do anything else.</p>
+    <p class="sub">The four for the PIN are free because the lock screen has no way to ask for a password at that point. The helper works on your own account only, and it counts the wrong tries and pauses after them. Removing a PIN only takes a way in away; your password always works.</p>
+  </div>
+</section>
+
+<section id="standing">
+  <div class="wrap">
+    <p class="eyebrow">Staying up</p>
+    <h2>The desktop outlives its shell</h2>
+    <p class="sub">The bar, Start, the widgets and Settings are one program, the shell. A program can crash. So the shell does not
+      start itself: a small supervisor starts it and watches it.</p>
+    <ul class="plain">
+      <li><b>If it crashes, it comes back.</b> The supervisor starts the shell again. Your windows are not the shell's: they stay where they were.</li>
+      <li><b>If it hangs, that counts too.</b> A shell that is still running but no longer answers is treated as fallen, and started again.</li>
+      <li><b>If the new copy will not load, the last good one does.</b> The supervisor keeps the last copy of the shell that worked, and falls back to it when a new one fails to start.</li>
+      <li><b>If the whole system will not start,</b> the installed system has a recovery entry in its boot menu, and the snapshots above to go back to.</li>
+    </ul>
+    <p class="src">Each of the three cases has a test in the source: the crash, the hang and the fall back to the last good copy.</p>
+  </div>
+</section>
+
+<section id="tests">
+  <div class="wrap">
+    <p class="eyebrow">The tests</p>
+    <h2>Tests that leave your machine alone</h2>
+    <p class="sub">More than 370 tests come with the source, and one command runs them all. They are written so that running them
+      is safe on the computer you work on.</p>
+    <ul class="plain">
+      <li><b>An empty home folder each.</b> Every test gets a home folder of its own. It cannot read your settings and cannot leave anything in them.</li>
+      <li><b>Trip-wires for administrator rights.</b> The commands that ask for administrator rights are swapped for trip-wires. A test that reaches for one fails on the spot, and the run says which.</li>
+      <li><b>A gate for the code.</b> Every script must parse, the linters may not find more than they did before, and the tree is searched for personal data.</li>
+      <li><b>A gate for the look.</b> Text stays readable on the glass, a panel is one sheet of glass, a corner has one curve, and spacing and type come from one scale.</li>
+    </ul>
+    <h3>Signed, from the package to the image</h3>
+    <p class="sub">One release tool builds the system's own packages and signs each package and the package index. The image's
+      package manager refuses a repository package without a valid signature. The image itself gets a checksum and a signature,
+      and the key stays out of the repository: only its public half and its fingerprint are in the source.</p>
+  </div>
+</section>
+
+<section id="pipeline">
+  <div class="wrap">
+    <p class="eyebrow">How it is made</p>
+    <h2>Nothing is approved by whoever wrote it</h2>
+    <p class="sub">The code is written by AI models, directed by one person. That only works if nobody takes a model's word for it. Today a change goes through three separate parties.</p>
+    <ol class="steps" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+      <li><b>Build</b>One AI model takes one task. The task names the files it may touch. It works in a copy of its own and runs the tests.</li>
+      <li><b>Verify</b>Another one, with a clean copy, checks each claim and tries to break the change.</li>
+      <li><b>Double-check</b>The model that leads the work reads the change and the result of the check, and only then merges it.</li>
+    </ol>
+    <ul class="plain">
+      <li><b>Locked files.</b> The look, the lock screen and the parts that run as administrator can be changed only by the models trusted with them.</li>
+      <li><b>No administrator rights.</b> A change that needs them is written as a script with a dry run and an undo, for the author to read and run.</li>
+      <li><b>Failures count.</b> A change that fails goes back. The history in the source shows second and third tries.</li>
+    </ul>
+    <p class="sub" style="margin-top:22px">The board that runs this is a project of its own: <a href="../control-hub/">Nyxus Control Hub</a>.</p>
+    <h3>This page is tested too</h3>
+    <p class="sub">Most of the numbers on these four pages are read from the source by a test on every run. If one changes and its page does not, the test fails. The few measured by hand, such as the share of black pixels, are not.</p>
+    <p class="src">In the source: <code>libexec/nyxus-pacman-guard</code>, <code>libexec/nyxus-update-helper</code>, <code>libexec/nyxus-hwcaps-root</code>, <code>quickshell/condition-io.py</code>, <code>polkit/actions/</code> and
+      <code>tests/test_show_page_craft.py</code>, <code>bin/nyxus-shell-supervisor</code> and <code>scripts/run-tests.sh</code>.</p>
+  </div>
+</section>
+
+<section id="more">
+  <div class="wrap">
+    <p class="eyebrow">Keep going</p>
+    <h2>The other three</h2>
+    <div class="nexts"><a class="next" href="glass-and-swirls.html"><b>Glass and swirls</b><span>Black glass, the little wine in it and the smoke in the bar</span></a><a class="next" href="living-sky-and-4k.html"><b>Living sky and 4K</b><span>The black starfield, screensavers, twelve wallpapers</span></a><a class="next" href="window-craft-and-settings.html"><b>Windows and Settings</b><span>Alt+Tab, snapping, search, the clipboard and one Settings app</span></a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>What this page describes.</strong> Nyxus Suxyn 2.0. Version 1.0 is older. It has snapshots, rollback and the permission helpers. The package guards, Settings History, Time Bisect and the eight password-free jobs came with 2.0.</p>
+    <p>This page runs no script and loads nothing from another site. Made by Joseph Anthony, with the help of AI. Nyxus Suxyn is open under the GPL-3.0-or-later licence. Source:
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.</p>
+    <p><a href="../">Back to the showcase</a> &middot; <a href="../#craft">Behind the glass</a> &middot;
+      <a href="../control-hub/">Control Hub</a> &middot; <a href="../pocket/">Pocket</a></p>
+  </div>
+</footer>
+</body>
+</html>

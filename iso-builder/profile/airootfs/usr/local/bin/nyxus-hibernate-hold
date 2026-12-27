@@ -1,0 +1,72 @@
+#!/usr/bin/bash -p
+# nyxus-hibernate-hold: no hibernating between a kernel update and the restart (T-0137, PRP-0233).
+#
+# After an update has replaced the kernel, the next start loads the new one, and that cannot take back a session the old
+# one saved: everything open is lost. nyxus-hibernate refuses then, but the lid, the power key and anything that asks
+# logind directly do not go through it. This closes the door in systemd itself, for everybody:
+#   /run/systemd/sleep.conf.d/90-nyxus-kernel.conf    hibernate, hybrid sleep and suspend-then-hibernate not allowed
+#   /run/systemd/logind.conf.d/90-nyxus-kernel.conf   a lid or key that is set to one of those suspends instead.
+#                                                     Without this half a closed laptop would simply stay awake.
+#                                                     "# was KEY=ACTION" keeps what each one is set to, for Settings.
+# Both are in /run, so the restart that makes hibernating safe again also removes them.
+#
+#   nyxus-hibernate-hold --before  run by 94-nyxus-hibernate-hold-before.hook, before the first file of a kernel package
+#                                  changes: an update that is killed halfway runs no hook at its end (VER-0322).
+#   nyxus-hibernate-hold --hook    run by 95-nyxus-hibernate-hold.hook when the update is through. Holds on, or opens the
+#                                  door again when the running kernel is still the installed one.
+# Both skip themselves in a chroot and on the live stick, and always exit 0: a hook must not make an update that worked
+# look broken. An update that fails between the two leaves the door closed until the next one or the restart.
+#
+# Which kernel runs and which one starts next is nyxus-hibernate's own check, not a second copy of it here.
+set -u
+RUN=/run; LIB=/usr/local/bin/nyxus-hibernate; KERNEL="$(uname -r)"
+if (( EUID != 0 )); then                                    # tests only, never as root
+  RUN="${NYXUS_HOLD_RUN:-}"; LIB="${NYXUS_HOLD_LIB:-${LIB}}"; KERNEL="${NYXUS_HOLD_KERNEL:-${KERNEL}}"
+  [[ -n "${RUN}" ]] || { echo "nyxus-hibernate-hold: this needs root" >&2; exit 2; }
+fi
+[[ $# -eq 1 && ( "$1" == --hook || "$1" == --before ) ]] || { echo "usage: nyxus-hibernate-hold --before | --hook" >&2; exit 2; }
+if systemd-detect-virt --chroot --quiet || [[ ! -d "${RUN}/systemd/system" || -d "${RUN}/archiso" ]]; then
+  echo "nyxus-hibernate-hold: chroot or live stick, skipped"; exit 0
+fi
+
+SLEEP="${RUN}/systemd/sleep.conf.d/90-nyxus-kernel.conf"
+LOGIND="${RUN}/systemd/logind.conf.d/90-nyxus-kernel.conf"
+tell_logind() { systemctl kill -s HUP systemd-logind || echo "nyxus-hibernate-hold: logind was not told; the lid and power keys keep their old action until the restart" >&2; }
+
+if [[ "$1" == --before ]]; then
+  why="a system update is changing the kernel"
+else
+  why="$(export NYXUS_HIBERNATE_LIB=1; . "${LIB}" && kernel_replaced "${KERNEL}")" \
+    || { echo "nyxus-hibernate-hold: ${LIB} could not say which kernel starts next; nothing changed" >&2; exit 0; }
+fi
+
+if [[ -z "${why}" ]]; then
+  # the running kernel is the installed one (again)
+  if [[ -e "${SLEEP}" || -e "${LOGIND}" ]]; then
+    rm -f "${SLEEP}" "${LOGIND}"; tell_logind
+    echo "nyxus-hibernate-hold: the running kernel is the installed one; hibernating is allowed again"
+  fi
+  exit 0
+fi
+
+install -d -m755 "${SLEEP%/*}" "${LOGIND%/*}" || exit 0
+printf '%s\n' "# ${why}. Gone after the restart (nyxus-hibernate-hold)." "[Sleep]" \
+  "AllowHibernation=no" "AllowHybridSleep=no" "AllowSuspendThenHibernate=no" > "${SLEEP}"
+
+# Only what would hibernate now; a lid set to "ignore" stays that way. Keys already held from an earlier update of this
+# same session answer "suspend" by now, so they are read back from the file.
+held=()
+for k in HandlePowerKey HandlePowerKeyLongPress HandleSuspendKey HandleSuspendKeyLongPress HandleHibernateKey \
+         HandleHibernateKeyLongPress HandleLidSwitch HandleLidSwitchExternalPower HandleLidSwitchDocked IdleAction; do
+  if [[ -f "${LOGIND}" ]] && was="$(grep -m1 "^# was ${k}=" "${LOGIND}")"; then held+=("${was}" "${k}=suspend"); continue; fi
+  v="$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager "${k}")" || continue
+  v="${v#*\"}"; v="${v%\"*}"
+  case "${v}" in hibernate|hybrid-sleep|suspend-then-hibernate) held+=("# was ${k}=${v}" "${k}=suspend") ;; esac
+done
+if (( ${#held[@]} )); then
+  { printf '%s\n' "# ${why}. Gone after the restart (nyxus-hibernate-hold)." "[Login]"
+    printf '%s\n' "${held[@]}"; } > "${LOGIND}"
+  tell_logind
+fi
+[[ "$1" == --before ]] || echo "nyxus-hibernate-hold: ${why}; hibernating waits for a restart, suspend works as before"
+exit 0

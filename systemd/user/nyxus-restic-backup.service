@@ -1,0 +1,23 @@
+[Unit]
+Description=NYXUS encrypted backup (restic), runs when due and the backup drive is reachable
+Documentation=man:restic(1)
+After=graphical-session.target network-online.target
+# system accounts (the greeter) never run user backups
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+# --if-due: backs up only when the last good backup is 20+ hours old AND the
+# backup place answers (ssh host up, drive mounted + writable there). An hour
+# when the drive is away is an ordinary hour, not a failed unit; after 7 days
+# without a good backup it raises one notification a day.
+ExecStart=/usr/bin/env nyxus-restic-backup run --if-due --quiet
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=batch
+# the password comes from the user's keyring over the session bus
+PassEnvironment=DBUS_SESSION_BUS_ADDRESS
+StandardOutput=null
+StandardError=journal
+# a first backup over the network can take hours; never let a hung ssh hold the lock forever
+TimeoutStartSec=12h

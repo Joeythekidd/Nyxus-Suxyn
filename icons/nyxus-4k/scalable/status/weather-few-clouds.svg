@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>weather-few-clouds</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="A" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFBB12"/><stop offset="1" stop-color="#FFBB12"/></linearGradient>
+</defs>
+<path d="M34.5 21a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0Z" fill="url(#A)"/>
+<path d="M56.5 23.1L61.5 23.1A2.1 2.1 0 0 0 61.5 18.9L56.5 18.9A2.1 2.1 0 0 0 56.5 23.1ZM51.06 32.03L54.6 35.57A2.1 2.1 0 0 0 57.57 32.6L54.03 29.06A2.1 2.1 0 0 0 51.06 32.03ZM34.94 9.97L31.4 6.43A2.1 2.1 0 0 0 28.43 9.4L31.97 12.94A2.1 2.1 0 0 0 34.94 9.97ZM45.1 7.5L45.1 2.5A2.1 2.1 0 0 0 40.9 2.5L40.9 7.5A2.1 2.1 0 0 0 45.1 7.5ZM54.03 12.94L57.57 9.4A2.1 2.1 0 0 0 54.6 6.43L51.06 9.97A2.1 2.1 0 0 0 54.03 12.94Z" fill="url(#A)"/>
+<path d="M12.48 56a8.6 8.6 0 0 1 -1.03 -17.11a12.04 12.04 0 0 1 22.88 -2.24A9.89 9.89 0 0 1 33.98 56Z" fill="url(#P)"/>
+</svg>

@@ -1,0 +1,43 @@
+#!/usr/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# nyxus-shadow-notice: tell a person, once, to change a password that others on this computer could have copied.
+#
+# Started at sign-in by /etc/xdg/autostart/nyxus-shadow-notice.desktop, as the person, never as root. It speaks
+# only when nyxus-shadow-repair wrote that it found a password file open, and this account has a password.
+#   "DAY closed"  the files are closed: said once to everybody whose password is not newer than that (UTC) day
+#   "DAY open"    the repair did not get to its end: says that, and claims no repair. A new password would be as
+#                 readable as the old one, so its age does not matter; the message above follows after the repair
+# The mark that it was said is made only after the message was shown, so a sign-in without a notification
+# service does not use the one chance up.
+set -uo pipefail
+
+state="${NYXUS_SHADOW_STATE:-/var/lib/nyxus/shadow-exposed}"
+[[ -r "${state}" ]] || exit 0
+read -r day now < "${state}" || exit 0
+[[ "${day}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ && "${now}" =~ ^(open|closed)$ ]] || exit 0
+
+said_dir="${XDG_STATE_HOME:-${HOME}/.local/state}/nyxus"
+said="${said_dir}/shadow-notice-${day}-${now}"
+[[ ! -e "${said}" ]] || exit 0
+
+# "name P 2026-12-20 ...": P = has a password; the date is its last change. Anyone may ask about their own account.
+status="$(LC_ALL=C passwd -S)" || exit 0
+read -r _ kind changed _ <<< "${status}"
+[[ "${kind}" == P ]] || exit 0
+if [[ "${now}" == closed ]]; then
+  if [[ "${changed}" > "${day}" ]]; then exit 0; fi
+  title="Please change your password"
+  text="Until ${day}, other accounts on this computer could read its stored (hashed) passwords. An update has fixed that, but a copy may have been made. Change your password in a terminal with: passwd. If you use it anywhere else, change it there too."
+else
+  title="The stored passwords may not be safe"
+  text="Other accounts on this computer could read its stored (hashed) passwords, and an update could not make sure that this is fixed. An administrator can fix it in a terminal with: sudo /usr/local/libexec/nyxus-shadow-repair. Change your password after that."
+fi
+
+for wait in 0 5 15 30; do
+  sleep "${NYXUS_SHADOW_WAIT:-${wait}}"
+  if notify-send -a Nyxus -u critical -i dialog-password "${title}" "${text}"; then
+    mkdir -p -- "${said_dir}" && : > "${said}"
+    exit $?
+  fi
+done
+exit 1

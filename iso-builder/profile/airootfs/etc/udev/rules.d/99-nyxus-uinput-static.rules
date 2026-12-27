@@ -1,0 +1,10 @@
+# Nyxus — the group of the STATIC /dev/uinput node (Q-032r fix round 1). See 70-nyxus-uinput.rules.
+#
+# Before the uinput module is loaded, /dev/uinput is a static node. udev sets its
+# owner, group and mode from every rule line that names it with `static_node=`,
+# in file order, and the last one wins (`:=` is not honoured on this path). Package
+# rules such as 80-uinput.rules (GROUP="input") sort after 70-, so this line sorts
+# after all of them. The seat tag (uaccess) stays in 70-, which must come before
+# 73-seat-late.rules. On a real device event the `:=` in 70- already decided, so
+# this line changes nothing there.
+KERNEL=="uinput", GROUP="nyxus-uinput", MODE="0660", OPTIONS+="static_node=uinput"

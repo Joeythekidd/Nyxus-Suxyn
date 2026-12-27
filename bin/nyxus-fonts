@@ -1,0 +1,1176 @@
+#!/usr/bin/python3 -I
+"""nyxus-fonts -- the fonts of this desktop: what is installed, what is in use, and how sharply it is drawn.
+
+    nyxus-fonts list [--json]                    installed fonts by job, curated fonts, ready-made pairings
+    nyxus-fonts status [--json]                  the fonts, size and sharpness in use, and what suits each screen
+    nyxus-fonts preview [CHOICES] [--all] [--out DIR] [--text TEXT] [--px N] [--json]
+                                                 draw a real sample of a choice into a PNG; changes nothing
+    nyxus-fonts apply [CHOICES] [--apps] [--dry-run] [--json]
+                                                 check the choice, then save it
+    nyxus-fonts reset [--apps] [--dry-run] [--json]
+                                                 back to the Nyxus defaults
+
+CHOICES (anything left out keeps its present value):
+    --preset retina4k|tv32|balanced|smooth       a sharpness recipe for one kind of screen
+    --ui FAMILY  --mono FAMILY  --display FAMILY the interface, code and clock fonts
+    --hinting none|slight|medium|full            how hard letters are pulled onto the pixel grid
+    --subpixel rgb|bgr|none                      use the red, green and blue stripes of the screen, or not
+    --lcdfilter default|light                    how far colour edges are smoothed away (subpixel only)
+    --size POINTS  --scale FACTOR                text size, and the extra scale on top of it
+
+WHAT IT WRITES, always as you and never with a password:
+    ~/.config/fontconfig/conf.d/65-nyxus-fonts.conf    the rules every program reads
+    ~/.config/nyxus/fonts.json                         the same choice, for the Settings page
+Both are checked first, written beside their target and swapped in whole; the version before is kept as .bak. If
+the second cannot be saved, the first is put back. Your own ~/.config/fontconfig/fonts.conf is never written to.
+
+--apps also tells GTK (gsettings) and Qt (qt5ct, qt6ct) programs. It has to be asked for by name, because
+gsettings changes the running desktop at once, whichever folder the two files above went to.
+
+Exit codes: 0 done, 1 it could not be done, 2 the choice is not valid (nothing was written).
+(c) 2026 JOSEPH ANTHONY - NYX-J5W-2026-ANTHONY-LOCKED
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import difflib
+import fcntl
+import json
+import math
+import os
+import pwd
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import xml.etree.ElementTree as ET
+from collections.abc import Iterator
+from dataclasses import asdict, dataclass, field, replace
+from pathlib import Path
+from typing import NoReturn
+from xml.sax.saxutils import escape
+
+SCHEMA = 1
+CONF = "fontconfig/conf.d/65-nyxus-fonts.conf"
+STATE = "nyxus/fonts.json"
+OLD_CONF = "fontconfig/fonts.conf"
+# How the Settings page signed the fonts.conf it used to write, before this tool existed.
+OLD_PAGE_MARK = "Written by NYXUS Settings. Edit it there, not here."
+# Every program this tool may start. None of them can become root.
+ALLOWED = ("fc-list", "fc-match", "fc-cache", "pango-view", "gsettings")
+GTK_SCHEMA = "org.gnome.desktop.interface"
+# The desktop shell's own process names. Its text has a rule of its own (see build_conf).
+SHELL_PROGRAMS = ("quickshell", "qs")
+
+HINTINGS = {"none": "none", "hintnone": "none", "off": "none", "slight": "hintslight", "hintslight": "hintslight",
+            "medium": "hintmedium", "hintmedium": "hintmedium", "full": "hintfull", "hintfull": "hintfull"}
+SUBPIXELS = {"rgb": "rgb", "bgr": "bgr", "none": "none", "off": "none"}
+LCDFILTERS = {"default": "lcddefault", "lcddefault": "lcddefault", "light": "lcdlight", "lcdlight": "lcdlight"}
+HINT_NUMBERS = {"0": "none", "1": "hintslight", "2": "hintmedium", "3": "hintfull"}
+RGBA_NUMBERS = {"0": "none", "1": "rgb", "2": "bgr", "3": "vrgb", "4": "vbgr", "5": "none"}
+LCD_NUMBERS = {"0": "lcdnone", "1": "lcddefault", "2": "lcdlight", "3": "lcdlegacy"}
+SIZE_RANGE, SCALE_RANGE = (8.0, 20.0), (0.85, 1.4)
+
+ROLES = {"ui": "UI Sans", "mono": "Monospace / Code", "display": "Display / Clock"}
+GENERIC = {"ui": "sans-serif", "mono": "monospace", "display": "fantasy"}
+ROLE_ALIASES = {"ui": ("sans-serif", "system-ui", "ui-sans-serif", "Nyxus UI"),
+                "mono": ("monospace", "ui-monospace", "Nyxus Mono"),
+                "display": ("fantasy", "Nyxus Display")}
+
+
+class Bad(Exception):
+    """The request is not valid: exit 2, nothing written."""
+
+    def __init__(self, message: str, suggestions: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.suggestions = suggestions or []
+
+
+class Failed(Exception):
+    """The request is fine but it could not be carried out: exit 1."""
+
+
+# ══ the presets and the curated fonts ════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class Preset:
+    id: str
+    name: str
+    hinting: str
+    subpixel: str
+    lcdfilter: str
+    about: str
+
+
+PRESETS = (
+    Preset("retina4k", "4K Retina Crisp", "hintslight", "none", "lcddefault",
+           "For 4K and other screens with very small pixels. Letters keep their true shape in clean black and "
+           "white, with no coloured edges."),
+    Preset("tv32", "32-Inch TV High-Contrast", "hintfull", "none", "lcddefault",
+           "For a TV or a large 1080p screen. Every stroke is pulled onto whole pixels, so text is solid and "
+           "bright and reads from further away."),
+    Preset("balanced", "Balanced Default", "hintslight", "rgb", "lcddefault",
+           "For an ordinary monitor or laptop. Uses the three colour stripes in every pixel for finer edges."),
+    Preset("smooth", "Smooth Apple-Style", "none", "rgb", "lcdlight",
+           "Soft and even, the way a Mac draws text. Letters are never bent to fit the pixels."),
+)
+PRESET_BY_ID = {p.id: p for p in PRESETS}
+
+
+@dataclass(frozen=True)
+class Curated:
+    name: str
+    role: str
+    package: str | None            # the Arch package that brings it; None = not in the official repositories
+    why: str
+    also: tuple[str, ...] = ()     # other builds of the same letters that count as having it
+
+
+CURATED = (
+    Curated("Inter", "ui", "inter-font", "Drawn for screens: tall letters and open shapes. The Nyxus default.",
+            ("Inter Variable",)),
+    Curated("Adwaita Sans", "ui", "adwaita-fonts", "Inter with GNOME's own touches."),
+    Curated("Noto Sans", "ui", "noto-fonts", "Clear and neutral, and part of a family that covers most languages."),
+    Curated("Cantarell", "ui", "cantarell-fonts", "Round and friendly; GNOME's font for many years."),
+    Curated("Roboto", "ui", "ttf-roboto", "The Android font: compact, fits more on a line."),
+    Curated("Fira Sans", "ui", "ttf-fira-sans", "Sturdy strokes that stay clear at small sizes."),
+    Curated("IBM Plex Sans", "ui", "ttf-ibm-plex", "Precise and a little technical."),
+    Curated("Liberation Sans", "ui", "ttf-liberation", "The same widths as Arial, so documents keep their layout."),
+    Curated("JetBrainsMono Nerd Font", "mono", "ttf-jetbrains-mono-nerd",
+            "JetBrains Mono with the icons terminals use. The Nyxus default."),
+    Curated("JetBrains Mono", "mono", "ttf-jetbrains-mono", "Tall letters made for long hours of reading code.",
+            ("JetBrainsMono Nerd Font",)),
+    Curated("Fira Code", "mono", "ttf-fira-code", "Joins pairs like -> and != into one sign.",
+            ("FiraCode Nerd Font",)),
+    Curated("Adwaita Mono", "mono", "adwaita-fonts", "Narrow, so more code fits side by side."),
+    Curated("Source Code Pro", "mono", "adobe-source-code-pro-fonts", "Wide and calm, with very clear digits.",
+            ("SauceCodePro Nerd Font",)),
+    Curated("Noto Sans Mono", "mono", "noto-fonts", "Matches Noto Sans."),
+    Curated("Cascadia Code", "mono", "ttf-cascadia-code", "The Windows Terminal font.", ("CaskaydiaCove Nerd Font",)),
+    Curated("Roboto Mono", "mono", "ttf-roboto-mono", "Matches Roboto."),
+    Curated("IBM Plex Mono", "mono", "ttf-ibm-plex", "Matches IBM Plex Sans."),
+    Curated("Liberation Mono", "mono", "ttf-liberation", "The same widths as Courier New."),
+    Curated("Inter Display", "display", "inter-font", "Inter redrawn for large sizes, with tighter spacing. "
+            "The Nyxus default."),
+    Curated("Space Grotesk", "display", None, "Wide, with unusual digits. Good for a big clock."),
+    Curated("Orbitron", "display", None, "Square and futuristic. The face on the Nyxus clocks."),
+    Curated("Michroma", "display", None, "Very wide and calm, like the lettering on an instrument."),
+    Curated("Montserrat", "display", "ttf-montserrat", "Round and bold, like old city signs."),
+)
+
+
+@dataclass(frozen=True)
+class Pairing:
+    id: str
+    name: str
+    ui: str
+    mono: str
+    display: str
+    why: str
+
+
+PAIRINGS = (
+    Pairing("nyxus", "Nyxus", "Inter", "JetBrainsMono Nerd Font", "Inter Display",
+            "The default: one clean family for everything, and code with icons."),
+    Pairing("grotesk", "Grotesk", "Inter", "JetBrains Mono", "Space Grotesk",
+            "Quiet text with a clock that stands out."),
+    Pairing("future", "Future", "Inter", "JetBrainsMono Nerd Font", "Orbitron", "Quiet text, instrument-panel digits."),
+    Pairing("gnome", "GNOME", "Adwaita Sans", "Adwaita Mono", "Adwaita Sans", "Matches GNOME apps exactly."),
+    Pairing("world", "World", "Noto Sans", "Noto Sans Mono", "Noto Sans", "One look across most languages."),
+    Pairing("soft", "Soft", "Cantarell", "Source Code Pro", "Cantarell", "Rounder letters and wide, calm code."),
+    Pairing("fira", "Fira", "Fira Sans", "Fira Code", "Fira Sans", "Sturdy letters, joined code signs."),
+    Pairing("roboto", "Roboto", "Roboto", "Roboto Mono", "Roboto", "Compact, like Android."),
+    Pairing("office", "Office", "Liberation Sans", "Liberation Mono", "Liberation Sans",
+            "The widths of Arial and Courier New, for shared documents."),
+)
+
+
+# ══ one complete choice ══════════════════════════════════════════════════════════════════════════════════════
+@dataclass(frozen=True)
+class Choice:
+    ui: str = "Inter"
+    mono: str = "JetBrainsMono Nerd Font"
+    display: str = "Inter Display"
+    size: float = 11.0
+    scale: float = 1.0
+    hinting: str = "hintslight"
+    subpixel: str = "rgb"
+    lcdfilter: str = "lcddefault"
+
+    @property
+    def rendering(self) -> tuple[str, str, str]:
+        """What the eye can tell apart: without subpixels the colour filter does nothing."""
+        return self.hinting, self.subpixel, self.lcdfilter if self.subpixel != "none" else "lcddefault"
+
+    @property
+    def preset(self) -> str:
+        return next((p.id for p in PRESETS if (p.hinting, p.subpixel, p.lcdfilter) == self.rendering), "custom")
+
+    @property
+    def preset_name(self) -> str:
+        return PRESET_BY_ID[self.preset].name if self.preset in PRESET_BY_ID else "Custom"
+
+    @property
+    def autohint(self) -> bool:
+        """Most modern fonts carry no full hints of their own, so "full" without subpixels lets FreeType make them."""
+        return self.hinting == "hintfull" and self.subpixel == "none"
+
+    def as_json(self) -> dict[str, object]:
+        d: dict[str, object] = asdict(self)
+        d["size"], d["scale"] = tidy(self.size), tidy(self.scale)
+        d.update(preset=self.preset, preset_name=self.preset_name)
+        return d
+
+
+DEFAULTS = Choice()
+
+
+def tidy(n: float) -> int | float:
+    n = round(n, 2)
+    return int(n) if n == int(n) else n
+
+
+def fold(name: str) -> str:
+    """The way fontconfig compares family names: letter case and blanks do not count."""
+    return re.sub(r"\s+", "", name).casefold()
+
+
+def shown(text: str) -> str:
+    """Text from outside, safe to print: no control characters, no escape sequences, not endless."""
+    clean = "".join(ch if unicodedata.category(ch)[0] != "C" else "?" for ch in text)
+    return clean if len(clean) <= 80 else clean[:77] + "..."
+
+
+def name_problem(name: str) -> str | None:
+    if not name.strip():
+        return "the name is empty"
+    if len(name) > 128:
+        return "the name is longer than any real font name"
+    if any(unicodedata.category(ch) in ("Cc", "Cs", "Cn", "Zl", "Zp") for ch in name):
+        return "the name has a control character in it"
+    return None
+
+
+def number(value: object, limits: tuple[float, float], what: str) -> float:
+    try:
+        n = float(value) if not isinstance(value, bool) else math.nan      # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        n = math.nan
+    if not limits[0] <= n <= limits[1]:                                    # also false for "nan"
+        raise Bad(f"{what} must be a number from {tidy(limits[0])} to {tidy(limits[1])}, not {shown(str(value))}.")
+    return n
+
+
+def word(value: object, table: dict[str, str], what: str) -> str:
+    found = table.get(value.strip().lower()) if isinstance(value, str) else None
+    if found is None:
+        words = ", ".join(dict.fromkeys(table.values()))
+        raise Bad(f"{what} must be one of {words}, not {shown(str(value))}.")
+    return found
+
+
+# ══ programs and folders ═════════════════════════════════════════════════════════════════════════════════════
+def run(cmd: list[str], config_home: Path | None = None, timeout: float = 30.0) -> tuple[int, str, str]:
+    """(exit code, stdout, stderr) of an ALLOWED program. 127 = not installed, 124 = no answer in time."""
+    if cmd[0] not in ALLOWED:
+        raise PermissionError(f"nyxus-fonts may not run {cmd[0]}")
+    env = dict(os.environ, LC_ALL="C.UTF-8")
+    if config_home is not None:
+        env["XDG_CONFIG_HOME"] = str(config_home)
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           stdin=subprocess.DEVNULL, env=env, timeout=timeout)
+    except (FileNotFoundError, PermissionError):
+        return 127, "", f"{cmd[0]} is not installed"
+    except subprocess.TimeoutExpired:
+        return 124, "", f"{cmd[0]} did not answer in {timeout:.0f} seconds"
+    return r.returncode, r.stdout, r.stderr
+
+
+def config_home() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME", "")
+    if xdg.startswith("/"):                    # the XDG rules: a relative path here is to be ignored
+        return Path(xdg)
+    return Path(os.environ.get("HOME") or pwd.getpwuid(os.getuid()).pw_dir) / ".config"
+
+
+def read_bytes(path: Path) -> bytes | None:
+    """A file's content, or None when there is no such file. Any other problem is an error, not "absent"."""
+    try:
+        return path.read_bytes()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as e:
+        raise Failed(f"{path} could not be read: {e.strerror}.") from e
+
+
+# ══ the installed fonts ══════════════════════════════════════════════════════════════════════════════════════
+MONO_WORDS = re.compile(r"\b(mono|monospaced?|code|console|terminal|typewriter|courier)\b", re.I)
+SYMBOL_WORDS = re.compile(r"\b(symbols?|emoji|icons?|awesome|math|dingbats|barcode|musical)\b", re.I)
+SERIF_WORDS = re.compile(r"\b(serif|slab|times|garamond|georgia|baskerville|bodoni|playfair|merriweather)\b", re.I)
+# Poster and handwriting faces. Their files rarely say so, and "sans" would be the wrong shelf for them.
+DISPLAY_WORDS = re.compile(
+    r"\b(display|script|hand|handwriting|marker|brush|stencil|poster|anton|audiowide|bangers|bebas|bungee|caveat|"
+    r"exo|lobster|michroma|monoton|orbitron|oswald|pacifico|press start|rajdhani|righteous|space grotesk)\b", re.I)
+
+
+@dataclass
+class Family:
+    name: str
+    aliases: set[str] = field(default_factory=set)
+    styles: list[str] = field(default_factory=list)
+    role: str = "ui"
+    monospace: bool = False
+    variable: bool = False
+    problem: str = ""              # why it cannot be used for text; "" = it can
+
+
+def os2_facts(path: str, index: int) -> tuple[int, bytes] | None:
+    """(family class, PANOSE) out of a TrueType, OpenType or collection file: what the font says it is."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(12)
+            if head[:4] == b"ttcf":
+                f.seek(12 + 4 * (index & 0xFFFF))
+                f.seek(struct.unpack(">I", f.read(4))[0])
+                head = f.read(12)
+            if head[:4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+                return None
+            table = f.read(16 * struct.unpack(">H", head[4:6])[0])
+            for at in range(0, len(table) - 15, 16):
+                if table[at:at + 4] == b"OS/2":
+                    f.seek(struct.unpack(">I", table[at + 8:at + 12])[0])
+                    raw = f.read(42)
+                    return (raw[30], raw[32:42]) if len(raw) == 42 else None
+    except (OSError, struct.error):
+        pass
+    return None
+
+
+def shelf(family: Family, spacings: set[str], facts: tuple[int, bytes] | None) -> None:
+    """Decide the role and whether it is fixed-width: from the font's own data first, then from its name."""
+    kind, panose = facts or (0, bytes(10))
+    propo = "propo" in family.name.lower()      # Nerd Fonts call their proportional builds "Propo"
+    fixed = bool(spacings & {"90", "100", "110"}) or (panose[0] == 2 and panose[3] == 9)
+    family.monospace = not propo and (fixed or bool(MONO_WORDS.search(family.name)))
+    serif = kind in (1, 2, 3, 4, 5, 7) or (panose[0] == 2 and 2 <= panose[1] <= 10)
+    drawn = kind in (9, 10) or panose[0] in (3, 4)
+    curated = next((c.role for c in CURATED if fold(c.name) == fold(family.name)), None)
+    if curated:
+        family.role = curated
+    elif DISPLAY_WORDS.search(family.name):
+        family.role = "display"
+    elif family.monospace:
+        family.role = "mono"
+    elif serif or drawn or SERIF_WORDS.search(family.name):
+        family.role = "display"
+
+
+class Catalogue:
+    """Every installed family, found with fc-list."""
+
+    _NAME, _FIELD, _ENTRY, _FACE = "\x1f", "\x1e", "\x1d", "\x1c"
+    _FORMAT = (_FACE + "%{[]family,familylang{%{family}" + _NAME + "%{familylang}" + _ENTRY + "}}" + _FIELD
+               + _FIELD.join(("%{style[0]}", "%{index}", "%{spacing}", "%{variable}", "%{scalable}", "%{color}",
+                              "%{lang}", "%{file}")))
+
+    def __init__(self) -> None:
+        code, out, err = run(["fc-list", "-f", self._FORMAT, ":"])
+        if code != 0:
+            raise Failed(f"The installed fonts could not be listed: {err.strip() or f'fc-list ended with {code}'}.")
+        self.families: dict[str, Family] = {}
+        self._index: dict[str, Family] = {}
+        faces: dict[str, list[tuple[str, int, str, bool, bool, bool, str]]] = {}
+        for record in out.split(self._FACE):
+            cells = record.split(self._FIELD)
+            if len(cells) != 9:
+                continue                       # not a whole answer: left out, never guessed at
+            names = [e.partition(self._NAME)[::2] for e in cells[0].split(self._ENTRY) if e]
+            names = [(n, lang) for n, lang in names if name_problem(n) is None]
+            if not names:
+                continue
+            main = next((n for n, lang in names if lang == "en"), names[0][0])
+            family = self.families.setdefault(main, Family(main))
+            family.aliases.update(n for n, _ in names if n != main)
+            family.variable |= cells[4] == "True"
+            faces.setdefault(main, []).append((cells[1], int(cells[2]) if cells[2].isdigit() else 0, cells[3],
+                                               cells[5] == "True", cells[6] == "True", "en" in cells[7].split("|"),
+                                               cells[8]))
+        for name, family in self.families.items():
+            mine = faces[name]
+            family.styles = sorted({f[0] for f in mine if f[0]})
+            if SYMBOL_WORDS.search(name) or all(f[4] for f in mine):
+                family.problem = "it holds pictures or signs instead of letters"
+            elif not any(f[3] for f in mine):
+                family.problem = "it only comes in fixed sizes"
+            elif not any(f[5] for f in mine):
+                family.problem = "it has no letters for English text"
+            plain = min(mine, key=lambda f: (f[0] not in ("Regular", "Book", "Roman", "Medium"), f[0]))
+            shelf(family, {f[2] for f in mine}, os2_facts(plain[6], plain[1]) if not family.problem else None)
+            self._index[fold(name)] = family
+        for family in self.families.values():
+            for alias in family.aliases:
+                self._index.setdefault(fold(alias), family)
+
+    def get(self, name: str) -> Family | None:
+        return self._index.get(fold(name))
+
+    def usable(self, role: str | None = None) -> list[Family]:
+        return sorted((f for f in self.families.values() if not f.problem and role in (None, f.role)),
+                      key=lambda f: f.name.casefold())
+
+    def curated(self) -> list[dict[str, object]]:
+        rows: list[dict[str, object]] = []
+        for c in CURATED:
+            have = next((f for f in map(self.get, (c.name, *c.also)) if f and not f.problem), None)
+            get = "" if have else f"package {c.package}" if c.package else "free from fonts.google.com"
+            rows.append(dict(name=c.name, role=c.role, installed=have is not None, state="installed" if have else
+                             "available", family=have.name if have else None, package=c.package, get=get, why=c.why))
+        return rows
+
+    def pairings(self) -> list[dict[str, object]]:
+        """Each pairing with the installed build of its fonts filled in, and what is missing."""
+        have = {str(r["name"]): r["family"] for r in self.curated()}
+        rows: list[dict[str, object]] = []
+        for p in PAIRINGS:
+            real = {role: have.get(name) for role, name in (("ui", p.ui), ("mono", p.mono), ("display", p.display))}
+            missing = [n for n in dict.fromkeys((p.ui, p.mono, p.display)) if not have.get(n)]
+            rows.append(dict(id=p.id, name=p.name, ui=real["ui"] or p.ui, mono=real["mono"] or p.mono,
+                             display=real["display"] or p.display, why=p.why, installed=not missing, missing=missing))
+        return rows
+
+    def resolve(self, wanted: str, role: str, notes: list[str]) -> str:
+        """The installed family this name means, in its own spelling. Raises Bad with the nearest names."""
+        flag = f"--{role}"
+        problem = name_problem(wanted)
+        if problem:
+            raise Bad(f"{flag}: {problem}.")
+        family = self.get(wanted)
+        if family is None:
+            curated = next((c for c in CURATED if fold(c.name) == fold(wanted)), None)
+            near = [f.name for f in map(self.get, curated.also if curated else ()) if f]
+            pool = {fold(f.name): f.name for f in self.usable()}
+            near += [pool[k] for k in difflib.get_close_matches(fold(wanted), pool, 3, 0.6) if pool[k] not in near]
+            how = "" if not curated else (f" It comes with the package {curated.package}." if curated.package
+                                          else " It is free from fonts.google.com.")
+            hint = f" Did you mean {' or '.join(near)}?" if near else ""
+            raise Bad(f"{flag}: {shown(wanted)} is not installed.{how}{hint}", near)
+        if family.problem:
+            raise Bad(f"{flag}: {family.name} cannot be used for text: {family.problem}.")
+        if role == "mono" and not family.monospace:
+            raise Bad(f"{flag}: {family.name} is not a fixed-width font, so code and tables would not line up.",
+                      [f.name for f in self.usable("mono")][:3])
+        if fold(family.name) != fold(wanted):
+            notes.append(f"{shown(wanted)} belongs to the family {family.name}, so {family.name} is used.")
+        return family.name
+
+
+# ══ where the present choice comes from ══════════════════════════════════════════════════════════════════════
+def load_object(path: Path, warnings: list[str]) -> dict[str, object]:
+    raw = read_bytes(path)
+    if raw is None:
+        return {}
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        warnings.append(f"{path} is not readable as settings, so it was ignored.")
+        return {}
+    return data
+
+
+def overlay(base: Choice, values: dict[str, object], where: str, warnings: list[str]) -> Choice:
+    """`base` with every valid value laid over it. A bad one is named and skipped, never trusted."""
+    for key, value in values.items():
+        try:
+            if key in ROLES:
+                problem = name_problem(value) if isinstance(value, str) else "it is not a name"
+                if problem:
+                    raise Bad(f"the {key} font is not valid: {problem}.")
+                base = replace(base, **{key: str(value).strip()})
+            elif key == "hinting":
+                base = replace(base, hinting=word(value, HINTINGS, "hinting"))
+            elif key == "subpixel":
+                base = replace(base, subpixel=word(value, SUBPIXELS, "subpixel"))
+            elif key == "lcdfilter":
+                base = replace(base, lcdfilter=word(value, LCDFILTERS, "lcdfilter"))
+            elif key == "size":
+                base = replace(base, size=number(value, SIZE_RANGE, "size"))
+            elif key == "scale":
+                base = replace(base, scale=number(value, SCALE_RANGE, "scale"))
+        except Bad as e:
+            warnings.append(f"In {where}, {e}")
+    return base
+
+
+def present_choice(cfg: Path, warnings: list[str]) -> tuple[Choice, str]:
+    """(the choice in force, where it came from: "studio", "settings" or "defaults")."""
+    settings = load_object(cfg / "nyxus/settings.json", warnings)
+    keys = {"ui_font_family": "ui", "ui_font_mono": "mono", "ui_font_display": "display", "ui_font_size": "size",
+            "font_scale": "scale", "font_hintstyle": "hinting", "font_rgba": "subpixel", "font_lcdfilter": "lcdfilter"}
+    chosen = {name: settings[key] for key, name in keys.items() if settings.get(key) not in (None, "")}
+    if "hinting" not in chosen and settings.get("font_hinting") is False:
+        chosen["hinting"] = "none"             # the older on/off switch
+    choice = overlay(DEFAULTS, chosen, "settings.json", warnings)
+    saved = load_object(cfg / STATE, warnings)
+    if saved:
+        return overlay(choice, saved, "fonts.json", warnings), "studio"
+    return choice, "settings" if chosen else "defaults"
+
+
+def asked_choice(args: argparse.Namespace, base: Choice, fonts: Catalogue, notes: list[str]) -> Choice:
+    """The present choice, then the preset, then every flag that was given."""
+    if args.preset:
+        p = PRESET_BY_ID.get(args.preset.strip().lower())
+        if p is None:
+            raise Bad(f"--preset must be one of {', '.join(PRESET_BY_ID)}, not {shown(args.preset)}.")
+        base = replace(base, hinting=p.hinting, subpixel=p.subpixel, lcdfilter=p.lcdfilter)
+    if args.hinting is not None:
+        base = replace(base, hinting=word(args.hinting, HINTINGS, "--hinting"))
+    if args.subpixel is not None:
+        base = replace(base, subpixel=word(args.subpixel, SUBPIXELS, "--subpixel"))
+    if args.lcdfilter is not None:
+        base = replace(base, lcdfilter=word(args.lcdfilter, LCDFILTERS, "--lcdfilter"))
+    if args.size is not None:
+        base = replace(base, size=number(args.size, SIZE_RANGE, "--size"))
+    if args.scale is not None:
+        base = replace(base, scale=number(args.scale, SCALE_RANGE, "--scale"))
+    for role in ROLES:
+        wanted = getattr(args, role)
+        if wanted is not None:
+            base = replace(base, **{role: fonts.resolve(wanted, role, notes)})
+        else:                                  # kept from before: it stays chosen even while it is not installed
+            kept = fonts.get(getattr(base, role))
+            if kept is not None and not kept.problem:
+                base = replace(base, **{role: kept.name})
+            else:
+                notes.append(f"{shown(getattr(base, role))} is not installed, so another font stands in for it.")
+    return base
+
+
+# ══ the fontconfig file ══════════════════════════════════════════════════════════════════════════════════════
+def _draw_rules(c: Choice, subpixel: str, indent: str = "    ") -> str:
+    rows = (("antialias", "bool", "true"), ("hinting", "bool", "false" if c.hinting == "none" else "true"),
+            ("hintstyle", "const", "hintnone" if c.hinting == "none" else c.hinting),
+            ("autohint", "bool", "true" if c.hinting == "hintfull" and subpixel == "none" else "false"),
+            ("rgba", "const", subpixel), ("lcdfilter", "const", c.lcdfilter), ("embeddedbitmap", "bool", "false"))
+    return "".join(f'{indent}<edit name="{n}" mode="assign"><{t}>{v}</{t}></edit>\n' for n, t, v in rows)
+
+
+def build_conf(c: Choice) -> str:
+    """The whole 65-nyxus-fonts.conf.
+
+    THE ORDER IS THE POINT. fontconfig reads conf.d before the older ~/.config/fontconfig/fonts.conf. For family
+    names the file read FIRST wins; for drawing rules the one read LAST wins. So this file puts the families
+    first, then reads fonts.conf itself (a file is only ever read once), then the drawing rules. Without the
+    include, a fonts.conf with its own drawing rules would quietly undo every preset.
+
+    binding="same" makes the chosen font count as much as the word the program asked with. Without it, fontconfig
+    prefers any font it knows as a sans-serif, and most fonts (Cantarell, a Nerd Font, Orbitron) would be saved here
+    and never seen. A program that names a font still gets that font.
+    """
+    out = ['<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">\n'
+           "<!-- Written by nyxus-fonts (Settings, Fonts). Make changes there: this file is replaced whole.\n"
+           "     To take it away again: nyxus-fonts reset -->\n<fontconfig>\n"
+           "  <description>Nyxus Font Studio: chosen fonts and sharpness</description>\n\n"
+           "  <!-- 1. The chosen fonts, for programs that ask for a kind of font and not for one by name. -->\n"]
+    for role, aliases in ROLE_ALIASES.items():
+        family = escape(getattr(c, role))
+        out += [f'  <alias binding="same"><family>{a}</family><prefer><family>{family}</family></prefer></alias>\n' for a in aliases]
+    out.append('  <alias binding="same"><family>JetBrains Mono</family>'
+               "<accept><family>JetBrainsMono Nerd Font</family></accept></alias>\n\n"
+               "  <!-- 2. Your own older fonts.conf, read here so that the rules below come after it. -->\n"
+               f'  <include ignore_missing="yes" prefix="xdg">{OLD_CONF}</include>\n\n'
+               "  <!-- 3. How sharp letters are drawn, in every program except the desktop shell. -->\n"
+               '  <match target="font">\n')
+    out += [f'    <test qual="all" name="prgname" target="pattern" compare="not_eq"><string>{p}</string></test>\n'
+            for p in SHELL_PROGRAMS]
+    out.append(_draw_rules(c, c.subpixel) + "  </match>\n")
+    if c.preset != DEFAULTS.preset:
+        out.append("\n  <!-- 4. The desktop shell. It fades and slides its text, and coloured edges shimmer when text\n"
+                   "       moves, so it follows the hinting but never uses subpixels. -->\n")
+        for p in SHELL_PROGRAMS:
+            out.append(f'  <match target="font">\n    <test name="prgname" target="pattern"><string>{p}</string></test>\n'
+                       + _draw_rules(c, "none") + "  </match>\n")
+    out.append("\n  <!-- 5. The normal size of a point, for programs that do not say. -->\n"
+               '  <match target="pattern"><edit name="dpi" mode="append_last"><double>96</double></edit></match>\n'
+               "</fontconfig>\n")
+    text = "".join(out)
+    check_conf(text, c)
+    return text
+
+
+def check_conf(text: str, c: Choice) -> None:
+    """Read the file back the way fontconfig will. A name that broke out of its element never reaches the disk."""
+    try:
+        root = ET.fromstring(text.encode("utf-8"))
+    except ET.ParseError as e:
+        raise Failed(f"The font rules did not come out as valid XML ({e}), so nothing was written.") from e
+    got = [(a.findtext("family"), [f.text for f in a.findall("prefer/family")]) for a in root.findall("alias")]
+    want = [(alias, [getattr(c, role)]) for role, names in ROLE_ALIASES.items() for alias in names]
+    if root.tag != "fontconfig" or got[:-1] != want or len(root.findall("include")) != 1:
+        raise Failed("The font rules did not read back as written, so nothing was written.")
+
+
+def effective(cfg: Path | None = None) -> dict[str, str]:
+    """What programs really get at this moment, asked of fontconfig itself."""
+    got: dict[str, str] = {}
+    fmt = "\x1f".join(("%{family[0]}", "%{hinting}", "%{hintstyle}", "%{rgba}", "%{lcdfilter}"))
+    for role, generic in GENERIC.items():
+        code, out, err = run(["fc-match", "-f", fmt, generic], cfg)
+        cells = out.split("\x1f")
+        if code != 0 or len(cells) != 5:
+            raise Failed(f"The fonts in use could not be read: {err.strip() or 'fc-match gave no answer'}.")
+        got[role] = cells[0]
+        if role == "ui":
+            got["hinting"] = "none" if cells[1] == "False" else HINT_NUMBERS.get(cells[2], "none")
+            got["subpixel"] = RGBA_NUMBERS.get(cells[3], "none")
+            got["lcdfilter"] = LCD_NUMBERS.get(cells[4], "lcddefault")
+    return got
+
+
+def mismatches(c: Choice, got: dict[str, str], fonts: Catalogue) -> list[str]:
+    """What another font rule on this computer overrules, in words. Empty = the choice is really in use."""
+    bad = [f"{ROLES[r]} is drawn in {shown(got[r])} instead of {getattr(c, r)}" for r in ROLES
+           if fonts.get(getattr(c, r)) and fold(got[r]) != fold(getattr(c, r))]
+    if got["hinting"] != c.hinting:
+        bad.append(f"hinting is {got['hinting']} instead of {c.hinting}")
+    if got["subpixel"] != c.subpixel:
+        bad.append(f"subpixel is {got['subpixel']} instead of {c.subpixel}")
+    if c.subpixel != "none" and got["lcdfilter"] != c.lcdfilter:
+        bad.append(f"the colour filter is {got['lcdfilter']} instead of {c.lcdfilter}")
+    return bad
+
+
+# ══ saving ═══════════════════════════════════════════════════════════════════════════════════════════════════
+@contextlib.contextmanager
+def one_at_a_time(cfg: Path) -> Iterator[None]:
+    """Two changes at once would mix. The lock is on the folder itself, so no lock file is left behind."""
+    folder = cfg / "nyxus"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        raise Failed(f"{folder} cannot be used: {e.strerror}.") from e
+    try:
+        for _ in range(100):
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise Failed("Another font change is still being saved. Try again in a moment.")
+        yield
+    finally:
+        os.close(fd)
+
+
+def staged(path: Path, data: bytes) -> Path:
+    """`data` in a finished, flushed file beside `path`, ready to be swapped in."""
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, 0o644)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    return Path(tmp)
+
+
+def save_together(files: dict[Path, bytes]) -> list[dict[str, object]]:
+    """Save every file or none of them. What a file held before is kept beside it as .bak."""
+    report: list[dict[str, object]] = []
+    todo: list[tuple[Path, bytes | None, Path]] = []
+    done: list[tuple[Path, bytes | None]] = []
+    try:
+        for named, data in files.items():
+            path = Path(os.path.realpath(named))       # a link into a dotfiles folder stays a link
+            old = read_bytes(path)
+            backup = path.with_name(path.name + ".bak")
+            report.append(dict(path=str(named), changed=old != data,
+                               backup=str(backup) if old not in (None, data) else None))
+            if old == data:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            todo.append((path, old, staged(path, data)))
+            if old is not None:
+                os.replace(staged(backup, old), backup)
+        for path, old, tmp in todo:
+            os.replace(tmp, path)
+            done.append((path, old))
+    except (OSError, Failed) as e:
+        for path, old in reversed(done):
+            with contextlib.suppress(OSError):
+                if old is None:
+                    path.unlink()
+                else:
+                    os.replace(staged(path, old), path)
+        why = e.strerror if isinstance(e, OSError) else str(e)
+        raise Failed(f"The choice could not be saved ({why}). Nothing was changed.") from e
+    finally:
+        for _, _, tmp in todo:
+            with contextlib.suppress(FileNotFoundError):
+                tmp.unlink()
+    return report
+
+
+def refresh_cache(warnings: list[str]) -> bool:
+    code, _, err = run(["fc-cache"], timeout=120.0)
+    if code != 0:
+        warnings.append(f"The font list could not be refreshed: {err.strip() or f'fc-cache ended with {code}'}.")
+    return code == 0
+
+
+# ══ GTK and Qt programs (--apps) ═════════════════════════════════════════════════════════════════════════════
+PANGO_STYLE = re.compile(
+    r"^(?:\d[\d.]*|normal|roman|oblique|italic|small-caps|(?:ultra|extra|semi|demi)?-?(?:light|bold|black|heavy)|thin|"
+    r"book|regular|medium|(?:ultra-|extra-|semi-)?(?:condensed|expanded)|rotated-left|rotated-right|upside-down)$", re.I)
+
+
+def pango_font(family: str, size: float) -> str:
+    """"Inter 11". A family that ends in a style word gets a comma, or "Arial Black" would be read as Arial, black."""
+    comma = "," if "," not in family and PANGO_STYLE.match(family.split()[-1]) else ""
+    return f"{family}{comma} {tidy(size)}"
+
+
+def gtk_values(c: Choice) -> list[tuple[str, str]]:
+    def text(s: str) -> str:
+        return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
+    ui, mono = pango_font(c.ui, c.size), pango_font(c.mono, c.size)
+    hint = {"none": "none", "hintslight": "slight", "hintmedium": "medium", "hintfull": "full"}[c.hinting]
+    rows = [("font-name", text(ui)), ("document-font-name", text(ui)), ("monospace-font-name", text(mono)),
+            ("text-scaling-factor", f"{c.scale:.2f}"), ("font-hinting", text(hint)),
+            ("font-antialiasing", text("grayscale" if c.subpixel == "none" else "rgba"))]
+    if c.subpixel != "none":
+        rows.append(("font-rgba-order", text(c.subpixel)))
+    return rows + [("font-rendering", text("manual"))]     # GNOME 48 and later only follow the rest with this
+
+
+def tell_gtk(c: Choice, notes: list[str]) -> dict[str, object]:
+    failed, reason = [], ""
+    for key, value in gtk_values(c):
+        code, _, err = run(["gsettings", "set", GTK_SCHEMA, key, value], timeout=10.0)
+        if code == 127:
+            notes.append("GTK programs were not told: gsettings is not installed.")
+            return dict(state="absent", failed=[])
+        if code != 0 and key != "font-rendering":          # older systems do not have that one
+            failed.append(key)
+            reason = reason or shown(err.strip().split("\n")[0])
+    if failed:
+        notes.append(f"GTK programs did not take {', '.join(failed)}: {reason or 'no reason given'}.")
+    return dict(state="saved" if not failed else "partly", failed=failed)
+
+
+def qt_font(old: str, family: str, size: float, major: int) -> str:
+    """A QFont as Qt writes it to a file. Qt 5 cannot read the longer Qt 6 form, so each gets its own."""
+    fields = old.strip().strip('"').split(",") if not old.strip().startswith("@") else []
+    good = len(fields) in ((10, 11) if major == 5 else (10, 11, 16, 17))
+    plain = ["-1", "5", "50", "0", "0", "0", "0", "0"] if major == 5 else ["-1", "5", "400", *["0"] * 10, "1"]
+    return '"' + ",".join([family, str(tidy(size)), *(fields[2:] if good else plain)]) + '"'
+
+
+def qt_text(text: str, c: Choice, major: int) -> str:
+    """A qt5ct/qt6ct file with the two font lines set and every other line left exactly as it was."""
+    lines = text.splitlines(keepends=True)
+    want = {"fixed": c.mono, "general": c.ui}
+    start = next((i for i, ln in enumerate(lines) if ln.strip() == "[Fonts]"), None)
+    if start is None:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lines += ["\n"] * bool(lines) + ["[Fonts]\n"]
+        start = len(lines) - 1
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith("[")), len(lines))
+    for i in range(start + 1, end):
+        key, eq, value = lines[i].partition("=")
+        if eq and key.strip() in want:
+            lines[i] = f"{key.strip()}={qt_font(value, want.pop(key.strip()), c.size, major)}\n"
+    lines[start + 1:start + 1] = [f"{k}={qt_font('', v, c.size, major)}\n" for k, v in want.items()]
+    return "".join(lines)
+
+
+def tell_qt(cfg: Path, c: Choice, notes: list[str]) -> list[dict[str, object]]:
+    rows: list[dict[str, object]] = []
+    for major in (6, 5):
+        path = cfg / f"qt{major}ct/qt{major}ct.conf"
+        raw = read_bytes(path)
+        if raw is None:
+            rows.append(dict(path=str(path), state="absent"))
+            continue
+        if any(not re.fullmatch(r'[^,"\\\x00-\x1f\x7f-\U0010ffff]+', f) for f in (c.ui, c.mono)):
+            notes.append(f"Qt {major} programs were not told: their settings file cannot hold this font name.")
+            rows.append(dict(path=str(path), state="skipped"))
+            continue
+        try:
+            saved = save_together({path: qt_text(raw.decode("utf-8"), c, major).encode("utf-8")})
+            rows.append(dict(path=str(path), state="saved" if saved[0]["changed"] else "unchanged"))
+        except (Failed, UnicodeDecodeError) as e:
+            notes.append(f"Qt {major} programs were not told: {e}")
+            rows.append(dict(path=str(path), state="failed"))
+    return rows
+
+
+# ══ the screens ══════════════════════════════════════════════════════════════════════════════════════════════
+def screens(root: str = "/sys/class/drm") -> list[dict[str, object]]:
+    """The connected screens with their real size, from what each one says about itself (EDID)."""
+    rows: list[dict[str, object]] = []
+    for folder in sorted(Path(root).glob("card*-*")):
+        try:
+            if (folder / "status").read_text().strip() != "connected":
+                continue
+            e = (folder / "edid").read_bytes()
+        except OSError:
+            continue
+        if len(e) < 128 or e[:8] != b"\x00\xff\xff\xff\xff\xff\xff\x00":
+            continue
+        wide, high = e[56] | (e[58] & 0xF0) << 4, e[59] | (e[61] & 0xF0) << 4
+        mm_w, mm_h = e[66] | (e[68] & 0xF0) << 4, e[67] | (e[68] & 0x0F) << 8
+        if not mm_w or not mm_h:
+            mm_w, mm_h = e[21] * 10, e[22] * 10
+        if not (wide and high and mm_w and mm_h):
+            continue                           # a projector has no size of its own
+        inches, dpi = math.hypot(mm_w, mm_h) / 25.4, wide / (mm_w / 25.4)
+        rows.append(dict(name=shown(folder.name.partition("-")[2]), width=wide, height=high, inches=round(inches, 1),
+                         dpi=round(dpi), preset=suits(high, inches, dpi)))
+    return rows
+
+
+def suits(high: int, inches: float, dpi: float) -> str:
+    if dpi >= 160 or (high >= 2100 and dpi >= 120):
+        return "retina4k"
+    return "tv32" if inches >= 30 and dpi < 110 else "balanced"
+
+
+# ══ the five commands ════════════════════════════════════════════════════════════════════════════════════════
+def cmd_list(args: argparse.Namespace) -> dict[str, object]:
+    fonts = Catalogue()
+    curated = {fold(c.name) for c in CURATED}
+    rows = [dict(name=f.name, role=f.role, monospace=f.monospace, variable=f.variable, styles=len(f.styles),
+                 curated=fold(f.name) in curated) for f in fonts.usable()]
+    groups = {role: [f.name for f in fonts.usable(role)] for role in ROLES}
+    return dict(ok=True, schema=SCHEMA, labels=ROLES, groups=groups, families=rows, curated=fonts.curated(),
+                pairings=fonts.pairings(), monospace=[f.name for f in fonts.usable() if f.monospace],
+                counts=dict(installed=len(fonts.families), usable=len(rows),
+                            left_out=len(fonts.families) - len(rows)))
+
+
+def show_list(r: dict) -> None:
+    for role, label in ROLES.items():
+        print(f"{label}")
+        print("  Curated")
+        for c in r["curated"]:
+            if c["role"] == role:
+                state = "installed" if c["installed"] else f"available ({c['get']})"
+                print(f"    {'*' if c['installed'] else ' '} {c['name']:26} {state:42} {c['why']}")
+        known = {c["name"] for c in r["curated"]}
+        rest = [n for n in r["groups"][role] if n not in known]
+        if rest:
+            print("  Also installed\n    " + "\n    ".join(rest))
+        print()
+    print("Pairings (interface / code / clock)")
+    for p in r["pairings"]:
+        gap = "" if p["installed"] else f"   needs {', '.join(p['missing'])}"
+        print(f"  {'*' if p['installed'] else ' '} {p['name']:9} {p['ui']} / {p['mono']} / {p['display']}{gap}")
+    n = r["counts"]
+    print(f"\n{n['installed']} families installed, {n['usable']} usable for text. "
+          f"{n['left_out']} are for signs, pictures or other scripts and are not listed.")
+
+
+def cmd_status(args: argparse.Namespace) -> dict[str, object]:
+    cfg, warnings = config_home(), []
+    choice, source = present_choice(cfg, warnings)
+    fonts, got, seen = Catalogue(), effective(), screens()
+    managed = read_bytes(cfg / CONF) is not None
+    off = mismatches(choice, got, fonts)
+    for role in ROLES:
+        if fonts.get(getattr(choice, role)) is None:
+            warnings.append(f"{shown(getattr(choice, role))} is not installed; {shown(got[role])} stands in for it.")
+    if managed and off:
+        warnings.append("Another font rule on this computer wins: " + "; ".join(off) + ".")
+    elif not managed and source == "studio":
+        warnings.append("The choice is saved but its font rules are missing. `nyxus-fonts apply` writes them again.")
+    biggest = max(seen, key=lambda s: float(s["inches"]), default=None)      # type: ignore[arg-type]
+    return dict(ok=True, schema=SCHEMA, **choice.as_json(), source=source, managed=managed, matches=not off,
+                differences=off, effective=got, screens=seen, recommended=biggest["preset"] if biggest else "balanced",
+                files=dict(rules=str(cfg / CONF), choice=str(cfg / STATE)), warnings=warnings)
+
+
+def words(hinting: str, subpixel: str, lcdfilter: str) -> str:
+    hint = {"none": "no hinting", "hintslight": "slight hinting", "hintmedium": "medium hinting",
+            "hintfull": "full hinting"}.get(hinting, hinting)
+    if subpixel == "none":
+        return f"{hint}, no subpixels"
+    return f"{hint}, {subpixel.upper()} subpixels, {'light' if lcdfilter == 'lcdlight' else 'normal'} colour filter"
+
+
+def show_status(r: dict) -> None:
+    for role, label in ROLES.items():
+        same = fold(r["effective"][role]) == fold(r[role])
+        print(f"{label:18} {r[role]}" + ("" if same else f"   (programs get {r['effective'][role]} now)"))
+    print(f"{'Size':18} {r['size']} pt, scale {r['scale']}")
+    print(f"{'Sharpness':18} {r['preset_name']}: {words(r['hinting'], r['subpixel'], r['lcdfilter'])}")
+    if not r["matches"]:
+        e = r["effective"]
+        print(f"{'In use now':18} {words(e['hinting'], e['subpixel'], e['lcdfilter'])}")
+    for s in r["screens"]:
+        print(f"{'Screen ' + s['name']:18} {s['inches']:.0f} in, {s['width']} x {s['height']}, {s['dpi']} dots per inch: "
+              f"{PRESET_BY_ID[s['preset']].name} suits it")
+    if not r["managed"]:
+        print("\nNothing has been applied with nyxus-fonts yet; programs follow the font rules already on this computer.")
+
+
+def cmd_apply(args: argparse.Namespace) -> dict[str, object]:
+    cfg, fonts = config_home(), Catalogue()
+
+    def decide() -> tuple[Choice, list[str]]:
+        notes: list[str] = []
+        return asked_choice(args, present_choice(cfg, notes)[0], fonts, notes), notes
+
+    choice, notes = decide()                   # a choice that is not valid ends here, before a folder is made
+    if args.dry_run:
+        conf, state = build_conf(choice), build_state(choice)
+        files = [dict(path=str(p), changed=read_bytes(p) != t.encode(), backup=None)
+                 for p, t in ((cfg / CONF, conf), (cfg / STATE, state))]
+        return dict(ok=True, schema=SCHEMA, dry_run=True, changed=any(f["changed"] for f in files),
+                    choice=choice.as_json(), files=files, conf=conf, warnings=notes)
+    not_with_sudo()
+    with one_at_a_time(cfg):
+        choice, notes = decide()               # again, now that nobody else can change what it builds on
+        files = save_together({cfg / CONF: build_conf(choice).encode(), cfg / STATE: build_state(choice).encode()})
+        cache = refresh_cache(notes)
+        apps = dict(gtk=tell_gtk(choice, notes), qt=tell_qt(cfg, choice, notes)) if args.apps else None
+    got = effective()
+    off = mismatches(choice, got, fonts)
+    if off:
+        notes.append("Saved, but another font rule on this computer wins: " + "; ".join(off) + ".")
+    return dict(ok=True, schema=SCHEMA, dry_run=False, changed=any(f["changed"] for f in files),
+                choice=choice.as_json(), files=files, effective=got, matches=not off, cache=cache, apps=apps,
+                warnings=notes)
+
+
+def build_state(c: Choice) -> str:
+    return json.dumps({"schema": SCHEMA, **c.as_json()}, ensure_ascii=False, indent=2) + "\n"
+
+
+def not_with_sudo() -> None:
+    if os.geteuid() == 0 and os.environ.get("SUDO_USER"):
+        raise Bad("Run this as yourself, without sudo: these are your own settings, and root would own the files.")
+
+
+def show_choice(c: dict) -> None:
+    print(f"  {ROLES['ui']:18} {c['ui']}\n  {ROLES['mono']:18} {c['mono']}\n  {ROLES['display']:18} {c['display']}")
+    print(f"  {'Size':18} {c['size']} pt, scale {c['scale']}")
+    print(f"  {'Sharpness':18} {c['preset_name']}: {words(c['hinting'], c['subpixel'], c['lcdfilter'])}")
+
+
+def show_apply(r: dict) -> None:
+    if r["dry_run"]:
+        print("This is what would be saved. Nothing was changed.")
+        show_choice(r["choice"])
+        for f in r["files"]:
+            print(f"  {'would write' if f['changed'] else 'already right'}: {f['path']}")
+        print("\n" + r["conf"], end="")
+        return
+    print("Saved." if r["changed"] else "Already saved; nothing needed to change.")
+    show_choice(r["choice"])
+    for f in r["files"]:
+        if f["changed"]:
+            print(f"  wrote {f['path']}" + (f"  (before: {f['backup']})" if f["backup"] else ""))
+    print("Programs that are open now follow when you start them again.")
+
+
+def stale_old_conf(cfg: Path) -> str:
+    """"move" when fonts.conf is one the older Settings page made with other fonts than the defaults."""
+    raw = read_bytes(cfg / OLD_CONF)
+    if raw is None or OLD_PAGE_MARK.encode() not in raw:
+        return ""                              # none, or one you made yourself: yours to keep
+    try:
+        root = ET.fromstring(raw)
+    except ET.ParseError:
+        return "move"
+    chosen = {a.findtext("family"): a.findtext("prefer/family") for a in root.findall("alias")}
+    same = all(chosen.get(GENERIC[r], getattr(DEFAULTS, r)) == getattr(DEFAULTS, r) for r in ("ui", "mono"))
+    drawn = {e.get("name"): (e.findtext("const") or "") for e in root.iter("edit")}
+    same = same and drawn.get("rgba", "rgb") == "rgb" and drawn.get("hintstyle", "hintslight") == "hintslight"
+    return "" if same else "keep" if b"prgname" in raw else "move"
+
+
+def cmd_reset(args: argparse.Namespace) -> dict[str, object]:
+    cfg, notes, moved = config_home(), [], []
+    old = stale_old_conf(cfg)
+    targets = [cfg / CONF, cfg / STATE] + [cfg / OLD_CONF] * (old == "move")
+    if old == "keep":
+        notes.append(f"{cfg / OLD_CONF} still holds older font choices beside other rules, so it was left alone.")
+    present = [p for p in targets if os.path.lexists(p)]
+    apps = None
+    if not args.dry_run and (present or args.apps):
+        not_with_sudo()
+        with one_at_a_time(cfg):
+            for path in present:
+                aside = path.with_name(path.name + ".bak")
+                try:
+                    os.replace(path, aside)
+                except OSError as e:
+                    raise Failed(f"{path} could not be put aside: {e.strerror}.") from e
+                moved.append(dict(path=str(path), backup=str(aside)))
+            refresh_cache(notes)
+            if args.apps:
+                apps = dict(gtk=tell_gtk(DEFAULTS, notes), qt=tell_qt(cfg, DEFAULTS, notes))
+    return dict(ok=True, schema=SCHEMA, dry_run=args.dry_run, changed=bool(present), choice=DEFAULTS.as_json(),
+                removed=[str(p) for p in present], moved=moved, effective=effective(), apps=apps, warnings=notes)
+
+
+def show_reset(r: dict) -> None:
+    if r["dry_run"]:
+        print("This is what would be put aside. Nothing was changed." if r["removed"] else "Already at the defaults.")
+        for p in r["removed"]:
+            print(f"  {p}")
+        return
+    print("Back to the Nyxus defaults." if r["changed"] else "Already at the defaults.")
+    for m in r["moved"]:
+        print(f"  {m['path']} is gone; what it held is in {m['backup']}")
+
+
+def draw(c: Choice, family: str, text: str, px: float, ink: str, paper: str, out: Path, cfg: Path) -> dict[str, object]:
+    """One PNG of `text`, drawn by Pango under exactly the rules this choice would write, in a throw-away folder."""
+    with tempfile.TemporaryDirectory(prefix="nyxus-fonts-") as tmp:
+        trial = Path(tmp)
+        (trial / CONF).parent.mkdir(parents=True)
+        (trial / CONF).write_text(build_conf(c), encoding="utf-8")
+        if (cfg / OLD_CONF).exists():
+            os.symlink(cfg / OLD_CONF, trial / OLD_CONF)
+        picture = trial / "sample.png"
+        code, _, err = run(["pango-view", "-q", "--no-display", "--pixels", "--margin=0", f"--background={paper}",
+                            f"--foreground={ink}", f"--font={pango_font(family, px)}", f"--text={text}",
+                            f"--output={picture}"], trial)
+        data = read_bytes(picture) if code == 0 else None
+        if code == 127:
+            raise Failed("Samples need pango-view, from the package pango.")
+        if data is None or data[:8] != b"\x89PNG\r\n\x1a\n":
+            raise Failed(f"The sample could not be drawn: {shown(err.strip()) or f'pango-view ended with {code}'}.")
+    try:
+        os.replace(staged(out, data), out)
+    except OSError as e:
+        raise Failed(f"{out} could not be written: {e.strerror}.") from e
+    wide, high = struct.unpack(">II", data[16:24])
+    return dict(file=str(out), width=wide, height=high)
+
+
+def cmd_preview(args: argparse.Namespace) -> dict[str, object]:
+    cfg, notes = config_home(), []
+    base, _ = present_choice(cfg, notes)
+    choice = asked_choice(args, base, Catalogue(), notes)
+    for name in ("ink", "paper"):
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", getattr(args, name)):
+            raise Bad(f"--{name} must be a colour like #0d0a12.")
+    if name_problem(args.text):
+        raise Bad("--text: the sample must be one line of 1 to 128 ordinary characters.")
+    px = number(args.px, (6.0, 200.0), "--px")
+    if args.out:
+        folder = Path(args.out).expanduser()
+    else:
+        folder = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir()) / f"nyxus-fonts-{os.getuid()}"
+    try:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if not args.out and (folder.is_symlink() or folder.stat().st_uid != os.getuid()):
+            raise Failed(f"{folder} belongs to somebody else. Say where to put the samples with --out.")
+    except OSError as e:
+        raise Failed(f"{folder} cannot be used: {e.strerror}.") from e
+    jobs = [("choice", choice.preset_name, choice)]
+    if args.all:
+        jobs = [(p.id, p.name, replace(choice, hinting=p.hinting, subpixel=p.subpixel, lcdfilter=p.lcdfilter))
+                for p in PRESETS]
+    samples = [dict(id=key, name=name, **draw(c, getattr(c, args.face), args.text, px, args.ink, args.paper,
+                                              folder / f"nyxus-fonts-{key}.png", cfg)) for key, name, c in jobs]
+    return dict(ok=True, schema=SCHEMA, choice=choice.as_json(), folder=str(folder), samples=samples, warnings=notes)
+
+
+def show_preview(r: dict) -> None:
+    print("Drawn. Nothing was changed.")
+    for s in r["samples"]:
+        print(f"  {s['name']:26} {s['file']}")
+
+
+# ══ the command line ═════════════════════════════════════════════════════════════════════════════════════════
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        raise Bad(message[:1].upper() + message[1:] + ". See nyxus-fonts --help.")
+
+
+def parser() -> Parser:
+    top = Parser(prog="nyxus-fonts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = top.add_subparsers(dest="command", required=True, metavar="COMMAND")
+    commands = {"list": "installed and curated fonts", "status": "what is in use now",
+                "preview": "draw a sample of a choice", "apply": "save a choice", "reset": "back to the defaults"}
+    made = {name: sub.add_parser(name, help=text, description=text, allow_abbrev=False) for name, text in commands.items()}
+    for p in made.values():
+        p.add_argument("--json", action="store_true", help="answer in JSON")
+    for name in ("preview", "apply"):
+        p = made[name]
+        p.add_argument("--preset", metavar="|".join(PRESET_BY_ID))
+        for role, label in ROLES.items():
+            p.add_argument(f"--{role}", metavar="FAMILY", help=label)
+        p.add_argument("--hinting", metavar="none|slight|medium|full")
+        p.add_argument("--subpixel", metavar="rgb|bgr|none")
+        p.add_argument("--lcdfilter", metavar="default|light")
+        p.add_argument("--size", metavar="POINTS")
+        p.add_argument("--scale", metavar="FACTOR")
+    for name in ("apply", "reset"):
+        made[name].add_argument("--apps", action="store_true", help="also tell GTK and Qt programs")
+        made[name].add_argument("--dry-run", action="store_true", help="show it, change nothing")
+    p = made["preview"]
+    p.add_argument("--all", action="store_true", help="one picture for each of the four presets")
+    p.add_argument("--face", choices=tuple(ROLES), default="ui", help="which of the three fonts to draw")
+    p.add_argument("--text", default="Sharp text 0123")
+    p.add_argument("--px", default="15", help="letter size in pixels")
+    p.add_argument("--ink", default="#ffffff")
+    p.add_argument("--paper", default="#0d0a12")
+    p.add_argument("--out", metavar="DIR", help="folder for the pictures")
+    return top
+
+
+COMMANDS = {"list": (cmd_list, show_list), "status": (cmd_status, show_status), "preview": (cmd_preview, show_preview),
+            "apply": (cmd_apply, show_apply), "reset": (cmd_reset, show_reset)}
+
+
+def main(argv: list[str]) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="backslashreplace")      # type: ignore[union-attr]
+    as_json = "--json" in argv
+    try:
+        args = parser().parse_args(argv)
+        make, show = COMMANDS[args.command]
+        result = make(args)
+    except (Bad, Failed, OSError) as e:        # OSError: no room for temporary files, for one
+        near = getattr(e, "suggestions", [])
+        if as_json:
+            print(json.dumps(dict(ok=False, schema=SCHEMA, error=str(e), suggestions=near), ensure_ascii=False))
+        else:
+            print(f"nyxus-fonts: {e}", file=sys.stderr)
+        return 2 if isinstance(e, Bad) else 1
+    if as_json:
+        print(json.dumps(result, ensure_ascii=False, indent=1))
+    else:
+        show(result)
+        for line in dict.fromkeys(result.get("warnings", [])):               # type: ignore[call-overload]
+            print(f"note: {line}", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        code = main(sys.argv[1:])
+        sys.stdout.flush()
+    except BrokenPipeError:                    # `nyxus-fonts list | head`
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        code = 0
+    except KeyboardInterrupt:
+        code = 130
+    sys.exit(code)

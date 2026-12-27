@@ -1,0 +1,66 @@
+# Nyxus OS — icon themes, cursor theme, sound theme and fonts.
+# Built by tools/nyxus-release (see packaging/common.sh). Do not bump by hand.
+#
+#   /usr/share/icons/{nyxus-4k,NYXUS-Dark,NYXUS-Magma,NYXUS-Aurora}
+#   /usr/share/sounds/nyxus
+#   /usr/share/fonts/nyxus
+#
+# The same paths iso-builder/build-iso.sh stages, so an ISO install is taken over
+# without a second copy. All of it is program data: nobody edits it in place, and
+# a personal theme goes in ~/.local/share/icons, which is looked at first.
+# Arch's own pacman hooks refresh the icon and font caches after an update.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-look
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus OS icon themes, cursor theme, sound theme and fonts'
+arch=(any)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+# The artwork and sounds are the project's own. Orbitron and Caveat are OFL-1.1,
+# Permanent Marker is Apache-2.0 (docs/ASSET-LICENCES.md section B).
+license=('GPL-3.0-or-later' 'OFL-1.1' 'Apache-2.0')
+depends=(hicolor-icon-theme)
+optdepends=('papirus-icon-theme: icons for apps the Nyxus themes do not draw'
+            'adwaita-cursors: pointer shapes the Nyxus cursor theme does not draw')
+changelog=nyxus-look.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!strip !debug)
+
+# The licence texts of the fonts, beside the fonts. iso-builder/build-iso.sh runs this for the image, too, so it may use
+# nothing of makepkg but pkgdir and pkgname, in the source tree.
+_font_licences() {
+  install -d "${pkgdir}/usr/share/licenses/${pkgname}"
+  # The OFL asks for its text and the copyright notices beside the fonts. The text
+  # is taken from the copy in the tree, without that copy's own notice (Michroma).
+  local ofl="${pkgdir}/usr/share/licenses/${pkgname}/OFL-1.1-fonts.txt"
+  {
+    echo 'Orbitron.ttf: Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"'
+    echo 'Caveat.ttf: Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)'
+    echo
+    sed -n '/^This Font Software is licensed under the SIL Open Font License/,$p' quickshell/fonts/OFL.txt
+  } > "${ofl}"
+  chmod 644 "${ofl}"
+  grep -q 'SIL OPEN FONT LICENSE Version 1.1' "${ofl}" || { echo "quickshell/fonts/OFL.txt does not hold the OFL text" >&2; return 1; }
+  # The Apache licence asks for a copy of its text with the font.
+  local apache="${pkgdir}/usr/share/licenses/${pkgname}/Apache-2.0-fonts.txt"
+  {
+    echo 'PermanentMarker-Regular.ttf: Copyright (c) 2010 by Font Diner, Inc. Licensed under the Apache License, Version 2.0:'
+    echo
+    cat packaging/nyxus-look/Apache-2.0.txt
+  } > "${apache}"
+  chmod 644 "${apache}"
+}
+
+package() {
+  cd "${srcdir}/nyxus"
+  nyxus_copy_tree icons "${pkgdir}/usr/share/icons"
+  nyxus_copy_tree sounds/nyxus "${pkgdir}/usr/share/sounds/nyxus"
+  # The program that makes the sounds is a source file, not part of the theme.
+  find "${pkgdir}/usr/share/sounds/nyxus" -type f -name '*.py' -delete
+  nyxus_copy_tree fonts/nyxus "${pkgdir}/usr/share/fonts/nyxus"
+  find "${pkgdir}/usr/share" -type f -exec chmod 644 {} +
+  nyxus_license
+  _font_licences
+}

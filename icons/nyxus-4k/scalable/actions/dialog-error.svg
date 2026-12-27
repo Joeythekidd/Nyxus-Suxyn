@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<title>dialog-error</title>
+<defs>
+<linearGradient id="P" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+<linearGradient id="R" gradientUnits="userSpaceOnUse" x1="0" y1="6" x2="0" y2="58"><stop offset="0" stop-color="#FF5793"/><stop offset="1" stop-color="#FF5793"/></linearGradient>
+</defs>
+<path d="M6 32a26 26 0 1 0 52 0a26 26 0 1 0 -52 0ZM32 27.33L25.49 20.83L20.83 25.49L27.33 32L20.83 38.51L25.49 43.17L32 36.67L38.51 43.17L43.17 38.51L36.67 32L43.17 25.49L38.51 20.83Z" fill="url(#R)" fill-rule="evenodd"/>
+<path d="M32 27.33L25.49 20.83L20.83 25.49L27.33 32L20.83 38.51L25.49 43.17L32 36.67L38.51 43.17L43.17 38.51L36.67 32L43.17 25.49L38.51 20.83Z" fill="url(#P)"/>
+</svg>

@@ -1,0 +1,43 @@
+# An image copies these files into /etc without a package. When this package takes them over, pacman finds a file
+# it did not install, keeps it and puts the new one beside it as .pacnew. That is right for a file an admin edited.
+# A file that is byte for byte what a released image put there was edited by nobody: the new version takes its
+# place, or new accounts would start with old settings for ever.
+# Only the files named in shipped.sha256 are touched, never anything under /home, and only once: when it is done a
+# mark is written, and from then on an old file is an old file somebody put back. An install that was cut off before
+# this ran, or where it could not finish, has no mark, and the next update does it.
+# nyxus-settings-defaults.install has the same function; tests/test_t0138_look_packages.py compares the two.
+_nyxus_take_over() { # $1 = package, $2 = root folder ('' on a real system)
+  local me="$1" root="${2:-}" list mark sum rel f seen=" " taken=0 failed=0
+  list="${root}/usr/share/nyxus/${me#nyxus-}/shipped.sha256"
+  mark="${root}/var/lib/nyxus/${me#nyxus-}-taken-over"
+  [[ -r "${list}" && ! -e "${mark}" ]] || return 0
+  while read -r sum rel; do
+    [[ -n "${rel}" && "${sum}" != \#* && "${seen}" != *" ${rel} "* ]] || continue
+    seen+="${rel} "
+    case "${rel}" in /*) f="${root}${rel}" ;; *) f="${root}/etc/skel/${rel}" ;; esac
+    [[ -f "${f}" && ! -L "${f}" && -f "${f}.pacnew" && ! -L "${f}.pacnew" ]] || continue
+    if ! sum="$(sha256sum < "${f}")"; then
+      failed=$((failed + 1))
+    elif grep -qxF -- "${sum%% *}  ${rel}" "${list}"; then
+      if mv -f -- "${f}.pacnew" "${f}"; then taken=$((taken + 1)); else failed=$((failed + 1)); fi
+    else
+      echo ":: ${me}: ${f} was edited here and is kept; the new version is ${rel##*/}.pacnew"
+    fi
+  done < "${list}"
+  (( taken == 0 )) || echo ":: ${me}: ${taken} unedited settings file(s) from the install image brought up to date"
+  if (( failed )); then
+    echo ":: ${me}: ${failed} settings file(s) could not be brought up to date; the next update tries again" >&2
+  else
+    mkdir -p -- "${mark%/*}" && : > "${mark}"
+  fi
+  return 0
+}
+
+post_install() {
+  _nyxus_take_over nyxus-desktop-defaults
+  echo ":: nyxus-desktop-defaults: new accounts start with these settings; existing accounts keep their own files"
+}
+
+post_upgrade() {
+  _nyxus_take_over nyxus-desktop-defaults
+}

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Restore the installed-system mkinitcpio preset.
+# The live image ships PRESETS=('archiso'). After unpackfs that would make
+# `mkinitcpio -P` rebuild a live initramfs on disk. Calamares
+# shellprocess@initramfs runs this BEFORE mkinitcpio -P.
+set -u
+PRESET=/etc/mkinitcpio.d/linux.preset
+cat > "${PRESET}" <<'EOF'
+# mkinitcpio preset file for the 'linux' package on an installed Nyxus Suxyn system.
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/vmlinuz-linux"
+PRESETS=('default' 'fallback')
+default_image="/boot/initramfs-linux.img"
+fallback_image="/boot/initramfs-linux-fallback.img"
+fallback_options="-S autodetect"
+EOF
+chmod 0644 "${PRESET}"
+echo "[nyxus-restore-linux-preset] wrote ${PRESET} (default + fallback)"
+
+# The fallback kernel (linux-lts): same story. When its package is installed,
+# write default + fallback presets for it too so `mkinitcpio -P` builds
+# /boot/initramfs-linux-lts.img (the boot menu's "with Linux linux-lts" entry).
+if compgen -G '/usr/lib/modules/*/pkgbase' >/dev/null \
+   && grep -qx 'linux-lts' /usr/lib/modules/*/pkgbase 2>/dev/null; then
+  cat > /etc/mkinitcpio.d/linux-lts.preset <<'LTSEOF'
+# mkinitcpio preset file for the 'linux-lts' fallback kernel on an installed Nyxus Suxyn system.
+ALL_config="/etc/mkinitcpio.conf"
+ALL_kver="/boot/vmlinuz-linux-lts"
+PRESETS=('default' 'fallback')
+default_image="/boot/initramfs-linux-lts.img"
+fallback_image="/boot/initramfs-linux-lts-fallback.img"
+fallback_options="-S autodetect"
+LTSEOF
+  chmod 0644 /etc/mkinitcpio.d/linux-lts.preset
+  echo "[nyxus-restore-linux-preset] wrote /etc/mkinitcpio.d/linux-lts.preset (default + fallback)"
+fi
+exit 0

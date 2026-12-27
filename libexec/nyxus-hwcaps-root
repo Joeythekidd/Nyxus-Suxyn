@@ -1,0 +1,377 @@
+#!/usr/bin/python3 -I
+"""nyxus-hwcaps-root -- the ONLY part of Hardware and Settings > Hardware that runs as root.
+
+Install as root:  /usr/local/libexec/nyxus-hwcaps-root   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-hwcaps-root <verb> <value>
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.hwcaps.policy
+                  (exact path + the verb as argv1, so every verb has its own action)
+
+Why it exists (fix-apps 2026-11-27): the old route made pkexec re-run the whole
+772-line, user-owned ~/.local/bin/nyxus-hwcaps as root. Anything of the user's that
+can write that folder could swap the script and wait for the next password. This
+file is root-owned in a root-owned folder, takes no environment, no config, no
+plug-ins, imports only the standard library, and does exactly ten things:
+
+  no password for the person at the screen (allow_active=yes):
+    backlight         <0-100>               panel brightness, percent
+    kbd-led           <0-100>               keyboard backlight, percent
+    platform-profile  <one of the kernel's own choices>
+    fan               auto | low | max      (never below the 128 duty floor)
+  an administrator password every time (auth_admin):
+    governor          <one of scaling_available_governors>
+    epp               <one of energy_performance_available_preferences>
+    battery-end       <20-100>              charge limit, percent
+    fn-lock           0 | 1                 Fn lock (Q-023): ideapad_acpi fn_lock, or
+                                            hid_apple fnmode (1 -> 2, 0 -> 1)
+    boost             0 | 1                 CPU boost: intel_pstate no_turbo (inverted), or
+                                            cpufreq boost
+    kill              <pid>:<start time>    SIGTERM to that one process, and only if it is
+                                            still the process the caller looked at
+
+The verb comes first because pkexec can only match a polkit action on the program's
+first argument (W3-13). The older spelling `set <verb> <value>` still works for the
+first eight verbs, so a half-finished upgrade never breaks a control; it is its own action
+and always asks for the password.
+
+Every value is checked against a fixed rule BEFORE any file is opened; every file
+it may open is chosen by this script from a fixed list of /sys globs, never from
+an argument. Nothing else can be reached. -I = no user site, no PYTHON* variables,
+no script-directory imports.
+"""
+import glob
+import json
+import os
+import re
+import signal
+import stat
+import sys
+import time
+
+FAN_FLOOR = 128
+FAN_MODES = {"low": 128, "max": 255}
+FAN_ALIASES = {"full": "max", "maximum": "max", "high": "max", "automatic": "auto"}
+FAN_STEPS_PATH = "/run/nyxus/fan-steps.json"
+
+# ROOT is "" on every machine: it is a plain constant (never read from the environment, an
+# argument or a file) that the unit tests override after importing this file.
+ROOT = ""
+# Fn lock (Q-023). The ONLY two nodes this target can ever write, both documented kernel
+# interfaces.
+FN_IDEAPAD_GLOB = "/sys/bus/platform/drivers/ideapad_acpi/VPC*/fn_lock"
+FN_APPLE_NODE = "/sys/module/hid_apple/parameters/fnmode"
+
+# CPU boost: (node, inverted). The first one this kernel has is used, in the same order as
+# quickshell/hardware-io.py reads them.
+BOOST_NODES = (("/sys/devices/system/cpu/intel_pstate/no_turbo", True),
+               ("/sys/devices/system/cpu/cpufreq/boost", False))
+PF_KTHREAD = 0x00200000
+
+# The verbs the older `set <verb> <value>` spelling may reach. boost and kill are newer than it.
+SET_VERBS = ("backlight", "kbd-led", "platform-profile", "governor", "epp", "battery-end",
+             "fan", "fn-lock")
+VERBS = SET_VERBS + ("boost", "kill")
+
+
+def die(msg, code=2):
+    sys.stderr.write("nyxus-hwcaps: " + msg + "\n")
+    sys.exit(code)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def read_int(path):
+    try:
+        return int(read(path))
+    except (TypeError, ValueError):
+        return None
+
+
+def write(path, value):
+    real = os.path.realpath(path)
+    if not real.startswith(ROOT + "/sys/"):
+        die("refusing to write outside /sys: " + real)
+    with open(real, "w") as f:
+        f.write(value)
+
+
+def first(pattern):
+    g = sorted(glob.glob(ROOT + pattern))
+    return g[0] if g else None
+
+
+def percent(value):
+    if not re.fullmatch(r"[0-9]{1,3}(\.[0-9]+)?", value):
+        die("a percentage 0-100 is required")
+    return max(0, min(100, int(round(float(value)))))
+
+
+def choice(value, available, what):
+    if value not in (available or "").split():
+        die("%s must be one of: %s" % (what, available or "(none offered by this kernel)"))
+    return value
+
+
+def set_scaled(target, node, value):
+    path = node
+    mx = read_int(os.path.join(os.path.dirname(path), "max_brightness"))
+    pct = percent(value)
+    raw = pct if not mx else int(round(pct * mx / 100.0))
+    if target == "backlight" and pct > 0:
+        raw = max(1, raw)          # 0 is a black screen with no way back
+    write(path, str(raw))
+
+
+def fan_steps_dir_ok():
+    """The folder of the fan-step cache is a real folder that only root can write. `fan` needs no
+    password, so root must never follow something a user planted there."""
+    try:
+        st = os.lstat(os.path.dirname(ROOT + FAN_STEPS_PATH))
+    except OSError:
+        return False
+    return stat.S_ISDIR(st.st_mode) and st.st_uid == os.geteuid() and not st.st_mode & 0o022
+
+
+def fan_steps_known():
+    if not fan_steps_dir_ok():
+        return False
+    try:
+        with open(ROOT + FAN_STEPS_PATH) as f:
+            return bool(json.load(f))
+    except (OSError, ValueError):
+        return False
+
+
+def save_fan_steps(found):
+    path = ROOT + FAN_STEPS_PATH
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)      # umask 022 is set in main()
+        if not fan_steps_dir_ok():
+            return
+        fd = os.open(path + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+        with os.fdopen(fd, "w") as f:
+            json.dump({str(k): x for k, x in found.items()}, f)
+        os.chmod(path + ".new", 0o644)
+        os.replace(path + ".new", path)
+    except OSError:
+        pass                                                   # a cache: the fan is set either way
+
+
+def set_fan(value):
+    v = FAN_ALIASES.get(value.lower(), value.lower())
+    if v != "auto" and v not in FAN_MODES:
+        die("fan takes auto, low or max")
+    mode = "2" if v == "auto" else "1"
+    duty = None if v == "auto" else FAN_MODES[v]
+    if duty is not None and duty < FAN_FLOOR:
+        die("refusing a fan duty below the %d floor" % FAN_FLOOR)
+    wrote = failed = False
+    calibrate = duty is not None and not fan_steps_known()
+    for hw in sorted(glob.glob(ROOT + "/sys/class/hwmon/hwmon*")):
+        for en in sorted(glob.glob(hw + "/pwm[0-9]_enable")):
+            try:
+                write(en, mode)
+            except OSError:
+                continue
+            if duty is not None:
+                pw = en[:-len("_enable")]
+                if calibrate:
+                    found = {}
+                    for cand in sorted(set(FAN_MODES.values())):
+                        try:
+                            write(pw, str(cand))
+                            time.sleep(0.05)
+                            back = read_int(pw)
+                        except OSError:
+                            back = None
+                        found[cand] = back if back is not None else cand
+                    save_fan_steps(found)
+                    calibrate = False
+                try:
+                    write(pw, str(duty))
+                except OSError:
+                    try:
+                        write(en, "2")      # never leave manual-with-no-duty: hand back to firmware
+                    except OSError:
+                        pass
+                    failed = True
+                    continue
+            wrote = True
+    if not wrote:
+        die("no writable fan control on this machine" if not failed else
+            "could not set a fan duty; fans were left under firmware control", 1)
+    if failed:
+        die("one or more fans would not take a duty and were handed back to the firmware", 1)
+
+
+def fn_lock_node():
+    """(kind, path) of the Fn-lock node, chosen exactly as the user-side probe chooses it:
+    the first ideapad_acpi VPC* fn_lock, else hid_apple's fnmode, else (None, None)."""
+    g = sorted(glob.glob(ROOT + FN_IDEAPAD_GLOB))
+    if g:
+        return "ideapad", g[0]
+    if os.path.lexists(ROOT + FN_APPLE_NODE):
+        return "hid_apple", ROOT + FN_APPLE_NODE
+    return None, None
+
+
+def set_fn_lock(value):
+    # Strictly one character, 0 or 1: no whitespace, sign, leading zero or newline.
+    if value not in ("0", "1"):
+        die("fn-lock takes 1 (on) or 0 (off)")
+    kind, node = fn_lock_node()
+    if not node:
+        die("this keyboard has no Fn lock control", 1)
+    # The node itself must be a real file, never a link (sysfs attributes are regular files;
+    # the VPC* directory above it is a kernel symlink into /sys/devices, which is allowed).
+    try:
+        st = os.lstat(node)
+    except OSError:
+        die("this keyboard has no Fn lock control", 1)
+    if not stat.S_ISREG(st.st_mode):
+        die("refusing: the Fn lock node is not a regular file")
+    real = os.path.realpath(node)
+    sysdir = ROOT + "/sys/"
+    if kind == "ideapad":
+        ok = (real.startswith(sysdir + "devices/") and os.path.basename(real) == "fn_lock"
+              and os.path.basename(os.path.dirname(real)).startswith("VPC"))
+    else:
+        ok = real == ROOT + FN_APPLE_NODE
+    if not ok:
+        die("refusing: the Fn lock node resolves outside its kernel interface: " + real)
+    raw = ("2" if value == "1" else "1") if kind == "hid_apple" else value
+    fd = os.open(real, os.O_WRONLY | os.O_NOFOLLOW | os.O_CLOEXEC)   # never O_CREAT
+    try:
+        os.write(fd, raw.encode())
+    finally:
+        os.close(fd)
+
+
+def set_boost(value):
+    if value not in ("0", "1"):
+        die("boost takes 1 (on) or 0 (off)")
+    for node, inverted in BOOST_NODES:
+        if os.path.exists(ROOT + node):
+            write(ROOT + node, ("0" if value == "1" else "1") if inverted else value)
+            return
+    die("no CPU boost control on this kernel", 1)
+
+
+def proc_stat(pid):
+    """(kernel flags, start time) of a process, or None when it is gone."""
+    raw = read("/proc/%d/stat" % pid)
+    try:
+        f = raw.rsplit(")", 1)[1].split()       # the name may hold spaces and brackets
+        return int(f[6]), int(f[19])
+    except (AttributeError, IndexError, ValueError):
+        return None
+
+
+def end_process(value):
+    # The start time pins the process: a PID can be handed to a different program while the
+    # password prompt is up, and that one must not be signalled. SIGTERM only.
+    m = re.fullmatch(r"([1-9][0-9]{0,9}):([0-9]{1,20})", value)
+    if not m:
+        die("kill takes <pid>:<start time>")
+    pid, start = int(m.group(1)), int(m.group(2))
+    if pid in (1, os.getpid(), os.getppid()):
+        die("refusing to signal PID %d" % pid)
+    try:
+        fd = os.pidfd_open(pid)                 # from here on the PID cannot be reused under us
+    except (ProcessLookupError, OverflowError):
+        die("process %d already gone" % pid, 1)
+    try:
+        now = proc_stat(pid)
+        if now is None:
+            die("process %d already gone" % pid, 1)
+        if now[1] != start:
+            die("process %d is not the one that was chosen any more" % pid, 1)
+        if now[0] & PF_KTHREAD:
+            die("refusing to signal a kernel thread")
+        try:
+            signal.pidfd_send_signal(fd, signal.SIGTERM)
+        except ProcessLookupError:
+            die("process %d already gone" % pid, 1)
+    finally:
+        os.close(fd)
+
+
+def main():
+    args = sys.argv[1:]
+    legacy = len(args) == 3 and args[0] == "set"
+    if legacy:
+        args = args[1:]
+    if len(args) != 2:
+        die("usage: nyxus-hwcaps-root <verb> <value>")
+    target, value = args
+    if target not in (SET_VERBS if legacy else VERBS):
+        die("unknown target")
+    if not value or len(value) > 64 or not value.isascii() or not value.isprintable():
+        die("bad value")
+    os.umask(0o022)             # pkexec hands on the caller's umask
+    try:
+        if target == "backlight":
+            node = first("/sys/class/backlight/*/brightness")
+            if not node:
+                die("no backlight on this machine", 1)
+            set_scaled(target, node, value)
+        elif target == "kbd-led":
+            node = None
+            for led in sorted(glob.glob(ROOT + "/sys/class/leds/*")):
+                n = os.path.basename(led).lower()
+                if "kbd" in n or "keyboard" in n:
+                    node = led + "/brightness"
+                    break
+            if not node:
+                die("no keyboard backlight on this machine", 1)
+            set_scaled(target, node, value)
+        elif target == "platform-profile":
+            choice(value, read(ROOT + "/sys/firmware/acpi/platform_profile_choices"), "profile")
+            write(ROOT + "/sys/firmware/acpi/platform_profile", value)
+        elif target == "governor":
+            choice(value, read(ROOT + "/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors"), "governor")
+            n = 0
+            for g in glob.glob(ROOT + "/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor"):
+                try:
+                    write(g, value); n += 1
+                except OSError:
+                    pass
+            if not n:
+                die("no governor to set", 1)
+        elif target == "epp":
+            choice(value, read(ROOT + "/sys/devices/system/cpu/cpu0/cpufreq/energy_performance_available_preferences"), "preference")
+            n = 0
+            for e in glob.glob(ROOT + "/sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference"):
+                try:
+                    write(e, value); n += 1
+                except OSError:
+                    pass
+            if not n:
+                die("no preference to set", 1)
+        elif target == "battery-end":
+            if not re.fullmatch(r"[1-9][0-9]{1,2}", value) or not 20 <= int(value) <= 100:
+                die("the charge limit must be 20-100")
+            node = first("/sys/class/power_supply/BAT*/charge_control_end_threshold")
+            if not node:
+                die("this battery has no charge limit control", 1)
+            write(node, value)
+        elif target == "fan":
+            set_fan(value)
+        elif target == "fn-lock":
+            set_fn_lock(value)
+        elif target == "boost":
+            set_boost(value)
+        elif target == "kill":
+            end_process(value)
+    except OSError as e:
+        die("could not write %s: %s" % (target, e), 1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,635 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-lock-weather · the lock screen's live sky
+#
+# Maps real weather onto the pre-rendered scenes in
+# /usr/share/nyxus/lock-scenes (rendered by scripts/render-lock-scenes.py)
+# and serves the text widgets beside them.
+#
+#   scene   print the CURRENT frame path — called by hyprlock's background
+#           reload_cmd once per second. HOT PATH: reads two small cache
+#           files and does arithmetic; it NEVER touches the network. The
+#           2026-08-02 lockout came from subprocess storms inside hyprlock,
+#           so this stays cheap enough to be invisible at 1 Hz.
+#   big     "<glyph> 12°"        (Nerd Font weather glyph + temperature)
+#   line    "Light rain · 12°C"  (condition text)
+#   sub     "feels 10° · ↑14° ↓8° · <area>"
+#   update  rewrite the cache for the place the person chose (below).
+#           Serve-stale: every reader prints the old cache instantly and
+#           kicks `update` into the background when it is older than 30 min.
+#
+# WHICH PLACE (T-0096 / D8). This script never finds out where the computer
+# is. It used to ask wttr.in without a place, and wttr.in then looks the place
+# up from the internet address, whatever the location switch in Settings said.
+# Now, first match wins:
+#   1. NYX_WEATHER_LOC in weather.conf, a place somebody typed (wttr.in);
+#   2. the place saved in the Weather app, through the shell's own
+#      forecast-io.py (Open-Meteo). A place the app found by itself counts only
+#      while the person allows that;
+#   3. otherwise nothing is asked, and what an earlier version had found out is
+#      cleared, so the lock screen shows no weather and no position.
+#
+# Day/night: from the cached sunrise/sunset; with no cache it falls back to
+# 07:00–19:00. With no cache at all `scene` prints the pinned hero wallpaper
+# so hyprlock shows exactly what it always showed.
+#
+# Overrides (optional): ~/.config/nyxus/weather.conf may set
+#   NYX_WEATHER_LOC="Berlin"   (a place wttr.in knows, or "lat,lon")
+#   NYX_WEATHER_UNITS=F        (F or C; default: what the Weather app uses)
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+CACHE_DIR="${CACHE_HOME}/nyxus/lockweather"
+SCENES="/usr/share/nyxus/lock-scenes"
+HERO="/usr/share/backgrounds/nyxus/suxyn-concrete-rose.png"
+CONF="${CONFIG_HOME}/nyxus/weather.conf"
+mkdir -p "${CACHE_DIR}"
+# shellcheck disable=SC1090
+[[ -r "${CONF}" ]] && source "${CONF}"
+LOC="${NYX_WEATHER_LOC:-}"
+UNITS="${NYX_WEATHER_UNITS:-}"
+
+# phase counts per condition — MUST match render-lock-scenes.py SCENES table
+# (gate 13q3 counts the shipped frames against these numbers)
+phases() {
+  case "$1" in
+    clear) echo 4 ;;
+    partly|clouds|fog) echo 8 ;;
+    rain|snow|storm) echo 10 ;;
+    *) echo 8 ;;
+  esac
+}
+
+# WorldWeatherOnline code (wttr.in j1) → scene condition
+cond_of() {
+  case "$1" in
+    113) echo clear ;;
+    116) echo partly ;;
+    119|122) echo clouds ;;
+    143|248|260) echo fog ;;
+    200|386|389|392|395) echo storm ;;
+    179|182|185|227|230|323|326|329|332|335|338|350|368|371|374|377) echo snow ;;
+    176|263|266|281|284|293|296|299|302|305|308|311|314|317|320|353|356|359|362|365) echo rain ;;
+    *) echo clouds ;;
+  esac
+}
+
+glyph_of() {  # $1 condition · $2 daypart — Nerd Font "Weather Icons" range
+  case "$1-$2" in
+    clear-day)    printf '' ;;
+    clear-night)  printf '' ;;
+    partly-day)   printf '' ;;
+    partly-night) printf '' ;;
+    clouds-*)     printf '' ;;
+    fog-*)        printf '' ;;
+    rain-*)       printf '' ;;
+    snow-*)       printf '' ;;
+    storm-*)      printf '' ;;
+    *)            printf '' ;;
+  esac
+}
+
+# "06:45 AM" → minutes since midnight (empty-safe)
+mins() {
+  local t="${1:-}" h m ap
+  [[ "$t" =~ ^([0-9]{1,2}):([0-9]{2})[[:space:]]*([AP]M)$ ]] || { echo ""; return; }
+  h=$((10#${BASH_REMATCH[1]})); m=$((10#${BASH_REMATCH[2]})); ap="${BASH_REMATCH[3]}"
+  [[ "$ap" == "PM" && $h -ne 12 ]] && h=$((h + 12))
+  [[ "$ap" == "AM" && $h -eq 12 ]] && h=0
+  echo $((h * 60 + m))
+}
+
+daypart() {
+  local now sr ss
+  now=$((10#$(date +%H) * 60 + 10#$(date +%M)))
+  sr="$(cat "${CACHE_DIR}/sunrise" 2>/dev/null)"
+  ss="$(cat "${CACHE_DIR}/sunset" 2>/dev/null)"
+  if [[ -n "$sr" && -n "$ss" ]]; then
+    (( now >= sr && now < ss )) && echo day || echo night
+  else
+    (( now >= 420 && now < 1140 )) && echo day || echo night
+  fi
+}
+
+# "named", "saved" or "none" (see WHICH PLACE above), then 1 or 0: may weather alerts be asked for.
+# Mirrors weather-io.py _eff_on(): the switch in Settings (settings.json `weather_auto_location`) and the Weather app's
+# own `here_on` both have to allow a place that was found automatically (`here_active`).
+place_kind() {
+  [[ "${LOC}" =~ [[:alnum:]] ]] && { echo "named 0"; return; }
+  python3 -I - "${HOME}/.config/nyxus" <<'PY'
+import json, sys
+def load(name):
+    try:
+        with open("%s/%s" % (sys.argv[1], name), encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+w, s = load("weather.json"), load("settings.json")
+place = all(type(w.get(k)) in (int, float) for k in ("lat", "lon"))
+off = s.get("weather_auto_location") is False or w.get("here_on") is False
+print("none" if not place or (off and w.get("here_active")) else "saved",
+      0 if s.get("widget_weather_alerts") is False else 1)
+PY
+}
+
+put_or_clear() {  # $1 file  $2 value ("" removes the old one)
+  if [[ -n "$2" ]]; then printf '%s' "$2" > "${CACHE_DIR}/$1"; else rm -f "${CACHE_DIR}/$1"; fi
+}
+
+# What both sources end in: the files the lock reads.
+put() {  # condition words temp feels hi lo unit area lat lon sunrise sunset (the last two in minutes)
+  local deg=$'°' dp
+  # `LockEarth.qml` turns the globe to these, so the weather and the position can never disagree
+  put_or_clear lat "$9"; put_or_clear lon "${10}"
+  put_or_clear sunrise "${11}"; put_or_clear sunset "${12}"
+  dp="$(daypart)"
+  printf '%s' "$1" > "${CACHE_DIR}/cond"
+  printf '%s %s%s' "$(glyph_of "$1" "${dp}")" "$3" "${deg}" > "${CACHE_DIR}/big"
+  printf '%s · %s%s%s' "$2" "$3" "${deg}" "$7" > "${CACHE_DIR}/line"
+  printf 'feels %s%s · ↑%s%s ↓%s%s%s' "$4" "${deg}" "$5" "${deg}" \
+    "$6" "${deg}" "${8:+ $'·' $8}" > "${CACHE_DIR}/sub"
+  touch "${CACHE_DIR}/stamp"
+}
+
+update_named() {
+  local json code temp tempf feels feelsf desc hi lo hif lof area lat lon sr ss
+  json="$(curl -fsL -m 8 "https://wttr.in/$(jq -rn --arg p "${LOC}" '$p | @uri')?format=j1" 2>/dev/null)" || return 1
+  [[ "${json}" == \{* ]] || return 1
+  read -r code temp tempf feels feelsf desc < <(jq -r '
+    .current_condition[0] |
+    "\(.weatherCode) \(.temp_C) \(.temp_F) \(.FeelsLikeC) \(.FeelsLikeF) \(.weatherDesc[0].value)"' \
+    <<<"${json}" 2>/dev/null) || return 1
+  [[ -n "${code:-}" && "${code}" != null ]] || return 1
+  read -r hi lo hif lof < <(jq -r '
+    .weather[0] | "\(.maxtempC) \(.mintempC) \(.maxtempF) \(.mintempF)"' <<<"${json}")
+  area="$(jq -r '.nearest_area[0].areaName[0].value // empty' <<<"${json}")"
+  lat="$(jq -r '.nearest_area[0].latitude  // empty' <<<"${json}")"
+  lon="$(jq -r '.nearest_area[0].longitude // empty' <<<"${json}")"
+  sr="$(mins "$(jq -r '.weather[0].astronomy[0].sunrise // empty' <<<"${json}")")"
+  ss="$(mins "$(jq -r '.weather[0].astronomy[0].sunset // empty' <<<"${json}")")"
+  if [[ "${UNITS}" == "F" ]]; then temp="$tempf"; feels="$feelsf"; hi="$hif"; lo="$lof"; fi
+  put "$(cond_of "${code}")" "${desc}" "${temp}" "${feels}" "${hi}" "${lo}" "${UNITS:-C}" "${area}" \
+    "${lat}" "${lon}" "${sr}" "${ss}"
+}
+
+update_saved() {  # $1 = 1: alerts are allowed, so the widget's cache stays the one it wants
+  local dir tool="" args=(update --if-stale 30) out
+  for dir in "${NYXUS_QS_DIR:-${HOME}/.config/quickshell}" /usr/share/nyxus/quickshell; do
+    [[ -r "${dir}/forecast-io.py" ]] && { tool="${dir}/forecast-io.py"; break; }
+  done
+  [[ -n "${tool}" ]] || return 1
+  [[ "$1" == 1 ]] || args+=(--no-alerts)
+  python3 "${tool}" "${args[@]}" || return 1
+  out="$(python3 -I - "${HOME}/.cache/nyxus/forecast.json" "${UNITS}" <<'PY'
+import json, sys
+try:
+    with open(sys.argv[1], encoding="utf-8") as fh:
+        d = json.load(fh)
+    now, day = d["now"], (d.get("days") or [{}])[0]
+    have = d["units"]["temp"]
+except (OSError, ValueError, KeyError, TypeError, IndexError):
+    sys.exit(1)                      # no usable forecast: what is shown now stays
+want = sys.argv[2] if sys.argv[2] in ("C", "F") else have
+def temp(v):
+    if v is None:
+        return "?"
+    if have != want:
+        v = v * 9 / 5 + 32 if want == "F" else (v - 32) * 5 / 9
+    return round(v)
+here = next((c for c in d.get("cities") or [] if c.get("active")), {})
+kind = {"drizzle": "rain", "heavyrain": "rain", "sleet": "rain"}.get(now.get("kind"), now.get("kind"))
+row = [kind, now.get("text"), temp(now.get("temp")), temp(now.get("feels")), temp(day.get("hi")), temp(day.get("lo")),
+       want, d.get("place"), here.get("lat"), here.get("lon"), day.get("sunrise"), day.get("sunset")]
+print("\x1f".join("" if v is None else " ".join(str(v).split()) for v in row))
+PY
+)" || return 1
+  local IFS=$'\x1f' row
+  read -r -a row <<<"${out}"
+  put "${row[0]}" "${row[1]}" "${row[2]}" "${row[3]}" "${row[4]}" "${row[5]}" "${row[6]}" "${row[7]:-}" \
+    "${row[8]:-}" "${row[9]:-}" "${row[10]:-}" "${row[11]:-}"
+}
+
+update() {
+  local kind alerts
+  read -r kind alerts < <(place_kind)
+  case "${kind}" in
+    named) update_named ;;
+    saved) update_saved "${alerts}" ;;
+    *)     # no place, or the location is off (or this could not be read): ask nobody, show nothing
+           rm -f "${CACHE_DIR}"/{cond,big,line,sub,sunrise,sunset,lat,lon}
+           touch "${CACHE_DIR}/stamp" ;;
+  esac
+}
+
+freshen() {  # kick a background update when the cache has gone stale
+  local age=9999999
+  [[ -f "${CACHE_DIR}/stamp" ]] \
+    && age=$(( $(date +%s) - $(stat -c %Y "${CACHE_DIR}/stamp") ))
+  (( age > 1800 )) || return 0
+  # offline, every read would try again, once a second while locked: every two minutes is enough
+  [[ -f "${CACHE_DIR}/tried" ]] \
+    && (( $(date +%s) - $(stat -c %Y "${CACHE_DIR}/tried") < 120 )) && return 0
+  touch "${CACHE_DIR}/tried"
+  ( update & ) >/dev/null 2>&1
+}
+
+# The header — one cool line for the lock's sky, weather- and hour-aware.
+# Rotates hourly (not per read, so it does not flicker between labels).
+header() {
+  local cond dp key lines idx
+  cond="$(cat "${CACHE_DIR}/cond" 2>/dev/null)"
+  dp="$(daypart)"
+  key="${cond:-none}-${dp}"
+  case "${key}" in
+    rain-*)   lines=("LET IT POUR · THE GLASS HOLDS" "RAIN ON GLASS, BASS IN THE WALLS" "THE CITY SOUNDS BETTER WET") ;;
+    storm-*)  lines=("THE STORM KNOCKS · NOBODY ANSWERS" "LIGHTNING WISHES IT WERE THIS FAST" "WEATHER WARNING: STILL BOOTING ANYWAY") ;;
+    snow-*)   lines=("COLD OUTSIDE · WARM CORES" "SNOW FALLS · UPTIME STANDS" "EVERY FLAKE HAND-RENDERED") ;;
+    fog-*)    lines=("LOW VISIBILITY · FULL CLARITY" "THE FOG ROLLS · THE HORIZON HOLDS") ;;
+    clear-day)   lines=("SUN'S OUT · NEON STAYS ON" "DAYLIGHT IS JUST ANOTHER ACCENT" "BUILT BY HAND, LIT BY A STAR") ;;
+    clear-night) lines=("THE MACHINE DREAMS IN NEON" "CLEAR SKIES OVER THE HORIZON LINE" "THE MOON CHECKS IN · ALL QUIET") ;;
+    partly-*|clouds-*) lines=("SOFT SKIES · SHARP EDGES" "CLOUD COVER FOR THE OVERCLOCKED" "THE SKY BUFFERS · WE DON'T") ;;
+    *-day)    lines=("ONE OF ONE" "EVERYTHING HERE IS HAND-BUILT") ;;
+    *)        lines=("NIGHT SHIFT NEVER ENDS" "ONE OF ONE") ;;
+  esac
+  idx=$(( ( 10#$(date +%j) * 24 + 10#$(date +%H) ) % ${#lines[@]} ))
+  printf '%s' "${lines[$idx]}"
+}
+
+# ── THE EARTH'S WEATHER FRAMES ───────────────────────────────────────────
+# Two images, and `LockEarth.qml` reads whichever of them exist. Both are
+# fetched into a TEMPORARY file and moved into place only on success, so the
+# lock can never sample a half-written JPEG — and a failed fetch silently
+# leaves yesterday's frame, which is the correct behaviour for a serve-stale
+# cache on a screen that must never wait.
+#
+#   geo.jpg  GOES-East GeoColor over the Americas. The only source that
+#            reliably sees LOW cloud: on 2026-08-23 it was the one that agreed
+#            with the owner that it was raining on him while the station report
+#            said 0.0 mm.
+#   ir.jpg   Clean infrared, band 13, from GOES-East, GOES-West and Himawari
+#            composited by NASA. Works at 3am as well as at noon, and its
+#            brightness IS cloud-top temperature, which is cloud-top HEIGHT —
+#            the thing that casts the shadows on the globe.
+#
+# ⛔ Never call this from the lock's hot path. It is minutes of network in the
+# worst case. `LockEarth.qml` runs it detached, every ten minutes, and never
+# reads its output; what it may fetch, and how often, is decided below.
+EARTH_DIR="${CACHE_HOME}/nyxus/lockearth"
+GIBS_WMS="https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
+GIBS_SNAP="https://wvs.earthdata.nasa.gov/api/v1/snapshot"
+
+# ── A BLANK FRAME ARRIVES AS HTTP 200 WITH VALID JPEG MAGIC ───────────────
+# GIBS answers a request for a slot it has no data for with a fully black
+# image, not an error. `-f` passes, the ffd8 check passes, and without a size
+# floor that black frame atomically replaces a good one — the lock screen then
+# shows a planet with no weather on it and nothing anywhere says why.
+#
+# The floor here is MEASURED, not guessed, and the first attempt at it was
+# wrong in a way worth recording. 20000 was picked by eye from a 512px probe
+# where blanks were 1.7 KB. At the resolution this actually fetches, a fully
+# black 2048x1911 JPEG compresses to 22.8 KB and sailed straight over that
+# floor: the test went green while the frame was black in every pixel.
+#
+# Measured at the shipped sizes on 2026-09-01
+# (docs/proof/audit-0901/probe-geo-fullsize.py):
+#
+#     GeoColor 2048x1911   real 852-891 KB   blank 22.8 KB
+#     Band13   4096x2048   real 1063 KB      blank small
+#
+# So the floor is per-call and sits an order of magnitude clear of both.
+# If a layer or a size ever changes, re-run the probe and move it with them —
+# do not nudge it until a test passes.
+# THE TIMEOUT IS PER-CALL, AND THE INFRARED FRAME GETS MORE, because it was
+# silently losing the race. Measured on the installed machine: geo ~810 KB at
+# 2048x1911, ir ~1382 KB at 4096x2048 - 1.7x the bytes over four times the
+# pixels. When the sub-daily ladder was added this timeout was cut from 90s to
+# 60s for every call: fine for geo, tight for ir on wifi.
+#
+# The symptom is the worst kind. geo lands, ir does not, `haveIr` goes to zero,
+# and the shader draws FLAT CLOUD - no cloud-top height, so no parallax, no
+# shadows on the surface, no puff shading and no lightning, all four of which
+# read the infrared frame. A missing optional frame is a SUPPORTED state by
+# design, so it degrades silently to a worse-looking but correct globe and
+# nothing anywhere reports it.
+#
+# Only the call that needs headroom gets it: the ladder can try six rungs, and
+# six long timeouts on a dead network would run fifteen minutes on a job that
+# fires every ten.
+#
+# ── WHEN IT MAY ASK AT ALL (T-0108 / D13) ─────────────────────────────────
+# The lock screen asks every ten minutes, and every time that was 5 to 8 MB,
+# all night, on any connection. The decision is made HERE, so the lock screen
+# itself did not have to change:
+#   · each picture is asked for at most once an hour (a failed try waits half
+#     an hour), and then only "if it has changed" (ETag / If-Modified-Since);
+#   · nothing is asked while every display is off, on battery, or on a metered
+#     connection. What cannot be read (no compositor, no NetworkManager, no
+#     battery) does not count as a reason to stay quiet;
+#   · one fetcher per session. A second one (another screen) waits for the
+#     first and then finds nothing left to do.
+# A skipped fetch is a SUCCESS (exit 0). LockEarth.qml reads exit 2 as "an old
+# fetcher" and would ask for everything again.
+EARTH_EVERY=3540         # an hour, less a minute so a ten-minute tick is not missed
+EARTH_RETRY=1740
+EARTH_PSU="${NYXUS_LOCKEARTH_PSU:-/sys/class/power_supply}"
+
+earth_dark() {  # every display is off
+  local m; m="$(timeout 3 hyprctl monitors -j 2>/dev/null)" || return 1
+  [[ "${m}" =~ \"dpmsStatus\":[[:space:]]*false ]] && ! [[ "${m}" =~ \"dpmsStatus\":[[:space:]]*true ]]
+}
+earth_on_battery() {
+  local d bat=1
+  for d in "${EARTH_PSU}"/*; do
+    case "$(cat "${d}/type" 2>/dev/null)" in
+      Mains|USB) [[ "$(cat "${d}/online" 2>/dev/null)" == 1 ]] && return 1 ;;
+      Battery)   # a mouse or a headset has scope "Device"
+        [[ "$(cat "${d}/scope" 2>/dev/null)" != Device && "$(cat "${d}/status" 2>/dev/null)" == Discharging ]] && bat=0 ;;
+    esac
+  done
+  return "${bat}"
+}
+earth_metered() {  # NetworkManager: 1 yes, 3 probably yes (0 unknown, 2 no, 4 probably no)
+  local v; v="$(timeout 3 busctl --system get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager \
+                  org.freedesktop.NetworkManager Metered 2>/dev/null)" || return 1
+  [[ "${v}" == "u 1" || "${v}" == "u 3" ]]
+}
+
+# .<what>.asked holds two times: the last answer and the last try.
+earth_due() {  # $1 = geo | rad | ir
+  local now ok=0 try=0; now="$(date +%s)"
+  read -r ok try 2>/dev/null < "${EARTH_DIR}/.${1}.asked" || true
+  [[ "${ok}" =~ ^[0-9]{1,12}$ ]] || ok=0
+  [[ "${try}" =~ ^[0-9]{1,12}$ ]] || try=0
+  (( ok > now )) && ok=0                         # the clock was put back
+  (( try > now )) && try=0
+  (( now - ok >= EARTH_EVERY && now - try >= EARTH_RETRY )) || return 1
+  printf '%s %s\n' "${ok}" "${now}" > "${EARTH_DIR}/.${1}.asked"
+}
+earth_answered() {  # $1 = geo | rad | ir: counted from the start of the try
+  local ok try; read -r ok try < "${EARTH_DIR}/.${1}.asked" || return 0
+  printf '%s %s\n' "${try}" "${try}" > "${EARTH_DIR}/.${1}.asked"
+}
+
+earth_gate() {  # $@ = what to run, alone and only when it is allowed
+  mkdir -p "${EARTH_DIR}"
+  local lock="${XDG_RUNTIME_DIR:-${EARTH_DIR}}/nyxus-lockearth.lock" fd
+  exec {fd}>"${lock}" || return 0
+  flock -w 300 "${fd}" || return 0
+  if ! earth_dark && ! earth_on_battery && ! earth_metered; then
+    # A fetch killed mid-flight - the session ending, the machine sleeping -
+    # leaves its temporary file behind. No fetch lives for an hour.
+    find "${EARTH_DIR}" -maxdepth 1 -type f \( -name '.geo.jpg.??????' -o -name '.ir.jpg.??????' \
+         -o -name '.rad.??????' -o -name '.head.??????' \) -mmin +60 -delete 2>/dev/null
+    "$@" || true
+  fi
+  exec {fd}>&-
+  return 0
+}
+
+# GET $2 into $3, unless the copy we have ($1) came from the same address and
+# has not changed there: then 3, and nothing was downloaded. The new validators
+# wait in $4 until the caller has looked at the picture (earth_keep).
+earth_get() {  # $1 = file name in EARTH_DIR  $2 = url  $3 = into  $4 = headers  $5 = timeout
+  local url etag mod code ask=()
+  if [[ -s "${EARTH_DIR}/${1}" ]]; then
+    { IFS= read -r url; IFS= read -r etag; IFS= read -r mod; } 2>/dev/null < "${EARTH_DIR}/.${1}.from" || true
+    if [[ "${url:-}" == "$2" ]]; then
+      [[ -n "${etag:-}" ]] && ask+=(-H "If-None-Match: ${etag}")
+      [[ -n "${mod:-}" ]] && ask+=(-H "If-Modified-Since: ${mod}")
+    fi
+  fi
+  code="$(curl -fsL -m "$5" -D "$4" -w '%{http_code}' -o "$3" ${ask[@]+"${ask[@]}"} "$2" 2>/dev/null)" || return 1
+  [[ "${code}" == 304 ]] && return 3
+  [[ -s "$3" ]]
+}
+earth_keep() {  # $1 = file name  $2 = url  $3 = headers: remember which version this is
+  local tmp; tmp="$(mktemp "${EARTH_DIR}/.head.XXXXXX")" || return 0
+  # after a redirect there are several blocks of headers; the last is the picture's
+  awk -v url="$2" '{ sub(/\r$/, "") }
+       /^HTTP\// { e = ""; m = "" }
+       tolower($0) ~ /^etag:/ { e = $0; sub(/^[^:]*:[ \t]*/, "", e) }
+       tolower($0) ~ /^last-modified:/ { m = $0; sub(/^[^:]*:[ \t]*/, "", m) }
+       END { print url; print e; print m }' "$3" > "${tmp}" 2>/dev/null \
+    && mv -f "${tmp}" "${EARTH_DIR}/.${1}.from" || rm -f "${tmp}"
+}
+
+earth_fetch() {  # $1 = dest name, $2 = url, $3 = minimum bytes, $4 = timeout; 0 new, 3 unchanged, 1 failed
+  local tmp head min tmo rc; min="${3:-200000}"; tmo="${4:-90}"
+  tmp="$(mktemp "${EARTH_DIR}/.${1}.XXXXXX")" || return 1
+  head="$(mktemp "${EARTH_DIR}/.head.XXXXXX")" || { rm -f "${tmp}"; return 1; }
+  earth_get "$1" "$2" "${tmp}" "${head}" "${tmo}"; rc=$?
+  if [[ "${rc}" -eq 0 ]] \
+     && { [[ "$(stat -c%s "${tmp}" 2>/dev/null || echo 0)" -lt "${min}" ]] \
+          || [[ "$(head -c 2 "${tmp}" | od -An -tx1 | tr -d ' ')" != "ffd8" ]]; }; then rc=1; fi
+  if [[ "${rc}" -eq 0 ]]; then
+    mv -f "${tmp}" "${EARTH_DIR}/${1}"          # atomic: never a torn read
+    earth_keep "$1" "$2" "${head}"
+  fi
+  rm -f "${tmp}" "${head}"                       # on failure, keep whatever is already there
+  return "${rc}"
+}
+
+# The 10-minute slot GOES publishes on, N minutes before now, in UTC.
+earth_slot() {  # $1 = minutes back
+  date -u -d "-${1} minutes" +%Y-%m-%dT%H:%M:00Z 2>/dev/null \
+    | sed -E 's/:([0-9])[0-9]:00Z/:\10:00Z/'
+}
+
+# ── WHY THIS ASKS FOR A TIME OF DAY AND NOT JUST A DATE ────────────────────
+# It used to send TIME=YYYY-MM-DD. That pins the frame for the whole day, so
+# the ten-minute refresh re-downloaded the same picture until midnight and the
+# weather on the globe never changed. Owner, 2026-09-01: "its suppose to move
+# and show like real life clouds ... if a storm rolls i its suppose to show
+# that exact look of things". Right, and a date-only request cannot do that.
+#
+# Measured on the live endpoint: each 10-minute slot is a genuinely different
+# image (distinct hashes, 71-74 KB each at probe resolution), so sub-daily is
+# real and worth asking for.
+#
+# The ladder walks BACKWARDS IN TIME and takes the first rung that yields real
+# imagery. It has several rungs because the blank slots are not simply "too
+# recent": measured across one afternoon, 16:40 was blank, 16:30 and 16:20 were
+# real, 16:10 was blank again, 15:40 was real. Publication is uneven, so a
+# single retry would leave the globe cloudless whenever it happened to land on
+# a gap. Six rungs at a 60-second timeout bound the worst case at six minutes,
+# on a job that is detached and runs every ten.
+#
+# The date-only form stays as the last resort. It is not broken — it returns a
+# real frame, just a fixed one for the whole day — so a bad network degrades to
+# yesterday's kind of behaviour rather than to a bare planet.
+EARTH_GEO_MIN=200000     # real 852-891 KB, blank 22.8 KB
+EARTH_IR_MIN=200000      # real ~1063 KB
+
+# ── 2026-12-12 · THE WEATHER, MINUTES OLD ───────────────────────────────────
+# Owner: "i want it updated live so when it rains now here its showing it on
+# there or if a storms rolling in all that".
+#
+# The frames above come through NASA's map services, which run 40 to 170
+# minutes behind. Two sources are far closer to now, both plain HTTPS GETs with
+# no account and no key:
+#
+#   NOAA NESDIS STAR  the GOES-East satellite's own full-disc GeoColor picture,
+#                     a new one every 10 minutes, published about 15 minutes
+#                     after the scan (measured 12-12: the 09:20Z scan was up at
+#                     09:34Z). US Government work, public domain. 1.7-2.6 MB.
+#   Iowa Environmental Mesonet (Iowa State University)
+#                     the NEXRAD base-reflectivity composite of the US, a new
+#                     one every 5 minutes, one minute old when measured. 4.4 MB.
+#
+# The full-disc picture is in the satellite's own projection and LockEarth.qml
+# tells the two apart by SHAPE (it is square; the NASA box is not), so either
+# may be sitting in geo.jpg and both draw correctly.
+#
+# The radar is a 12200x5400 palette picture. The shell never sees that: it is
+# boiled down here to a 2440x1080 grey one (160 KB), grey = (dBZ - 5) / 60.
+EARTH_FD_URL="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/1808x1808.jpg"
+EARTH_FD_MIN=400000      # real 1.7 MB by night, 2.6 MB by day
+EARTH_RAD_URL="https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.png"
+EARTH_RAD_MIN=100000     # real 2.1-4.5 MB
+
+earth_radar() {  # 0 new, 3 unchanged, 1 failed
+  local raw out head rc
+  raw="$(mktemp "${EARTH_DIR}/.rad.XXXXXX")" || return 1
+  out="$(mktemp "${EARTH_DIR}/.rad.XXXXXX")" || { rm -f "${raw}"; return 1; }
+  head="$(mktemp "${EARTH_DIR}/.head.XXXXXX")" || { rm -f "${raw}" "${out}"; return 1; }
+  earth_get rad.png "${EARTH_RAD_URL}" "${raw}" "${head}" 90; rc=$?
+  if [[ "${rc}" -eq 0 ]]; then
+    if [[ "$(stat -c%s "${raw}" 2>/dev/null || echo 0)" -ge "${EARTH_RAD_MIN}" ]] \
+       && [[ "$(head -c 4 "${raw}" | od -An -tx1 | tr -d ' ')" == "89504e47" ]] \
+       && python3 -I - "${raw}" "${out}" 2>/dev/null <<'PY'
+import sys
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = 80_000_000
+im = Image.open(sys.argv[1])
+if im.mode != "P" or im.size != (12200, 5400):
+    sys.exit(1)                      # not the picture this was written for: keep the old one
+pal = []
+for i in range(256):                 # index 0 is "nothing there"; then 0.5 dBZ a step from about -32 (IEM: "-32 dBZ through 90 dBZ 0.5 dBZ increment")
+    g = 0 if i == 0 else max(0, min(255, round((i * 0.5 - 32.5 - 5.0) / 60.0 * 255)))
+    pal += [g, g, g]
+im.putpalette(pal)
+# The globe draws the whole map, so none of it can be left out; but it is turned
+# grey and made small one strip at a time, never as a second full-size picture.
+small = Image.new("L", (2440, 1080))
+for y in range(0, 5400, 300):
+    small.paste(im.crop((0, y, 12200, y + 300)).convert("L").reduce(5), (0, y // 5))
+small.save(sys.argv[2], format="PNG", optimize=True)
+PY
+    then
+      mv -f "${out}" "${EARTH_DIR}/rad.png"      # atomic
+      earth_keep rad.png "${EARTH_RAD_URL}" "${head}"
+    else
+      rc=1                                       # keep whatever is already there
+    fi
+  fi
+  rm -f "${raw}" "${out}" "${head}"
+  return "${rc}"
+}
+
+# The part that is about NOW: his own weather, the newest satellite picture and
+# the radar. A few seconds on a good line. LockEarth.qml loads these the moment
+# this ends and only then asks for the slow part below.
+earth_now() {
+  local rc
+  if earth_due geo; then
+    earth_fetch geo.jpg "${EARTH_FD_URL}" "${EARTH_FD_MIN}" 90; rc=$?
+    case "${rc}" in
+      0) printf 'fd %s\n' "$(date -u +%Y-%m-%dT%H:%M:00Z)" > "${EARTH_DIR}/geo.time" 2>/dev/null || true
+         earth_answered geo ;;
+      3) earth_answered geo ;;
+      *) earth_geo_box && earth_answered geo ;;    # the older NASA frame, late but real
+    esac
+  fi
+  if earth_due rad; then
+    earth_radar; rc=$?
+    [[ "${rc}" -eq 0 || "${rc}" -eq 3 ]] && earth_answered rad
+  fi
+  touch "${EARTH_DIR}/stamp" 2>/dev/null || true
+}
+
+earth_geo_box() {  # 0 when there is a picture (new or unchanged)
+  local day; day="$(date -u +%Y-%m-%d)"
+  local t got rc
+
+  local geo_url="${GIBS_WMS}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=GOES-East_ABI_GeoColor&CRS=EPSG:4326&BBOX=-65,-155,75,-5&WIDTH=2048&HEIGHT=1911&FORMAT=image/jpeg&TIME="
+  local ir_pre="${GIBS_SNAP}?REQUEST=GetSnapshot&TIME="
+  local ir_post="&BBOX=-90,-180,90,180&CRS=EPSG:4326&LAYERS=Himawari_AHI_Band13_Clean_Infrared,GOES-West_ABI_Band13_Clean_Infrared,GOES-East_ABI_Band13_Clean_Infrared&WRAP=day,day,day&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048"
+
+  # The bounding box and the 4096x2048 grid are mirrored in LockEarth.qml's
+  # geoLon/geoLat properties. If one moves, both move.
+  got=0
+  for back in 40 50 60 80 110 170; do
+    t="$(earth_slot "${back}")" || continue
+    earth_fetch geo.jpg "${geo_url}${t}" "${EARTH_GEO_MIN}" 90; rc=$?
+    if [[ "${rc}" -eq 0 || "${rc}" -eq 3 ]]; then
+      got=1; printf '%s\n' "${t}" > "${EARTH_DIR}/geo.time" 2>/dev/null || true
+      break
+    fi
+  done
+  if [[ "${got}" -eq 0 ]]; then
+    earth_fetch geo.jpg "${geo_url}${day}" "${EARTH_GEO_MIN}" 90; rc=$?
+    [[ "${rc}" -eq 0 || "${rc}" -eq 3 ]] || return 1
+    printf '%s\n' "${day}" > "${EARTH_DIR}/geo.time" 2>/dev/null || true
+  fi
+  return 0
+}
+
+# The rest of the planet: the three-satellite infrared composite. Slow (the
+# snapshot service takes up to a couple of minutes) and it only changes the
+# far side and the night, so it is fetched after the part above.
+earth_ir() {
+  earth_due ir || return 0
+  local day; day="$(date -u +%Y-%m-%d)"
+  local t got rc
+  local ir_pre="${GIBS_SNAP}?REQUEST=GetSnapshot&TIME="
+  local ir_post="&BBOX=-90,-180,90,180&CRS=EPSG:4326&LAYERS=Himawari_AHI_Band13_Clean_Infrared,GOES-West_ABI_Band13_Clean_Infrared,GOES-East_ABI_Band13_Clean_Infrared&WRAP=day,day,day&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048"
+
+  got=0
+  for back in 40 50 60 80 110 170; do
+    t="$(earth_slot "${back}")" || continue
+    earth_fetch ir.jpg "${ir_pre}${t}${ir_post}" "${EARTH_IR_MIN}" 150; rc=$?
+    if [[ "${rc}" -eq 0 || "${rc}" -eq 3 ]]; then
+      got=1; printf '%s\n' "${t}" > "${EARTH_DIR}/ir.time" 2>/dev/null || true
+      break
+    fi
+  done
+  if [[ "${got}" -eq 0 ]]; then
+    earth_fetch ir.jpg "${ir_pre}${day}${ir_post}" "${EARTH_IR_MIN}" 150; rc=$?
+    [[ "${rc}" -eq 0 || "${rc}" -eq 3 ]] || return 1
+    printf '%s\n' "${day}" > "${EARTH_DIR}/ir.time" 2>/dev/null || true
+  fi
+  earth_answered ir
+  touch "${EARTH_DIR}/stamp" 2>/dev/null || true
+}
+
+case "${1:-scene}" in
+  update) update ;;
+  # The weather text is a few KB and has its own rules (above); the pictures go
+  # through the gate. All three answer 0 whether or not anything was fetched.
+  earth)      update; earth_gate earth_now; earth_gate earth_ir; exit 0 ;;
+  earth-now)  update; earth_gate earth_now; exit 0 ;;     # his weather + the newest picture + the radar
+  earth-ir)   earth_gate earth_ir; exit 0 ;;              # the slow global infrared
+  scene)
+    # HOT PATH — no network, no jq, two tiny reads and arithmetic.
+    freshen
+    cond="$(cat "${CACHE_DIR}/cond" 2>/dev/null)"
+    if [[ -z "${cond}" ]]; then echo "${HERO}"; exit 0; fi
+    dp="$(daypart)"
+    n="$(phases "${cond}")"
+    k=$(( $(date +%s) % n ))
+    f="${SCENES}/${cond}-${dp}/f${k}.png"
+    [[ -r "${f}" ]] && echo "${f}" || echo "${HERO}"
+    ;;
+  big|line|sub)
+    freshen
+    cat "${CACHE_DIR}/${1}" 2>/dev/null
+    ;;
+  header)
+    freshen
+    header
+    ;;
+  *) echo "usage: nyxus-lock-weather [scene|big|line|sub|header|update|earth|earth-now|earth-ir]" >&2; exit 2 ;;
+esac

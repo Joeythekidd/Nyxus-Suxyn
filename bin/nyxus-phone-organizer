@@ -1,0 +1,1878 @@
+#!/usr/bin/env python3
+"""nyxus-phone-organizer: copy photos and videos off a phone, camera or card into dated folders. Copy only.
+
+Commands (add --json for one JSON object on stdout):
+  devices                          phones, cameras and cards that are connected now
+  scan    [FROM] [--dest DIR]      look only: what is new, what is already here, how big, which years. Writes nothing
+                                   into the destination (the same as `import` without --apply)
+  import  [FROM] [--dest DIR] --apply
+                                   copy what is new, check every copy, write an undo manifest
+  history [--dest DIR]             the imports made into DIR, newest first
+  undo    [MANIFEST | --last] [--dest DIR] [--dry-run]
+                                   take one import back: its copies go to the Trash, never a hard delete
+  job / stop                       the import or undo started with --job: how far it is / stop it cleanly
+
+FROM is one of
+  --device ID      a device from `devices` (the only connected one is used when FROM is left out)
+  --source DIR     any folder: a mounted phone, an SD card, a camera, an old backup
+
+Options for scan and import
+  --layout TEXT    folders below the destination; default {year}/{year}-{month}/{kind}
+                   words: {year} {month} {day} {kind} {device}
+  --json-progress  one JSON line per step: phase, done, total, current_file, bytes_copied, bytes_total, skipped_dupes
+  --job TOKEN      also keep the latest step in $XDG_RUNTIME_DIR/nyxus-phone-organizer/job.json, for a window that may
+                   be closed and opened again while the work goes on
+  --rehash         read every file again instead of trusting "same path, size and time as last time"
+
+What it never does
+  Nothing on the phone is written, renamed or deleted: the source is only ever opened for reading, and an iPhone is
+  mounted read-only. No file in the destination is overwritten: a different file with the same name gets "-1", "-2".
+  Two files count as duplicates only when their SHA-256 is the same.
+
+Exit codes: 0 fine, 1 it did not work, 2 wrong use, 3 finished but some files could not be copied, 130 stopped.
+Standard library only; idevice_id / ideviceinfo / ifuse, gio, adb, exiftool and ffprobe are used when installed.
+
+Test overrides: NYXUS_SYSFS (/sys), NYXUS_GVFS_DIR ($XDG_RUNTIME_DIR/gvfs), NYXUS_MEDIA_ROOTS (colon list),
+NYXUS_FSTAB (/etc/fstab).
+"""
+import argparse
+import collections
+import contextlib
+import datetime as dt
+import errno
+import fcntl
+import hashlib
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import signal
+import sqlite3
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.parse
+
+DB_NAME = ".nyxus-phone-organizer.db"
+LOCK_NAME = ".nyxus-phone-organizer.lock"
+INCOMING = ".nyxus-incoming"
+MANIFESTS = ".manifests"
+DEFAULT_LAYOUT = "{year}/{year}-{month}/{kind}"
+PHOTO_EXT = {".jpg", ".jpeg", ".jpe", ".heic", ".heif", ".hif", ".avif", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff",
+             ".dng", ".raw", ".cr2", ".cr3", ".nef", ".arw", ".orf", ".rw2", ".raf", ".pef", ".srw"}
+VIDEO_EXT = {".mov", ".mp4", ".m4v", ".3gp", ".3g2", ".avi", ".mkv", ".webm", ".mts", ".m2ts", ".mpg", ".mpeg"}
+LIVE_STILL_EXT = {".heic", ".heif", ".jpg", ".jpeg"}
+CHUNK = 1024 * 1024
+UDID_RE = re.compile(r"^[0-9A-Fa-f]{8}-?[0-9A-Fa-f]{16}$|^[0-9a-fA-F]{40}$")
+SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+CAMERA_VENDORS = {"04a9", "04b0", "04cb", "07b4", "04da", "2672", "054c", "0a17", "1ffb"}
+GONE = (errno.ENODEV, errno.ENOTCONN, errno.ENXIO, errno.EHOSTDOWN, errno.ESTALE)
+
+_stop = False
+
+
+class Problem(Exception):
+    """Something the person has to know: a short code for programs and a sentence for people."""
+    def __init__(self, code, message, exit_code=1, **extra):
+        super().__init__(message)
+        self.code, self.message, self.exit_code, self.extra = code, message, exit_code, extra
+
+
+class Stopped(Exception):
+    pass
+
+
+def check_stop():
+    if _stop:
+        raise Stopped()
+
+
+def _on_signal(_sig, _frame):
+    global _stop
+    _stop = True
+
+
+# ------------------------------------------------------------------ output
+def say(text, stream=None):
+    """Print a line. A reader that went away (the shell restarted) never cuts an import short."""
+    stream = stream or sys.stdout
+    try:
+        stream.write(text + "\n")
+        stream.flush()
+    except (BrokenPipeError, ValueError):
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())
+
+
+def say_json(obj):
+    say(json.dumps(obj, sort_keys=True))
+
+
+def human(n):
+    n = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1000:
+            return ("%d %s" if unit == "B" else "%.1f %s") % (n, unit)
+        n /= 1000
+    return "%.2f TB" % n
+
+
+def job_file():
+    return os.path.join(runtime_dir(), "nyxus-phone-organizer", "job.json")
+
+
+def write_job(args, obj, running):
+    """The latest step of a --job run. Losing it must not hurt the import, so a failed write is let go."""
+    token = getattr(args, "job", "")
+    if not token:
+        return
+    path = job_file()
+    with contextlib.suppress(OSError):
+        os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        tmp = "%s.%d" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dict(obj, job=args.cmd, token=token, pid=os.getpid(), running=running), f)
+        os.replace(tmp, path)
+
+
+def read_job():
+    """The job file, with `running` checked against the process that wrote it."""
+    try:
+        with open(job_file(), encoding="utf-8") as f:
+            j = json.load(f)
+        pid = int(j["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    try:
+        with open("/proc/%d/cmdline" % pid, "rb") as f:
+            alive = b"nyxus-phone-organizer" in f.read()
+    except OSError:
+        alive = False
+    if j.get("running") and not alive:
+        j.update(running=False, ok=False, phase="error", error="died", message="The import ended without finishing. What was copied is kept.")
+    return j
+
+
+def finish(args, obj):
+    write_job(args, obj, False)
+    if args.json or getattr(args, "json_progress", False):
+        say_json(obj)
+        return True
+    return False
+
+
+class Progress:
+    """JSON lines for the shell, one redrawn line for a terminal, silence otherwise."""
+    def __init__(self, args):
+        self.args = args
+        self.as_json = as_json = args.json_progress
+        self.tty = not as_json and sys.stderr.isatty()
+        self.last = 0.0
+
+    def __call__(self, phase, done, total, current="", copied=0, size=0, dupes=0, failed=0, force=False):
+        now = time.monotonic()
+        if not force and now - self.last < 0.2:
+            return
+        self.last = now
+        step = {"phase": phase, "done": done, "total": total, "current_file": current, "bytes_copied": copied,
+                "bytes_total": size, "skipped_dupes": dupes, "failed": failed}
+        write_job(self.args, step, True)
+        if self.as_json:
+            say_json(step)
+        elif self.tty:
+            sys.stderr.write("\r\033[K%s %d/%d  %s" % (phase, done, total, printable(current)[-60:]))
+            sys.stderr.flush()
+
+    def end(self):
+        if self.tty:
+            sys.stderr.write("\r\033[K")
+            sys.stderr.flush()
+
+
+def printable(name):
+    return "".join(c if c.isprintable() else "?" for c in name.encode("utf-8", "replace").decode("utf-8"))
+
+
+# ------------------------------------------------------------------ folders and tools
+def home():
+    return os.environ.get("HOME") or os.path.expanduser("~")
+
+
+def default_dest():
+    """<Pictures>/Phone Imports, where Pictures is what the desktop says it is (user-dirs.dirs)."""
+    pictures = os.path.join(home(), "Pictures")
+    conf = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(home(), ".config"), "user-dirs.dirs")
+    with contextlib.suppress(OSError):
+        with open(conf, encoding="utf-8", errors="replace") as f:
+            m = re.search(r'^\s*XDG_PICTURES_DIR="([^"\n]*)"', f.read(), re.M)
+        if m:
+            path = m.group(1).replace("$HOME", home(), 1).rstrip("/")
+            if os.path.isabs(path) and path != home().rstrip("/"):      # "$HOME/" means "I have no such folder"
+                pictures = path
+    return os.path.join(pictures, "Phone Imports")
+
+
+def runtime_dir():
+    d = os.environ.get("XDG_RUNTIME_DIR")
+    return d if d and os.path.isdir(d) else os.path.join("/run/user", str(os.getuid()))
+
+
+def gvfs_dir():
+    return os.environ.get("NYXUS_GVFS_DIR") or os.path.join(runtime_dir(), "gvfs")
+
+
+def media_roots():
+    env = os.environ.get("NYXUS_MEDIA_ROOTS")
+    if env is not None:
+        return [p for p in env.split(":") if p]
+    user = os.path.basename(home().rstrip("/"))
+    return [os.path.join("/run/media", user), os.path.join("/media", user), "/media"]
+
+
+def run(cmd, timeout=12):
+    """-> (exit code, output). Never raises: a missing tool is 127, a hang is 124."""
+    if not shutil.which(cmd[0]):
+        return 127, ""
+    try:
+        p = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=timeout, text=True, errors="replace")
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired:
+        return 124, "%s: no answer after %d s" % (cmd[0], timeout)
+    except OSError as e:
+        return 126, str(e)
+
+
+def existing_parent(path):
+    while not os.path.isdir(path):
+        up = os.path.dirname(path)
+        if up == path:
+            break
+        path = up
+    return path
+
+
+def drive_away(path):
+    """The mount point `path` belongs on when /etc/fstab knows that drive and it is not mounted now, else ""."""
+    try:
+        with open(os.environ.get("NYXUS_FSTAB") or "/etc/fstab", encoding="utf-8", errors="replace") as f:
+            rows = [x.split() for x in f if x.strip() and not x.lstrip().startswith("#")]
+    except OSError:
+        return ""
+    for want in {os.path.abspath(path), os.path.realpath(path)}:
+        for row in rows:
+            if len(row) < 2 or not row[1].startswith("/"):
+                continue
+            mp = os.path.normpath(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), row[1]))
+            if mp != "/" and (want == mp or want.startswith(mp + "/")) and not os.path.ismount(mp):
+                return mp
+    return ""
+
+
+def inside(child, parent):
+    child, parent = os.path.realpath(child), os.path.realpath(parent)
+    return child == parent or child.startswith(parent.rstrip("/") + "/")
+
+
+def resolve_dest(text):
+    dest = os.path.abspath(os.path.expanduser(text)) if text else default_dest()
+    if os.path.lexists(dest) and not os.path.isdir(dest):
+        raise Problem("bad-dest", "The destination is not a folder: %s" % dest, 2)
+    away = drive_away(dest)
+    if away:
+        raise Problem("no-drive", "The drive for %s is not connected or not unlocked. Nothing was copied." % away)
+    return dest
+
+
+# ------------------------------------------------------------------ capture dates: EXIF, HEIF, QuickTime, all by seeking
+class Meta:
+    __slots__ = ("when", "how", "readable", "screenshot", "live", "clock")
+
+    def __init__(self):
+        self.when = None            # the capture time, local to where the picture was taken
+        self.how = ""
+        self.readable = False       # the container made sense, so there is nothing more an outside tool could find
+        self.screenshot = False
+        self.live = False           # the moving half of a Live Photo says so itself
+        self.clock = None           # mvhd time: UTC in this computer's zone, so weaker than a date in the name
+
+
+def sane(when):
+    """A date a phone can really have, else None (dead clocks say 1970, 1980 or 2099)."""
+    if when is None or when.year < 1990 or when > dt.datetime.now() + dt.timedelta(days=2):
+        return None
+    return when
+
+
+def parse_stamp(text):
+    m = re.match(r"\s*(\d{4})[:\-](\d\d)[:\-](\d\d)(?:[ T](\d\d):(\d\d)(?::(\d\d))?)?", text or "")
+    if not m:
+        return None
+    try:
+        return sane(dt.datetime(*(int(x or 0) for x in m.groups())))
+    except ValueError:
+        return None
+
+
+def read_at(f, pos, n):
+    f.seek(pos)
+    data = f.read(n)
+    if len(data) != n:
+        raise ValueError("short read")
+    return data
+
+
+def tiff_meta(f, base, meta):
+    """EXIF is a small TIFF: IFD0 points at the Exif IFD, which has DateTimeOriginal."""
+    head = read_at(f, base, 8)
+    order = {b"II": "<", b"MM": ">"}.get(head[:2])
+    if order is None:
+        raise ValueError("not TIFF")
+    sizes = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8}
+
+    def ifd(offset):
+        tags = {}
+        count = struct.unpack(order + "H", read_at(f, base + offset, 2))[0]
+        if count > 2000:
+            raise ValueError("bad IFD")
+        table = read_at(f, base + offset + 2, 12 * count)
+        for i in range(count):
+            tag, typ, n = struct.unpack_from(order + "HHI", table, 12 * i)
+            tags[tag] = (typ, n, table[12 * i + 8:12 * i + 12])
+        return tags
+
+    def value(entry):
+        typ, n, raw = entry
+        size = sizes.get(typ, 1) * n
+        if size > 4096:
+            return b""
+        return raw[:size] if size <= 4 else read_at(f, base + struct.unpack(order + "I", raw)[0], size)
+
+    def text(tags, tag):
+        try:
+            return value(tags[tag]).split(b"\0")[0].decode("ascii", "replace") if tag in tags else ""
+        except (ValueError, struct.error):
+            return ""
+
+    first = ifd(struct.unpack(order + "I", head[4:8])[0])
+    meta.readable = True
+    exif = {}
+    if 0x8769 in first:
+        with contextlib.suppress(ValueError, struct.error):
+            exif = ifd(struct.unpack(order + "I", first[0x8769][2])[0])
+    for tags, tag in ((exif, 0x9003), (exif, 0x9004), (first, 0x0132)):
+        when = parse_stamp(text(tags, tag))
+        if when:
+            meta.when, meta.how = when, "exif"
+            break
+    if 0x9286 in exif:
+        with contextlib.suppress(ValueError, struct.error):
+            meta.screenshot = b"screenshot" in value(exif[0x9286]).replace(b"\0", b"").lower()
+
+
+def jpeg_meta(f, meta):
+    pos = 2
+    for _ in range(200):
+        mark = read_at(f, pos, 4)
+        if mark[0] != 0xFF:
+            return
+        if mark[1] == 0xFF:                 # fill byte
+            pos += 1
+            continue
+        if mark[1] in (0xDA, 0xD9):         # the picture itself starts: no EXIF
+            meta.readable = True
+            return
+        size = struct.unpack(">H", mark[2:])[0]
+        if mark[1] == 0xE1 and size >= 16 and read_at(f, pos + 4, 6) == b"Exif\0\0":
+            tiff_meta(f, pos + 10, meta)
+            return
+        pos += 2 + size
+
+
+def png_meta(f, meta):
+    pos = 8
+    for _ in range(500):
+        size, kind = struct.unpack(">I4s", read_at(f, pos, 8))
+        if kind == b"eXIf":
+            with contextlib.suppress(ValueError, struct.error):
+                tiff_meta(f, pos + 8, meta)
+        elif kind == b"iTXt" and size < 262144:
+            xmp = read_at(f, pos + 8, size)
+            if xmp.startswith(b"XML:com.adobe.xmp"):
+                meta.screenshot = meta.screenshot or b"screenshot" in xmp.lower()
+                m = re.search(rb"(?:DateTimeOriginal|DateCreated)(?:=\"|>)([0-9T:\- ]{10,19})", xmp)
+                if m and not meta.when:
+                    meta.when = parse_stamp(m.group(1).decode("ascii"))
+                    meta.how = "exif" if meta.when else ""
+        elif kind in (b"IDAT", b"IEND"):
+            break
+        pos += 12 + size
+    meta.readable = True
+
+
+def webp_meta(f, meta, end):
+    pos = 12
+    while pos + 8 <= end:
+        kind, size = struct.unpack("<4sI", read_at(f, pos, 8))
+        if kind == b"EXIF":
+            tiff_meta(f, pos + (14 if read_at(f, pos + 8, 6) == b"Exif\0\0" else 8), meta)
+            return
+        pos += 8 + size + (size & 1)
+    meta.readable = True
+
+
+def boxes(f, pos, end):
+    """The boxes of an ISO media file (HEIC, MOV, MP4): (type, payload start, payload end)."""
+    for _ in range(100000):
+        if pos + 8 > end:
+            return
+        size, kind = struct.unpack(">I4s", read_at(f, pos, 8))
+        head = 8
+        if size == 1:
+            size, head = struct.unpack(">Q", read_at(f, pos + 8, 8))[0], 16
+        elif size == 0:
+            size = end - pos
+        if size < head or pos + size > end:
+            raise ValueError("bad box")
+        yield kind, pos + head, pos + size
+        pos += size
+
+
+def heif_meta(f, start, end, meta):
+    parts = {k: (a, b) for k, a, b in boxes(f, start + 4, end)}
+    meta.readable = True
+    if b"iinf" not in parts or b"iloc" not in parts:
+        return
+    a, b = parts[b"iinf"]
+    exif_id = None
+    for kind, x, _y in boxes(f, a + (6 if read_at(f, a, 1)[0] == 0 else 8), b):
+        version = read_at(f, x, 1)[0]
+        if kind != b"infe" or version < 2:
+            continue
+        wide = version >= 3
+        if read_at(f, x + (10 if wide else 8), 4) == b"Exif":
+            exif_id = int.from_bytes(read_at(f, x + 4, 4 if wide else 2), "big")
+            break
+    if exif_id is None:
+        return
+    a, b = parts[b"iloc"]
+    loc = io.BytesIO(read_at(f, a, min(b - a, 4 * CHUNK)))
+
+    def num(n):
+        data = loc.read(n)
+        if len(data) != n:
+            raise ValueError("short iloc")
+        return int.from_bytes(data, "big")
+    version = num(4) >> 24
+    sizes = num(2)
+    off_n, len_n, base_n, index_n = sizes >> 12, sizes >> 8 & 15, sizes >> 4 & 15, sizes & 15 if version else 0
+    for _ in range(num(2 if version < 2 else 4)):
+        item = num(2 if version < 2 else 4)
+        method = num(2) & 15 if version else 0
+        num(2)
+        base = num(base_n)
+        spots = []
+        for _e in range(num(2)):
+            num(index_n)
+            spots.append((num(off_n), num(len_n)))
+        if item == exif_id and spots:
+            start = base + spots[0][0]
+            if method == 1 and b"idat" in parts:
+                start += parts[b"idat"][0]
+            elif method:
+                return
+            tiff_meta(f, start + 4 + struct.unpack(">I", read_at(f, start, 4))[0], meta)
+            return
+
+
+def quicktime_meta(f, start, end, meta):
+    found = {}
+
+    def tags(a, b):
+        # QuickTime writes `meta` as a plain box, MP4 with four bytes of version first
+        a += 0 if read_at(f, a + 4, 4) == b"hdlr" else 4
+        inner = {k: (x, y) for k, x, y in boxes(f, a, b)}
+        if b"keys" not in inner or b"ilst" not in inner:
+            return
+        x, _y = inner[b"keys"]
+        names, pos = [], x + 8
+        for _ in range(min(500, struct.unpack(">I", read_at(f, x + 4, 4))[0])):
+            size = struct.unpack(">I", read_at(f, pos, 4))[0]
+            if not 8 <= size <= 1024:
+                return
+            names.append(read_at(f, pos + 8, size - 8).decode("utf-8", "replace"))
+            pos += size
+        for kind, x, y in boxes(f, *inner[b"ilst"]):
+            index = int.from_bytes(kind, "big")
+            for sub, p, q in boxes(f, x, y):
+                if sub == b"data" and 1 <= index <= len(names) and 8 < q - p < 4096:
+                    found[names[index - 1]] = read_at(f, p + 8, q - p - 8).decode("utf-8", "replace")
+
+    for kind, a, b in boxes(f, start, end):
+        if kind == b"mvhd":
+            version = read_at(f, a, 1)[0]
+            secs = int.from_bytes(read_at(f, a + 4, 8 if version else 4), "big") - 2082844800     # 1904 -> 1970
+            with contextlib.suppress(ValueError, OverflowError, OSError):
+                meta.clock = sane(dt.datetime.fromtimestamp(secs)) if secs > 0 else None
+        elif kind == b"meta":
+            with contextlib.suppress(ValueError, struct.error):
+                tags(a, b)
+        elif kind == b"udta":
+            with contextlib.suppress(ValueError, struct.error):
+                for sub, x, y in boxes(f, a, b):
+                    if sub == b"meta":
+                        tags(x, y)
+    meta.readable = True
+    meta.when = parse_stamp(found.get("com.apple.quicktime.creationdate", ""))
+    meta.how = "exif" if meta.when else ""
+    meta.live = "com.apple.quicktime.content.identifier" in found
+
+
+def read_meta(f, size):
+    """What the file itself says. Damaged files just say nothing."""
+    meta = Meta()
+    try:
+        head = read_at(f, 0, min(size, 16))
+        if head[:2] == b"\xff\xd8":
+            jpeg_meta(f, meta)
+        elif head[:8] == b"\x89PNG\r\n\x1a\n":
+            png_meta(f, meta)
+        elif head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            webp_meta(f, meta, size)
+        elif head[:2] in (b"II", b"MM"):
+            tiff_meta(f, 0, meta)
+        elif head[4:8] in (b"ftyp", b"moov", b"wide", b"mdat", b"free", b"skip"):
+            for kind, a, b in boxes(f, 0, size):
+                if kind == b"meta":
+                    heif_meta(f, a, b, meta)
+                    break
+                if kind == b"moov":
+                    quicktime_meta(f, a, b, meta)
+                    break
+        elif head[:3] == b"GIF" or head[:2] == b"BM":
+            meta.readable = True
+    except (ValueError, struct.error, IndexError):
+        pass
+    return meta
+
+
+def tool_date(path, video):
+    """exiftool, then ffprobe, for a container the reader above does not know."""
+    if shutil.which("exiftool"):
+        _rc, text = run(["exiftool", "-s3", "-d", "%Y:%m:%d %H:%M:%S", "-DateTimeOriginal", "-CreateDate", path], 20)
+        for line in text.splitlines():
+            when = parse_stamp(line)
+            if when:
+                return when
+    if video and shutil.which("ffprobe"):
+        _rc, text = run(["ffprobe", "-v", "error", "-show_entries", "format_tags=creation_time", "-of",
+                         "default=nw=1:nk=1", path], 20)
+        m = re.match(r"\s*(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)", text)
+        if m:
+            utc = dt.datetime.fromisoformat(m.group(1)).replace(tzinfo=dt.timezone.utc)
+            return sane(utc.astimezone().replace(tzinfo=None))
+    return None
+
+
+NAME_DATE = re.compile(r"(?<!\d)((?:19[89]|20\d)\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])"
+                       r"(?:(?:[-_ T.]|\sat\s)*([01]\d|2[0-3])[-_.:]?([0-5]\d)[-_.:]?([0-5]\d)|(?!\d))")
+NAME_EPOCH = re.compile(r"(?<!\d)(1\d{12})(?!\d)")
+
+
+def name_date(name):
+    """IMG_20240131_101500, PXL_20240131_101500123, Screenshot_2024-01-31-10-15-00, FB_IMG_1706696100000."""
+    for m in NAME_DATE.finditer(name):
+        with contextlib.suppress(ValueError):
+            when = sane(dt.datetime(*(int(x or 0) for x in m.groups())))
+            if when:
+                return when
+    m = NAME_EPOCH.search(name)
+    return sane(dt.datetime.fromtimestamp(int(m.group(1)) / 1000)) if m else None
+
+
+def is_screenshot_name(rel):
+    parts = rel.lower().split("/")
+    return any(p.replace(" ", "") in ("screenshots", "screenshot") for p in parts[:-1]) \
+        or re.match(r"(screen[ _-]?shot|scr_\d)", parts[-1]) is not None
+
+
+# ------------------------------------------------------------------ where files come from
+class Entry:
+    __slots__ = ("rel", "size", "mtime_ns", "ext", "sha", "when", "how", "kind", "live", "dupe_of", "target", "partner")
+
+    def __init__(self, rel, size, mtime_ns):
+        self.rel, self.size, self.mtime_ns = rel, size, mtime_ns
+        self.ext = os.path.splitext(rel)[1].lower()
+        self.sha = self.when = self.how = self.dupe_of = self.target = self.partner = None
+        self.kind, self.live = "", False
+
+
+class FolderSource:
+    """Files under one folder: a mounted phone, a card, anything. Opened for reading only."""
+    def __init__(self, root, tops=None, device="", name=""):
+        self.root, self.tops = root, tops
+        self.device = hashlib.sha256(device.encode()).hexdigest()[:16] if device else ""     # the ledger never holds a serial
+        self.name = name
+        self.unreadable = 0
+
+    def _walk(self, skip):
+        def failed(_e):
+            self.unreadable += 1
+        if not inside(skip, self.root):
+            skip = ""
+        for top in self.tops or [""]:
+            for d, dirs, files in os.walk(os.path.join(self.root, top), onerror=failed):
+                check_stop()
+                dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not (skip and inside(os.path.join(d, x), skip)))
+                for name in sorted(files):
+                    yield os.path.join(d, name)
+
+    def list(self, skip, ignored):
+        out = []
+        for path in self._walk(skip):
+            name = os.path.basename(path)
+            ext = os.path.splitext(name)[1].lower()
+            if name.startswith("."):
+                continue
+            if ext not in PHOTO_EXT and ext not in VIDEO_EXT:
+                ignored[ext or "(none)"] += 1
+                continue
+            try:
+                st = os.lstat(path)
+            except OSError:
+                self.unreadable += 1
+                continue
+            if not stat.S_ISREG(st.st_mode):
+                continue
+            if st.st_size == 0:
+                ignored["(empty)"] += 1
+                continue
+            out.append(Entry(os.path.relpath(path, self.root), st.st_size, st.st_mtime_ns))
+        return out
+
+    def path(self, e):
+        return os.path.join(self.root, e.rel)
+
+    @contextlib.contextmanager
+    def open(self, e):
+        fd = os.open(self.path(e), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        with os.fdopen(fd, "rb") as f:
+            yield f
+
+    def meta(self, e):
+        with self.open(e) as f:
+            m = read_meta(f, e.size)
+        if not m.readable and not m.when:
+            m.when = tool_date(self.path(e), e.ext in VIDEO_EXT)
+            m.how = "exif" if m.when else ""
+        return m
+
+    def sha256(self, e):
+        with self.open(e) as f:
+            return hash_stream(f)
+
+    def alive(self):
+        return os.path.isdir(self.root) and all(os.path.isdir(os.path.join(self.root, t)) for t in self.tops or [])
+
+
+class AdbSource(FolderSource):
+    """An Android phone that is only reachable over USB debugging. Reads with find, stat, head, sha256sum and cat."""
+    def __init__(self, serial, name):
+        super().__init__("/sdcard", ["DCIM", "Pictures", "Movies"], serial, name)
+        self.serial = serial
+
+    def _cmd(self, line):
+        return ["adb", "-s", self.serial, "exec-out", line]
+
+    def list(self, skip, ignored):
+        tops = " ".join(shlex.quote(self.root + "/" + t) for t in self.tops)
+        rc, text = run(self._cmd("find %s -type f -exec stat -c '%%s %%Y %%n' {} +" % tops), 300)
+        if rc in (124, 126, 127) or not self.alive():
+            raise Problem("device-gone", "The phone did not answer. Unlock it and allow USB debugging.")
+        out = []
+        for line in text.splitlines():
+            m = re.match(r"^(\d+) (\d+) %s/(.+)$" % re.escape(self.root), line)
+            if not m or any(p.startswith(".") for p in m.group(3).split("/")):
+                continue
+            ext = os.path.splitext(m.group(3))[1].lower()
+            if ext not in PHOTO_EXT and ext not in VIDEO_EXT:
+                ignored[ext or "(none)"] += 1
+            elif m.group(1) == "0":
+                ignored["(empty)"] += 1
+            else:
+                out.append(Entry(m.group(3), int(m.group(1)), int(m.group(2)) * 10 ** 9))
+        out.sort(key=lambda e: e.rel)
+        return out
+
+    @contextlib.contextmanager
+    def open(self, e, head=0):
+        line = ("head -c %d %s" % (head, shlex.quote(self.path(e)))) if head else "cat " + shlex.quote(self.path(e))
+        p = subprocess.Popen(self._cmd(line), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        try:
+            yield p.stdout
+        finally:
+            p.stdout.close()
+            if p.poll() is None:
+                p.terminate()
+            p.wait()
+
+    def meta(self, e):
+        if e.ext in VIDEO_EXT:              # a video keeps its date at the end; Android puts it in the name as well
+            return Meta()
+        with self.open(e, 512 * 1024) as f:
+            data = f.read()
+        return read_meta(io.BytesIO(data), len(data))
+
+    def alive(self):
+        return run(["adb", "-s", self.serial, "get-state"])[1].strip() == "device"
+
+
+def hash_stream(f):
+    h = hashlib.sha256()
+    while True:
+        check_stop()
+        block = f.read(CHUNK)
+        if not block:
+            return h.hexdigest()
+        h.update(block)
+
+
+# ------------------------------------------------------------------ devices
+def key_values(text):
+    return dict(m.groups() for m in re.finditer(r"^([A-Za-z0-9_]+):[ \t]?(.*)$", text or "", re.M))
+
+
+def whole(text):
+    return int(text) if text and text.strip().isdigit() else None
+
+
+def device(kind, ident, name, **more):
+    d = {"kind": kind, "id": ident, "name": name, "model": "", "os_version": "", "battery": None, "charging": None,
+         "state": "ready", "message": "", "path": ""}
+    d.update(more)
+    return d
+
+
+def iphones():
+    out = []
+    for line in run(["idevice_id", "-l"])[1].splitlines():
+        udid = line.strip().split(" ")[0]
+        if not UDID_RE.match(udid) or any(d["id"] == udid for d in out):
+            continue
+        rc, text = run(["idevicepair", "-u", udid, "validate"])
+        d = device("iphone", udid, "iPhone")
+        if "passcode is set" in text:
+            d.update(state="locked", message="Unlock the iPhone, then try again.")
+        elif rc and rc != 127:
+            d.update(state="untrusted", message="Unlock the iPhone and tap Trust when it asks about this computer.")
+        elif not shutil.which("ifuse") and not shutil.which("gio"):
+            d.update(state="needs-tool", message="Install ifuse or gvfs-afc to read photos from an iPhone.")
+        ready = d["state"] == "ready"
+        info = key_values(run(["ideviceinfo", "-u", udid] + ([] if ready else ["-s"]))[1])
+        d.update(name=info.get("DeviceName") or "iPhone", model=info.get("ProductType", ""),
+                 os_version=info.get("ProductVersion", ""))
+        if ready:
+            power = key_values(run(["ideviceinfo", "-u", udid, "-q", "com.apple.mobile.battery"])[1])
+            level = whole(power.get("BatteryCurrentCapacity"))
+            d.update(battery=level if level is not None and level <= 100 else None,
+                     charging=power["BatteryIsCharging"] == "true" if "BatteryIsCharging" in power else None)
+        out.append(d)
+    return out
+
+
+def usb_devices():
+    """Android phones and cameras by their USB interfaces (sysfs only, nothing is opened)."""
+    root = os.path.join(os.environ.get("NYXUS_SYSFS") or "/sys", "bus/usb/devices")
+
+    def rd(*parts):
+        try:
+            with open(os.path.join(root, *parts), encoding="utf-8", errors="replace") as f:
+                return f.read().strip()
+        except OSError:
+            return ""
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return []
+    out = []
+    for n in names:
+        vendor = rd(n, "idVendor").lower()
+        if ":" in n or not vendor or vendor == "05ac":          # Apple goes through usbmuxd
+            continue
+        mtp = ptp = adb = False
+        for face in os.listdir(os.path.join(root, n)):
+            if not face.startswith(n + ":"):
+                continue
+            ids = tuple(rd(n, face, x).lower() for x in ("bInterfaceClass", "bInterfaceSubClass", "bInterfaceProtocol"))
+            mtp = mtp or "mtp" in rd(n, face, "interface").lower()
+            ptp = ptp or ids == ("06", "01", "01")
+            adb = adb or ids == ("ff", "42", "01")
+        if not (mtp or ptp or adb):
+            continue
+        serial = rd(n, "serial")
+        camera = vendor in CAMERA_VENDORS and not adb and not mtp
+        d = device("camera" if camera else "android", serial if SERIAL_RE.match(serial) else "usb-" + n,
+                   rd(n, "product") or ("Camera" if camera else "Android phone"), model=rd(n, "manufacturer"))
+        d.update(_serial=serial, _adb=adb, _files=mtp or ptp)
+        out.append(d)
+    return out
+
+
+def adb_details(d):
+    state = ""
+    for line in run(["adb", "devices"])[1].splitlines()[1:]:
+        p = line.split()
+        if len(p) >= 2 and p[0] == d["_serial"]:
+            state = p[1]
+    if state != "device":
+        return False
+    s = ["adb", "-s", d["_serial"], "shell"]
+    lines = run(s + ["getprop ro.product.model; getprop ro.build.version.release"])[1].splitlines()
+    if len(lines) >= 2 and lines[0].strip():
+        d["name"], d["os_version"] = lines[0].strip(), lines[1].strip()
+    text = run(s + ["dumpsys battery"])[1]
+    m = re.search(r"^\s*level:\s*(\d+)", text, re.M)
+    if m:
+        d["battery"] = min(100, int(m.group(1)))
+        d["charging"] = re.search(r"^\s*(AC|USB|Wireless) powered:\s*true", text, re.M) is not None
+    return True
+
+
+def gvfs_mounts():
+    """[(scheme, host, path)] for the phones and cameras the desktop has mounted."""
+    out = []
+    try:
+        names = sorted(os.listdir(gvfs_dir()))
+    except OSError:
+        return out
+    for n in names:
+        m = re.match(r"^(mtp|gphoto2|afc):host=([^,]+)$", n)        # "afc:host=…,port=3" is the apps' documents, not photos
+        if m:
+            out.append((m.group(1), urllib.parse.unquote(m.group(2)), os.path.join(gvfs_dir(), n)))
+    return out
+
+
+def match_mount(mounts, schemes, serial, only_one):
+    rows = [m for m in mounts if m[0] in schemes]
+    hit = [m for m in rows if serial and serial.lower() in m[1].lower()]
+    if hit:
+        return hit[0]
+    return rows[0] if only_one and len(rows) == 1 else None
+
+
+def find_devices():
+    """Everything connected now. Only looks: nothing gets mounted here."""
+    out = iphones()
+    mounts = [m for m in gvfs_mounts() if not (m[0] != "afc" and "apple" in m[1].lower())]
+    usb = usb_devices()
+    used = set()
+    for d in usb:
+        m = match_mount(mounts, ("mtp", "gphoto2"), d["_serial"], len(usb) == 1)
+        if m:
+            d["path"] = m[2]
+            used.add(m[2])
+        over_adb = adb_details(d) if d["_adb"] and shutil.which("adb") else False
+        if not d["_files"] and not over_adb and not m:
+            d.update(state="charge-only", message="On the phone, open the USB notification and choose File transfer.")
+        out.append(d)
+    for scheme, host, path in mounts:
+        if scheme != "afc" and path not in used:
+            kind = "android" if scheme == "mtp" else "camera"
+            out.append(device(kind, scheme + "-" + hashlib.sha256(host.encode()).hexdigest()[:12],
+                              re.sub(r"[_\s]+", " ", host).strip() or "Phone", path=path, _serial="", _adb=False, _files=True))
+    seen = set()
+    for root in media_roots():
+        try:
+            names = sorted(os.listdir(root))
+        except OSError:
+            continue
+        for n in names:
+            path = os.path.join(root, n)
+            real = os.path.realpath(path)
+            if real not in seen and os.path.isdir(os.path.join(path, "DCIM")):
+                seen.add(real)
+                out.append(device("camera", "card-" + hashlib.sha256(real.encode()).hexdigest()[:12], n,
+                                  model="Card or camera", path=path))
+    return out
+
+
+def public(d):
+    return {k: v for k, v in d.items() if not k.startswith("_")}
+
+
+def pick_device(ident):
+    found = find_devices()
+    if ident:
+        found = [d for d in found if d["id"] == ident]
+        if not found:
+            raise Problem("no-device", "That device is not connected.")
+    if not found:
+        raise Problem("no-device", "No phone, camera or card found. Plug one in over USB and unlock it.")
+    if len(found) > 1:
+        raise Problem("which-device", "More than one device is connected. Say which with --device:\n"
+                      + "\n".join("  %s  %s" % (d["id"], printable(d["name"])) for d in found), 2)
+    if found[0]["state"] != "ready":
+        raise Problem(found[0]["state"], found[0]["message"])
+    return found[0]
+
+
+def gio_mount(scheme, serial):
+    """Ask the desktop to mount the phone, as clicking it in Files would. -> its folder or ""."""
+    if scheme == "afc":
+        uri = "afc://%s/" % serial
+    else:
+        roots = re.findall(r"activation_root=((?:mtp|gphoto2)://\S+)", run(["gio", "mount", "-l", "-i"], 20)[1])
+        roots = [r for r in dict.fromkeys(roots) if "apple" not in r.lower()]
+        hit = [r for r in roots if serial and serial.lower() in urllib.parse.unquote(r).lower()]
+        uri = hit[0] if hit else roots[0] if len(roots) == 1 else ""
+    if not uri:
+        return ""
+    run(["gio", "mount", uri], 45)                 # "already mounted" is fine as well: the folder decides
+    host = urllib.parse.unquote(uri.split("://", 1)[1].strip("/"))
+    for _ in range(10):
+        for s, h, path in gvfs_mounts():
+            if uri.startswith(s + ":") and h.lower() == host.lower():
+                return path
+        time.sleep(0.2)
+    return ""
+
+
+def media_tops(root):
+    """DCIM, Pictures and Movies of every storage of a mounted phone; on a card or an iPhone DCIM is at the top."""
+    tops = []
+    bases = [""]
+    if not os.path.isdir(os.path.join(root, "DCIM")):
+        bases = sorted(n for n in os.listdir(root) if not n.startswith(".") and os.path.isdir(os.path.join(root, n)))
+    for b in bases:
+        for t in ("DCIM", "Pictures", "Movies"):
+            if os.path.isdir(os.path.join(root, b, t)):
+                tops.append(os.path.join(b, t))
+    return tops
+
+
+@contextlib.contextmanager
+def device_source(d):
+    if d["kind"] == "iphone":
+        if shutil.which("ifuse"):
+            base = os.path.join(runtime_dir(), "nyxus-phone-organizer")
+            os.makedirs(base, mode=0o700, exist_ok=True)
+            spot = tempfile.mkdtemp(prefix="iphone-", dir=base)
+            try:
+                rc, text = run(["ifuse", "-u", d["id"], "-o", "ro", spot], 30)
+                if rc:
+                    raise Problem("mount", "The iPhone could not be opened: %s" % (text.strip()[:200] or "no answer"))
+                try:
+                    if not os.path.isdir(os.path.join(spot, "DCIM")):
+                        raise Problem("no-media", "The iPhone shows no Camera Roll. Unlock it, then try again.")
+                    yield FolderSource(spot, ["DCIM"], d["id"], d["name"])
+                finally:
+                    run(["fusermount3" if shutil.which("fusermount3") else "fusermount", "-u", spot])
+            finally:
+                with contextlib.suppress(OSError):
+                    os.rmdir(spot)                 # only ever an empty folder: a mount that is still busy stays
+            return
+        root = next((m[2] for m in gvfs_mounts() if m[0] == "afc" and m[1].lower() == d["id"].lower()), "") \
+            or gio_mount("afc", d["id"])
+        if not root:
+            raise Problem("mount", "The iPhone could not be opened. Unlock it, tap Trust, and try again.")
+    else:
+        root = d["path"] or gio_mount("mtp", d.get("_serial", ""))
+        if not root and d.get("_adb") and shutil.which("adb"):
+            yield AdbSource(d["_serial"], d["name"])
+            return
+        if not root:
+            raise Problem("mount", "The phone could not be opened. Unlock it and choose File transfer in its USB notification.")
+    try:
+        tops = media_tops(root)
+    except OSError as e:
+        raise Problem("mount", "The device did not answer (%s). Unlock it and try again." % e.strerror) from e
+    if not tops:
+        raise Problem("no-media", "No camera folder is visible. Unlock the phone and choose File transfer in its USB notification.")
+    yield FolderSource(root, tops, d["id"], d["name"])
+
+
+@contextlib.contextmanager
+def open_source(args, dest):
+    if args.source:
+        root = os.path.abspath(os.path.expanduser(args.source))
+        if not os.path.isdir(root):
+            raise Problem("no-source", "There is no folder at %s" % root)
+        if inside(root, dest):
+            raise Problem("source-inside-dest", "The source folder is inside the destination. Pick another destination.", 2)
+        yield FolderSource(root, name=os.path.basename(root) or "Folder")
+    else:
+        with device_source(pick_device(args.device)) as src:
+            yield src
+
+
+# ------------------------------------------------------------------ the ledger and what is already in the destination
+SCHEMA = """CREATE TABLE IF NOT EXISTS files(
+  rel TEXT PRIMARY KEY, size INTEGER NOT NULL, mtime_ns INTEGER NOT NULL, sha256 TEXT NOT NULL,
+  source TEXT, source_rel TEXT, source_mtime_ns INTEGER, captured TEXT, run TEXT);
+CREATE INDEX IF NOT EXISTS files_source ON files(source, source_rel);"""
+
+
+class Library:
+    """The destination. The disk is the truth; the ledger remembers hashes so that they are worked out once."""
+    def __init__(self, dest, write=False):
+        self.dest, self.write = dest, write
+        self.path = os.path.join(dest, DB_NAME)
+        self.db = None
+        self.note = ""
+        try:
+            self._open()
+        except sqlite3.DatabaseError as e:
+            self.db = None
+            self.note = "The import ledger could not be read (%s); files are compared directly." % e
+            if write:                               # keep the damaged one, start a new one
+                os.rename(self.path, "%s.corrupt-%s" % (self.path, stamp()))
+                self._open()
+        self.by_size = collections.defaultdict(list)
+        self.known = {}                             # size -> {sha256: rel}, worked out when first asked for
+        self.names = set()
+        for d, dirs, files in os.walk(dest):
+            check_stop()
+            dirs[:] = [x for x in dirs if not x.startswith(".")]
+            for n in files:
+                rel = os.path.relpath(os.path.join(d, n), dest)
+                self.names.add(rel.lower())         # exFAT and NTFS do not tell IMG_1.JPG from img_1.jpg
+                if os.path.splitext(n)[1].lower() in PHOTO_EXT | VIDEO_EXT:
+                    with contextlib.suppress(OSError):
+                        st = os.lstat(os.path.join(d, n))
+                        if stat.S_ISREG(st.st_mode):
+                            self.by_size[st.st_size].append((rel, st.st_mtime_ns))
+            for n in dirs:
+                self.names.add(os.path.relpath(os.path.join(d, n), dest).lower())
+
+    def _open(self):
+        if self.write:
+            self.db = sqlite3.connect(self.path, timeout=30)
+            self.db.executescript(SCHEMA)
+        elif os.path.isfile(self.path):
+            self.db = sqlite3.connect("file:%s?mode=ro" % urllib.parse.quote(self.path), uri=True, timeout=30)
+        if self.db:
+            self.db.execute("SELECT count(*) FROM files").fetchone()
+
+    def rows(self, sql, args=()):
+        return self.db.execute(sql, args).fetchall() if self.db else []
+
+    def seen(self, src, e):
+        """Where this exact phone file went last time, when that copy is still here."""
+        if not src.device or e.mtime_ns <= 0:
+            return None
+        have = {(db_text(rel), m): rel for rel, m in self.by_size.get(e.size, ())}
+        for row in self.rows("SELECT rel, mtime_ns FROM files WHERE source=? AND source_rel=? AND size=? AND source_mtime_ns=?",
+                             (src.device, db_text(e.rel), e.size, e.mtime_ns)):
+            if row in have:
+                return have[row]
+        return None
+
+    def hashes(self, size):
+        """{sha256: rel} of the files here with that size."""
+        if size in self.known:
+            return self.known[size]
+        out = self.known[size] = {}
+        for rel, mtime_ns in self.by_size.get(size, ()):
+            row = self.rows("SELECT sha256 FROM files WHERE rel=? AND size=? AND mtime_ns=?", (db_text(rel), size, mtime_ns))
+            if row:
+                sha = row[0][0]
+            else:
+                try:
+                    with open(os.path.join(self.dest, rel), "rb") as f:
+                        sha = hash_stream(f)
+                except OSError:
+                    continue
+                if self.write:
+                    self.db.execute("INSERT OR REPLACE INTO files(rel,size,mtime_ns,sha256) VALUES(?,?,?,?)",
+                                    (db_text(rel), size, mtime_ns, sha))
+            out.setdefault(sha, rel)
+        return out
+
+    def add(self, rel, e, src, run_id):
+        st = os.stat(os.path.join(self.dest, rel))
+        self.db.execute("INSERT OR REPLACE INTO files VALUES(?,?,?,?,?,?,?,?,?)",
+                        (db_text(rel), st.st_size, st.st_mtime_ns, e.sha, src.device or None, db_text(e.rel), e.mtime_ns,
+                         e.when.isoformat() if e.when else None, run_id))
+
+    def close(self):
+        if self.db:
+            if self.write:
+                self.db.commit()
+            self.db.close()
+
+
+def db_text(name):
+    """SQLite takes only real Unicode; a name with stray bytes is kept in its escaped form."""
+    return name.encode("utf-8", "backslashreplace").decode("utf-8")
+
+
+# ------------------------------------------------------------------ the plan
+def check_layout(layout):
+    words = set(re.findall(r"\{([^{}]*)\}", layout))
+    rest = re.sub(r"\{[^{}]*\}", "", layout)
+    if words - {"year", "month", "day", "kind", "device"} or re.search(r"[{}\x00-\x1f\\]", rest) or layout.startswith("/") \
+            or any(p.startswith(".") or not p.strip() for p in layout.split("/")):
+        raise Problem("bad-layout", "That layout does not work: use {year} {month} {day} {kind} {device} and folder names, "
+                      "for example %s" % DEFAULT_LAYOUT, 2)
+    return layout
+
+
+def folder_name(text):
+    return re.sub(r'[/\\:*?"<>|\x00-\x1f]+', " ", text).strip(" .")[:80] or "Phone"
+
+
+def folder_for(layout, e, device_name):
+    if e.when is None:
+        return "Undated/" + e.kind
+    return layout.format(year="%04d" % e.when.year, month="%02d" % e.when.month, day="%02d" % e.when.day, kind=e.kind,
+                         device=folder_name(device_name))
+
+
+class MetaCache:
+    """Dates read during a scan, kept in ~/.cache so the import that follows does not read the phone twice."""
+    def __init__(self, src, use):
+        base = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(home(), ".cache"), "nyxus", "phone-organizer")
+        key = src.device or hashlib.sha256(os.path.realpath(src.root).encode("utf-8", "surrogateescape")).hexdigest()[:16]
+        self.path = os.path.join(base, key + ".json")
+        self.old, self.new = {}, {}
+        if use:
+            with contextlib.suppress(OSError, ValueError):
+                with open(self.path, encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict) and data.get("v") == 1 and isinstance(data.get("files"), dict):
+                    self.old = data["files"]
+
+    def get(self, e):
+        row = self.old.get(e.rel)
+        ok = isinstance(row, list) and len(row) == 8 and row[:2] == [e.size, e.mtime_ns] and e.mtime_ns > 0
+        return row if ok else None
+
+    def put(self, e, m, sha):
+        old = self.new.get(e.rel) or [e.size, e.mtime_ns, None, None, None, None, None, None]
+        if m:
+            old[2:7] = [m.when.isoformat() if m.when else "", m.clock.isoformat() if m.clock else "", m.how, m.screenshot, m.live]
+        if sha:
+            old[7] = sha
+        self.new[e.rel] = old
+
+    def save(self):
+        with contextlib.suppress(OSError):          # a cache: without it the next run is only slower
+            os.makedirs(os.path.dirname(self.path), mode=0o700, exist_ok=True)
+            tmp = "%s.%d" % (self.path, os.getpid())
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump({"v": 1, "files": {**self.old, **self.new}}, f)
+            os.replace(tmp, self.path)
+
+
+def describe(e, src, cache):
+    """Fill in when it was taken and what it is."""
+    row = cache.get(e)
+    m = Meta()
+    if row and row[2] is not None:
+        m.when = dt.datetime.fromisoformat(row[2]) if row[2] else None
+        m.clock = dt.datetime.fromisoformat(row[3]) if row[3] else None
+        m.how, m.screenshot, m.live = row[4], row[5], row[6]
+    else:
+        try:
+            m = src.meta(e)
+        except OSError:                             # the name and the file time still say something; the copy decides
+            if not src.alive():
+                raise
+    cache.put(e, m, None)
+    named = name_date(os.path.basename(e.rel))
+    try:
+        filed = sane(dt.datetime.fromtimestamp(e.mtime_ns / 1e9))
+    except (OverflowError, ValueError, OSError):
+        filed = None
+    for when, how in ((m.when, m.how), (named, "filename"), (m.clock, "video"), (filed, "mtime")):
+        if when:
+            e.when, e.how = when, how
+            break
+    else:
+        e.how = "none"
+    e.live = m.live
+    if e.ext in VIDEO_EXT:
+        e.kind = "Videos"
+    else:
+        e.kind = "Screenshots" if m.screenshot or is_screenshot_name(e.rel) else "Photos"
+
+
+def sha_of(e, src, cache):
+    if e.sha is None:
+        row = cache.get(e)
+        e.sha = row[7] if row and row[7] else src.sha256(e)
+        cache.put(e, None, e.sha)
+    return e.sha
+
+
+def pair_live_photos(entries):
+    """IMG_1234.HEIC + IMG_1234.MOV taken in the same moment are one Live Photo and stay together."""
+    stills = {}
+    for e in entries:
+        if e.ext in LIVE_STILL_EXT:
+            stills.setdefault(os.path.splitext(e.rel)[0].lower(), e)
+    for e in entries:
+        still = stills.get(os.path.splitext(e.rel)[0].lower()) if e.ext == ".mov" else None
+        if still is None or still.partner:
+            continue
+        near = e.when and still.when and abs((e.when - still.when).total_seconds()) <= 10
+        if e.live or near or e.dupe_of or still.dupe_of:
+            e.partner, still.partner = still, e
+            e.live = True
+
+
+def place(entries, layout, lib, device_name):
+    """Give every new file a name nothing else has. Both halves of a Live Photo get the same one."""
+    taken = lib.names
+
+    def free(folder, stem, exts):
+        n = 0
+        while True:
+            name = "%s/%s%s" % (folder, stem, "-%d" % n if n else "")
+            if not any((name + x).lower() in taken for x in exts):
+                return name
+            n += 1
+    for e in entries:
+        if e.dupe_of or e.target:
+            continue
+        lead = e.partner if e.partner and e.ext == ".mov" else e
+        stem = os.path.splitext(os.path.basename(e.rel))[0]
+        group = [x for x in (lead, lead.partner) if x and not x.dupe_of]
+        gone = [x for x in (lead, lead.partner) if x and x.dupe_of]
+        exts = [os.path.splitext(x.rel)[1] for x in group]
+        if gone:                                    # its other half is already here: join it, same name, same folder
+            name = os.path.splitext(gone[0].dupe_of)[0]
+            if any((name + x).lower() in taken for x in exts):
+                name = free(os.path.dirname(name) or ".", os.path.basename(name), exts)
+        else:
+            name = free(folder_for(layout, lead, device_name), stem, exts)
+        for x, ext in zip(group, exts):
+            x.target = os.path.normpath(name + ext)
+            taken.add(x.target.lower())
+
+
+class Plan:
+    def __init__(self, entries, ignored, unreadable, failed):
+        self.entries, self.ignored, self.unreadable, self.failed = entries, ignored, unreadable, failed
+        self.new = [e for e in entries if not e.dupe_of]
+        self.dupes = [e for e in entries if e.dupe_of]
+
+
+def make_plan(src, lib, layout, progress, rehash=False):
+    progress("list", 0, 0, force=True)
+    ignored = collections.Counter()
+    entries = src.list(lib.dest, ignored)
+    if not src.alive():
+        raise Problem("device-gone", "The device went away while it was being read. Nothing was changed.")
+    cache = MetaCache(src, not rehash)
+    failed = []
+    try:
+        todo = []
+        for e in entries:
+            e.dupe_of = None if rehash else lib.seen(src, e)
+            if not e.dupe_of:
+                todo.append(e)
+        # Two files can only be the same when their sizes are, so only those are read in full here.
+        sizes = collections.Counter(e.size for e in todo)
+        firsts = {}
+        done = 0
+        for e in todo:
+            check_stop()
+            progress("scan", done, len(todo), e.rel, dupes=len(entries) - len(todo))
+            done += 1
+            try:
+                if e.size in lib.by_size or sizes[e.size] > 1:
+                    sha = sha_of(e, src, cache)
+                    e.dupe_of = lib.hashes(e.size).get(sha)
+                    if not e.dupe_of:
+                        first = firsts.setdefault(sha, e)
+                        if first is not e:          # the same picture twice on the phone; its name comes below
+                            e.dupe_of = first
+                if not e.dupe_of:
+                    describe(e, src, cache)
+            except OSError as err:
+                if err.errno in GONE or not src.alive():
+                    raise Problem("device-gone", "The device went away while it was being read. Nothing was changed.") from err
+                failed.append({"file": e.rel, "error": err.strerror or str(err)})
+        cache.old = {}                              # finished: what is no longer on the phone is dropped from the cache
+    finally:
+        cache.save()
+    bad = {f["file"] for f in failed}
+    entries = [e for e in entries if e.rel not in bad]
+    twins = [e for e in entries if isinstance(e.dupe_of, Entry)]
+    keep = [e for e in entries if not isinstance(e.dupe_of, Entry)]
+    pair_live_photos(keep)
+    for e in keep:
+        if e.partner and e.ext == ".mov":
+            e.kind = "Photos"
+            if e.partner.when:
+                e.when = e.partner.when
+    place(keep, layout, lib, src.name)
+    for e in twins:
+        e.dupe_of = e.dupe_of.target
+    progress("scan", len(todo), len(todo), dupes=sum(1 for e in entries if e.dupe_of), force=True)
+    return Plan(entries, ignored, src.unreadable, failed)
+
+
+def summary(plan, src, lib, listing=False):
+    counts = {"photos": 0, "videos": 0, "screenshots": 0, "live_photos": 0, "live_videos": 0}
+    years, how = {}, collections.Counter()
+    for e in plan.new:
+        moving = e.partner is not None and e.ext == ".mov"
+        what = "live_videos" if moving else e.kind.lower()
+        counts[what] += 1
+        if moving:
+            counts["live_photos"] += 1
+        y = years.setdefault("%04d" % e.when.year if e.when else "undated",
+                             {"files": 0, "bytes": 0, "photos": 0, "videos": 0, "screenshots": 0, "live_videos": 0})
+        y["files"] += 1
+        y["bytes"] += e.size
+        y[what] += 1
+        how[e.how] += 1
+    size = sum(e.size for e in plan.new)
+    free = shutil.disk_usage(existing_parent(lib.dest)).free
+    out = {"ok": True, "source": src.name, "dest": lib.dest, "found": len(plan.entries), "new": len(plan.new),
+           "duplicates": len(plan.dupes), "counts": counts, "bytes_new": size, "gb_new": round(size / 1e9, 3),
+           "bytes_duplicates": sum(e.size for e in plan.dupes), "bytes_total": sum(e.size for e in plan.entries),
+           "years": dict(sorted(years.items())), "date_from": dict(how), "ignored": dict(plan.ignored),
+           "unreadable": plan.unreadable + len(plan.failed), "errors": plan.failed[:50], "free_bytes": free,
+           "enough_space": free > size + 64 * CHUNK or not size, "note": lib.note}
+    if listing:
+        out["files"] = [{"source": e.rel, "target": e.target, "duplicate_of": e.dupe_of, "size": e.size,
+                         "captured": e.when.isoformat() if e.when else None, "date_from": e.how, "kind": e.kind,
+                         "live": e.live} for e in plan.entries]
+    return out
+
+
+# ------------------------------------------------------------------ import
+def stamp():
+    return dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+
+def tsv(text):
+    return str(text).replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
+
+
+def untsv(text):
+    return re.sub(r"\\(.)", lambda m: {"t": "\t", "n": "\n", "r": "\r"}.get(m.group(1), m.group(1)), text)
+
+
+class Manifest:
+    """import-<stamp>.tsv. A row is on disk before its file appears, so even a pulled plug can be undone."""
+    def __init__(self, dest, src):
+        d = os.path.join(dest, MANIFESTS)
+        os.makedirs(d, exist_ok=True)
+        base = stamp()
+        for n in range(100):
+            self.run = base + ("-%d" % n if n else "")
+            self.path = os.path.join(d, "import-%s.tsv" % self.run)
+            if os.path.exists(self.path[:-4] + ".undone.tsv"):
+                continue
+            with contextlib.suppress(FileExistsError):
+                self.f = open(self.path, "x", encoding="utf-8", errors="surrogateescape")
+                break
+        else:
+            raise Problem("manifest", "The undo manifest could not be created.")
+        self.f.write("# nyxus-phone-organizer import, version 1\n# made\t%s\n# from\t%s\naction\tpath\tsize\tsha256\tcaptured\tsource\n"
+                     % (dt.datetime.now().astimezone().isoformat(timespec="seconds"), tsv(src.name)))
+        self._sync()
+
+    def _sync(self):
+        self.f.flush()
+        os.fsync(self.f.fileno())
+
+    def row(self, *cells):
+        self.f.write("\t".join(tsv(c) for c in cells) + "\n")
+        self._sync()
+
+    def close(self):
+        self.f.close()
+
+
+def make_folder(dest, rel, manifest):
+    missing = []
+    while rel and not os.path.isdir(os.path.join(dest, rel)):
+        missing.append(rel)
+        rel = os.path.dirname(rel)
+    for r in reversed(missing):
+        manifest.row("mkdir", r, 0, "", "", "")
+        os.mkdir(os.path.join(dest, r))
+
+
+def publish(tmp, final):
+    """Move a finished copy to its name; FileExistsError when something is there. Never replaces a file."""
+    try:
+        os.link(tmp, final)
+        os.unlink(tmp)
+    except FileExistsError:
+        raise
+    except OSError:                                 # exFAT and friends have no hard links: reserve the name, then fill it
+        os.close(os.open(final, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+        os.replace(tmp, final)
+
+
+def copy_checked(src, e, tmp, tick):
+    """Copy, hash on the way, then read the copy back from the disk."""
+    h, n = hashlib.sha256(), 0
+    with src.open(e) as fin, open(tmp, "xb") as fout:
+        while True:
+            check_stop()
+            block = fin.read(CHUNK)
+            if not block:
+                break
+            fout.write(block)
+            h.update(block)
+            n += len(block)
+            tick(n)
+        fout.flush()
+        os.fsync(fout.fileno())
+    if n != e.size:
+        raise OSError(errno.EIO, "only %d of %d bytes arrived" % (n, e.size))
+    with open(tmp, "rb") as f:
+        with contextlib.suppress(OSError, AttributeError):
+            os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        if hash_stream(f) != h.hexdigest():
+            raise OSError(errno.EIO, "the copy does not match the original")
+    when_ns = e.mtime_ns if e.mtime_ns > 0 else int(e.when.timestamp() * 1e9) if e.when else 0
+    if when_ns:
+        os.utime(tmp, ns=(when_ns, when_ns))
+    return h.hexdigest()
+
+
+@contextlib.contextmanager
+def dest_lock(dest):
+    f = open(os.path.join(dest, LOCK_NAME), "a")
+    try:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            if e.errno in (errno.EAGAIN, errno.EACCES):
+                raise Problem("busy", "Another import into this folder is running.") from e
+            # a network drive without locks: carry on, publish() still never replaces a file
+        yield
+    finally:
+        f.close()
+
+
+def clear_incoming(dest):
+    """Unfinished copies of a run that was cut off. Only files this tool named itself."""
+    d = os.path.join(dest, INCOMING)
+    os.makedirs(d, exist_ok=True)
+    for n in os.listdir(d):
+        if re.match(r"^part-\d+-\d+$", n):
+            os.unlink(os.path.join(d, n))
+    return d
+
+
+def do_import(src, dest, layout, progress, rehash):
+    os.makedirs(dest, exist_ok=True)
+    with dest_lock(dest):
+        incoming = clear_incoming(dest)
+        lib = Library(dest, write=True)
+        manifest = None
+        try:
+            plan = make_plan(src, lib, layout, progress, rehash)
+            result = summary(plan, src, lib)
+            if not result["enough_space"]:
+                raise Problem("no-space", "Not enough room: %s to copy, %s free." % (human(result["bytes_new"]), human(result["free_bytes"])),
+                              needed=result["bytes_new"], free=result["free_bytes"])
+            total, size, dupes = len(plan.new), result["bytes_new"], len(plan.dupes)
+            done = copied = strikes = 0
+            failed = list(plan.failed)
+            ended, why = "done", ""
+            known = {}
+            for i, e in enumerate(plan.new):
+                progress("copy", i, total, e.rel, copied, size, dupes, len(failed), force=True)
+                tmp = os.path.join(incoming, "part-%d-%d" % (os.getpid(), i))
+                try:
+                    check_stop()
+                    e.sha = copy_checked(src, e, tmp, lambda n, i=i, e=e: progress("copy", i, total, e.rel, copied + n, size, dupes, len(failed)))
+                    if e.sha in known:              # it changed on the phone since the scan and is a twin now
+                        dupes += 1
+                        continue
+                    manifest = manifest or Manifest(dest, src)
+                    make_folder(dest, os.path.dirname(e.target), manifest)
+                    stem, ext = os.path.splitext(e.target)
+                    for n in range(1000):           # something else may have taken the name since the plan
+                        target = "%s-%d%s" % (stem, n, ext) if n else e.target
+                        if os.path.lexists(os.path.join(dest, target)):
+                            continue
+                        manifest.row("copy", target, e.size, e.sha, e.when.isoformat() if e.when else "", e.rel)
+                        try:
+                            publish(tmp, os.path.join(dest, target))
+                            break
+                        except FileExistsError:
+                            continue
+                    else:
+                        raise OSError(errno.EEXIST, "no free name")
+                    lib.add(target, e, src, manifest.run)
+                    lib.db.commit()
+                    known[e.sha] = target
+                    done += 1
+                    copied += e.size
+                    strikes = 0
+                except Stopped:
+                    ended = "stopped"
+                    break
+                except OSError as err:
+                    failed.append({"file": e.rel, "error": err.strerror or str(err)})
+                    strikes += 1
+                    if err.errno == errno.ENOSPC:
+                        ended, why = "failed", "The destination is full."
+                    elif err.errno in GONE or not src.alive():
+                        ended, why = "failed", "The device went away. Plug it in again and import once more: what is here is kept."
+                    elif strikes >= 20:
+                        ended, why = "failed", "Twenty files in a row could not be copied, so the import stopped."
+                    if ended == "failed":
+                        break
+                finally:
+                    with contextlib.suppress(FileNotFoundError):
+                        os.unlink(tmp)
+            result.update(phase=ended, ok=ended == "done" and not failed, imported=done, bytes_copied=copied, bytes_total=size,
+                          done=done, total=total, skipped_dupes=dupes, duplicates=dupes, failed=len(failed), errors=failed[:50],
+                          current_file="", manifest=manifest.path if manifest else "", message=why)
+            return result
+        finally:
+            if manifest:
+                manifest.close()
+            lib.close()
+            with contextlib.suppress(OSError):
+                os.rmdir(incoming)
+
+
+# ------------------------------------------------------------------ undo
+def read_manifest(path):
+    """-> (info, rows). Everything in it is checked again before it is used: it is only a text file."""
+    info, rows = {}, []
+    with open(path, encoding="utf-8", errors="surrogateescape", newline="\n") as f:
+        first = f.readline()
+        if not first.startswith("# nyxus-phone-organizer import, version 1"):
+            raise Problem("bad-manifest", "That is not an import manifest: %s" % path, 2)
+        for line in f:
+            if not line.endswith("\n"):
+                break                               # cut off while it was written: that file never appeared
+            cells = [untsv(c) for c in line[:-1].split("\t")]
+            if cells[0].startswith("# ") and len(cells) == 2:
+                info[cells[0][2:]] = cells[1]
+            elif cells[0] in ("copy", "mkdir") and len(cells) == 6:
+                rows.append({"action": cells[0], "path": cells[1], "size": whole(cells[2]) or 0, "sha256": cells[3]})
+    return info, rows
+
+
+def history(dest):
+    out = []
+    try:
+        names = os.listdir(os.path.join(dest, MANIFESTS))
+    except OSError:
+        return out
+    for n in names:
+        m = re.match(r"^import-(\d{8}-\d{6}(?:-\d+)?)(\.undone)?\.tsv$", n)
+        if not m:
+            continue
+        path = os.path.join(dest, MANIFESTS, n)
+        try:
+            info, rows = read_manifest(path)
+        except (OSError, Problem):
+            continue
+        files = {r["path"]: r["size"] for r in rows if r["action"] == "copy"}
+        out.append({"manifest": path, "run": m.group(1), "made": info.get("made", ""), "source": info.get("from", ""),
+                    "files": len(files), "bytes": sum(files.values()), "undone": bool(m.group(2))})
+    # "…-10" is later than "…-9"
+    return sorted(out, key=lambda r: [int(x) for x in r["run"].split("-")], reverse=True)
+
+
+def safe_target(dest, rel):
+    """The full path for a manifest row, or None when it points outside the destination or at our own files."""
+    parts = rel.split("/")
+    if os.path.isabs(rel) or any(p in ("", ".", "..") for p in parts) or parts[0].startswith("."):
+        return None
+    full = os.path.join(dest, rel)
+    return full if inside(os.path.dirname(full), dest) else None
+
+
+def to_trash(path, dest, run_id):
+    """The desktop Trash (freedesktop spec); a folder inside the destination when that drive has none. Never a delete."""
+    dev = os.lstat(path).st_dev
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(home(), ".local", "share")
+    try:
+        if os.stat(existing_parent(data)).st_dev == dev:
+            can, shown = os.path.join(data, "Trash"), os.path.abspath(path)
+        else:
+            top = os.path.dirname(os.path.abspath(path))
+            while not os.path.ismount(top):
+                top = os.path.dirname(top)
+            can, shown = os.path.join(top, ".Trash-%d" % os.getuid()), os.path.relpath(path, top)
+        for sub in ("files", "info"):
+            os.makedirs(os.path.join(can, sub), mode=0o700, exist_ok=True)
+        if os.path.islink(can) or os.stat(can).st_uid != os.getuid():
+            raise OSError(errno.EPERM, "not our Trash")
+        stem, ext = os.path.splitext(os.path.basename(path))
+        for n in range(1, 100000):
+            name = "%s.%d%s" % (stem, n, ext) if n > 1 else stem + ext
+            info = os.path.join(can, "info", name + ".trashinfo")
+            if os.path.lexists(os.path.join(can, "files", name)):
+                continue
+            try:
+                f = open(info, "x", encoding="utf-8")
+            except FileExistsError:
+                continue
+            with f:
+                f.write("[Trash Info]\nPath=%s\nDeletionDate=%s\n"
+                        % (urllib.parse.quote(shown.encode("utf-8", "surrogateescape")), dt.datetime.now().isoformat(timespec="seconds")))
+            try:
+                os.rename(path, os.path.join(can, "files", name))
+            except OSError:
+                os.unlink(info)
+                raise
+            return "trash"
+        raise OSError(errno.EEXIST, "Trash is full of that name")
+    except OSError:
+        spot = os.path.join(dest, ".nyxus-undone", run_id, os.path.relpath(path, dest))
+        os.makedirs(os.path.dirname(spot), exist_ok=True)
+        if os.path.lexists(spot):
+            raise
+        os.rename(path, spot)
+        return "folder"
+
+
+def do_undo(path, dry, progress):
+    path = os.path.abspath(path)
+    m = re.match(r"^import-([0-9-]+)(\.undone)?\.tsv$", os.path.basename(path))
+    if not m or os.path.basename(os.path.dirname(path)) != MANIFESTS:
+        raise Problem("bad-manifest", "An import manifest lives in <destination>/%s/import-….tsv" % MANIFESTS, 2)
+    if m.group(2):
+        raise Problem("already-undone", "That import was already undone.")
+    dest = os.path.dirname(os.path.dirname(path))
+    if not os.path.isfile(path):
+        raise Problem("no-manifest", "There is no manifest at %s" % path)
+    with contextlib.nullcontext() if dry else dest_lock(dest):
+        _info, rows = read_manifest(path)
+        copies = list({r["path"]: r for r in rows if r["action"] == "copy"}.values())
+        res = {"ok": True, "dest": dest, "manifest": path, "dry_run": dry, "total": len(copies), "undone": 0, "bytes": 0,
+               "changed": [], "missing": 0, "errors": [], "went_to": ""}
+        went, gone = set(), []
+        for i, r in enumerate(copies):
+            check_stop()
+            progress("undo", i, len(copies), r["path"], force=i == 0)
+            full = safe_target(dest, r["path"])
+            if full is None:
+                res["errors"].append({"file": r["path"], "error": "not inside the destination"})
+                continue
+            try:
+                st = os.lstat(full)
+            except FileNotFoundError:
+                res["missing"] += 1
+                gone.append(r["path"])
+                continue
+            try:
+                same = stat.S_ISREG(st.st_mode) and st.st_size == r["size"]
+                if same:
+                    with open(full, "rb") as f:
+                        same = hash_stream(f) == r["sha256"]
+                if not same:                        # edited since: that is the person's work now, it stays
+                    res["changed"].append(r["path"])
+                    continue
+                if not dry:
+                    went.add(to_trash(full, dest, m.group(1)))
+                    gone.append(r["path"])
+                res["undone"] += 1
+                res["bytes"] += r["size"]
+            except OSError as e:
+                res["errors"].append({"file": r["path"], "error": e.strerror or str(e)})
+        res["ok"] = not res["errors"]
+        if dry:
+            return res
+        for r in sorted((r["path"] for r in rows if r["action"] == "mkdir"), key=len, reverse=True):
+            full = safe_target(dest, r)
+            if full:
+                with contextlib.suppress(OSError):
+                    os.rmdir(full)                  # only the folders the import made, and only when they are empty
+        db = os.path.join(dest, DB_NAME)
+        if os.path.isfile(db):
+            with contextlib.suppress(sqlite3.DatabaseError):
+                with contextlib.closing(sqlite3.connect(db, timeout=30)) as c:
+                    c.executemany("DELETE FROM files WHERE rel=?", [(db_text(p),) for p in gone])
+                    c.commit()
+        res["went_to"] = "folder" if "folder" in went else "trash" if went else ""
+        if res["ok"]:                               # with errors it stays, so that undo can be tried again
+            done = path[:-4] + ".undone.tsv"
+            os.rename(path, done)
+            res["manifest"] = done
+        return res
+
+
+# ------------------------------------------------------------------ commands
+def cmd_devices(args):
+    found = [public(d) for d in find_devices()]
+    if args.json:
+        say_json({"ok": True, "devices": found, "default_dest": default_dest(),
+                  "tools": {t: bool(shutil.which(t)) for t in ("idevice_id", "ifuse", "gio", "adb", "exiftool", "ffprobe")}})
+    elif not found:
+        say("Nothing connected. Plug in an iPhone or Android phone over USB and unlock it.")
+    for d in [] if args.json else found:
+        more = [d["model"], d["os_version"], "%d%%" % d["battery"] if d["battery"] is not None else "", d["message"] or d["state"]]
+        say("%-8s %s  (%s)\n         --device %s" % (d["kind"], printable(d["name"]), ", ".join(x for x in more if x), d["id"]))
+    return 0
+
+
+def tell_plan(s):
+    c = s["counts"]
+    say("From        %s" % printable(s["source"]))
+    say("Into        %s" % printable(s["dest"]))
+    say("New         %d files, %s" % (s["new"], human(s["bytes_new"])))
+    say("            %d photos (%d Live Photos), %d videos, %d screenshots" % (c["photos"], c["live_photos"], c["videos"], c["screenshots"]))
+    say("Skipped     %d already here" % s["duplicates"])
+    for y, v in s["years"].items():
+        say("  %-8s  %5d files  %s" % (y, v["files"], human(v["bytes"])))
+    if s["ignored"]:
+        say("Not media   " + ", ".join("%d %s" % (n, printable(x)) for x, n in sorted(s["ignored"].items())))
+    if s["unreadable"]:
+        say("Unreadable  %d" % s["unreadable"])
+    if not s["enough_space"]:
+        say("Not enough room: only %s free." % human(s["free_bytes"]))
+
+
+def cmd_scan(args):
+    layout, dest = check_layout(args.layout), resolve_dest(args.dest)
+    progress = Progress(args)
+    with open_source(args, dest) as src:
+        lib = Library(dest)
+        try:
+            s = summary(make_plan(src, lib, layout, progress, args.rehash), src, lib, args.list)
+        finally:
+            lib.close()
+    progress.end()
+    s.update(phase="planned", dry_run=True)
+    if args.json or args.json_progress:
+        say_json(s)
+    else:
+        tell_plan(s)
+        if args.cmd == "import" and s["new"]:
+            say("Nothing was copied. Add --apply to import.")
+    return 0
+
+
+def cmd_import(args):
+    if not args.apply or args.dry_run:
+        return cmd_scan(args)
+    layout, dest = check_layout(args.layout), resolve_dest(args.dest)
+    progress = Progress(args)
+    with open_source(args, dest) as src:
+        r = do_import(src, dest, layout, progress, args.rehash)
+    progress.end()
+    if not finish(args, r):
+        say("%d of %d files copied (%s), %d already here, %d failed." % (r["imported"], r["total"], human(r["bytes_copied"]), r["duplicates"], r["failed"]))
+        for e in r["errors"]:
+            say("  %s: %s" % (printable(e["file"]), e["error"]))
+        if r["message"]:
+            say(r["message"])
+        if r["manifest"]:
+            say("Undo with: nyxus-phone-organizer undo %s" % shlex.quote(r["manifest"]))
+    return {"done": 3 if r["failed"] else 0, "stopped": 130}.get(r["phase"], 1)
+
+
+def cmd_history(args):
+    dest = resolve_dest(args.dest)
+    rows = history(dest)
+    if args.json:
+        say_json({"ok": True, "dest": dest, "imports": rows})
+    for r in [] if args.json else rows:
+        say("%s  %5d files  %9s  %s%s" % (r["made"], r["files"], human(r["bytes"]), printable(r["source"]), "  (undone)" if r["undone"] else ""))
+    return 0
+
+
+def cmd_undo(args):
+    path = args.manifest
+    if not path:
+        if not args.last:
+            raise Problem("usage", "Say which import: a manifest, or --last.", 2)
+        path = next((r["manifest"] for r in history(resolve_dest(args.dest)) if not r["undone"]), "")
+        if not path:
+            raise Problem("nothing-to-undo", "There is no import to undo.")
+    progress = Progress(args)
+    r = do_undo(path, args.dry_run, progress)
+    progress.end()
+    r["phase"] = "undone"
+    if not finish(args, r):
+        say("%s %d of %d files (%s)%s." % ("Would take back" if args.dry_run else "Took back", r["undone"], r["total"], human(r["bytes"]),
+                                           "; they are in the Trash" if r["went_to"] == "trash" else
+                                           "; they are in %s" % os.path.join(r["dest"], ".nyxus-undone") if r["went_to"] else ""))
+        if r["changed"]:
+            say("%d changed since the import, so they stay." % len(r["changed"]))
+        for e in r["errors"]:
+            say("  %s: %s" % (printable(e["file"]), e["error"]))
+    return 0 if r["ok"] else 3
+
+
+def cmd_job(args):
+    j = read_job()
+    if args.cmd == "stop" and j.get("running"):
+        os.kill(j["pid"], signal.SIGTERM)
+    if args.json:
+        say_json(dict({"ok": True, "running": False, "phase": ""}, **j))
+    else:
+        say("Stopping." if args.cmd == "stop" and j.get("running") else "%s: %s" % (j["job"], j["phase"]) if j else "Nothing is running.")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="nyxus-phone-organizer", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def command(name, fn, **kw):
+        p = sub.add_parser(name, **kw)
+        p.set_defaults(fn=fn)
+        p.add_argument("--json", action="store_true", help="one JSON object instead of text")
+        return p
+    command("devices", cmd_devices, help="what is connected")
+    for name, fn in (("scan", cmd_scan), ("import", cmd_import)):
+        p = command(name, fn, help="look only" if name == "scan" else "copy what is new (needs --apply)")
+        who = p.add_mutually_exclusive_group()
+        who.add_argument("--device", metavar="ID", default="")
+        who.add_argument("--source", metavar="DIR", default="")
+        p.add_argument("--dest", metavar="DIR", default="")
+        p.add_argument("--layout", default=DEFAULT_LAYOUT)
+        p.add_argument("--json-progress", action="store_true")
+        p.add_argument("--rehash", action="store_true")
+        p.add_argument("--list", action="store_true", help="with --json: every file and where it goes")
+        p.add_argument("--dry-run", action="store_true", help="look only, whatever else is given")
+        if name == "import":
+            p.add_argument("--apply", action="store_true", help="really copy")
+            p.add_argument("--job", metavar="TOKEN", default="")
+    command("history", cmd_history, help="imports made into a destination").add_argument("--dest", metavar="DIR", default="")
+    p = command("undo", cmd_undo, help="take one import back")
+    p.add_argument("manifest", nargs="?", default="")
+    p.add_argument("--last", action="store_true")
+    p.add_argument("--dest", metavar="DIR", default="")
+    p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--json-progress", action="store_true")
+    p.add_argument("--job", metavar="TOKEN", default="")
+    command("job", cmd_job, help="how far the --job run is")
+    command("stop", cmd_job, help="stop the --job run; what is copied stays")
+    args = ap.parse_args(argv)
+    for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, _on_signal)
+    try:
+        return args.fn(args)
+    except Problem as e:
+        if not finish(args, dict(e.extra, ok=False, phase="error", error=e.code, message=e.message)):
+            say("nyxus-phone-organizer: " + e.message, sys.stderr)
+        return e.exit_code
+    except Stopped:
+        if not finish(args, {"ok": False, "phase": "stopped", "error": "stopped", "message": "Stopped."}):
+            say("Stopped.", sys.stderr)
+        return 130
+    except OSError as e:
+        text = "%s%s" % (e.strerror or e, ": " + str(e.filename) if e.filename else "")
+        if not finish(args, {"ok": False, "phase": "error", "error": "io", "message": text}):
+            say("nyxus-phone-organizer: " + text, sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

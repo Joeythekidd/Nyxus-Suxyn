@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Browser look
+Comment=Gives the browser the black Nyxus theme and new tab page. Opens no window
+# Settings > Apps > Browser decides: what is switched off there stays off. The grep keeps an older nyxus-chromium,
+# which would open a browser, from being run.
+Exec=sh -c "grep -qs -e --nyxus-look-only /usr/local/bin/nyxus-chromium && exec /usr/local/bin/nyxus-chromium --nyxus-look-only"
+TryExec=/usr/local/bin/nyxus-chromium
+Icon=chromium
+NoDisplay=true
+Terminal=false

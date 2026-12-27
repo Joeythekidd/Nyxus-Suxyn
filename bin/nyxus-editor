@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# ════════════════════════════════════════════════════════════════════
+# nyxus-editor — open native Text Editor in the desktop shell (`quickshell/Editor.qml`)
+#
+# Usage:
+#   nyxus-editor                  open Text Editor in the shell
+#   nyxus-editor FILE [FILE...]   open one or more files in tabs
+#   nyxus-editor --new            open Text Editor with a new untitled tab
+#   nyxus-editor --version        print version information
+#   nyxus-editor -h, --help       show this help
+#
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ════════════════════════════════════════════════════════════════════
+set -euo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: nyxus-editor [OPTION] [--] [FILE|URI...]
+  (default)        open Text Editor in the desktop shell (and open FILEs if given)
+  --new            open a new untitled document tab
+  --version        show version information
+  -h, --help       show this help
+EOF
+}
+
+decode_file_uri() {
+    local s="${1#file://}"
+    if [[ "${s}" == localhost/* ]]; then
+        s="${s#localhost}"
+    fi
+    local out="" ch=""
+    while [[ "${s}" =~ ^([^%]*)%([0-9A-Fa-f]{2})(.*)$ ]]; do
+        out+="${BASH_REMATCH[1]}"
+        printf -v ch '%b' "\\x${BASH_REMATCH[2]}"
+        out+="${ch}"
+        s="${BASH_REMATCH[3]}"
+    done
+    printf '%s\n' "${out}${s}"
+}
+
+resolve_editor_arg() {
+    local raw="$1"
+    if [[ "${raw}" == file://* ]]; then
+        raw="$(decode_file_uri "${raw}")"
+    fi
+    if command -v realpath >/dev/null; then
+        realpath -m -- "${raw}"
+    elif [[ "${raw}" == /* ]]; then
+        printf '%s\n' "${raw}"
+    else
+        printf '%s/%s\n' "${PWD}" "${raw}"
+    fi
+}
+
+call_editor_ipc() {
+    local out rc=0
+    out="$(qs ipc call -- editor "$@" 2>&1)" || rc=$?
+    if [[ "${out}" == "Target not found."* ]]; then
+        echo "nyxus-editor: the shell is running but has no 'editor' target." >&2
+        printf '%s\n' "${out}" >&2
+        exit 2
+    fi
+    if [[ "${rc}" -ne 0 ]]; then
+        printf '%s\n' "${out}" >&2
+        exit "${rc}"
+    fi
+    if [[ -n "${out}" ]]; then
+        printf '%s\n' "${out}"
+    fi
+}
+
+new_mode=0
+while [[ "$#" -gt 0 ]]; do
+    case "$1" in
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        --version)
+            echo "nyxus-editor 1.0 (shell)"
+            exit 0
+            ;;
+        --new)
+            new_mode=1
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        -*)
+            echo "nyxus-editor: unknown option: $1" >&2
+            usage >&2
+            exit 2
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
+
+if [[ "${new_mode}" -eq 1 && "$#" -gt 0 ]]; then
+    echo "nyxus-editor: --new cannot be combined with file arguments." >&2
+    usage >&2
+    exit 2
+fi
+
+command -v qs >/dev/null || { echo "nyxus-editor: the shell (qs) is not running." >&2; exit 2; }
+
+if [[ "${new_mode}" -eq 1 ]]; then
+    call_editor_ipc newdoc
+    exit 0
+fi
+
+resolved=()
+for arg in "$@"; do
+    [[ -n "${arg}" ]] || continue
+    resolved+=("$(resolve_editor_arg "${arg}")")
+done
+
+if [[ "${#resolved[@]}" -eq 0 ]]; then
+    call_editor_ipc engage
+    exit 0
+fi
+
+for path in "${resolved[@]}"; do
+    call_editor_ipc at "${path}"
+done
+exit 0

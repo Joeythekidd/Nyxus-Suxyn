@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS Hardware settings polkit policy   rev 2026-12-22 (W3-13)
+
+     Every action here names ONE program, the root-owned fixed-verb helper
+     /usr/local/libexec/nyxus-hwcaps-root, and ONE verb of it
+     (org.freedesktop.policykit.exec.argv1).
+
+     No password for the person at the screen (allow_active yes), and only these
+     four: brightness, keyboard light, power profile, fan. The helper keeps the fan
+     at or above its safe floor. A remote or background session is still asked.
+
+     Everything else is auth_admin: one password, one change, never kept.
+
+     com.nyxus.hwcaps.helper is the older spelling "set VERB VALUE" (argv1 is "set"),
+     kept so a half-finished upgrade still works. It always asks.
+
+     EVERY action must carry argv1. One without it would match every verb of the
+     helper, and could be picked in place of the verb's own action.
+     (No double hyphen anywhere in this comment: XML forbids it.)
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="com.nyxus.hwcaps.backlight">
+    <description>Change the screen brightness</description>
+    <message>Authentication is required to change the screen brightness</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">backlight</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.kbd-led">
+    <description>Change the keyboard light</description>
+    <message>Authentication is required to change the keyboard light</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">kbd-led</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.platform-profile">
+    <description>Change the power profile</description>
+    <message>Authentication is required to change the power profile</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">platform-profile</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.fan">
+    <description>Change the fan mode</description>
+    <message>Authentication is required to change the fan mode</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fan</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.governor">
+    <description>Change the processor governor</description>
+    <message>Authentication is required to change how the processor picks its speed</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">governor</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.epp">
+    <description>Change the processor energy preference</description>
+    <message>Authentication is required to change the processor energy preference</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">epp</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.battery-end">
+    <description>Change the battery charge limit</description>
+    <message>Authentication is required to change the battery charge limit</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">battery-end</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.fn-lock">
+    <description>Change the Fn lock</description>
+    <message>Authentication is required to change the Fn lock</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">fn-lock</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.boost">
+    <description>Turn processor boost on or off</description>
+    <message>Authentication is required to turn processor boost on or off</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">boost</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.kill">
+    <description>End a process of another user</description>
+    <message>Authentication is required to end a process that belongs to another user or to the system</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">kill</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.hwcaps.helper">
+    <description>Change a hardware setting</description>
+    <message>Authentication is required to change a hardware setting</message>
+    <icon_name>cpu</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-hwcaps-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

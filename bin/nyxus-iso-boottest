@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""nyxus-iso-boottest — boot a built ISO in qemu and photograph what happens.
+
+Item 100 on the release checklist is "the ISO has not been booted to a
+desktop yet". The only honest way to close it is to boot the thing and
+look at the screen, so this boots the ISO headless under KVM and takes
+screenshots on a timer through QMP.
+
+It does not decide for you whether the desktop came up. It captures the
+frames and reports what it captured; a human looks at them. A script that
+declared "boot OK" because qemu did not exit would be exactly the kind of
+claim this project keeps having to walk back.
+
+  nyxus-iso-boottest ISO --firmware uefi --seconds 180
+  nyxus-iso-boottest ISO --firmware bios --shots 20,60,120,180
+
+Exit status is about whether the *test* ran, not whether the boot was
+good. Read the report.
+"""
+import argparse
+import base64
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+OVMF_CANDIDATES = [
+    ("/usr/share/edk2/x64/OVMF_CODE.4m.fd", "/usr/share/edk2/x64/OVMF_VARS.4m.fd"),
+    ("/usr/share/ovmf/x64/OVMF_CODE.4m.fd", "/usr/share/ovmf/x64/OVMF_VARS.4m.fd"),
+    ("/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"),
+]
+
+
+def die(msg):
+    print(f"boottest: {msg}", file=sys.stderr)
+    sys.exit(2)
+
+
+class Qmp:
+    """Minimal QMP client. Enough to negotiate and take a screendump."""
+
+    def __init__(self, path):
+        self.path = path
+        self.sock = None
+        self.f = None
+
+    def connect(self, timeout=60):
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.settimeout(10)
+                s.connect(self.path)
+                self.sock = s
+                self.f = s.makefile("rw", encoding="utf-8", newline="\n")
+                self.f.readline()  # greeting
+                self.cmd("qmp_capabilities")
+                return True
+            except (FileNotFoundError, ConnectionRefusedError, socket.timeout):
+                time.sleep(0.5)
+        return False
+
+    def cmd(self, name, **args):
+        msg = {"execute": name}
+        if args:
+            msg["arguments"] = args
+        self.f.write(json.dumps(msg) + "\n")
+        self.f.flush()
+        while True:
+            line = self.f.readline()
+            if not line:
+                raise RuntimeError("qmp closed")
+            msg = json.loads(line)
+            if "event" in msg:
+                continue
+            return msg
+
+    def close(self):
+        try:
+            if self.f:
+                self.f.close()
+            if self.sock:
+                self.sock.close()
+        except OSError:
+            pass
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("iso")
+    ap.add_argument("--firmware", choices=("uefi", "bios"), default="uefi")
+    ap.add_argument("--seconds", type=int, default=180,
+                    help="how long to let it run before shutting down")
+    ap.add_argument("--shots", default="",
+                    help="comma-separated seconds at which to capture")
+    ap.add_argument("--out", default="")
+    ap.add_argument("--memory", default="4096")
+    ap.add_argument("--smp", default="4")
+    args = ap.parse_args()
+
+    iso = os.path.abspath(args.iso)
+    if not os.path.isfile(iso):
+        die(f"no such ISO: {iso}")
+    if not shutil.which("qemu-system-x86_64"):
+        die("qemu-system-x86_64 is not installed")
+
+    out = args.out or os.path.join(
+        os.path.dirname(iso) or ".", f"boottest-{args.firmware}")
+    os.makedirs(out, exist_ok=True)
+
+    if args.shots:
+        shots = sorted({int(x) for x in args.shots.split(",") if x.strip()})
+    else:
+        shots = [15, 30, 60, 90, 120, args.seconds]
+        shots = sorted({s for s in shots if s <= args.seconds})
+
+    accel = []
+    if os.access("/dev/kvm", os.R_OK | os.W_OK):
+        accel = ["-enable-kvm", "-cpu", "host"]
+        kvm_note = "KVM"
+    else:
+        kvm_note = "NO KVM (emulated, slow — timings below may be too tight)"
+
+    tmp = tempfile.mkdtemp(prefix="nyxus-boottest-")
+    qmp_path = os.path.join(tmp, "qmp.sock")
+
+    cmd = ["qemu-system-x86_64", *accel,
+           "-m", args.memory, "-smp", args.smp,
+           "-drive", f"file={iso},media=cdrom,readonly=on",
+           "-boot", "d",
+           "-display", "none",
+           "-vga", "std",
+           "-qmp", f"unix:{qmp_path},server,nowait",
+           "-no-reboot"]
+
+    firmware_note = "SeaBIOS (legacy)"
+    if args.firmware == "uefi":
+        code = varsrc = None
+        for c, v in OVMF_CANDIDATES:
+            if os.path.isfile(c) and os.path.isfile(v):
+                code, varsrc = c, v
+                break
+        if not code:
+            die("UEFI requested but no OVMF firmware found; install edk2-ovmf")
+        nvram = os.path.join(tmp, "OVMF_VARS.fd")
+        shutil.copy2(varsrc, nvram)
+        cmd += ["-drive", f"if=pflash,format=raw,unit=0,readonly=on,file={code}",
+                "-drive", f"if=pflash,format=raw,unit=1,file={nvram}"]
+        firmware_note = f"OVMF UEFI ({code})"
+
+    print(f"boottest: {os.path.basename(iso)}")
+    print(f"boottest: firmware  {firmware_note}")
+    print(f"boottest: accel     {kvm_note}")
+    print(f"boottest: capturing at {shots} seconds into {out}")
+
+    serial_log = os.path.join(out, "serial.log")
+    cmd += ["-serial", f"file:{serial_log}"]
+
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.PIPE)
+    qmp = Qmp(qmp_path)
+    if not qmp.connect(timeout=30):
+        proc.kill()
+        err = proc.stderr.read().decode(errors="replace")[:2000]
+        die(f"could not reach qemu's QMP socket.\n{err}")
+
+    captured = []
+    start = time.time()
+    try:
+        for when in shots:
+            delay = when - (time.time() - start)
+            if delay > 0:
+                time.sleep(delay)
+            if proc.poll() is not None:
+                print(f"boottest: qemu exited early at ~{int(time.time()-start)}s "
+                      f"(rc={proc.returncode})")
+                break
+            ppm = os.path.join(out, f"t{when:04d}.ppm")
+            try:
+                qmp.cmd("screendump", filename=ppm)
+                # screendump returns before the file is fully written.
+                for _ in range(40):
+                    if os.path.exists(ppm) and os.path.getsize(ppm) > 0:
+                        break
+                    time.sleep(0.1)
+                png = convert(ppm, out, when)
+                captured.append(png or ppm)
+                print(f"boottest: captured {os.path.basename(png or ppm)}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"boottest: capture at {when}s failed: {exc}")
+    finally:
+        try:
+            qmp.cmd("quit")
+        except Exception:  # noqa: BLE001
+            pass
+        qmp.close()
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    print("boottest: ---")
+    print(f"boottest: {len(captured)} frame(s) captured in {out}")
+    if os.path.exists(serial_log) and os.path.getsize(serial_log):
+        print(f"boottest: serial console log at {serial_log} "
+              f"({os.path.getsize(serial_log)} bytes)")
+    else:
+        print("boottest: serial console produced nothing")
+    print("boottest: look at the frames — this tool does not judge the boot")
+    return 0
+
+
+def convert(ppm, out, when):
+    """PPM is what QMP gives us; PNG is what a person can actually open."""
+    png = os.path.join(out, f"t{when:04d}.png")
+    for tool in (["magick", ppm, png], ["convert", ppm, png],
+                 ["ffmpeg", "-y", "-loglevel", "quiet", "-i", ppm, png]):
+        if shutil.which(tool[0]):
+            if subprocess.run(tool, capture_output=True).returncode == 0:
+                os.unlink(ppm)
+                return png
+    try:
+        from PIL import Image
+        Image.open(ppm).save(png)
+        os.unlink(ppm)
+        return png
+    except Exception:  # noqa: BLE001
+        return None
+
+
+if __name__ == "__main__":
+    sys.exit(main())

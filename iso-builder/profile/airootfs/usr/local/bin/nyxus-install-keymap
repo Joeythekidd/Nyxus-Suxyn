@@ -1,0 +1,516 @@
+#!/usr/bin/python3 -I
+"""nyxus-install-keymap: what is typed in the installer can be typed again wherever it is asked for (T-0137, W4-03).
+
+Two things are typed blind in the installer, and each is asked for by programs that have a keyboard of their own:
+
+  the disk passphrase   asked by GRUB and by the start-up image. GRUB knows the US keyboard and no other, so the installer's
+                        disk page always types US, and `initramfs` keeps the start-up image on US too.
+  the password          asked by the login screen and the lock screen. They use the layout from the keyboard page.
+
+  follow             (live stick only, nyxus-live-keymap.service, as the live user) While the installer is open, sets the
+                     live desktop's keyboard for the page the installer is on, and writes down which one the password
+                     was typed with.
+  install USER ROOT  (Calamares shellprocess@keyboard, as root, outside the new system at ROOT) Gives the login screen
+                     (/etc/nyxus/login-keyboard.conf, read by nyxus-greeter), USER's desktop and later accounts that one.
+  initramfs          (Calamares shellprocess@initramfs, inside the new system) A disk passphrase asked for at the start
+                     is read with a US keyboard.
+  desktop LAYOUT [VARIANT]  (the shell, HyprApply.qml, as the person) The layout changed in Settings: the copy in
+                     Hyprland's own configuration follows, or the old one would be back at every sign-in.
+
+WHY WHAT WAS TYPED, NOT WHAT WAS PICKED. The installer can be stopped, started again and walked backwards. It picks from
+a list with layouts nothing can use, and systemd-localed keeps the last one that worked. Every rule made from "what was
+picked" had a way to end in a login screen that types something else (VER-0322). So `follow` records the layout the live
+desktop really has on the pages where a password can be typed, and `install` uses only that. Without a record nobody
+changed the live desktop, and it types US.
+
+HOW IT KNOWS THE PAGE. The installer's own notice pages (/etc/calamares/nyxus/InstallKeys.qml) write it to RUN/page.ini
+and show the person what RUN/now.ini says. A page that is not known counts as one where US is typed.
+"""
+import configparser
+import functools
+import json
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import time
+
+ROOT = os.environ.get("NYXUS_KEYMAP_ROOT", "").rstrip("/") if os.geteuid() != 0 else ""     # tests only, never as root
+XORG = "/etc/X11/xorg.conf.d/00-keyboard.conf"
+LOGIN = "/etc/nyxus/login-keyboard.conf"
+MARK = "# installer keyboard (nyxus-install-keymap)"
+US = ("us", "", "")
+SWITCH = "grp:alt_shift_toggle"          # Calamares' own default for a layout that needs `us` beside it
+SWITCH_KEYS = "Alt+Shift"                # the same, as the installer's page says it
+RUN = ROOT + "/run/nyxus-install-keymap"  # RuntimeDirectory of nyxus-live-keymap.service
+TYPED = RUN + "/typed"                   # what the password was typed with
+# the installer's pages, as InstallKeys.qml names them, on which the keyboard is the picked one and a password is typed or was
+PASSWORD_PAGES = ("password-keys", "users", "summary", "install", "finished")
+
+# The first is HyprApply.qml's own rule: a layout it refuses would reach the login screen and not the desktop.
+LAYOUT = re.compile(r"[a-z]{2,8}(,[a-z]{2,8})*")
+VARIANT = re.compile(r"[A-Za-z0-9_-]*(,[A-Za-z0-9_-]*)*")
+OPTIONS = re.compile(r"[a-z0-9_]+:[A-Za-z0-9_]+(,[a-z0-9_]+:[A-Za-z0-9_]+)*")
+
+
+def say(msg):
+    print("[nyxus-install-keymap] " + msg, file=sys.stderr, flush=True)
+
+
+def compiles(layout, variant, options):
+    """A keymap that does not compile is no keyboard at all, at the login screen too."""
+    tool = shutil.which("xkbcli", path="/usr/bin:/bin")
+    if not tool:
+        return all(os.path.isfile("/usr/share/X11/xkb/symbols/" + n) for n in layout.split(","))
+    cmd = [tool, "compile-keymap", "--layout", layout, "--variant", variant, "--options", options]
+    try:
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                              timeout=20).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def types_latin(layout, variant):
+    """Can a-z be typed? Account names are made of nothing else. A layout with the letters only behind AltGr cannot, in
+    any way a person would find; one that hides three or four of them there (Finnish Sami) can."""
+    tool = shutil.which("xkbcli", path="/usr/bin:/bin")
+    if not tool:
+        return True
+    try:
+        out = subprocess.run([tool, "compile-keymap", "--layout", layout, "--variant", variant], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    plain, all_ = set(), set()
+    for key in re.findall(r"key\s+<\w+>\s*\{(.*?)\};", out[out.find("xkb_symbols"):], re.S):
+        levels = re.search(r"\[([^\]]*)\]", re.sub(r'(?:type|symbols|actions)\[\w+\]\s*=\s*(?:"[^"]*")?', "", key))
+        syms = [x.strip() for x in levels.group(1).split(",")] if levels else []
+        plain.update(x for x in syms[:1] if re.fullmatch("[a-z]", x))
+        all_.update(x for x in syms if re.fullmatch("[a-z]", x))
+    return len(all_) == 26 and len(plain) >= 20
+
+
+@functools.lru_cache(maxsize=64)
+def usable(layout, variant):
+    """(layout, variant, options) for one layout, checked; US when the desktop or the login screen cannot use it. One that
+    cannot type a-z gets `us` in front, or the account name could not be typed."""
+    if not layout:
+        return US
+    if not (LAYOUT.fullmatch(layout) and VARIANT.fullmatch(variant) and "," not in layout + variant and layout != "custom"):
+        say("layout %r / %r is not one the desktop can use; staying with us" % (layout, variant))
+        return US
+    if not compiles(layout, variant, ""):
+        say("layout %r / %r does not compile; staying with us" % (layout, variant))
+        return US
+    if types_latin(layout, variant):
+        return (layout, variant, "")
+    pair = ("us," + layout, "," + variant if variant else "", SWITCH)
+    if not compiles(*pair):
+        say("us beside %r / %r does not compile; staying with us" % (layout, variant))
+        return US
+    return pair
+
+
+def wanted(text):
+    """The same from an X11 keyboard file, which holds "us,ru" + "phonetic" or "us,ru" + ",phonetic" for a layout
+    Calamares put `us` beside. The last one is the one that was picked; whether it needs `us` is decided here."""
+    opt = dict(re.findall(r'(?m)^\s*Option\s+"(Xkb\w+)"\s+"([^"]*)"', text))
+    return usable(opt.get("XkbLayout", "").split(",")[-1].strip(), opt.get("XkbVariant", "").split(",")[-1].strip())
+
+
+def login_text(keymap):
+    return "XKB_DEFAULT_LAYOUT=%s\nXKB_DEFAULT_VARIANT=%s\nXKB_DEFAULT_OPTIONS=%s\n" % keymap
+
+
+def typed():
+    """What `follow` wrote down; US when it wrote nothing, because then nobody changed the live desktop's keyboard."""
+    got = dict(re.findall(r"(?m)^XKB_DEFAULT_(\w+)=(.*)$", read(TYPED)))
+    keymap = (got.get("LAYOUT", ""), got.get("VARIANT", ""), got.get("OPTIONS", ""))
+    if keymap[0] and LAYOUT.fullmatch(keymap[0]) and VARIANT.fullmatch(keymap[1]) \
+            and (not keymap[2] or OPTIONS.fullmatch(keymap[2])) and compiles(*keymap):
+        return keymap
+    return US
+
+
+def names(layout, variant):
+    """What the layout list calls it: "German (Neo 2)"."""
+    section, found = "", ""
+    for line in read("/usr/share/X11/xkb/rules/base.lst").splitlines():
+        if line.startswith("!"):
+            section = line[1:].strip()
+        elif section == "layout" and not variant and line.split()[:1] == [layout]:
+            found = line.split(None, 1)[1]
+        elif section == "variant" and variant and line.split()[:2] == [variant, layout + ":"]:
+            found = line.split(":", 1)[1]
+    return (found.strip() or layout + (" (%s)" % variant if variant else "")).replace('"', "").replace("\\", "")
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def write(path, text, mode, owner=None):
+    """Whole file or nothing: a temp file beside it, then a rename."""
+    tmp = path + ".nyxus-new"
+    if os.path.lexists(tmp):
+        os.unlink(tmp)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+        os.fchmod(f.fileno(), mode)
+        if owner is not None:
+            os.fchown(f.fileno(), *owner)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+# ── the desktop's own files ──────────────────────────────────────────────────
+def settings_with(cfg, keymap, root=ROOT):
+    """~/.config/nyxus/settings.json with the layout in it, as text; None when the file is there but is not usable."""
+    path = cfg + "/nyxus/settings.json"
+    text = read(path)
+    doc = {}
+    if text.strip():
+        try:
+            doc = json.loads(text)
+        except ValueError:
+            return None
+        if not isinstance(doc, dict):
+            return None
+    elif os.path.exists(path) and os.path.getsize(path):
+        return None
+    else:
+        # a new file says which version it is, or the shell would "migrate" it at the first sign-in. The version is the
+        # desktop's: this account's own copy, else the one the system has under ROOT
+        m = re.search(r'"current"\s*:\s*(\d+)', read(cfg + "/quickshell/SettingsSchema.js")
+                      or read(root + "/usr/share/nyxus/quickshell/SettingsSchema.js"))
+        if m:
+            doc["schema_version"] = int(m.group(1))
+    doc["kb_layout"], doc["kb_variant"] = keymap[0], keymap[1]
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def write_desktop(cfg, keymap, root, owner=None):
+    """The shell's setting, and the same in Hyprland's own configuration: the shell applies its setting a moment after
+    sign-in, and not at all when it is not running, which is when the fallback lock asks for the password. Both or
+    neither: two halves that disagree would change the layout in the middle of a session."""
+    shard = cfg + "/hypr/conf.d/nyxus-machine.conf"
+    if not os.path.isdir(cfg + "/nyxus") or not os.path.isfile(shard):
+        say("%s has no nyxus folder or no hypr/conf.d/nyxus-machine.conf" % cfg)
+        return False
+    text = settings_with(cfg, keymap, root)
+    if text is None:
+        say("%s/nyxus/settings.json cannot be read, so it was left alone" % cfg)
+        return False
+    write(cfg + "/nyxus/settings.json", text, 0o600, owner)
+    write(shard, with_block(read(shard), keymap), 0o644, owner)
+    return True
+
+
+def with_block(text, keymap):
+    """Hyprland's per-machine file with our block in it, at the end."""
+    block = ["input {", "    kb_layout = " + keymap[0]]
+    if keymap[1]:
+        block.append("    kb_variant = " + keymap[1])
+    if keymap[2]:
+        block.append("    kb_options = " + keymap[2])
+    return text.split(MARK)[0].rstrip("\n") + "\n\n" + MARK + "\n" + "\n".join(block) + "\n}\n"
+
+
+def desktop(layout, variant):
+    """Only a file the installer wrote its block into: on any other computer the shell's setting is the only copy."""
+    shard = (os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")) + "/hypr/conf.d/nyxus-machine.conf"
+    text = read(shard)
+    if MARK not in text:
+        return 0
+    old = re.search(r"(?m)^\s*kb_options = (\S+)$", text.split(MARK, 1)[1])
+    options = (old.group(1) if old else SWITCH) if "," in layout else ""
+    if not (LAYOUT.fullmatch(layout) and VARIANT.fullmatch(variant) and compiles(layout, variant, options)):
+        say("layout %r / %r cannot be used; the start-up copy stays as it is" % (layout, variant))
+        return 1
+    new = with_block(text, (layout, variant, options))
+    if new != text:
+        write(shard, new, 0o644)
+    return 0
+
+
+def account(root, user):
+    """(home folder inside ROOT, (uid, gid)) from the new system's own list; None when USER is not in it."""
+    for line in read(root + "/etc/passwd").splitlines():
+        f = line.split(":")
+        if len(f) == 7 and f[0] == user and f[5].startswith("/"):
+            return root + os.path.normpath(f[5]), (int(f[2]), int(f[3]))
+    return None
+
+
+def install(user, root):
+    root = os.path.realpath(root)
+    if root == "/" or not os.path.isfile(root + "/etc/passwd"):
+        say("%s is not a new system" % root)
+        return 2
+    keymap = typed()
+    text = ("# The keyboard the login screen uses, written by the installer (nyxus-install-keymap) and read by\n"
+            "# nyxus-greeter. Delete this file to get a US keyboard at the login screen.\n" + login_text(keymap))
+    # The login screen first, whatever happens to the rest: the password was typed with this layout, so any other one
+    # there is a locked door.
+    os.makedirs(root + os.path.dirname(LOGIN), exist_ok=True)
+    write(root + LOGIN, text, 0o644)
+    if keymap == US:
+        # Calamares wrote the console's layout from what was picked. The text login would ask with that one.
+        console = read(root + "/etc/vconsole.conf")
+        if re.search(r"(?m)^KEYMAP=(?!us$)", console):
+            write(root + "/etc/vconsole.conf", re.sub(r"(?m)^KEYMAP=.*$", "KEYMAP=us", console), 0o644)
+        say("keyboard: us, the default everywhere")
+        return 0
+    as_root = os.geteuid() == 0
+    write_desktop(root + "/etc/skel/.config", keymap, root, (0, 0) if as_root else None)
+    who = account(root, user)
+    if who is None:
+        say("WARN there is no account %r; only the login screen has the layout" % user)
+        return 1
+    if not write_desktop(who[0] + "/.config", keymap, root, who[1] if as_root else None):
+        say("WARN %s's desktop still types us; Settings > Keyboard changes it" % user)
+        return 1
+    say("keyboard: %s for the login screen, %s and later accounts" % (" / ".join(filter(None, keymap)), user))
+    return 0
+
+
+HOOK = "nyxus-us-passphrase"            # /etc/initcpio/install/
+
+
+def initramfs():
+    """With an encrypted disk in the new system, put HOOK into every HOOKS line, after the two that load a keyboard. The
+    unlock hook alone is not the test: an encrypted /home beside a plain root is asked for by the splash screen that the
+    start-up image started, with the keyboard it had there."""
+    files = [ROOT + "/etc/mkinitcpio.conf"]
+    folder = ROOT + "/etc/mkinitcpio.conf.d"
+    files += sorted(folder + "/" + n for n in (os.listdir(folder) if os.path.isdir(folder) else []) if n.endswith(".conf"))
+    texts = {f: read(f) for f in files}
+    crypttab = [ln for ln in read(ROOT + "/etc/crypttab").splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    if not crypttab and not any(re.search(r"(?m)^HOOKS=\(.*\b(sd-)?encrypt\b", t) for t in texts.values()):
+        say("no encrypted disk; the start-up image stays as it is")
+        return 0
+    done = 0
+    for f, t in texts.items():
+        new = t
+        for line in re.findall(r"(?m)^HOOKS=\([^)]*\)", t):
+            hooks = [h for h in line[7:-1].split() if h != HOOK]
+            at = max([i + 1 for i, h in enumerate(hooks) if h in ("keymap", "sd-vconsole", "plymouth")] or [len(hooks)])
+            new = new.replace(line, "HOOKS=(" + " ".join(hooks[:at] + [HOOK] + hooks[at:]) + ")")
+            done += 1
+        if new != t:
+            write(f, new, 0o644)
+    if not done:
+        say("no HOOKS line was found, so the passphrase at the start would be read with the chosen keyboard")
+        return 1
+    say("the disk passphrase is asked for with a US keyboard, as it was typed")
+    return 0
+
+
+# ── the live desktop, while the installer is open ────────────────────────────
+def started(pid):
+    """When a running installer was started, so that a new one is never taken for the old one; None when it is gone."""
+    if read("/proc/%s/comm" % pid).strip() != "calamares":
+        return None
+    stat = read("/proc/%s/stat" % pid)
+    return stat.rsplit(")", 1)[-1].split()[19] if ")" in stat else None
+
+
+def installer():
+    """(pid, start) of the installer, or None."""
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        start = started(pid)
+        if start:
+            return (pid, start)
+    return None
+
+
+def hypr(request):
+    """Ask the running Hyprland over its own socket. '' when there is none."""
+    base = os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid()) + "/hypr"
+    try:
+        found = sorted((os.path.join(base, d, ".socket.sock") for d in os.listdir(base)),
+                       key=lambda p: os.path.getmtime(p) if os.path.exists(p) else 0, reverse=True)
+    except OSError:
+        return ""
+    for path in found:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(3)
+        try:
+            s.connect(path)
+            s.sendall(request.encode())
+            out = b""
+            while chunk := s.recv(65536):
+                out += chunk
+            return out.decode("utf-8", "replace")
+        except OSError:
+            continue
+        finally:
+            s.close()
+    return ""
+
+
+EMPTY = "[[EMPTY]]"            # how Hyprland itself writes an empty text value; a keyword without a value is refused
+
+
+def compositor_has():
+    got = []
+    for name in ("kb_layout", "kb_variant", "kb_options"):
+        try:
+            v = json.loads(hypr("j/getoption input:" + name)).get("str", "")
+        except ValueError:
+            return None
+        got.append("" if v == EMPTY else v)
+    return tuple(got)
+
+
+def set_compositor(keymap):
+    # the variant goes first, emptied: the old one beside the new layout may not exist, and that keymap would fail
+    cmds = ["kb_options " + (keymap[2] or EMPTY), "kb_variant " + EMPTY, "kb_layout " + keymap[0]]
+    if keymap[1]:
+        cmds.append("kb_variant " + keymap[1])
+    return hypr("[[BATCH]]" + " ; ".join("keyword input:" + c for c in cmds))
+
+
+class Follower:
+    """One `tick` looks at the installer and sets the keyboard for the page it is on."""
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.inst = None            # the installer that is open
+        self.session = ""           # what its pages call this run of it
+        self.turn = ""              # their count of page changes, given back so that they know an answer is a new one
+        self.over = set()           # runs that have ended: a page.ini they left says nothing about the next one
+        self.live = US              # the last keyboard the compositor said it has
+        self.told = None
+        self.looked = 0.0
+
+    def look(self):
+        """Which installer is open. Cheap while it is the same one; the whole list of programs once a second."""
+        if self.inst and started(self.inst[0]) == self.inst[1]:
+            return self.inst
+        now = time.monotonic()
+        if self.inst is None and now - self.looked < 1:
+            return None
+        self.looked = now
+        return installer()
+
+    def page(self):
+        """(page, layout, variant) from the installer's own page, or ("", "", "") when this run of it has said nothing."""
+        ini = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            ini.read_string(read(RUN + "/page.ini"))
+        except configparser.Error:
+            return ("", "", "")
+        got = ini["General"] if ini.has_section("General") else {}
+        session = got.get("session", "")
+        if not session or session in self.over:
+            return ("", "", "")
+        self.session, self.turn = session, got.get("turn", "").strip('"')
+        return tuple(got.get(k, "").strip('"') for k in ("page", "layout", "variant"))
+
+    def tick(self):
+        inst = self.look()
+        if inst != self.inst:
+            if self.session:
+                self.over.add(self.session)
+                if self.session in read(RUN + "/page.ini"):
+                    write(RUN + "/page.ini", "", 0o644)     # for a helper that is started later and knows of no `over`
+            self.session = ""
+            self.inst = inst
+            if inst:
+                # what an earlier run typed is not what this one types
+                if os.path.lexists(TYPED):
+                    os.unlink(TYPED)
+        if not inst:
+            return
+        page, layout, variant = self.page()
+        if page == "keyboard":
+            keymap = wanted(read(ROOT + XORG))      # the page's own "type here to test it"
+        elif page in PASSWORD_PAGES:
+            keymap = usable(layout, variant)
+        else:
+            keymap = US                             # the disk page, everything before it, and a page nobody named
+        self.set(keymap, record=page in PASSWORD_PAGES or not page)
+        # A password page that shows US because the picked layout cannot be used has to say so.
+        refused = page in PASSWORD_PAGES and keymap == US and (layout, variant) not in (("us", ""), ("", ""))
+        now = self.live
+        last = [x.split(",")[-1] for x in now[:2]]
+        tell = {"session": self.session, "turn": self.turn, "page": page, "keymap": "/".join(now), "name": names(*last),
+                "pair": "1" if "," in now[0] else "", "keys": SWITCH_KEYS, "refused": names(layout, variant) if refused else ""}
+        if tell != self.told:
+            write(RUN + "/now.ini", "[General]\n" + "".join('%s="%s"\n' % kv for kv in tell.items()), 0o644)
+            self.told = tell
+
+    def record(self, keymap):
+        if read(TYPED) != login_text(keymap):
+            write(TYPED, login_text(keymap), 0o644)
+
+    def set(self, keymap, record):
+        if record:
+            self.record(keymap)                     # before it is typed with; if this fails, nothing is changed
+        try:
+            doc = json.loads(read(self.cfg + "/nyxus/settings.json") or "{}")
+            saved = (doc.get("kb_layout", "us"), doc.get("kb_variant", ""))
+        except (ValueError, AttributeError):
+            saved = None
+        if saved != keymap[:2] and os.path.isdir(self.cfg + "/nyxus"):
+            new = settings_with(self.cfg, keymap)       # or the shell puts its own layout back at its next change
+            if new is not None:
+                write(self.cfg + "/nyxus/settings.json", new, 0o600)
+        now = compositor_has()
+        if now is not None and now != keymap:
+            set_compositor(keymap)
+            now = compositor_has()
+            say("the live desktop types %s now" % "/".join(filter(None, now or keymap)))
+        if now is not None:
+            self.live = now
+        if record and self.live != keymap:
+            self.record(self.live)                  # it did not take: the truth is what is typed, not what was asked for
+
+
+def follow():
+    if not os.path.isdir(RUN):
+        say("%s is not there; the service makes it" % RUN)
+        return 1
+    # The installer runs as root and writes page.ini with a mode of its own when it is new, one this account could not
+    # read. When the file is there already, its mode stays. What is in it stays too: this may be a second start in the
+    # middle of a password, and US in between would be typed.
+    if not os.path.exists(RUN + "/page.ini"):
+        write(RUN + "/page.ini", "", 0o644)
+    me = Follower(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"))
+    while True:
+        try:
+            if not os.access(RUN + "/page.ini", os.R_OK):
+                write(RUN + "/page.ini", "", 0o644)
+            me.tick()
+        except OSError as e:
+            say("will try again: %s" % e)
+        time.sleep(0.15)
+
+
+def main(argv):
+    if argv == ["follow"]:
+        if not os.path.isdir("/run/archiso"):
+            say("this is not the live stick; nothing to follow")
+            return 0
+        return follow()
+    if len(argv) == 3 and argv[0] == "install" and re.fullmatch(r"[a-z_][a-z0-9_-]*\$?", argv[1]) and argv[2].startswith("/"):
+        return install(argv[1], argv[2])
+    if argv == ["initramfs"]:
+        return initramfs()
+    if len(argv) in (2, 3) and argv[0] == "desktop":
+        return desktop(argv[1], argv[2] if len(argv) == 3 else "")
+    say("usage: nyxus-install-keymap follow | install USER ROOT | initramfs | desktop LAYOUT [VARIANT]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

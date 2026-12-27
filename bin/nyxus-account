@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# ============================================================================
+#  /usr/local/bin/nyxus-account                              rev 2026-05-14 r1
+#
+#  NYXUS Sync helper. Bundles an allow-listed set of user prefs into a
+#  tar.gz and pushes/pulls them against an HTTP endpoint with bearer-token
+#  auth. Used by:
+#    - SettingsHub > SyncPage  (artifacts/.../nyxus_settings.py SyncPage)
+#    - .desktop:               nyxus-account.desktop
+#
+#  Usage:
+#    nyxus-account                  Open interactive GTK config UI (default)
+#    nyxus-account --status         Print last_sync + endpoint
+#    nyxus-account --init URL TOK   Write account.json (chmod 600)
+#    nyxus-account --push           Bundle + PUT to <URL>/bundle
+#    nyxus-account --pull           GET <URL>/bundle + extract
+#    nyxus-account --bundle PATH    Just write the tar.gz to PATH (offline)
+#    nyxus-account --help
+#
+#  Endpoint contract (HTTP server-side, anything that speaks this works):
+#    PUT  <URL>/bundle    Body: tar.gz   Header: Authorization: Bearer <TOK>
+#    GET  <URL>/bundle    Header: Authorization: Bearer <TOK>
+#
+#  Allow-list (locked for safety; matches SyncPage 'scope' display):
+#    $XDG_CONFIG_HOME/nyxus/accent.json
+#    ~/.config/nyxus/sound.conf
+#    ~/.config/nyxus/sound.state
+#    ~/.config/nyxus/sound-volume
+#    ~/.config/nyxus/sounds.muted
+#    ~/.config/nyxus/settings.json
+#    ~/.config/nyxus/wallpaper.conf
+#    ~/.config/gtk-3.0/settings.ini
+#    ~/.config/gtk-4.0/settings.ini
+#
+#  All output to $XDG_CACHE_HOME/nyxus/account.log; nothing to stdout unless asked.
+#  No automatic pulls at login (data-loss risk) — must be user-initiated.
+#
+#  (c) 2026 JOSEPH ANTHONY - NYX-J5W-2026-ANTHONY-LOCKED
+# ============================================================================
+set -euo pipefail
+
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+export CONFIG_HOME CACHE_HOME
+CFG_DIR="${CONFIG_HOME}/nyxus"
+CFG="${CFG_DIR}/account.json"
+LOG_DIR="${CACHE_HOME}/nyxus"
+LOG="${LOG_DIR}/account.log"
+mkdir -p "${CFG_DIR}" "${LOG_DIR}"
+touch "${LOG}"
+
+ts()   { date '+%Y-%m-%dT%H:%M:%S%z'; }
+log()  { printf '[%s] %s\n' "$(ts)" "$*" >>"${LOG}"; }
+die()  { log "FATAL: $*"; printf 'nyxus-account: %s\n' "$*" >&2; exit 1; }
+
+ALLOWLIST=(
+  "nyxus/accent.json"
+  "nyxus/sound.conf"
+  "nyxus/sound.state"
+  "nyxus/sound-volume"
+  "nyxus/sounds.muted"
+  "nyxus/settings.json"
+  "nyxus/wallpaper.conf"
+  "gtk-3.0/settings.ini"
+  "gtk-4.0/settings.ini"
+)
+
+# nyxus_safe.py keeps account.json (a file that can not be read is never written over): the apps' copy, else the shell's
+here="$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")"
+for NYXUS_SAFE in "${here}/../opt/nyxus/nyxus_safe.py" "${NYXUS_APP_DIR:-/opt/nyxus}/nyxus_safe.py" \
+                  "$("${here}/nyxus-shell-path" nyxus_safe.py || :)" ""; do
+  [[ -n "${NYXUS_SAFE}" && -f "${NYXUS_SAFE}" ]] && grep -q '^def locked(' "${NYXUS_SAFE}" && break
+done
+export NYXUS_SAFE
+
+# cfg_py get KEY DEFAULT | check | set URL TOKEN LAST_SYNC   (set: stdout says why it was not saved, exit 1)
+cfg_py() {
+  python3 - "${CFG}" "$@" <<'PY'
+import os, sys
+from pathlib import Path
+sys.dont_write_bytecode = True
+if not os.environ.get("NYXUS_SAFE"):
+    print("nyxus_safe.py is not installed"); sys.exit(1)
+sys.path.insert(0, os.path.dirname(os.environ["NYXUS_SAFE"]))
+import nyxus_safe as safe
+cfg, op, args = Path(sys.argv[1]), sys.argv[2], sys.argv[3:]
+shape = lambda d: isinstance(d, dict)
+good = lambda d: {k: v for k, v in d.items() if k not in ("url", "token", "last_sync") or isinstance(v, str)}
+why = ""
+if op == "get":
+    print(good(safe.read_json(cfg, validate=shape, look=True)[0] or {}).get(*args))
+elif op == "check":
+    why = safe.unreadable(cfg)
+else:
+    with safe.locked(cfg):
+        was, note = safe.read_json(cfg, validate=shape)
+        was = was or {}
+        if good(was) != was:
+            note = safe.keep_copy(cfg)
+        # no .bak: Disconnect in the window promises that the token is gone
+        why = safe.write_json(cfg, {**good(was), **dict(zip(("url", "token", "last_sync"), args))}, indent=2, mode=0o600, keep_bak=False, validate=shape)
+    if note:
+        print("nyxus-account: " + note, file=sys.stderr)
+if why:
+    print(why); sys.exit(1)
+PY
+}
+
+read_cfg() {
+  local why
+  why="$(cfg_py check)" || die "${why:-account.json could not be read}"
+  URL="$(cfg_py get url "")"
+  TOKEN="$(cfg_py get token "")"
+  LAST_SYNC="$(cfg_py get last_sync never)"
+}
+
+write_cfg() {
+  local why
+  why="$(cfg_py set "$URL" "$TOKEN" "$LAST_SYNC")" || die "${why:-account.json could not be saved}"
+  log "wrote ${CFG} (url=${URL:+set} token=${TOKEN:+set} last=${LAST_SYNC})"
+}
+
+build_bundle() {
+  local out="$1"
+  local rel src dst files=0 work
+  work="${LOG_DIR}/account-bundle-$RANDOM-$(date +%s)"
+  mkdir -p "${work}/.config"
+  for rel in "${ALLOWLIST[@]}"; do
+    src="${CONFIG_HOME}/${rel}"
+    if [[ -e "${src}" || -L "${src}" ]]; then
+      dst="${work}/.config/${rel}"
+      mkdir -p "$(dirname "${dst}")"
+      cp -a -- "${src}" "${dst}"
+      files=$((files + 1))
+    fi
+  done
+  if (( files == 0 )); then
+    rm -rf -- "${work}"
+    log "bundle: no allow-listed files under ${CONFIG_HOME}"
+    return 1
+  fi
+  log "bundle: ${files} file(s) from ${CONFIG_HOME} -> ${out}"
+  tar -C "${work}" -czf "${out}" .config
+  rm -rf -- "${work}"
+}
+
+extract_bundle() {
+  local in="$1"
+  if [[ ! -s "${in}" ]]; then die "empty bundle: ${in}"; fi
+  local stamp; stamp="$(date +%s)"
+  local backup="${LOG_DIR}/account-backup-${stamp}.tar.gz"
+  build_bundle "${backup}" || backup="none (no current allow-listed files)"
+  log "extract: ${in} (backup: ${backup})"
+  local work="${LOG_DIR}/account-extract-$RANDOM-${stamp}"
+  mkdir -p "${work}" "${CONFIG_HOME}"
+  tar -C "${work}" -xzf "${in}"
+  if [[ -d "${work}/.config" ]]; then
+    cp -a -- "${work}/.config/." "${CONFIG_HOME}/"
+  else
+    cp -a -- "${work}/." "${CONFIG_HOME}/"
+  fi
+  rm -rf -- "${work}"
+}
+
+cmd_push() {
+  read_cfg
+  [[ -n "${URL}" ]]   || die "endpoint not configured (run --init URL TOKEN)"
+  [[ -n "${TOKEN}" ]] || die "token not configured (run --init URL TOKEN)"
+  command -v curl >/dev/null || die "curl not found"
+  local tmp; tmp="${LOG_DIR}/account-push-$RANDOM-$(date +%s).tgz"; trap 'rm -f "$tmp"' EXIT
+  build_bundle "${tmp}" || die "no allow-listed files found under ${CONFIG_HOME} — nothing to bundle"
+  local code
+  code="$(curl -sS --max-time 30 -o /dev/null -w '%{http_code}' \
+            -X PUT "${URL%/}/bundle" \
+            -H "Authorization: Bearer ${TOKEN}" \
+            -H "Content-Type: application/gzip" \
+            --data-binary "@${tmp}" || echo "000")"
+  if [[ "${code}" =~ ^2 ]]; then
+    LAST_SYNC="$(ts)"; write_cfg
+    log "push OK (${code})"; printf 'pushed (%s)\n' "${code}"
+  else
+    die "push failed: HTTP ${code}"
+  fi
+}
+
+cmd_pull() {
+  read_cfg
+  [[ -n "${URL}" ]]   || die "endpoint not configured (run --init URL TOKEN)"
+  [[ -n "${TOKEN}" ]] || die "token not configured (run --init URL TOKEN)"
+  command -v curl >/dev/null || die "curl not found"
+  local tmp; tmp="${LOG_DIR}/account-pull-$RANDOM-$(date +%s).tgz"; trap 'rm -f "$tmp"' EXIT
+  local code
+  code="$(curl -sS --max-time 30 -o "${tmp}" -w '%{http_code}' \
+            -X GET "${URL%/}/bundle" \
+            -H "Authorization: Bearer ${TOKEN}" || echo "000")"
+  if [[ "${code}" =~ ^2 ]]; then
+    extract_bundle "${tmp}"
+    LAST_SYNC="$(ts)"; write_cfg
+    log "pull OK (${code})"; printf 'pulled (%s)\n' "${code}"
+  else
+    die "pull failed: HTTP ${code}"
+  fi
+}
+
+cmd_init() {
+  URL="$1"; TOKEN="$2"; LAST_SYNC="never"
+  write_cfg
+  printf 'configured: %s\n' "${URL}"
+}
+
+cmd_status() {
+  read_cfg
+  printf 'endpoint:  %s\n' "${URL:-(not set)}"
+  printf 'token:     %s\n' "$([[ -n "${TOKEN}" ]] && echo set || echo "(not set)")"
+  printf 'last_sync: %s\n' "${LAST_SYNC}"
+  printf 'log:       %s\n' "${LOG}"
+}
+
+cmd_bundle() {
+  local out="$1"
+  build_bundle "${out}" || die "no allow-listed files found under ${CONFIG_HOME} — nothing to bundle"
+  printf 'wrote %s\n' "${out}"
+}
+
+cmd_help() {
+  sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+}
+
+# ── GTK UI (default — opens when no args) ────────────────────────────
+launch_ui() {
+  if ! command -v python3 >/dev/null; then
+    cmd_status; return
+  fi
+  [[ -n "${NYXUS_SAFE}" ]] || die "nyxus_safe.py is not installed"
+  python3 - <<'PY' 2>>"${LOG}"
+import os, subprocess, sys
+from pathlib import Path
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.environ["NYXUS_SAFE"]))
+import nyxus_safe as safe
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Gtk, Adw, GLib
+
+CFG = Path(os.environ["CONFIG_HOME"]) / "nyxus" / "account.json"
+
+def shape(d):
+    return isinstance(d, dict)
+
+def good(d):
+    return {k: v for k, v in d.items() if k not in ("url", "token", "last_sync") or isinstance(v, str)}
+
+def read_cfg():
+    return good(safe.read_json(CFG, validate=shape, look=True)[0] or {})
+
+def write_cfg(d):
+    """"" or why it was not saved. What else is in the file stays in it."""
+    with safe.locked(CFG):
+        was, note = safe.read_json(CFG, validate=shape)
+        was = was or {}
+        if good(was) != was:
+            note = safe.keep_copy(CFG)
+        err = safe.write_json(CFG, {**good(was), **d}, indent=2, mode=0o600, keep_bak=False, validate=shape)
+    if note:
+        safe.tell("NYXUS Account", note)
+    return err
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id="io.nyxus.account")
+    def do_activate(self):
+        cfg = read_cfg()
+        unread = safe.unreadable(CFG)
+        win = Adw.ApplicationWindow(application=self,
+            title="NYXUS Account · Sync", default_width=560,
+            default_height=520)
+        tb = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        tb.add_top_bar(hb)
+        win.set_content(tb)
+
+        page = Adw.PreferencesPage()
+        tb.set_content(page)
+
+        grp = Adw.PreferencesGroup(title="Endpoint",
+            description="HTTP server with bearer-token auth")
+        page.add(grp)
+        url = Adw.EntryRow(title="URL")
+        url.set_text(cfg.get("url",""))
+        grp.add(url)
+        tok = Adw.PasswordEntryRow(title="Token")
+        tok.set_text(cfg.get("token",""))
+        grp.add(tok)
+
+        info = Adw.PreferencesGroup(title="Status")
+        page.add(info)
+        last = Adw.ActionRow(title="Last sync",
+            subtitle=cfg.get("last_sync","never"))
+        info.add(last)
+
+        ops = Adw.PreferencesGroup(title="Operations")
+        page.add(ops)
+
+        def toast(msg):
+            d = Adw.MessageDialog(transient_for=win, heading=msg)
+            d.add_response("ok","OK"); d.present()
+
+        def on_save(_b):
+            new = {"url": url.get_text().strip(),
+                   "token": tok.get_text().strip()}
+            if unread:           # the fields were empty because the file could not be read, not because it is
+                new = {k: v for k, v in new.items() if v}
+            now = read_cfg()
+            err = write_cfg({"last_sync": now.get("last_sync", "never"), **new})
+            toast(err or "saved")
+            return not err
+
+        def run(args, after):
+            def go():
+                rc = subprocess.run(args, capture_output=True).returncode
+                GLib.idle_add(after, rc); return False
+            GLib.Thread.new(None, go)
+
+        def on_push(_b):
+            if not on_save(None): return
+            run(["nyxus-account","--push"],
+                lambda rc: (toast("pushed" if rc==0 else "push failed"),
+                            last.set_subtitle(read_cfg().get("last_sync","never"))))
+        def on_pull(_b):
+            if not on_save(None): return
+            run(["nyxus-account","--pull"],
+                lambda rc: (toast("pulled" if rc==0 else "pull failed"),
+                            last.set_subtitle(read_cfg().get("last_sync","never"))))
+
+        for label, css, cb in (
+            ("Save credentials", "suggested-action", on_save),
+            ("Push now",         "",                 on_push),
+            ("Pull now",         "destructive-action",on_pull),
+        ):
+            r = Adw.ActionRow(title=label)
+            b = Gtk.Button(label=label, valign=Gtk.Align.CENTER)
+            if css: b.add_css_class(css)
+            b.connect("clicked", cb)
+            r.add_suffix(b); ops.add(r)
+
+        win.present()
+
+App().run(None)
+PY
+}
+
+case "${1:-ui}" in
+  ui|"")          launch_ui ;;
+  --status|-s)    cmd_status ;;
+  --push|-p)      cmd_push ;;
+  --pull|-P)      cmd_pull ;;
+  --init|-i)      [[ $# -ge 3 ]] || die "usage: nyxus-account --init URL TOKEN"
+                  cmd_init "$2" "$3" ;;
+  --bundle|-b)    [[ $# -ge 2 ]] || die "usage: nyxus-account --bundle PATH"
+                  cmd_bundle "$2" ;;
+  --help|-h)      cmd_help ;;
+  *)              die "unknown arg: $1 (try --help)" ;;
+esac

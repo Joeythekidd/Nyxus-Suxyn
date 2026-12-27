@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# nyxus-terminal-header — the NYXUS header of a new terminal: the name in block letters, processor, memory and
+# uptime, and a wine line. The same numbers stand in the title of the window, new at every prompt.
+#
+#   NYXUS_BANNER=0         no header, and the title Ghostty makes by itself. Put it into ~/.bashrc.
+#   nyxus-terminal-header  as a command: draws the header once
+#
+# HOW IT GETS INTO A TERMINAL. nyxus-session-start puts the path of this file into GHOSTTY_BASH_RCFILE. A bash that
+# Ghostty starts as the shell of a window, tab or split reads that file in the place of ~/.bashrc, so the first thing
+# done below is to read ~/.bashrc. Nobody else looks at the variable: a script, `bash -c`, ssh, scp, sudo -s, a bash
+# typed inside a bash, the text console, zsh, fish, and a window opened with a program (`ghostty -e nano`) never come
+# here. `ghostty -e bash` does: bash is then the shell of that window. /etc/bash.bashrc and /etc/skel/.bashrc belong to
+# the bash package and stay as they are, and so does every ~/.bashrc. If a later Ghostty drops the variable, bash reads
+# ~/.bashrc as always and only the header is missing.
+#
+# Everything is plain printed lines: nothing is pinned, the header scrolls away like any output.
+
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then
+  # shellcheck source=/dev/null
+  if [[ -r ${HOME-}/.bashrc ]]; then . "${HOME-}/.bashrc"; fi
+  # ~/.bashrc has run: it may have switched the header off, or bring one of its own.
+  [[ $- == *i* && ${TERM_PROGRAM-} == ghostty && ${NYXUS_BANNER:-1} != 0 && -t 0 && -t 1 ]] || return 0
+  if declare -F _nyxus_big >/dev/null || declare -F _nyxus_banner_once >/dev/null \
+     || declare -F _nyxus_sticky_header >/dev/null; then return 0; fi
+fi
+
+# processor (empty the first time: it is the difference between two looks), memory, uptime
+_nyxus_term_numbers() {
+  local IFS=$' \t\n' k v _ a b c d e f g h t=0 av=0 up now busy total u w
+  while read -r k v _; do
+    case $k in MemTotal:) t=$v ;; MemAvailable:) av=$v; break ;; esac
+  done < /proc/meminfo
+  read -r up _ < /proc/uptime; now=$(( 10#${up/./} )) up=${up%%.*}
+  # two looks less than a tenth of a second apart say nothing about the processor: the last number stands
+  if [[ -z ${_NYXUS_TERM_AT-} ]] || (( now - _NYXUS_TERM_AT >= 10 )); then
+    read -r _ a b c d e f g h _ < /proc/stat
+    busy=$(( a + b + c + f + g + h )) total=$(( a + b + c + d + e + f + g + h )) _NYXUS_TERM_CPU=
+    if [[ -n ${_NYXUS_TERM_AT-} ]] && (( total > _NYXUS_TERM_T )); then
+      _NYXUS_TERM_CPU="$(( 100 * (busy - _NYXUS_TERM_B) / (total - _NYXUS_TERM_T) ))%"
+    fi
+    _NYXUS_TERM_B=$busy _NYXUS_TERM_T=$total _NYXUS_TERM_AT=$now
+  fi
+  u=$(( (t - av) * 10 / 1048576 )) w=$(( t * 10 / 1048576 ))
+  _NYXUS_TERM_MEM="$(( u / 10 )).$(( u % 10 ))/$(( w / 10 )).$(( w % 10 ))G"
+  _NYXUS_TERM_UP="$(( up / 3600 ))h$(( up % 3600 / 60 ))m"
+}
+
+_nyxus_term_header() {
+  local IFS=$' \t\n' rows cols W=$'\e[1;38;2;255;255;255m' L=$'\e[38;2;143;134;140m' V=$'\e[38;2;221;214;218m'
+  local R=$'\e[0m' head rest stats='' part gap i w len=0 beside=0 mark=0
+  local -a art swirl=()
+  [[ -t 1 ]] || return 0
+  _nyxus_term_numbers
+  # only a new terminal waits for its first processor number; after `clear` there is one since the last prompt
+  if [[ -z ${_NYXUS_TERM_CPU} ]]; then command sleep 0.12; _nyxus_term_numbers; fi
+  # the size is read after the wait: a new window gets its real one in its first moments
+  read -r rows cols < <(command stty size 2>/dev/null </dev/tty) || :
+  [[ ${rows:-0} -gt 0 && ${cols:-0} -gt 0 ]] || { rows=24 cols=80; }
+  (( rows >= 8 && cols >= 24 )) || return 0        # a sliver of a split keeps its lines for the work
+  for part in "cpu ${_NYXUS_TERM_CPU:-0%}" "mem ${_NYXUS_TERM_MEM}" "up ${_NYXUS_TERM_UP}"; do
+    gap=$(( len ? 3 : 0 ))
+    (( 2 + len + gap + ${#part} <= cols )) || break       # what does not fit is left out, never wrapped
+    printf -v stats '%s%*s%s%s %s%s' "$stats" "$gap" '' "$L" "${part%% *}" "$V" "${part#* }"
+    len=$(( len + gap + ${#part} ))
+  done
+  stats+=$R
+  if (( cols >= 50 && rows >= 14 )); then
+    w=46 art=(
+      '███╗   ██╗██╗   ██╗██╗  ██╗██╗   ██╗███████╗'
+      '████╗  ██║╚██╗ ██╔╝╚██╗██╔╝██║   ██║██╔════╝'
+      '██╔██╗ ██║ ╚████╔╝  ╚███╔╝ ██║   ██║███████╗'
+      '██║╚██╗██║  ╚██╔╝   ██╔██╗ ██║   ██║╚════██║'
+      '██║ ╚████║   ██║   ██╔╝ ██╗╚██████╔╝███████║'
+      '╚═╝  ╚═══╝   ╚═╝   ╚═╝  ╚═╝ ╚═════╝ ╚══════╝')
+    # the Nyxus swirl beside the name, in dots, where a window has the room; the numbers then stand under the name.
+    # In a lower window the numbers stand there and the header keeps its seven lines.
+    if (( cols >= 92 && rows >= 20 )) && [[ ${LC_ALL:-${LC_CTYPE:-${LANG-}}} == *[Uu][Tt][Ff]* ]]; then
+      mark=1 swirl=(
+        $'      \e[38;2;245;82;98m⢀\e[38;2;245;98;114m⣀\e[38;2;255;112;112m⣤\e[38;2;255;120;105m⣤\e[38;2;255;142;113m⣶⣶\e[38;2;255;161;121m⣶\e[38;2;255;174;134m⣿\e[38;2;255;178;140m⠿\e[38;2;255;191;166m⠿\e[38;2;255;204;178m⠿\e[38;2;255;217;191m⠿⠿\e[38;2;255;204;178m⠿\e[38;2;255;191;166m⠿\e[38;2;255;178;140m⠿\e[38;2;255;174;134m⣿\e[38;2;255;161;121m⣶\e[38;2;255;142;113m⣶⣶\e[38;2;255;120;105m⣤\e[38;2;255;112;112m⣤\e[38;2;245;98;114m⣀\e[38;2;245;82;98m⡀'
+        $'  \e[38;2;196;49;98m⢀\e[38;2;196;65;98m⣤\e[38;2;212;65;98m⣶\e[38;2;228;65;98m⡿\e[38;2;245;82;98m⠿\e[38;2;245;98;98m⠛\e[38;2;255;112;112m⠋\e[38;2;255;120;105m⠉\e[38;2;255;135;105m⠁              ⠈\e[38;2;255;128;112m⠉\e[38;2;255;112;112m⠙\e[38;2;245;98;98m⠛\e[38;2;245;82;98m⠿\e[38;2;228;65;98m⢿\e[38;2;212;65;98m⣶\e[38;2;196;65;98m⣤\e[38;2;196;49;98m⡀'
+        $'\e[38;2;163;33;98m⢀\e[38;2;180;49;98m⣴\e[38;2;196;49;98m⡿⠛\e[38;2;212;65;98m⠁ \e[38;2;196;49;98m⣠\e[38;2;196;49;114m⡶\e[38;2;196;49;98m⠋\e[38;2;180;49;98m⠁  \e[38;2;255;105;90m⣀⣤⡴\e[38;2;255;96;96m⠶⠒\e[38;2;245;98;98m⠒\e[38;2;255;112;96m⣛⣛\e[38;2;245;98;98m⣛⣛\e[38;2;228;65;98m⠛\e[38;2;212;65;98m⠛⠒⠒⠶\e[38;2;212;49;98m⠤⢤\e[38;2;196;49;98m⣀\e[38;2;196;49;114m⡀\e[38;2;212;65;98m⠈\e[38;2;196;49;98m⠛⢿\e[38;2;180;49;98m⣦\e[38;2;163;33;98m⡀'
+        $'\e[38;2;180;33;98m⣾⠏    \e[38;2;228;65;98m⢿\e[38;2;228;82;98m⣧\e[38;2;245;82;98m⡀  \e[38;2;255;128;99m⢾\e[38;2;255;142;113m⣿\e[38;2;255;128;99m⠁ \e[38;2;255;194;146m⣤\e[38;2;255;191;153m⠾\e[38;2;255;178;128m⠛\e[38;2;255;178;140m⠓\e[38;2;255;194;146m⠶\e[38;2;255;191;153m⣬\e[38;2;255;142;99m⠉\e[38;2;255;128;99m⠉⠙\e[38;2;255;113;85m⠳\e[38;2;255;105;90m⣶\e[38;2;255;96;80m⣄   \e[38;2;196;49;98m⠉\e[38;2;196;49;114m⠓\e[38;2;180;49;98m⠆ ⠹\e[38;2;180;33;98m⣷'
+        $'\e[38;2;163;33;98m⢻⡀     \e[38;2;245;82;98m⠙\e[38;2;255;80;96m⠛\e[38;2;255;96;96m⠶⠦⣤\e[38;2;255;105;90m⣌\e[38;2;255;128;99m⣉\e[38;2;255;142;99m⣒\e[38;2;255;142;113m⣈\e[38;2;255;161;121m⣉\e[38;2;255;161;134m⣙⣋\e[38;2;255;161;121m⣩\e[38;2;255;148;107m⡥\e[38;2;255;134;107m⠶\e[38;2;255;153;115m⠋ \e[38;2;245;82;98m⣀\e[38;2;255;96;96m⣾⡿\e[38;2;245;82;98m⠃      \e[38;2;163;33;98m⢀⡟'
+        $' \e[38;2;180;33;98m⠁           \e[38;2;180;49;98m⣀⣀⣀\e[38;2;196;49;98m⣀⣀⣀⣤\e[38;2;212;49;98m⠤\e[38;2;212;65;98m⠴\e[38;2;228;65;98m⠖⠛⠋⠁        \e[38;2;180;33;98m⠈')
+    elif (( cols >= 92 && 51 + len <= cols )); then beside=1; fi
+  else
+    w=22 art=('█▄ █ █▄█ ▀▄▀ █ █ █▀▀' '█ ▀█  █  █ █ █▄█ ▄▄█')
+  fi
+  for i in "${!art[@]}"; do
+    printf '  %s%s%s' "$W" "${art[i]}" "$R"
+    if (( beside && i == 3 )); then printf '     %s' "$stats"; fi
+    if (( mark )); then printf '%*s%s%s' "$(( 53 - ${#art[i]} ))" '' "${swirl[i]}" "$R"; fi
+    printf '\n'
+  done
+  if (( ! beside )); then printf '\n  %s\n' "$stats"; fi
+  if (( cols > 92 )); then cols=92; fi     # short on purpose: a line of full width wraps when the window gets narrower
+  printf -v head '%*s' "$w" ''; printf -v rest '%*s' "$(( cols - w - 1 ))" ''
+  printf '\e[38;2;112;24;72m%s\e[38;2;44;26;36m%s%s\n' "${head// /━}" "${rest// /─}" "$R"
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  case "${1-}" in
+    '') _nyxus_term_header ;;
+    *)  echo "usage: nyxus-terminal-header    (draws the header of a new terminal; NYXUS_BANNER=0 in ~/.bashrc switches it off)" ;;
+  esac
+  exit 0
+fi
+
+# the numbers in the title of the window. Ghostty would write the folder and the running command there.
+_nyxus_term_title() {
+  local rc=$?
+  _nyxus_term_numbers
+  printf '\e]2;ℕ𝕪𝕩𝕦𝕤    %smem %s    up %s\a' "${_NYXUS_TERM_CPU:+cpu $_NYXUS_TERM_CPU    }" "$_NYXUS_TERM_MEM" "$_NYXUS_TERM_UP"
+  return "$rc"
+}
+GHOSTTY_SHELL_FEATURES=${GHOSTTY_SHELL_FEATURES-}
+GHOSTTY_SHELL_FEATURES=${GHOSTTY_SHELL_FEATURES//title/}
+PROMPT_COMMAND+=(_nyxus_term_title)
+
+_nyxus_term_header || :
+if ! declare -F clear >/dev/null; then
+  function clear {
+    command clear "$@" || return
+    case "${*-}" in ''|-x) _nyxus_term_header ;; esac
+  }
+fi
+return 0
