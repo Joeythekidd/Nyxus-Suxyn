@@ -19,7 +19,8 @@ Every file in `docs/assets/`, for whoever takes it again. The names stay: the pa
   `shot-login.jpg` is the shipped sign-in screen in that session, with a stand-in where the password is checked.
   `shot-curtain.jpg` is a screen of the finished image, installed in an empty virtual machine at 1920×1200.
   `clip-earth.mp4` is drawn by `docs/dev/draw-boot-clip.py` from the boot theme's own files. `craft-black-glass.jpg` and
-  `craft-star-zoom.png` are older; what they show has not changed since.
+  `craft-star-zoom.png` are older; what they show has not changed since. `clip-real-idle.mp4` and its still `clip-real-idle.jpg`
+  are recorded directly on a real bare-metal laptop (12th Gen Intel Core i7-12700H, 8 GB RAM), unedited, with no sound.
 - **While System Monitor is filmed the computer really works**: its load is that of the session itself. The processor's time spent on
   anything outside the session is not shown to it as the demo user's.
 - **When a page's words describe a picture** (the `alt` text and the line under it), change them together with the picture.
@@ -108,6 +109,8 @@ below is one of Every detail; "front" means the front page as well, or only.
 | `clip-bar-pointer.mp4` | Nine seconds, no music: the bar at rest with its icons, then the pointer comes down and glides along it. | Bar | `quickshell/Bar.qml` |
 | `clip-bar-music.mp4` | Nine seconds of the bar with no pointer near it, while music plays. | Bar, front | `quickshell/Bar.qml` `quickshell/BarSpectrum.qml` |
 | `clip-bar-swirl.mp4` | Eight seconds, no music: the pointer glides along the bar and back, and the paint trails after it. | Bar, front | `quickshell/Bar.qml` `quickshell/Swirl.qml` `quickshell/shaders/swirl_*.frag` |
+| `clip-real-idle.mp4` | Twenty-three seconds, unedited, no sound, on a real bare-metal laptop (12th Gen Intel Core i7-12700H, 8 GB RAM): live desktop with five-layer glass, Navier-Stokes bar swirls and System Monitor holding 4–5% CPU (avg 4%) and 3.7 GiB memory (0 swap) while recording at 1080p. | On real hardware (front) | `quickshell/Sysmon.qml` `quickshell/Bar.qml` `quickshell/Swirl.qml` |
+| `clip-real-idle.jpg` | A still of `clip-real-idle.mp4`, 1920×1080. | On real hardware (front) | `docs/assets/clip-real-idle.mp4` |
 
 ## The films (their stills also in `README.md`)
 

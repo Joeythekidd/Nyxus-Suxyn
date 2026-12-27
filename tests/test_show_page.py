@@ -402,10 +402,11 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
     # its clips and its film
     videos = re.findall(r"<video\b[^>]*>", front, flags=re.S)
     films = [v for v in videos if 'class="film-v"' in v]
+    click_clips = [v for v in videos if 'class="clip-v"' in v]
     clip_bad = []
     frames = re.findall(r'<div class="(?:frame|strip)">(.*?)</figure>|<div class="strip">(.*?)</div>', front, flags=re.S)
     inside = [a or b for a, b in frames]
-    for tag in (v for v in videos if v not in films):
+    for tag in (v for v in videos if v not in films and v not in click_clips):
         src, still = re.search(r'\bsrc="(assets/clip-[a-z-]+\.mp4)"', tag), re.search(r'\bposter="(assets/shot-[a-z-]+\.jpg)"', tag)
         label = re.search(r'aria-label="([^"]*)"', tag)
         over = 'aria-hidden="true"' in tag      # it lies over a described picture and moves it: the picture speaks for both
@@ -426,7 +427,33 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
                 clip_bad.append(f"{src.group(1)}: hidden from screen readers, but no described picture lies under it")
         elif not label or len(label.group(1).split()) < 12:
             clip_bad.append(f"{src.group(1)}: not described for people who cannot see it")
-    check(len(videos) - len(films) >= 8 and not clip_bad, "the front page's clips are small, silent and described, and each waits until it is seen", "\n     ".join(clip_bad))
+    check(len(videos) - len(films) - len(click_clips) >= 8 and not clip_bad, "the front page's clips are small, silent and described, and each waits until it is seen", "\n     ".join(clip_bad))
+    click_bad, click_names = [], []
+    for tag in click_clips:
+        src, still = re.search(r'\bsrc="assets/(clip-[a-z0-9-]+)\.mp4"', tag), re.search(r'\bposter="assets/(clip-[a-z0-9-]+)\.jpg"', tag)
+        if not (src and still and src.group(1) == still.group(1)):
+            click_bad.append(f"{tag[:80]}: needs a clip in docs/assets/ and a still of the same name")
+            continue
+        name = src.group(1)
+        click_names.append(name)
+        mp4, jpg = DOCS / "assets" / f"{name}.mp4", DOCS / "assets" / f"{name}.jpg"
+        if not (mp4.is_file() and jpg.is_file() and image_size(jpg) == (1920, 1080) and 'width="1920" height="1080"' in tag):
+            click_bad.append(f"{name}: the clip or its still is missing, or is not 1920 by 1080")
+            continue
+        body = mp4.read_bytes()
+        if not (body[4:8] == b"ftyp" and 0 < body.find(b"moov") < body.find(b"mdat") and b"soun" not in body and len(body) < 3 * 1024 * 1024):
+            click_bad.append(f"{name}: not a silent MP4 under 3 MB that can start before it is whole ({len(body)} bytes)")
+        if 'preload="none"' not in tag or "controls" not in tag or "playsinline" not in tag or re.search(r"\b(?:autoplay|loop|muted|data-late)\b", tag):
+            click_bad.append(f"{name}: a click-to-play clip has controls, loads nothing by itself and never starts by itself")
+        if len((re.search(r'aria-label="([^"]*)"', tag) or [None, ""])[1].split()) < 25:
+            click_bad.append(f"{name}: not described for people who cannot see it")
+        secs, said_len = clip_seconds(mp4), re.search(r'data-len="(\d):(\d\d), no sound"><video class="clip-v" src="assets/%s\.mp4"' % name, front)
+        if not said_len or abs(int(said_len[1]) * 60 + int(said_len[2]) - secs) > 1:
+            click_bad.append(f"{name}: the page gives its length as {said_len and said_len[0][:20]}, it is {secs:.1f} s")
+    shown.update(f"assets/{n}{e}" for n in click_names for e in (".mp4", ".jpg"))
+    check(click_names == ["clip-real-idle"] and not click_bad and 'id="real-idle"' in front and 'href="details/#real-idle"' in front,
+          "the real-hardware idle clip is a small silent MP4 beside the page with its 1080p still, described, with its true length, and loads only when asked",
+          "\n     ".join(click_bad))
     film_bad, film_names = film_checks(front, films)
     shown.update(f"assets/{n}{e}" for n in film_names for e in (".mp4", ".jpg"))
     check(film_names == ["film-nyxus-2"] and not film_bad,
@@ -691,8 +718,9 @@ def main() -> int:
     hub = visible_text(re.search(r'<section id="hub">(.*?)</section>', page, flags=re.S)[1])
     check(len(hub.split()) < 60 and 'href="control-hub/"' in page and 'href="pocket/"' in page and not re.search(r"\bagents?\b", text), "Every detail tells of Control Hub and Pocket in two sentences, with their links", hub)
     check("The computer in it.</b> A closed demo session" in page and "The Earth is a time-lapse of about eleven hours" in page
-          and "three recordings joined into one picture" in page and 'id="film"' in page,
-          "what is real in the film and what is not stands here, where the front page leads to")
+          and "three recordings joined into one picture" in page and 'id="film"' in page
+          and 'id="real-idle"' in page and "12th Gen Intel Core i7-12700H" in text,
+          "what is real in the film and what is not stands here, alongside the real-hardware clip note, where the front page leads to")
     front_shown = front_page(front, readme, IMAGE)
     # T-0174: two files are not screenshots. The share picture is named in the page's head; the README's moving picture is in docs/readme/.
     SIDE = ("social-cover.png",)
