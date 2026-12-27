@@ -126,7 +126,7 @@ Each film stands on a page of the project, as a file beside it and not in an out
 
 | [![A still from the 2.0 film](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its agents, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
 |---|---|---|
-| **[Nyxus Suxyn 2.0](https://nyxussuxyn.com/#film)** (2:19). Real desktop, demo computer. The Earth in it is a time-lapse. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). A board for projects made with the help of AI. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
+| **[Nyxus Suxyn 2.0](https://nyxussuxyn.com/#film)** (2:19), also [on YouTube](https://www.youtube.com/watch?v=itlI8ZPJXSk). Real desktop, demo computer. The Earth in it is a time-lapse. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). A board for projects made with the help of AI. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
 
 [Control Hub](https://nyxussuxyn.com/control-hub/) and [Pocket](https://nyxussuxyn.com/pocket/) are a
 [project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. There is also a
