@@ -202,10 +202,12 @@ def render(facts: dict) -> dict[str, str]:
     old = facts["releases"][1] if len(facts["releases"]) > 1 else None
     if old:
         o = old["image"]
-        url = f"{o['url']}/{o['name']}"
+        # an image that was taken down ("withdrawn": the day) is named without a link
+        shown = f"`{o['name']}`" if o.get("withdrawn") else f"[`{o['name']}`]({o['url']}/{o['name']})"
+        gone = f"It was withdrawn on {o['withdrawn']} and can no longer be downloaded: {o['why']} " if o.get("withdrawn") else ""
         out["previous"] = (
-            f"\nVersion {old['version']} was the image [`{o['name']}`]({url}): {gib(o['size_bytes'])} GiB ({o['size_bytes']:,} bytes), built from commit "
-            f"`{o['commit'][:8]}` with {o['package_list']} packages on its list. SHA-256: `{o['sha256']}`\n")
+            f"\nVersion {old['version']} was the image {shown}: {gib(o['size_bytes'])} GiB ({o['size_bytes']:,} bytes), built from commit "
+            f"`{o['commit'][:8]}` with {o['package_list']} packages on its list. {gone}SHA-256: `{o['sha256']}`\n")
     else:
         out["previous"] = "\nThere is no earlier image.\n"
     ch = facts.get("channel")

@@ -27,7 +27,9 @@
         "commit": "65741de1",
         "package_list": 381,
         "url": "https://download.nyxussuxyn.com/v1.0.0",
-        "released": "2026-12-20"
+        "released": "2026-12-20",
+        "withdrawn": "2026-12-26",
+        "why": "every program on an installed computer could read the files with the scrambled passwords."
       }
     }
   ]

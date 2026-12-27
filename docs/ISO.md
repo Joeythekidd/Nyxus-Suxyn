@@ -33,7 +33,7 @@ You have version 1.0 already? [`UPGRADING.md`](UPGRADING.md) says how to update 
 ### The image before this one
 
 <!-- release:previous -->
-Version 1.0.0 was the image [`nyxus-suxyn-2026.12.20-x86_64.iso`](https://download.nyxussuxyn.com/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso): 6.0 GiB (6,473,252,864 bytes), built from commit `65741de1` with 381 packages on its list. SHA-256: `b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0`
+Version 1.0.0 was the image `nyxus-suxyn-2026.12.20-x86_64.iso`: 6.0 GiB (6,473,252,864 bytes), built from commit `65741de1` with 381 packages on its list. It was withdrawn on 2026-12-26 and can no longer be downloaded: every program on an installed computer could read the files with the scrambled passwords. SHA-256: `b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0`
 <!-- /release:previous -->
 
 ---

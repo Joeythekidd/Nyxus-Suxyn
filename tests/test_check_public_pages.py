@@ -181,6 +181,15 @@ class InACopy(unittest.TestCase):
         self.assertIn(f"## {facts['version']} <!-- release:date -->(2026-12-31)<!-- /release:date -->", (self.root / "CHANGELOG.md").read_text())
         self.assertIn(CHANNEL, (self.root / "docs/UPGRADING.md").read_text())
 
+    def test_a_withdrawn_image_has_no_link(self):
+        facts = json.loads((self.root / "docs/release.json").read_text())
+        old = facts["releases"][1]["image"]
+        text = (self.root / "docs/ISO.md").read_text(encoding="utf-8")
+        self.assertTrue(old["withdrawn"])
+        self.assertIn(f"`{old['name']}`", text)
+        self.assertIn(f"withdrawn on {old['withdrawn']}", text)
+        self.assertNotIn(f"{old['url']}/", text)
+
     def test_twice_is_once(self):
         r = run(self.root, "--write")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
