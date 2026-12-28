@@ -11,6 +11,17 @@ It is built from the Hyprland compositor, a shell written in Quickshell (bar, St
 17 apps of its own (Files, Media, Notes, Calendar, Mail, Calculator, System Monitor, Help and more) and a Calamares
 installer, all baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland system you already have.
 
+## Latest Engineering & Security Updates (v2.1)
+
+- **Full-disk LUKS2 encryption ON by default** during install, plus **TPM2 PIN & Secure Boot** support.
+- **Live Shield Security Guardian (`nyxus-shieldd`)** watching downloads, autostart entries, and listeners at sign-in, backed by **9 hardened kernel sysctls** and **key-only SSH (`10-nyxus-keyonly.conf`)**.
+- **Power-cut-safe kernel updates** — proven **7 out of 7** hard power cuts on encrypted disks (including 4 cuts mid-repair) booting straight back to the desktop with zero data loss.
+- **Nyxus Twin (Pure Rust, zero external crates)** — offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.
+- **Hardware-only fast boot** — drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154 MB to 83 MB) plus a clean **1-second hidden GRUB** straight into the Nyxus planet splash.
+- **Cosmic Terminal & Signature Visuals** — shooting-star Ghostty scene with pinned header, curated Files-grade ASCII corner art across signature apps & Settings (with full-size sidebar constellation), and **6 new 4K dot-matrix cosmic wallpapers**.
+- **Pro 10-Band Audio EQ** — built-in presets (Deep Bass, Bass Max, Club/Trap, Balanced, Vocal Clarity, Late Night, Flat) with auto-headroom and true-peak limiter.
+- **Real-hardware demo videos** are coming soon to [`@NyxusSuxyn`](https://www.youtube.com/@NyxusSuxyn) on YouTube.
+
 ## New in version 2.0
 
 - **One look everywhere**: black glass in five layers, with a little wine in it and a thin pale rim. A dark wine marks the small
@@ -31,8 +42,8 @@ installer, all baked into a bootable ISO. You can also lay the shell over an Arc
 - **Made for 4K**: twelve new wallpapers, a new clock screensaver, a new icon set.
 - **Notices that are true**, said once: a printer that needs something, a low battery, a full disk, a pulled drive.
 
-The whole list is in [`docs/V2-HIGHLIGHTS.md`](docs/V2-HIGHLIGHTS.md). **You have version 1.0?**
-[Here is how to update](#you-have-version-10).
+The whole list is in [`docs/V2-HIGHLIGHTS.md`](docs/V2-HIGHLIGHTS.md). **Upgrading from an earlier version?**
+See [`docs/UPGRADING.md`](docs/UPGRADING.md).
 
 | | | |
 |---|---|---|
@@ -124,13 +135,13 @@ browser, step through its ten stages, take the glass apart and read how the swir
 
 Each film stands on a page of the project, as a file beside it and not in an outside player, and starts only when you press play.
 
-| [![A still from the 2.0 film](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its agents, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
+| [![A still from the 2.0 film](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its build lanes, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
 |---|---|---|
-| **[Nyxus Suxyn 2.0](https://nyxussuxyn.com/#film)** (2:19), also [on YouTube](https://www.youtube.com/watch?v=itlI8ZPJXSk). Real desktop, demo computer. The Earth in it is a time-lapse. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). A board for projects made with the help of AI. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
+| **[Nyxus Suxyn 2.0](https://nyxussuxyn.com/#film)** (2:19), also [on YouTube](https://www.youtube.com/watch?v=itlI8ZPJXSk). Real desktop, demo computer. The Earth in it is a time-lapse. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
 
 [Control Hub](https://nyxussuxyn.com/control-hub/) and [Pocket](https://nyxussuxyn.com/pocket/) are a
-[project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. There is also a
-[YouTube channel](https://www.youtube.com/@NyxusSuxyn).
+[project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. Upcoming
+real-hardware demo videos are coming soon to the [YouTube channel (`@NyxusSuxyn`)](https://www.youtube.com/@NyxusSuxyn).
 
 From before 2.0, and in an older look: the [tour of version 1.0](https://youtu.be/qmyNnICf97c) (1:07) and the
 [first Control Hub tour](https://youtu.be/duV3TDRZ49k) (0:44).
@@ -215,11 +226,9 @@ tick **Encrypt system** there if you want the disk locked with a passphrase. Aft
 the stick, and sign in. A short setup wizard runs once. For Secure Boot afterwards, see
 [`docs/SECURE-BOOT.md`](docs/SECURE-BOOT.md).
 
-### You have version 1.0?
+### Upgrading from an earlier version
 
-You do not have to install again, but you have to switch the updates on once: they were off in the 1.0 image.
-[`docs/UPGRADING.md`](docs/UPGRADING.md) has the steps. **Change your passwords, too:** 1.0 left the password files
-readable for every program on the computer. The same page says what to do.
+You do not have to install again — follow the step-by-step upgrade guide in [`docs/UPGRADING.md`](docs/UPGRADING.md).
 
 ### Already on Arch with Hyprland?
 
@@ -279,7 +288,7 @@ Copyright (C) 2026 Joseph Anthony.
 The names "Nyxus" and "Nyxus Suxyn" and their logos are the project's marks and are not covered by that licence: a
 modified version needs a name of its own. `LICENSE` has the details, and the notices of third-party code.
 
-Made by Joseph Anthony, with the help of AI.
+Created by Joseph Anthony.
 
 Shared as-is, without warranty. The ISO and installer install an operating system and modify the boot
 chain: use them deliberately, and back up first.

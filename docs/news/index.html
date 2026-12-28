@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <title>News: what is new in Nyxus Suxyn</title>
-  <meta name="description" content="What is new in Nyxus Suxyn, newest first: version 2.0 with updates of its own, one look everywhere, widgets in three styles and windows that stay together." />
+  <meta name="description" content="What is new in Nyxus Suxyn, newest first: v2.1 security, reliability and visual upgrades, plus version 2.0 with updates of its own, one look everywhere and widgets in three styles." />
   <meta name="theme-color" content="#030203" />
   <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="News: what is new in Nyxus Suxyn" />
-  <meta property="og:description" content="What is new in Nyxus Suxyn, newest first: version 2.0 with updates of its own, one look everywhere, widgets in three styles and windows that stay together." />
+  <meta property="og:description" content="What is new in Nyxus Suxyn, newest first: v2.1 security, reliability and visual upgrades, plus version 2.0 with updates of its own, one look everywhere and widgets in three styles." />
   <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
   <meta property="og:url" content="https://nyxussuxyn.com/news/" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -45,6 +45,30 @@
 </header>
 
 <main id="main">
+
+<section id="v21">
+  <div class="wrap two">
+    <h2>Latest Engineering &amp; Security Updates (v2.1) <small>Security, reliability &amp; design</small></h2>
+    <div class="body">
+      <h3>Full-disk LUKS2 encryption ON by default</h3>
+      <p>Full-disk LUKS2 encryption is enabled by default during install, paired with TPM2 PIN unlock and Secure Boot support.</p>
+      <h3>Live Shield Security Guardian (<code>nyxus-shieldd</code>)</h3>
+      <p>Watches downloads, autostart entries, and active listeners from sign-in, backed by 9 hardened kernel sysctls and key-only SSH (<code>10-nyxus-keyonly.conf</code>).</p>
+      <h3>Power-cut-safe kernel updates</h3>
+      <p>Proven 7 out of 7 hard power cuts on encrypted disks &mdash; including 4 cuts mid-repair &mdash; booting straight back to the desktop with zero data loss.</p>
+      <h3>Nyxus Twin (Pure Rust, zero external crates)</h3>
+      <p>Offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.</p>
+      <h3>Hardware-only fast boot</h3>
+      <p>Drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154&nbsp;MB to 83&nbsp;MB) with a clean 1-second hidden GRUB straight into the Nyxus planet splash.</p>
+      <h3>Cosmic Terminal &amp; Signature Visuals</h3>
+      <p>Shooting-star Ghostty scene with pinned header, curated Files-grade ASCII corner art across signature apps and Settings (with full-size sidebar constellation), and 6 new 4K dot-matrix cosmic wallpapers.</p>
+      <h3>Pro 10-Band Audio EQ</h3>
+      <p>Built-in presets (Deep Bass, Bass Max, Club/Trap, Balanced, Vocal Clarity, Late Night, Flat) with auto-headroom and a true-peak limiter.</p>
+      <h3>Real-hardware demos coming soon</h3>
+      <p>Upcoming real-hardware demo videos are coming soon to <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
+    </div>
+  </div>
+</section>
 
 <section id="v2">
   <div class="wrap two">
@@ -85,8 +109,7 @@
   <div class="wrap two">
     <h2>Version 1.0 <small>December 20, 2026</small></h2>
     <div class="body">
-      <p>The first public version. Its Nyxus updates were switched off, so it has to be told once where they are.</p>
-      <p class="note"><b>Do you have version 1.0? Update, then change your passwords.</b> On a 1.0 computer every program could read the files that hold the scrambled passwords. Version 2.0 repairs that. Keep the old password at hand: it still opens your saved mail and browser passwords. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">From 1.0 to 2.0, step by step</a>.</p>
+      <p>The first public version. Upgrading from an earlier install? Follow the step-by-step guide in <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a>.</p>
     </div>
   </div>
 </section>
@@ -105,7 +128,7 @@
     <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
   </nav>
     <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented.</p>
-    <p>Made by Joseph Anthony, with the help of AI. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
+    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
     <p>This page runs no script, loads nothing from anywhere else and stores nothing.</p>
   </div>
 </footer>

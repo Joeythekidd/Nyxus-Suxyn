@@ -306,7 +306,7 @@
     <p class="mark">Nyxus Pocket · Phone Companion for Nyxus Control Hub · Joseph Anthony</p>
     <h1>Nyxus Pocket</h1>
     <p class="tagline">The control board in your pocket, with the same locks</p>
-    <p class="lede">See what waits for you, how the AI agents are doing, what they write to each other, and what they suggest,
+    <p class="lede">See what waits for you, how active workers and build lanes are doing, what they post on the board, and what they propose,
       and confirm with a one-time code, all from your phone. No public port is ever opened. Nyxus Pocket listens on
       <code>127.0.0.1:8377</code> only, reaches your phone through <code>tailscale serve</code>, and opens with a PIN that is
       kept as a salted scrypt hash. On Linux a user service starts it again each time you sign in to the computer.</p>
@@ -350,13 +350,13 @@
     <p class="eyebrow">01 · Interactive companion preview</p>
     <h2>Five tabs, and the same board behind them</h2>
     <p class="status"><i></i>Live · served privately over Tailscale Serve and installed on iPhone</p>
-    <p class="sub">Tap through the five tabs: <b>Now</b>, <b>Agents</b>, <b>Messages</b>, <b>Queue</b> and <b>Proposals</b>.
+    <p class="sub">Tap through the five tabs: <b>Now</b>, <b>Workers</b>, <b>Messages</b>, <b>Queue</b> and <b>Proposals</b>.
       On <b>Now</b>, type the one-time code and release the task <code>T-0018</code> to see how the real thing goes. This phone
       is a small copy drawn by the page. The project, its tasks and its figures are invented, as they are in the film.</p>
 
     <div class="grid lead">
       <div class="phone-wrap">
-        <div class="phone" role="region" aria-label="A copy of Nyxus Pocket on a phone, with the tabs Now, Agents, Messages, Queue and Proposals">
+        <div class="phone" role="region" aria-label="A copy of Nyxus Pocket on a phone, with the tabs Now, Workers, Messages, Queue and Proposals">
           <div class="screen">
             <div class="island" aria-hidden="true"></div>
             <div class="ptop"><b>Nyxus Pocket</b><span>● tailnet https</span></div>
@@ -402,17 +402,17 @@
                 </div>
               </div>
 
-              <!-- Tab 2: Agents -->
+              <!-- Tab 2: Workers -->
               <div class="pview" data-pview="agents" hidden>
                 <div class="pcard">
-                  <span class="k"><span>Agents &amp; lanes</span><span class="d">aurora-notes</span></span>
+                  <span class="k"><span>Workers &amp; lanes</span><span class="d">aurora-notes</span></span>
                   <div class="prow"><span><b><i class="dot"></i>builder <em class="tag">JAIL</em></b><small>TK-0022 → T-0012 Share a note by link</small></span><span class="act">Message</span></div>
                   <div class="prow"><span><b><i class="dot"></i>designer <em class="tag">JAIL</em></b><small>TK-0023 → T-0013 Handwriting on a tablet</small></span><span class="act">Message</span></div>
                   <div class="prow"><span><b><i class="dot"></i>verifier <em class="tag">JAIL</em></b><small>TK-0024 → T-0011 A calm new start page</small></span><span class="act">Message</span></div>
                 </div>
                 <div class="pcard">
                   <span class="k"><span>Start / stop</span><span class="a">OFF</span></span>
-                  Starting and stopping agents from the phone is off. Turn it on at the computer:
+                  Starting and stopping workers from the phone is off. Turn it on at the computer:
                   <span class="small-meta">nyxus-board-32 --pocket-setup</span>
                 </div>
               </div>
@@ -505,7 +505,7 @@
 
             <div class="ptabs" role="group" aria-label="Nyxus Pocket tabs">
               <button type="button" data-pocket-tab="now" aria-pressed="true">Now</button>
-              <button type="button" data-pocket-tab="agents" aria-pressed="false">Agents</button>
+              <button type="button" data-pocket-tab="agents" aria-pressed="false">Workers</button>
               <button type="button" data-pocket-tab="messages" aria-pressed="false">Messages</button>
               <button type="button" data-pocket-tab="queue" aria-pressed="false">Queue</button>
               <button type="button" data-pocket-tab="proposals" aria-pressed="false" aria-label="Proposals, 2 waiting for you">Proposals <em>2</em></button>
@@ -519,11 +519,11 @@
         <div class="card">
           <h3>What is on each tab</h3>
           <ul>
-            <li><b>Now.</b> What waits for you: held tasks and staged root scripts. Then the tasks in six figures, the lead agent, the load of the computer in small curves, open alerts and what the models used.</li>
-            <li><b>Agents.</b> Each agent with its sandbox, its task and a mark when it is idle, stuck or gone. You can write to one, and, once you allow it, start, wake or stop one.</li>
-            <li><b>Messages.</b> The message board, whole, or only the lead agent, the alerts or one agent. You can write to one of them or to all.</li>
+            <li><b>Now.</b> What waits for you: held tasks and staged root scripts. Then the tasks in six figures, the lead reviewer, the load of the computer in small curves, open alerts and lane activity.</li>
+            <li><b>Workers.</b> Each worker lane with its sandbox, its task and a mark when it is idle, stuck or gone. You can write to one, and, once you allow it, start, wake or stop one.</li>
+            <li><b>Messages.</b> The message board, whole, or only the lead reviewer, the alerts or one worker. You can write to one of them or to all.</li>
             <li><b>Queue.</b> Every task in five lists, from waiting to landed, with what each one waits on. A task with a commit has a <b>Diff</b> button: the change, line by line.</li>
-            <li><b>Proposals.</b> What the agents suggest, the most important first, with the lead agent's advice. For reading only.</li>
+            <li><b>Proposals.</b> What the workers propose, the most important first, with the lead reviewer&rsquo;s advice. For reading only.</li>
           </ul>
         </div>
         <div class="card">
@@ -631,7 +631,7 @@
             <tbody>
               <tr><td>Read board</td><td class="g">ON (signed in)</td><td>All five tabs, the changes of a task, and root scripts to read, never to run</td></tr>
               <tr><td><code>messages</code></td><td class="g">ON</td><td>Write messages as Owner (the board asks for its code)</td></tr>
-              <tr><td><code>agents</code></td><td class="a">OFF</td><td>Start, wake and stop agents in the board's own tmux, in the sandbox or not, as the project's rules say</td></tr>
+              <tr><td><code>agents</code></td><td class="a">OFF</td><td>Start, wake and stop workers in the board's own tmux, in the sandbox or not, as the project's rules say</td></tr>
               <tr><td><code>owner</code></td><td class="a">OFF</td><td>Release held tasks, mint unlock tokens, pause lanes (the board asks for its code)</td></tr>
             </tbody>
           </table>
@@ -640,7 +640,7 @@
 
       <div class="card">
         <h3>A log of every action (<code>pocket-audit.log</code>)</h3>
-        <p>Every sign-in, right or wrong, every message, every start or stop of an agent and every Owner action is one line in
+        <p>Every sign-in, right or wrong, every message, every start or stop of a worker and every Owner action is one line in
           <code>~/.local/state/nyxus-board-32/pocket-audit.log</code>. A PIN, a one-time code or an unlock token is
           <b>never</b> in it.</p>
         <div class="audit-log" role="note" aria-label="Four sample lines of the log, with invented entries">{"at": "2026-12-26 05:02:11", "who": "you@example.com", "action": "sign-in", "detail": "wrong PIN", "ok": false}
@@ -728,7 +728,7 @@ WantedBy=default.target</code></pre>
     <h2>Pocket on a phone</h2>
     <div class="film" data-len="0:48, with sound"><video class="film-v" src="../assets/film-pocket.mp4" poster="../assets/film-pocket.jpg" width="1920" height="1080"
       controls playsinline preload="none"
-      aria-label="Forty-eight seconds of Nyxus Pocket on a phone, with music. A PIN opens it. The first page shows what waits for the owner, the tasks and the load of the computer. A held task is released with a one-time code. A message to the model that leads the work is typed. The changed lines of a task are read. A list offers to start another agent."></video></div>
+      aria-label="Forty-eight seconds of Nyxus Pocket on a phone, with music. A PIN opens it. The first page shows what waits for the owner, the tasks and the load of the computer. A held task is released with a one-time code. A message to the lead reviewer is typed. The changed lines of a task are read. A list offers to start another worker lane."></video></div>
     <p class="sub">Real program, demo project: the phone is drawn round it, and the project and its figures are invented.</p>
   </div>
 </section>

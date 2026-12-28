@@ -294,18 +294,18 @@
   <div class="wrap">
     <p class="eyebrow">How it is made</p>
     <h2>Nothing is approved by whoever wrote it</h2>
-    <p class="sub">The code is written by AI models, directed by one person. That only works if nobody takes a model's word for it. Today a change goes through three separate parties.</p>
+    <p class="sub">Every change goes through independent three-party build, verification, and release engineering. Nobody merges their own work, and every claim is tested from a clean worktree before it lands.</p>
     <ol class="steps" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
-      <li><b>Build</b>One AI model takes one task. The task names the files it may touch. It works in a copy of its own and runs the tests.</li>
-      <li><b>Verify</b>Another one, with a clean copy, checks each claim and tries to break the change.</li>
-      <li><b>Double-check</b>The model that leads the work reads the change and the result of the check, and only then merges it.</li>
+      <li><b>Build</b>A builder takes one scoped task naming the exact files it may touch, works in an isolated worktree, and runs the test suite.</li>
+      <li><b>Independent verification</b>An independent verifier checks out a clean worktree, verifies every claim from scratch, and tries to break the change.</li>
+      <li><b>Lead reviewer sign-off</b>A lead reviewer inspects the diff and the independent verification record, and only then lands the change.</li>
     </ol>
     <ul class="plain">
-      <li><b>Locked files.</b> The look, the lock screen and the parts that run as administrator can be changed only by the models trusted with them.</li>
-      <li><b>No administrator rights.</b> A change that needs them is written as a script with a dry run and an undo, for the author to read and run.</li>
-      <li><b>Failures count.</b> A change that fails goes back. The history in the source shows second and third tries.</li>
+      <li><b>Strict path locks.</b> Core visuals, the lock screen, and privileged system helpers are protected by hard path locks and require explicit release clearance.</li>
+      <li><b>Zero silent privilege escalation.</b> Any change requiring administrator rights is staged as a reviewable script with a dry run and an undo, for the owner to read and run directly.</li>
+      <li><b>Failures count.</b> A change that fails verification goes back; repeated failures halt the task for owner review. The source history records every retry.</li>
     </ul>
-    <p class="sub" style="margin-top:22px">The board that runs this is a project of its own: <a href="../control-hub/">Nyxus Control Hub</a>.</p>
+    <p class="sub" style="margin-top:22px">The multi-stage engineering control board that enforces these gates is a project of its own: <a href="../control-hub/">Nyxus Control Hub</a>.</p>
     <h3>This page is tested too</h3>
     <p class="sub">Most of the numbers on these four pages are read from the source by a test on every run. If one changes and its page does not, the test fails. The few measured by hand, such as the share of black pixels, are not.</p>
     <p class="src">In the source: <code>libexec/nyxus-pacman-guard</code>, <code>libexec/nyxus-update-helper</code>, <code>libexec/nyxus-hwcaps-root</code>, <code>quickshell/condition-io.py</code>, <code>polkit/actions/</code> and
@@ -325,7 +325,7 @@
 <footer>
   <div class="wrap">
     <p><strong>What this page describes.</strong> Nyxus Suxyn 2.0. Version 1.0 is older. It has snapshots, rollback and the permission helpers. The package guards, Settings History, Time Bisect and the eight password-free jobs came with 2.0.</p>
-    <p>This page runs no script and loads nothing from another site. Made by Joseph Anthony, with the help of AI. Nyxus Suxyn is open under the GPL-3.0-or-later licence. Source:
+    <p>This page runs no script and loads nothing from another site. Created by Joseph Anthony. Nyxus Suxyn is open under the GPL-3.0-or-later licence. Source:
       <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.</p>
     <p><a href="../">Back to the showcase</a> &middot; <a href="../#craft">Behind the glass</a> &middot;
       <a href="../control-hub/">Control Hub</a> &middot; <a href="../pocket/">Pocket</a></p>

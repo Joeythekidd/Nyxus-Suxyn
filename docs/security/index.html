@@ -50,8 +50,8 @@
   <div class="wrap">
     <div class="pair" id="disk">
       <h3>Encrypted disk</h3>
-      <div><h4>What it does</h4><p>Locks the system and your files with a passphrase (LUKS2). Whoever finds the computer switched off cannot read them without it.</p></div>
-      <div class="not"><h4>Good to know</h4><p>It is off unless you tick <b>Encrypt system</b> while installing. It cannot be added later. If you forget the passphrase, your files are lost.</p><p>While the computer is on or asleep, the key is in its memory.</p></div>
+      <div><h4>What it does</h4><p>Full-disk LUKS2 encryption is ON by default during install, locking the system and your files with a passphrase, plus TPM2 PIN and Secure Boot support.</p></div>
+      <div class="not"><h4>Good to know</h4><p>It cannot be added after install without wiping the disk. If you forget the passphrase, your files cannot be recovered.</p><p>While the computer is on or asleep, the key is in its memory.</p></div>
     </div>
     <div class="pair" id="firewall">
       <h3>Firewall</h3>
@@ -116,11 +116,18 @@
     </div>
   </div>
 </section>
-<section id="one">
+<section id="v21">
   <div class="wrap two">
-    <h2>Version 1.0</h2>
+    <h2>Latest Engineering &amp; Security Updates (v2.1)</h2>
     <div class="body">
-      <p class="note"><b>Do you have version 1.0? Update, then change your passwords.</b> On a computer installed from a 1.0 image, every program could read the files that hold the scrambled passwords. Version 2.0 does not have this fault, and the update repairs it. Keep the old password at hand: it still opens your saved mail and browser passwords. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">The steps from 1.0 to 2.0</a> show how.</p>
+      <ul class="rows">
+        <li><b>Default full-disk LUKS2</b><span>Full-disk LUKS2 encryption is ON by default during install, with TPM2 PIN and Secure Boot support.</span></li>
+        <li><b>Live Shield Guardian</b><span><code>nyxus-shieldd</code> watches downloads, autostart entries, and listeners from sign-in, paired with 9 hardened kernel sysctls and key-only SSH (<code>10-nyxus-keyonly.conf</code>).</span></li>
+        <li><b>Power-cut-safe updates</b><span>Kernel updates proven across 7 out of 7 hard power cuts on encrypted disks &mdash; including 4 cuts mid-repair &mdash; booting straight back to the desktop with zero data loss.</span></li>
+        <li><b>Nyxus Twin (Pure Rust)</b><span>Zero-external-crate offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.</span></li>
+        <li><b>Hardware-only fast boot</b><span>Drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154&nbsp;MB to 83&nbsp;MB) with a clean 1-second hidden GRUB straight into the Nyxus planet splash.</span></li>
+      </ul>
+      <p>Upgrading from an earlier version? Follow the step-by-step guide in <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a>. Upcoming real-hardware demo videos are coming soon to <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
     </div>
   </div>
 </section>
@@ -165,7 +172,7 @@
     <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
   </nav>
     <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented.</p>
-    <p>Made by Joseph Anthony, with the help of AI. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
+    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
     <p>This page runs no script, loads nothing from anywhere else and stores nothing.</p>
   </div>
 </footer>

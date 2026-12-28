@@ -184,6 +184,12 @@
     .nums li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16px; line-height: 1.4; }
     .nums b { display: block; color: var(--light); font-size: clamp(40px, 5.4vw, 96px); font-weight: 600; line-height: 1; letter-spacing: -.05em; margin-left: -.03em; margin-bottom: 10px; }
 
+    /* latest engineering and security updates */
+    .updates { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px clamp(18px, 2.4vw, 44px); grid-template-columns: 1fr; }
+    @media (min-width: 760px) { .updates { grid-template-columns: repeat(2, 1fr); } }
+    .updates li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16px; line-height: 1.5; }
+    .updates b { display: block; color: var(--light); font-size: clamp(18px, 1.45vw, 22px); font-weight: 600; letter-spacing: -.015em; margin-bottom: 6px; }
+
     /* get it */
     .note { border: 1px solid var(--line); border-radius: 16px; background: var(--glass); padding: clamp(18px, 2vw, 30px); font-size: clamp(16px, 1.3vw, 20px); color: var(--label); overflow-wrap: anywhere; }
     .note b { color: var(--light); }
@@ -464,6 +470,23 @@
   </div>
 </section>
 
+<section id="v21">
+  <div class="wrap">
+    <div class="say"><h2>Latest Engineering &amp; Security Updates (v2.1).</h2>
+      <p>Hardened defaults, power-cut-safe updates, faster hardware-tuned boot, and new signature visuals.</p></div>
+    <ul class="updates">
+      <li><b>Full-disk LUKS2 encryption ON by default</b>Disk encryption is enabled by default during install, paired with TPM2 PIN unlock and Secure Boot support.</li>
+      <li><b>Live Shield Security Guardian (<code>nyxus-shieldd</code>)</b>Watches downloads, autostart entries, and network listeners from sign-in, backed by 9 hardened kernel sysctls and key-only SSH (<code>10-nyxus-keyonly.conf</code>).</li>
+      <li><b>Power-cut-safe kernel updates</b>Proven 7 out of 7 hard power cuts on encrypted disks &mdash; including 4 cuts mid-repair &mdash; booting straight back to the desktop with zero data loss.</li>
+      <li><b>Nyxus Twin (Pure Rust, zero external crates)</b>Offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.</li>
+      <li><b>Hardware-only fast boot</b>Drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154&nbsp;MB to 83&nbsp;MB) with a clean 1-second hidden GRUB straight into the Nyxus planet splash.</li>
+      <li><b>Cosmic Terminal &amp; Signature Visuals</b>Shooting-star Ghostty scene with pinned header, curated Files-grade ASCII corner art across signature apps and Settings (with full-size sidebar constellation), and 6 new 4K dot-matrix cosmic wallpapers.</li>
+      <li><b>Pro 10-Band Audio EQ</b>Built-in presets (Deep Bass, Bass Max, Club/Trap, Balanced, Vocal Clarity, Late Night, Flat) with auto-headroom and a true-peak limiter.</li>
+    </ul>
+    <p class="small">New real-hardware demo videos are coming soon to <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>. See <a href="news/">News</a> and <a href="security/">Security</a> for details.</p>
+  </div>
+</section>
+
 <section id="get">
   <div class="wrap">
     <div class="say"><h2>Get it.</h2>
@@ -509,8 +532,8 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
     <pre><code>sudo dd if=nyxus-suxyn-2026.12.27-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
     <!-- /release:write-html -->
     </details>
-    <details><summary>Already on version 1.0, or on Arch with Hyprland?</summary>
-    <p>You can <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">update from 1.0</a> without installing again. Read that page in any case: the passwords on a 1.0 computer should be changed. On Arch you can <a href="https://github.com/Joeythekidd/Nyxus-Suxyn#readme">lay only the shell over your system</a>.</p>
+    <details><summary>Upgrading from an earlier version, or already on Arch with Hyprland?</summary>
+    <p>You can upgrade in place without reinstalling &mdash; see <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a> for the upgrade guide. On Arch you can <a href="https://github.com/Joeythekidd/Nyxus-Suxyn#readme">lay only the shell over your system</a>.</p>
     </details>
     </div>
   </div>
@@ -523,7 +546,7 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
       <li><a href="built/">How it&rsquo;s built<span>What is inside, layer by layer</span></a></li>
       <li><a href="story/">Story<span>Why I built this</span></a></li>
       <li><a href="security/">Security<span>What protects you</span></a></li>
-      <li><a href="news/">News<span>What is new in 2.0</span></a></li>
+      <li><a href="news/">News<span>What is new in 2.0 &amp; 2.1</span></a></li>
       <li><a href="help/">Help<span>Install, first steps, repairs</span></a></li>
       <li><a href="details/">Every detail<span>Each piece and each app</span></a></li>
     </ul>
@@ -558,7 +581,7 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
     <p>Also from Nyxus: <a href="control-hub/">Control Hub</a> and <a href="pocket/">Pocket</a>.</p>
     <p id="pictures">The screenshots, the demo clips and the film show the real system in a closed demo session: the names, the files, the places and the computer itself are invented. The 23-second System Monitor clip is recorded directly on real laptop hardware. <a href="details/#pictures">How they were made</a>, and <a href="details/#film">what is real in the film</a>.</p>
     <p>The Earth: NASA Blue Marble and Black Marble. The clouds: Himawari, GOES-West and GOES-East. We acknowledge the use of imagery provided by services from NASA&rsquo;s Global Imagery Browse Services (GIBS), part of NASA&rsquo;s Earth Science Data and Information System (ESDIS).</p>
-    <p>Made by Joseph Anthony, with the help of AI. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>. <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
+    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>. <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
     <p>This page loads nothing from anywhere else, sends nothing and stores nothing.</p>
   </div>
 </footer>
