@@ -123,7 +123,7 @@ grown old, and the last column names only the films themselves. Look at them aga
 
 | File | Must show | Section | What it depends on |
 |---|---|---|---|
-| `film-nyxus-2.mp4` | Version 2.0 and what v2.1 adds, in three minutes: start-up, sign-in, the desktop, the smoke in the bar, the three styles of the widgets, Start, six wallpapers drawn in characters, the terminal, Files and five more apps, Settings, Media and its equalizer, System Monitor, Hardware, Photos, six cards of text, the Earth as a time-lapse, the lock screen. | The film | `quickshell/WidgetColumn.qml` `quickshell/shaders/swirl_*.frag` `boot/plymouth/nyxus-earth/grub-splash.jpg` |
+| `film-nyxus-2.mp4` | Version 2.0 and what v2.1 adds, in 3:12: start-up, sign-in, the desktop, the smoke in the bar, the three styles of the widgets, Start, six wallpapers drawn in characters, the terminal, Files and five more apps, Settings, Media and its equalizer, System Monitor, Hardware, Photos, six cards of text, a benchmark recorded on a real MSI laptop (Intel Core i7-12700H, 8 GB RAM; about four seconds of waiting left out, a bar with the results laid over the foot), the Earth as a time-lapse, the lock screen. | The film | `quickshell/WidgetColumn.qml` `quickshell/shaders/swirl_*.frag` `boot/plymouth/nyxus-earth/grub-splash.jpg` |
 | `film-nyxus-2.jpg` | A still of it, 1920×1080. | The film, the README | `docs/assets/film-nyxus-2.mp4` |
 | `film-control-hub.mp4` | Nyxus Control Hub on an invented project, 58 seconds. | The board | `docs/assets/film-control-hub.mp4` |
 | `film-control-hub.jpg` | A still of it, 1920×1080. | The board, the README | `docs/assets/film-control-hub.mp4` |

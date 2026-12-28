@@ -164,6 +164,6 @@ nyxus-shieldd once                                 # one look by the guardian
 nyxus-phone-organizer scan                         # what is new on the phone; copies nothing
 ```
 
-The code is `GPL-3.0-or-later` ([`LICENSE`](../LICENSE)). Some shaders build on small parts by David Hoskins and Pavel Dobryakov
+The code of version 2.0.0 is `GPL-3.0-or-later` ([`LICENSE`](../LICENSE)). From v2.1 on, Nyxus Suxyn has a private licence, all rights reserved. Some shaders build on small parts by David Hoskins and Pavel Dobryakov
 under the MIT licence. Other people's work in this repository is listed in [`ASSET-LICENCES.md`](ASSET-LICENCES.md), and
 [`BUILDING.md`](BUILDING.md) is the place to start with the source.

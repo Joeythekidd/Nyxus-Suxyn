@@ -4,8 +4,8 @@
 
 [![The Nyxus Suxyn desktop: a starry sky, a column of widgets on the right, and the bar along the bottom with its white icons](docs/assets/shot-desktop.jpg)](docs/assets/shot-desktop.jpg)
 
-**[Watch the film](https://nyxussuxyn.com/#film)** (3:00, with sound): the whole desktop, from the first light to the lock screen,
-with what v2.1 brings. It plays on the project's own page, and nothing is loaded before you press play.
+**[Watch the film](https://nyxussuxyn.com/#film)** (3:12, with sound): the whole desktop, from the first light to the lock screen,
+with what v2.1 brings and a benchmark on a real laptop. It plays on the project's own page, and nothing is loaded before you press play.
 
 Nyxus Suxyn is a complete Linux desktop operating system: Arch Linux, the Hyprland Wayland compositor, a desktop shell of its own
 written with Qt 6 and Quickshell (bar, Start menu, lock screen, Settings, widgets), 17 apps of its own and a Calamares installer, all
@@ -67,6 +67,27 @@ pictures of it on the [News](https://nyxussuxyn.com/news/) page.
 
 **In development: Nyxus Twin.** A project of its own, in pure Rust without outside crates. It rehearses an update on a throwaway,
 offline copy of a system before the real one is touched. It is in its first stage and not part of 2.1.
+
+**Licence.** Version 2.0.0 is the public source release. From v2.1 on, Nyxus Suxyn has a private licence, all rights reserved.
+See [Licence](#licence).
+
+## Bare-Metal Benchmarks (MSI)
+
+v2.1, in development, measured on December 28, 2026 on a real laptop: an MSI with an Intel Core i7-12700H, an RTX 3060, 8 GB of
+memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in [the film](https://nyxussuxyn.com/#film), at 2:31.
+
+| | Measured | |
+|---|---|---|
+| **Start** | 3.01 s | From the start of userspace to `graphical.target`. The firmware, the boot menu and the kernel run before that and are not in it |
+| **At rest** | 0.45% CPU, 36 °C | Once the desktop has settled |
+| **While recording** | 5.02% CPU | A 1080p recording (VAAPI), System Monitor and the terminal running |
+| **Writing** | 1.6 GB/s | 512 MiB through LUKS2 and Btrfs, until the drive has it |
+| **Reading back** | 6.1 GB/s | The same file right after. It most likely came from memory then, so this is not the speed of the drive |
+| **Hyprland's answer** | 7.5 ms median, 5.9 ms at best | Asked with `hyprctl`, at rest |
+| **Memory at rest** | 26.7 MiB and 29.8 MiB | Hyprland; PipeWire with WirePlumber. Resident memory once settled; both need more while they work |
+| **Swap** | 0 KiB | On a fresh start |
+| **Boot image** | 154 MB → 83 MB | With only the drivers this hardware needs |
+| **Power cuts** | 7 of 7 survived | On an encrypted disk, in a virtual machine and not on this laptop |
 
 ## New in version 2.0
 
@@ -183,7 +204,7 @@ Each film stands on a page of the project, as a file beside it and not in an out
 
 | [![A still from the film of Nyxus Suxyn](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its build lanes, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
 |---|---|---|
-| **[Nyxus Suxyn](https://nyxussuxyn.com/#film)** (3:00), with what v2.1 brings. Real desktop, demo computer. The Earth in it is a time-lapse. The [film of 2.0](https://www.youtube.com/watch?v=itlI8ZPJXSk) is on YouTube. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
+| **[Nyxus Suxyn](https://nyxussuxyn.com/#film)** (3:12), with what v2.1 brings. Real desktop, demo computer; the benchmark is a real MSI laptop. The Earth in it is a time-lapse. The [film of 2.0](https://www.youtube.com/watch?v=itlI8ZPJXSk) is on YouTube. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
 
 [Control Hub](https://nyxussuxyn.com/control-hub/) and [Pocket](https://nyxussuxyn.com/pocket/) are a
 [project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. More films are on the
@@ -327,9 +348,12 @@ help in one page.
 
 ## Licence
 
-Code and first-party artwork are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
+**Version 2.0.0** is the public source release on GitHub. Its code and first-party artwork are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
 [`LICENSE`](LICENSE) and [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) for the exceptions it records.
 Copyright (C) 2026 Joseph Anthony.
+
+**From v2.1 on**, Nyxus Suxyn has a private licence: all rights reserved. What was released as 2.0.0 keeps its licence, and
+the parts that come from other projects keep theirs.
 
 The names "Nyxus" and "Nyxus Suxyn" and their logos are the project's marks and are not covered by that licence: a
 modified version needs a name of its own. `LICENSE` has the details, and the notices of third-party code.

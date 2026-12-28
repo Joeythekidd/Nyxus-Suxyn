@@ -153,15 +153,38 @@
     <p class="sub"><a href="../details/#built">What was counted, and how</a></p>
   </div>
 </section>
+<section id="bench">
+  <div class="wrap two">
+    <h2>Bare-Metal Benchmarks (MSI)</h2>
+    <div class="body">
+      <p>v2.1, in development, measured on a real laptop on December 28, 2026. It has an Intel Core i7-12700H, an RTX 3060, 8 GB of memory and an NVMe drive. The whole disk is encrypted with LUKS2.</p>
+      <figure><img src="msi-benchmark.jpg" alt="The desktop of the MSI laptop during the test. System Monitor stands on the left; in front of it a terminal under a night sky lists the results: 3.010 seconds to graphical.target, 5.02 percent processor load, 1.6 gigabytes a second written and 6.1 read." width="1920" height="1080" loading="lazy" />
+      <figcaption>The test, as it ran. You can watch it <a href="../#film">in the film</a>, at 2:31.</figcaption></figure>
+      <dl class="rows">
+        <div><dt>Start</dt><dd>3.01 s from the start of userspace to <code>graphical.target</code>, the desktop. <small>The firmware, the boot menu and the kernel run before that and are not in this number.</small></dd></div>
+        <div><dt>At rest</dt><dd>0.45% processor load once the desktop has settled, at 36 &deg;C.</dd></div>
+        <div><dt>While recording</dt><dd>5.02% processor load, with a 1080p recording, System Monitor and the terminal running.</dd></div>
+        <div><dt>Writing</dt><dd>1.6 GB/s through LUKS2 and Btrfs, for 512 MiB, until the drive has it.</dd></div>
+        <div><dt>Reading back</dt><dd>6.1 GB/s for the same file, right after it was written. <small>It most likely came from memory then, so this is not the speed of the drive.</small></dd></div>
+        <div><dt>Hyprland</dt><dd>It answers a question in 7.5 ms, the median. 5.9 ms at best.</dd></div>
+        <div><dt>Memory at rest</dt><dd>26.7 MiB for Hyprland, 29.8 MiB for PipeWire and WirePlumber. <small>Resident memory, once settled. Both need more while they work, as the picture shows.</small></dd></div>
+        <div><dt>Swap</dt><dd>0 KiB on a fresh start.</dd></div>
+        <div><dt>Boot image</dt><dd>83 MB with only the drivers this hardware needs. It was 154 MB.</dd></div>
+        <div><dt>Power cuts</dt><dd>7 of 7 survived, on an encrypted disk. <small>This one was tested in a virtual machine, not on the laptop.</small></dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
 <section id="open">
   <div class="wrap two">
-    <h2>All of it is open</h2>
+    <h2>Source and licence</h2>
     <div class="body">
-      <p>Nyxus Suxyn is created by Joseph Anthony. You can read what runs on your computer, change it and pass it on, under the GPL-3.0-or-later licence.</p>
+      <p>Nyxus Suxyn is created by Joseph Anthony. Version 2.0.0 is the public source release, on GitHub. You can read it, change it and pass it on, under the GPL-3.0-or-later licence.</p>
+      <p>From v2.1 on, Nyxus Suxyn has a private licence, all rights reserved. What you have of 2.0.0 keeps its licence, and the parts from other projects keep theirs.</p>
       <ul class="rows">
-        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn">The source</a></b><span>The shell, the apps, the installer, the boot picture and the tests.</span></li>
+        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn">The source of 2.0.0</a></b><span>The shell, the apps, the installer, the boot picture and the tests.</span></li>
         <li><b><a href="../details/">Every detail</a></b><span>Each piece and each app, one after the other.</span></li>
-        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/BUILDING.md">Build it yourself</a></b><span>From the source to an image of your own.</span></li>
+        <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/BUILDING.md">Build it yourself</a></b><span>From the source of 2.0.0 to an image of your own.</span></li>
         <li><b><a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/DESIGN-GUIDE.md">The design guide</a></b><span>The glass, the colours and the type, with the rules behind them.</span></li>
       </ul>
     </div>
@@ -182,7 +205,7 @@
     <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
   </nav>
     <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented.</p>
-    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
+    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Version 2.0.0, code and first-party artwork: GPL-3.0-or-later. From v2.1 on: a private licence, all rights reserved. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
     <p>This page runs no script, loads nothing from anywhere else and stores nothing.</p>
   </div>
 </footer>

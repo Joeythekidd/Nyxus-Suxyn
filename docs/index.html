@@ -189,6 +189,7 @@
     /* what it is worth: large figures under a wine line */
     .nums { list-style: none; margin: 0; padding: 0; display: grid; gap: 30px clamp(14px, 2vw, 34px); grid-template-columns: 1fr; }
     @media (min-width: 700px) { .nums { grid-template-columns: repeat(3, 1fr); } }
+    #bench .nums b { font-size: clamp(38px, 4.6vw, 82px); }
     .nums li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16px; line-height: 1.4; }
     .nums b { display: block; color: var(--light); font-size: clamp(40px, 5.4vw, 96px); font-weight: 600; line-height: 1; letter-spacing: -.05em; margin-left: -.03em; margin-bottom: 10px; }
 
@@ -288,9 +289,9 @@
   <div class="wrap">
     <div class="say"><h2>See it in motion.</h2>
       <p>The whole desktop in three minutes, with what v2.1 brings.</p></div>
-    <div class="frame film" data-say="Play the film" data-len="3:00, with sound"><video class="film-v" src="assets/film-nyxus-2.mp4" poster="assets/film-nyxus-2.jpg" width="1920" height="1080"
+    <div class="frame film" data-say="Play the film" data-len="3:12, with sound"><video class="film-v" src="assets/film-nyxus-2.mp4" poster="assets/film-nyxus-2.jpg" width="1920" height="1080"
         controls playsinline preload="none"
-        aria-label="Three minutes of Nyxus Suxyn, with music. Light rises over a planet and the name appears. A password is typed and the desktop opens. The pointer moves through the smoke in the bar, the widgets change their style, and Start finds an app after a few letters. Six pictures of space drawn in characters follow, the wallpapers of v2.1. A falling star crosses the terminal behind the words. Files, Calendar, Weather, Clock, the Store and Notes open one after another, then Settings with a constellation in its corner. The music app plays, and its equalizer changes with each preset. System Monitor, Hardware and the photo editor come next. Six cards of text, each with a drawing in characters, tell of disk encryption, the Shield guardian, updates that survive a power cut, a faster start, Nyxus Twin, and what the system is built with. The Earth turns in time-lapse, and the lock screen closes the film."></video></div>
+        aria-label="Three minutes of Nyxus Suxyn, with music. Light rises over a planet and the name appears. A password is typed and the desktop opens. The pointer moves through the smoke in the bar, the widgets change their style, and Start finds an app after a few letters. Six pictures of space drawn in characters follow, the wallpapers of v2.1. A falling star crosses the terminal behind the words. Files, Calendar, Weather, Clock, the Store and Notes open one after another, then Settings with a constellation in its corner. The music app plays, and its equalizer changes with each preset. System Monitor, Hardware and the photo editor come next. Six cards of text, each with a drawing in characters, tell of disk encryption, the Shield guardian, updates that survive a power cut, a faster start, Nyxus Twin, and what the system is built with. Before the last of them, a recording of a real MSI laptop: System Monitor and a terminal side by side while a benchmark runs, with the results in a dark wine bar below. The Earth turns in time-lapse, and the lock screen closes the film."></video></div>
     <ol class="marks" aria-label="What comes when in the film">
       <li data-at="0"><b>0:00</b>The horizon</li>
       <li data-at="6"><b>0:06</b>Sign-in</li>
@@ -312,9 +313,10 @@
       <li data-at="136.8"><b>2:16</b>Power cuts</li>
       <li data-at="141.6"><b>2:21</b>Fast start</li>
       <li data-at="146.4"><b>2:26</b>Nyxus Twin</li>
-      <li data-at="151.2"><b>2:31</b>Built with</li>
-      <li data-at="158.4"><b>2:38</b>The Earth, in time-lapse</li>
-      <li data-at="168"><b>2:48</b>Lock screen</li>
+      <li data-at="151.2"><b>2:31</b>Benchmark</li>
+      <li data-at="163.2"><b>2:43</b>Built with</li>
+      <li data-at="170.4"><b>2:50</b>The Earth, in time-lapse</li>
+      <li data-at="180"><b>3:00</b>Lock screen</li>
     </ol>
     <p class="small">The <a href="https://www.youtube.com/watch?v=itlI8ZPJXSk">film of version 2.0</a> is on YouTube.</p>
   </div>
@@ -354,11 +356,27 @@
 <section id="real-idle">
   <div class="wrap">
     <div class="say"><h2>On real hardware.</h2>
-      <p>A real bare-metal laptop running the five-layer glass desktop and the Navier&ndash;Stokes fluid swirls in the bar. Pure idle sits at 2&ndash;4% processor load.</p></div>
+      <p>A real bare-metal laptop running the five-layer glass desktop and the Navier&ndash;Stokes fluid swirls in the bar.</p></div>
     <div class="frame film" data-say="Play the clip" data-len="0:23, no sound"><video class="clip-v" src="assets/clip-real-idle.mp4" poster="assets/clip-real-idle.jpg" width="1920" height="1080"
         controls playsinline preload="none"
         aria-label="Twenty-three seconds of the live Nyxus Suxyn desktop on a real bare-metal laptop, without sound. Against the starry sky, System Monitor is open in black glass above the bottom bar with dark wine smoke drifting through it. On a 12th Gen Intel Core i7-12700H with 8 GB of RAM, total processor load holds at four to five percent with an average of four percent, and memory sits at 3.7 GiB with zero swap, even while System Monitor and 1080p hardware screen recording run live."></video></div>
-    <p class="small">Unedited 23-second clip on a 12th Gen Intel Core i7-12700H with 8&nbsp;GB RAM (7.4&nbsp;GiB usable). Even with System Monitor open and 1080p hardware screen recording running, total processor load holds at 4&ndash;5% (avg 4%) and memory at 3.7&nbsp;GiB (0 swap). <a href="details/#real-idle">How it was recorded</a>.</p>
+    <p class="small">On a 12th Gen Intel Core i7-12700H with 8&nbsp;GB RAM. While it records, processor load holds at 4&ndash;5% and memory at 3.7&nbsp;GiB. <a href="details/#real-idle">How it was recorded</a>.</p>
+  </div>
+</section>
+
+<section id="bench">
+  <div class="wrap">
+    <div class="say"><h2>Bare-Metal Benchmarks (MSI).</h2>
+      <p>v2.1, in development. Core i7-12700H, 8&nbsp;GB RAM, encrypted disk.</p></div>
+    <ul class="nums">
+      <li><b>0.45%</b>processor load at rest</li>
+      <li><b>5.02%</b>while recording the screen in 1080p</li>
+      <li><b>3.01&nbsp;s</b>to the desktop, after firmware, bootloader and kernel</li>
+      <li><b>1.6&nbsp;GB/s</b>written through LUKS2 and Btrfs</li>
+      <li><b>6.1&nbsp;GB/s</b>read back, likely from memory</li>
+      <li><b>7.5&nbsp;ms</b>median answer from Hyprland. Best: 5.9&nbsp;ms</li>
+    </ul>
+    <p class="small"><a href="#film">In the film</a> at 2:31. <a href="built/#bench">Every figure explained</a>.</p>
   </div>
 </section>
 
@@ -480,7 +498,7 @@
 <section id="built">
   <div class="wrap">
     <ul class="nums">
-      <li><b>575k+</b>lines, with tests and comments. All open</li>
+      <li><b>575k+</b>lines, with tests and comments</li>
       <li><b>370+</b>tests, and one command runs them all</li>
       <li><b>0</b>telemetry. <a href="details/#privacy">What goes online, and when</a></li>
     </ul>
@@ -524,7 +542,7 @@
       <li><b>Polkit</b>66 named jobs, each with a permission of its own.</li>
       <li><b>Rust</b>Nyxus Twin, a project of its own, still in development.</li>
     </ul>
-    <p class="small">Each change passes three separate stages: build and test, an independent check, and a last check before it goes in. <a href="built/">Layer by layer</a>.</p>
+    <p class="small">Each change passes three separate stages: build, independent check, last check. <a href="built/">Layer by layer</a>.</p>
   </div>
 </section>
 
@@ -533,23 +551,23 @@
     <div class="say"><h2>Next: v2.1.</h2>
       <p>The next release. Today&rsquo;s download is version 2.0.</p></div>
     <ul class="updates">
-      <li><b>Encryption, ticked by default</b>The installer starts with full-disk LUKS2 on. The server installer can tie the disk to the TPM2 chip, with a PIN.</li>
-      <li><b>Shield, a guardian</b>It watches downloads, autostart, open ports and USB from sign-in on. It never runs as the administrator.</li>
-      <li><b>Updates that survive a power cut</b>Seven cuts during a kernel update, on an encrypted disk in a virtual machine. Seven times the desktop came back by itself.</li>
+      <li><b>Encryption, ticked by default</b>Full-disk LUKS2. The server installer can add the TPM2 chip, with a PIN.</li>
+      <li><b>Shield, a guardian</b>It watches downloads, autostart, open ports and USB from sign-in on. Never as the administrator.</li>
+      <li><b>Updates that survive a power cut</b>Seven cuts, on an encrypted disk in a virtual machine. Seven times the desktop came back.</li>
       <li><b>A faster start</b>Only the drivers your computer needs. On one Intel laptop the boot image went from 154 to 83&nbsp;MB.</li>
       <li><b>A terminal under a night sky</b>Falling stars pass behind your words, and NYXUS with its swirl can stay pinned at the top.</li>
       <li><b>Six wallpapers drawn in characters</b>All in 4K. The apps carry small pieces of that sky in their corners.</li>
       <li><b>New presets for the 10-band equalizer</b>Deep Bass, Club / Trap, Vocal Clarity, Late Night and more, with automatic headroom and a peak limiter.</li>
       <li><b>Nyxus Twin, in development</b>A Rust engine without outside crates. It rehearses an update on an offline copy of the system. Not part of 2.1.</li>
     </ul>
-    <p class="small">More in <a href="news/">News</a> and <a href="security/">Security</a>.</p>
+    <p class="small">2.0.0 stays public under the GPL-3.0-or-later licence. v2.1 onward is private, all rights reserved. More in <a href="news/">News</a> and <a href="security/">Security</a>.</p>
   </div>
 </section>
 
 <section id="get">
   <div class="wrap">
     <div class="say"><h2>Get it.</h2>
-      <p>Free and open source. Early software, tested in a virtual machine and on its author&rsquo;s own laptops.</p></div>
+      <p>Version 2.0.0, with public source. Early software, tested in a virtual machine and on its author&rsquo;s own laptops.</p></div>
 
     <!-- release:image-html -->
     <div class="note">
@@ -616,7 +634,7 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
   <img class="still" src="live/horizon.webp" alt="" width="1920" height="380" loading="lazy" />
   <div class="copy wrap">
     <h2>Nyxus Suxyn</h2>
-    <p class="lede">Version 2.0. Free and open source.</p>
+    <p class="lede">Version 2.0. Free, with public source.</p>
     <div class="cta">
       <a class="btn primary" href="#get">Get version 2.0</a>
       <a class="btn" href="#film">Watch the film</a>
@@ -638,9 +656,9 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
       <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
     </nav>
     <p>Also from Nyxus: <a href="control-hub/">Control Hub</a> and <a href="pocket/">Pocket</a>.</p>
-    <p id="pictures">The screenshots, the demo clips and the film show the real system in a closed demo session: the names, the files, the places and the computer itself are invented. The 23-second System Monitor clip is recorded directly on real laptop hardware. <a href="details/#pictures">How they were made</a>, and <a href="details/#film">what is real in the film</a>.</p>
+    <p id="pictures">The screenshots, the demo clips and the film show the real system in a closed demo session: the names, the files, the places and the computer itself are invented. The 23-second clip and the film&rsquo;s benchmark are from a real laptop. <a href="details/#pictures">How they were made</a>, and <a href="details/#film">what is real in the film</a>.</p>
     <p>The Earth: NASA Blue Marble and Black Marble. The clouds: Himawari, GOES-West and GOES-East. We acknowledge the use of imagery provided by services from NASA&rsquo;s Global Imagery Browse Services (GIBS), part of NASA&rsquo;s Earth Science Data and Information System (ESDIS).</p>
-    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Code and first-party artwork: GPL-3.0-or-later. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>. <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
+    <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Version 2.0.0, code and first-party artwork: GPL-3.0-or-later. v2.1 onward: all rights reserved. The names and logos are not part of it: see the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>. <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
     <p>This page loads nothing from anywhere else, sends nothing and stores nothing.</p>
   </div>
 </footer>
@@ -828,12 +846,12 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
   },
   {
    "@type": "VideoObject",
-   "name": "Nyxus Suxyn: the desktop in three minutes",
-   "description": "Nyxus Suxyn from the first light to the lock screen: the desktop, its apps, and what v2.1 brings.",
+   "name": "Nyxus Suxyn: the desktop in three minutes, with a benchmark on a real laptop",
+   "description": "Nyxus Suxyn from the first light to the lock screen: the desktop, its apps, what v2.1 brings, and a benchmark on a real MSI laptop.",
    "thumbnailUrl": "https://nyxussuxyn.com/assets/film-nyxus-2.jpg",
    "contentUrl": "https://nyxussuxyn.com/assets/film-nyxus-2.mp4",
    "uploadDate": "2026-12-28T00:00:00-05:00",
-   "duration": "PT3M"
+   "duration": "PT3M12S"
   }
  ]
 }
