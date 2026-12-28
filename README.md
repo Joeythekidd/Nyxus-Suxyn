@@ -79,7 +79,7 @@ memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in 
 | | Measured | |
 |---|---|---|
 | **Start** | 3.01 s | From the start of userspace to `graphical.target`. The firmware, the boot menu and the kernel run before that and are not in it |
-| **At rest** | 0.45% CPU, 36 °C | Once the desktop has settled |
+| **At rest (144 Hz, screen on)** | 3.1–4.4% CPU | Awake desktop with live sky; 1.3–1.4% on screensaver, 0.5–0.6% display off |
 | **While recording** | 5.02% CPU | A 1080p recording (VAAPI), System Monitor and the terminal running |
 | **Writing** | 1.6 GB/s | 512 MiB through LUKS2 and Btrfs, until the drive has it |
 | **Reading back** | 6.1 GB/s | The same file right after. It most likely came from memory then, so this is not the speed of the drive |
