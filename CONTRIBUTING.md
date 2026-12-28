@@ -107,3 +107,10 @@ Do not open a public issue with exploit details. See
 By contributing you agree that your contributions are licensed under the
 repository's license, the [GNU General Public License, version 3 or (at your option) any later version](LICENSE)
 (`GPL-3.0-or-later`).
+
+Two things are not under it, and [`LICENSE`](LICENSE) has the details:
+
+- **Artwork new since version 2.0.0** is all rights reserved (`LicenseRef-Nyxus-Artwork`).
+  `LICENSE` names the files. A fork leaves them out.
+- **The names "Nyxus" and "Nyxus Suxyn" and their logos** are not licensed. A fork
+  needs a name and a logo of its own.

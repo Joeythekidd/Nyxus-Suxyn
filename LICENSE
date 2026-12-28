@@ -12,8 +12,12 @@ This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See the GNU General Public License below for more details.
 
-After the licence text come three notes: what the licence covers, the names and
-logos, and the notices of third-party code.
+Not everything in this repository is under that licence. First-party artwork
+that is new since version 2.0.0 is not: all rights in it are reserved, and
+"Reserved artwork" below names it. The names and logos are not licensed.
+
+After the licence text come four notes: what the licence covers, the reserved
+artwork, the names and logos, and the notices of third-party code.
 
 ===============================================================================
 
@@ -696,19 +700,67 @@ Public License instead of this License.  But first, please read
 
 Scope note (not part of the GNU General Public License above)
 
-The licence covers the source code and the first-party artwork, sound and icons
-bundled with it. Fonts and icon themes referenced by name are NOT distributed
-here; they are separate packages under their own licences. Third-party files
-that are in this repository keep their own licences.
+The licence covers the source code, the program files that draw pictures
+included, and the first-party artwork, sound and icons released with version
+2.0.0 or before. It does not cover the files named under "Reserved artwork".
+Fonts and icon themes referenced by name are NOT distributed here; they are
+separate packages under their own licences. Third-party files that are in this
+repository keep their own licences.
 
 See docs/ASSET-MANIFEST.md for a per-asset breakdown of origin and licence,
 including the items still marked unresolved.
 
 ===============================================================================
 
+Reserved artwork (LicenseRef-Nyxus-Artwork)
+
+Copyright (C) 2026 Joseph Anthony. All rights reserved.
+
+The files below are works of their own that stand beside the program. They were
+not released with version 2.0.0 and are not under the GNU General Public
+License. This file gives no permission to copy, change, publish, pass on or sell
+them, other than as part of an official release that is passed on unchanged (see
+the notice on the names below). Whoever distributes a modified version leaves
+them out.
+
+  Wallpapers, in hypr/walls/ (package nyxus-wallpapers):
+
+    hypr/walls/nyxus-ascii-blackhole-4k-16x9.png
+    hypr/walls/nyxus-ascii-cosmos-4k-16x9.png
+    hypr/walls/nyxus-ascii-moon-4k-16x9.png
+    hypr/walls/nyxus-ascii-pillars-4k-16x9.png
+    hypr/walls/nyxus-ascii-suxyn-4k-16x9.png
+    hypr/walls/nyxus-ascii-warp-4k-16x9.png
+
+  Pictures and films of the web site, in docs/:
+
+    docs/assets/clip-real-idle.jpg
+    docs/assets/clip-real-idle.mp4
+    docs/assets/film-nyxus-2.jpg
+    docs/assets/film-nyxus-2.mp4
+    docs/built/msi-benchmark.jpg
+    docs/news/media-equalizer.jpg
+    docs/news/terminal-sky.jpg
+    docs/news/wall-characters.jpg
+    docs/security/card-luks2.jpg
+    docs/security/card-powercut.jpg
+    docs/security/card-shield.jpg
+
+  Pictures that version 2.0.0 left out, kept in archive/ and in no package:
+
+    archive/screensavers-1224/*.jpg (3 files)
+    archive/wallpapers-1219/*.png (44 files)
+
+First-party artwork that was released with version 2.0.0 or before is not on this
+list and stays under the GNU General Public License. This list takes back no
+permission that somebody already has for a copy they received.
+
+===============================================================================
+
 Nyxus / Nyxus Suxyn Trademark & Brand Notice
 
-The licence covers the code and the artwork. It grants no right to the names.
+The licence covers the code and the artwork released with version 2.0.0. It
+grants no right to the names and logos as marks: they are not licensed.
 This notice is an additional term under section 7(e) of the GNU General Public
 License, version 3, and it takes away none of the rights that licence gives you.
 
@@ -724,7 +776,7 @@ You may:
   - pass on an official release unchanged, under its own name;
   - say truthfully that your work is based on, or works with, Nyxus Suxyn.
 
-If you distribute a modified version, please:
+If you distribute a modified version:
 
   - give it a name and a logo of its own, which nobody would mistake for these;
   - do not present it as an official Nyxus release, or as made, approved or

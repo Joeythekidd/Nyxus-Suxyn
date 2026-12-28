@@ -70,8 +70,9 @@ windows. When you switch it off, it puts back the options it changed.
 - **Security Center.** Settings > Security gives this computer a score from 0 to 100 from twelve checks, such as the firewall,
   disk encryption and open ports, and says in plain words what to improve. A check it could not make is marked as such.
 - **Travel / Lockdown Mode** is a script with five measures for a hotel or an airport. You can read it first, and undo it.
-- **A guardian you can start yourself.** `nyxus-shieldd` tells you about a new open port, a new program that starts by itself, a
-  USB device it has not seen, or a suspicious download. It reports and does not block. It does not start by itself yet.
+- **A guardian that watches from sign-in.** `nyxus-shieldd` tells you about a new open port, a new program that starts by itself, a
+  USB device it has not seen, or a suspicious download. It reports and does not block. It starts when you sign in.
+  `systemctl --user mask --now nyxus-shieldd` ends that.
 - **Screen capture** now goes through Hyprland's permissions: a program that is not on its list has to be allowed by you. This is
   not a wall. The list holds the screenshot and recording tools that Nyxus uses, and other programs can start those.
 - **The Store** refuses to remove the packages on its list of what the system needs, such as the kernel, the boot menu and the
@@ -89,6 +90,8 @@ windows. When you switch it off, it puts back the options it changed.
   not only those of Arch Linux. Each one is signed. Nothing installs by itself. On a system installed from the image, a restore point is made first.
 - **Your settings stay.** Installing the desktop over an Arch system again keeps your screens, shortcuts, window rules, sleep times
   and terminal settings.
+- **The password files are closed.** Version 1.0 left them readable for every program on an installed computer. The update repairs
+  that and asks you to change your passwords.
 - **Updates, backups and restores** go on when you close Settings. While packages are being changed, Nyxus asks the computer not
   to sleep or shut down.
 - **A restore** goes into a new folder, `~/Restored` and the date, unless you choose the old places. There, a file that is replaced
@@ -164,6 +167,7 @@ nyxus-shieldd once                                 # one look by the guardian
 nyxus-phone-organizer scan                         # what is new on the phone; copies nothing
 ```
 
-The code and 2.0 artwork are `GPL-3.0-or-later` ([`LICENSE`](../LICENSE)); new artwork from v2.1 onward is all rights reserved. Some shaders build on small parts by David Hoskins and Pavel Dobryakov
+The code, and the artwork released with 2.0, are `GPL-3.0-or-later` ([`LICENSE`](../LICENSE)). Artwork new since 2.0 is all rights
+reserved, and `LICENSE` names it. Some shaders build on small parts by David Hoskins and Pavel Dobryakov
 under the MIT licence. Other people's work in this repository is listed in [`ASSET-LICENCES.md`](ASSET-LICENCES.md), and
 [`BUILDING.md`](BUILDING.md) is the place to start with the source.

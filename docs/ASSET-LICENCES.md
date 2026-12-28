@@ -10,6 +10,10 @@
 >
 > Updated 2026-12-22 (T-0084). Rows for what landed since: the Nyxus 4K icon theme (section C), twelve 4K wallpapers
 > (section E), the pictures of the craft pages (section F) and three screensaver shaders (section G).
+>
+> Updated 2026-12-28 (T-0325). This project's own code, and its artwork released with version 2.0.0, are `GPL-3.0-or-later`.
+> First-party artwork new since 2.0.0 is all rights reserved (`LicenseRef-Nyxus-Artwork`): `LICENSE` names the files, and their rows here
+> say so. The names and logos are not licensed. Rows about other people's work are as they were.
 
 Scope: fonts, icons, sounds, wallpapers, textures, images, shaders and bundled
 binaries in the build source (`nyxus/main-1204`, da732c3). Nothing was changed,
@@ -28,7 +32,7 @@ Verdicts: **OK** ship as is. **OK+** ship, but a condition (notice, text) is not
 |---|---|---|---|
 | `archive/hold-licences/cava-shaders/eye_of_phi.frag` (was `cava/shaders/eye_of_phi.frag` until 2026-12-20) | Header line 3: "stolen from shadertoy user ChunderFPV". That line is upstream's: the file is byte-identical to the one in cava's own 1.0.0 release (sha256 `6c8cdc5f…a50ab`) | cava is MIT, but cava's author can't license someone else's shader. Shadertoy's default is CC BY-NC-SA 3.0 (non-commercial, share-alike) and the file holds no other grant | **HOLD, and no longer shipped** (T-0060): archived out of `cava/shaders/`, so the image and the packages do not carry it. It comes back only with the author's written terms. |
 | `opt/hyprland-0.56.2/` (3 executables, 9 shared libs, README, SHA256SUMS; no licence files in the dir) | Pinned upstream Hyprland 0.56.2 stack, as Arch Linux built it: Hyprland, aquamarine, hyprutils, hyprcursor, hyprgraphics, hyprlang, libjxl, libdisplay-info | BSD-3-Clause, except hyprlang (**LGPL-3.0-only**) and libdisplay-info (MIT, notice in `LICENSE`). File by file in section J | **OK+**. The notices and the way to hyprlang's source are in section J since 2026-12-21. Still open: the package names one licence of the four and installs no text (section J). |
-| `archive/alien-1224/companion-{front,back,side,threequarter}.png` (was `quickshell/` until 2026-12-24; not shipped) | `Companion.qml` says a 2D turnaround plus a 3D model from the service Meshy; the tool/account that made the original is not recorded | **unknown** (if made by a generator: not copyrightable, plus the service's terms) | **UNKNOWN**. Owner to confirm origin. |
+| `archive/alien-1224/companion-{front,back,side,threequarter}.png` (was `quickshell/` until 2026-12-24; not shipped) | `Companion.qml` says a 2D turnaround plus a Meshy (AI service) 3D model; the tool/account that made the original is not recorded | **unknown** (if AI-generated: not copyrightable, plus the service's terms) | **UNKNOWN**. Owner to confirm origin. |
 | `quickshell/greeter/sigil-mark-alien.png`, `quickshell/sigil-mark.png`, `quickshell/sigil-moon.png` | Own drawing of an alien head | Own work (GPL-3.0-or-later), but it resembles a hardware maker's trademark | **HOLD** for public/commercial release until the owner decides. |
 | `.preview-home/` (2,297 files) | Test-harness homes: screenshots, logs, mesa shader caches, shell copies, before/after icon sheets that inherit Papirus/Adwaita | Mixed; includes GL driver cache blobs and logs; unknown per file | **Gone from the tree** since 2026-12-11 (`101dab94`), and `.gitignore` keeps it out. Still in git history. Must not come back (harness data, not product). |
 | `REDESIGN/` images (about 510 files: wireframes, acceptance parts) | Screenshots/mock-ups of this shell | First-party captures, but they may show third-party content (wallpapers, apps) | **Gone from the tree** since 2026-12-11 (`101dab94`), and `.gitignore` keeps it out. Still in git history. |
@@ -74,8 +78,10 @@ No sampled or third-party audio found in the tracked tree (searched wav/oga/ogg/
 
 | Path | Origin | Licence | OK to ship? |
 |---|---|---|---|
-| `hypr/walls/` (21 of its 36 png) and `archive/wallpapers-1219/` (44 png, moved there on 2026-12-19) | Rendered by `tools/wallgen/` from the build's own shaders | GPL-3.0-or-later (own, generated) | OK |
-| `hypr/walls/nyxus-*-4k.png` (12) and `hypr/walls/nyxus-{signature,pillars,cosmos-v2}-1920x1200.png` (3); the other 15, new on 2026-12-21 and 2026-12-22 | Rendered for this build by its own programs, which are not in this repository; nothing downloaded, no photograph (manifest, *The 4K wallpapers*) | GPL-3.0-or-later (own, generated) | OK |
+| `hypr/walls/` (21 of its 42 png) | Rendered by `tools/wallgen/` from the build's own shaders | GPL-3.0-or-later (own, generated) | OK |
+| `archive/wallpapers-1219/` (44 png, moved there from `hypr/walls/` on 2026-12-19) | The same | LicenseRef-Nyxus-Artwork (own, generated): not in version 2.0.0, all rights reserved | OK, in no package |
+| `hypr/walls/nyxus-ascii-*-4k-16x9.png` (6; new on 2026-12-28, T-0324) | Rendered for this build: pictures of the night sky in characters (manifest, *The 4K wallpapers*) | LicenseRef-Nyxus-Artwork (own, generated): new since version 2.0.0, all rights reserved | OK |
+| `hypr/walls/nyxus-*-4k.png` (12) and `hypr/walls/nyxus-{signature,pillars,cosmos-v2}-1920x1200.png` (3), new on 2026-12-21 and 2026-12-22 | Rendered for this build by its own programs, which are not in this repository; nothing downloaded, no photograph (manifest, *The 4K wallpapers*) | GPL-3.0-or-later (own, generated) | OK |
 | `ghostty/nyxus-material-black.png`, and the older `archive/terminal-1224/nyxus-material.png` | Baked from the build's own material layers | GPL-3.0-or-later (own) | OK |
 | `boot/plymouth/nyxus-earth/` (100 files: strips, bg, dot, meteor, grub-splash) | Rendered by `boot/render-earth-v6.py` / `render-earth-frames.py` from `quickshell/greeter/login-still.png` (NASA Earth texture + Nyxus wordmark in Michroma) | Own render of public-domain NASA imagery and an OFL font | OK. In the manifest since 2026-12-19 (T-0050): the renderer was run again and gave byte-identical files. Renderer default paths should not carry a personal home (see q-paths). |
 | `quickshell/greeter/` (login-still, earth.webp, stars-earth-still, marks, shader) | Own captures/renders (marks: own drawing) | GPL-3.0-or-later (own); embeds NASA Earth | OK (sigil-mark-alien: see A). |
@@ -90,7 +96,8 @@ No sampled or third-party audio found in the tracked tree (searched wav/oga/ogg/
 | `quickshell/textures/ocular-tile-*.png`, `crystal-well.png`, `archive/alien-1224/ocular-*.png` | Made for this build (the `-sdf` files generated) | GPL-3.0-or-later (own) | OK |
 | `quickshell/textures/cloud-puff.png` | `swirl_view.frag` says `tools/mk-puff.py` made it; that script is **not in the tree** | **unknown** (probably generated) | Still unknown after the 2026-12-19 trace; in use; listed UNRESOLVED in `check-assets.py` (T-0050). |
 | `quickshell/textures/matte-grain.png`, `mbwear-noise.png` and its copy in `quickshell/greeter/greetbleed/textures/` | Look like computed noise; no generator in any commit | **unknown** (probably generated) | Same as `cloud-puff.png`: in use, listed UNRESOLVED. |
-| `docs/assets/` (67 pictures, 18 clips, the three films with their stills), `docs/from-msi/` (3) | Screen captures of this build; 12 of the pictures are small copies of the 4K wallpapers | GPL-3.0-or-later (own) | OK |
+| `docs/assets/clip-real-idle.mp4` and its still `clip-real-idle.jpg` (new on 2026-12-27, T-0298) | A recording of this build on a real laptop | LicenseRef-Nyxus-Artwork (own): new since version 2.0.0, all rights reserved | OK |
+| `docs/assets/` (the rest: 67 pictures, 18 clips, the three films with their stills), `docs/from-msi/` (3) | Screen captures of this build; 12 of the pictures are small copies of the 4K wallpapers | GPL-3.0-or-later (own) | OK |
 | `archive/alien-1224/companion-*.png` | see A | unknown | UNKNOWN |
 | `installer/calamares/branding/nyxus/*.png` (2) | Project artwork | GPL-3.0-or-later (own) | OK |
 | `tools/house/` (1 svg) | Hand-written SVG, machine-local | GPL-3.0-or-later (own) | OK |
@@ -109,7 +116,7 @@ No sampled or third-party audio found in the tracked tree (searched wav/oga/ogg/
 
 | Path | Origin | Licence | OK to ship? |
 |---|---|---|---|
-| `LICENSE` | GPL-3.0-or-later, (C) 2026 Joseph Anthony, with a scope note, a trademark notice and the MIT notices of the code it builds on (T-0059, T-0060) | n/a | OK |
+| `LICENSE` | GPL-3.0-or-later, (C) 2026 Joseph Anthony, with a scope note, the list of the reserved artwork (`LicenseRef-Nyxus-Artwork`), a trademark notice and the MIT notices of the code it builds on (T-0059, T-0060, T-0325) | n/a | OK |
 | Headers "All Rights Reserved" in `iso-builder/packages.x86_64`, `opt/nyxus/nyxus_doctor_drift.py`, `opt/nyxus/nyxus_doctor_settings.py` | Contradicted `LICENSE` | Resolved 2026-12-20 (T-0060): the three headers now say `SPDX-License-Identifier: GPL-3.0-or-later` | OK |
 | Git history | Earlier commits contain 55 removed floor reference photos (see manifest) | Photos of unknown ownership | Not in the tip; still in history. Owner decision. |
 
@@ -126,6 +133,8 @@ No sampled or third-party audio found in the tracked tree (searched wav/oga/ogg/
 - 2026-12-24 (T-0207): the alien came out of what ships: the four `companion-*` pictures, the two `ocular-*` fields of the old mark and the code that drew them moved to `archive/alien-1224/`; same origin, same open question. `quickshell/greeter/sigil-mark-alien.png` is still in the tree, drawn by nothing.
 - 2026-12-24 (T-0210): the terminal's picture is `ghostty/nyxus-material-black.png`; the older one moved to `archive/terminal-1224/`; same origin, same licence.
 - 2026-12-26 (T-0262): `weather_atmos.frag` credits its hash functions. The September show page is out of the tree.
+- 2026-12-28 (T-0325): the project's own code, and its artwork released with version 2.0.0, are `GPL-3.0-or-later` in `LICENSE`, `CONTRIBUTING.md` and the nine `packaging/nyxus-*/PKGBUILD` files of this project. A private licence stood in the tree for a few hours that day (T-0320); no release was made under it. First-party artwork new since 2.0.0 is `LicenseRef-Nyxus-Artwork`, all rights reserved, found by comparing this tree with the tag `v2.0.0`. No licence of anybody else changed.
+- 2026-12-28 (T-0325): `nyxus-media` is linked with mpv's library, which Arch builds as `GPL-2.0-or-later AND LGPL-2.1-or-later`. The player is `GPL-3.0-or-later`, which goes together with it, so the question T-0320 left open is closed.
 
 ## J. Packages and the pinned Hyprland folder (checked 2026-12-21)
 
@@ -133,7 +142,7 @@ No sampled or third-party audio found in the tracked tree (searched wav/oga/ogg/
 
 | Package file | Its licence tag | Right? |
 |---|---|---|
-| `packaging/nyxus-apps`, `nyxus-keyring`, `nyxus-media`, `nyxus-settings-defaults`, `nyxus-shell`, `nyxus-tools` | `GPL-3.0-or-later` | Yes. The same as `LICENSE`, and each package installs that file. Three newer ones do too: `nyxus-wallpapers` (same tag), `nyxus-look` (also `OFL-1.1` and `Apache-2.0`, for its fonts) and `nyxus-desktop-defaults` (also `MIT`, for cava's shaders); they install those texts as well. |
+| `packaging/nyxus-apps`, `nyxus-keyring`, `nyxus-media`, `nyxus-settings-defaults`, `nyxus-shell`, `nyxus-tools` | `GPL-3.0-or-later` | Yes. The same as `LICENSE`, and each package installs that file. Three newer ones do too: `nyxus-wallpapers` (also `LicenseRef-Nyxus-Artwork`, for the six `nyxus-ascii-*` pictures), `nyxus-look` (also `OFL-1.1` and `Apache-2.0`, for its fonts) and `nyxus-desktop-defaults` (also `MIT`, for cava's shaders); they install those texts as well. |
 | `packaging/quickshell` | `LGPL-3.0-only` | Yes. Quickshell is someone else's program; this is its own licence, and the package installs its text. |
 | `packaging/nyxus-hyprland056` | `BSD-3-Clause` | **Incomplete.** True for most of what is inside, but the package also carries an LGPL library, an MIT library and this project's own start scripts, and it installs no licence text. It should name `BSD-3-Clause`, `LGPL-3.0-only`, `MIT` and `GPL-3.0-or-later` and install the texts. Not changed yet: package files are changed only with the owner's OK. |
 
@@ -163,7 +172,7 @@ project's own repository at the tag of the version that is here, not from packag
 `LICENSE` is the text of the GNU Lesser General Public License, version 3, and its `COPYRIGHT` file says
 "LGPL-3.0-Only", so that is what counts here. The library is unmodified and loaded as a separate file, so you may replace
 it with your own build. Its source is <https://github.com/hyprwm/hyprlang>, tag `v0.6.8`. The LGPL adds to the GNU GPL,
-version 3, which is this repository's `LICENSE`; the LGPL text itself is upstream's `LICENSE` at that tag.
+version 3, whose text is in this repository's `LICENSE` and in `docs/licences/GPL-3.0.txt`; the LGPL text itself is upstream's `LICENSE` at that tag.
 
 On an installed system the texts are there as well: the package needs Arch's `hyprland`, and Arch's packages for these
 projects each put their licence in `/usr/share/licenses/`.
