@@ -1122,7 +1122,7 @@ Ticket text lives in the git history and the ledger.
 | `quickshell/shell.qml:317` | `// TRK-3085 · Owner 00:44: swirls under the glass, not in the same` |
 | `quickshell/shell.qml:392` | `// ── AND THE LAYERED WALL'S FAR HALF RIDES THE SAME SURFACE (TRK-3646) ─` |
 | `quickshell/shell.qml:463` | `// TRK-3646: in layered mode the far half is the '-bg' plate and` |
-| `quickshell/shell.qml:546` | `// wallpaper and corrected two real bugs in it (WIP-13); agent G masked its` |
+| `quickshell/shell.qml:546` | `// wallpaper and corrected two real bugs in it (WIP-13); …` |
 | `quickshell/shell.qml:661` | `// hyprctl loop in PointerCursor stays stopped. Not a veil (WIP-783).` |
 | `quickshell/shell.qml:696` | `// The Rail (WIP-127). One instance: a single edge-docked surface like the` |
 | `quickshell/shell.qml:700` | `// The context menu (WIP-126). One instance, not per-screen: only one menu` |

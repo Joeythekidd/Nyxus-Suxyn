@@ -4,23 +4,69 @@
 
 [![The Nyxus Suxyn desktop: a starry sky, a column of widgets on the right, and the bar along the bottom with its white icons](docs/assets/shot-desktop.jpg)](docs/assets/shot-desktop.jpg)
 
-**[Watch the 2.0 film](https://nyxussuxyn.com/#film)** (2:19, with sound): from the first light to the lock screen. It plays on the
-project's own page, and nothing is loaded before you press play.
+**[Watch the film](https://nyxussuxyn.com/#film)** (3:00, with sound): the whole desktop, from the first light to the lock screen,
+with what v2.1 brings. It plays on the project's own page, and nothing is loaded before you press play.
 
-It is built from the Hyprland compositor, a shell written in Quickshell (bar, Start menu, lock screen, Settings, widgets),
-17 apps of its own (Files, Media, Notes, Calendar, Mail, Calculator, System Monitor, Help and more) and a Calamares
-installer, all baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland system you already have.
+Nyxus Suxyn is a complete Linux desktop operating system: Arch Linux, the Hyprland Wayland compositor, a desktop shell of its own
+written with Qt 6 and Quickshell (bar, Start menu, lock screen, Settings, widgets), 17 apps of its own and a Calamares installer, all
+baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland system you already have.
 
-## Latest Engineering & Security Updates (v2.1)
+## What it has
 
-- **Full-disk LUKS2 encryption ON by default** during install, plus **TPM2 PIN & Secure Boot** support.
-- **Live Shield Security Guardian (`nyxus-shieldd`)** watching downloads, autostart entries, and listeners at sign-in, backed by **9 hardened kernel sysctls** and **key-only SSH (`10-nyxus-keyonly.conf`)**.
-- **Power-cut-safe kernel updates** — proven **7 out of 7** hard power cuts on encrypted disks (including 4 cuts mid-repair) booting straight back to the desktop with zero data loss.
-- **Nyxus Twin (Pure Rust, zero external crates)** — offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.
-- **Hardware-only fast boot** — drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154 MB to 83 MB) plus a clean **1-second hidden GRUB** straight into the Nyxus planet splash.
-- **Cosmic Terminal & Signature Visuals** — shooting-star Ghostty scene with pinned header, curated Files-grade ASCII corner art across signature apps & Settings (with full-size sidebar constellation), and **6 new 4K dot-matrix cosmic wallpapers**.
-- **Pro 10-Band Audio EQ** — built-in presets (Deep Bass, Bass Max, Club/Trap, Balanced, Vocal Clarity, Late Night, Flat) with auto-headroom and true-peak limiter.
-- **Real-hardware demo videos** are coming soon to [`@NyxusSuxyn`](https://www.youtube.com/@NyxusSuxyn) on YouTube.
+| | |
+|---|---|
+| **Files** | Folders, drives, archives and trash, with a card that says what a folder holds and how full the drive is |
+| **Media** | Songs, albums, playlists and radio, a 10-band equalizer with presets, and a bar that draws what is playing |
+| **Mail, Calendar, Notes** | Any IMAP account; a month with the day beside it; notes with the finished page next to the text |
+| **Photos** | A library, albums and an editor for crop, light and colour that keeps the original |
+| **System Monitor, Hardware** | Load, heat, memory, fans, battery and the busiest programs, live |
+| **Settings** | 58 pages in one app, with a search that knows them all |
+| **Weather, Clock** | The hours and the week in front of the sky they describe; world time, alarms, timers and a stopwatch |
+| **Store** | Programs from Arch, Flathub and the AUR in one place |
+| **Text Editor, Reader, Archive, Calculator, Screenshot, Help** | The small ones that are always needed |
+| **Terminal** | Ghostty, in the colours of the desktop |
+| **Desktop** | Seven widgets in three styles, 4K wallpapers, two screensavers and a lock screen with the Earth in real daylight |
+| **A way back** | Btrfs and Snapper keep a restore point for each update, and you can undo just that update |
+| **Protection** | LUKS2 disk encryption, a firewall, AppArmor, signed packages, Secure Boot with your own keys, no telemetry |
+
+## What it is built with
+
+| | |
+|---|---|
+| **Arch Linux** | The base: the kernel, the drivers and the packages |
+| **Hyprland** | The Wayland compositor that places and draws the windows |
+| **Qt 6 and Quickshell** | The desktop shell and the apps, written in QML, with shaders for the glass, the sky and the smoke in the bar |
+| **C++20** | The media engine: library, playback, equalizer and the analysis of the sound |
+| **Python and Bash** | The system tools behind the pages |
+| **Btrfs and Snapper** | Snapshots before and after an update |
+| **LUKS2, TPM2, Secure Boot** | The locks on the disk and on the start (TPM2 with a PIN: in the server installer, from 2.1) |
+| **PipeWire and Easy Effects** | The sound, and what shapes it |
+| **Polkit** | 66 named jobs for the system, each with a permission of its own |
+| **Calamares and archiso** | The installer, and the tool that makes the image |
+| **Rust** | [Nyxus Twin](#next-v21), a project of its own that is in development: standard library only, no outside crates |
+
+Every change passes three separate stages: build and test, an independent check, and a last check before it goes in.
+
+## Next: v2.1
+
+The next release. **Today's download is version 2.0.0**; the film already shows what is coming. There are
+pictures of it on the [News](https://nyxussuxyn.com/news/) page.
+
+- **Encryption by default.** The installer starts with full-disk LUKS2 encryption ticked. The server installer can tie the disk
+  to the computer's TPM2 chip, with a PIN.
+- **Shield, a guardian** (`nyxus-shieldd`). From sign-in on it watches downloads, autostart entries, open ports and USB devices.
+  It only watches, it never runs as root, and nothing leaves the computer. Nine kernel settings are stricter too, and SSH takes keys only.
+- **Kernel updates that survive a power cut.** We cut the power seven times during an update, on an encrypted disk in a virtual
+  machine. Four of the cuts hit the repair itself. Each time the computer came back to the desktop by itself.
+- **A faster start.** The boot image holds only the drivers this computer needs: on one Intel laptop it went from 154 MB to 83 MB.
+  The boot menu stays hidden for one second, and Esc opens it.
+- **A night sky in the terminal.** Shooting stars behind your words, and a pinned header with the NYXUS swirl, if you like.
+- **Six wallpapers drawn in characters**, all in 4K, small pieces of the same sky in the corners of the apps, and a constellation in Settings.
+- **New presets for the 10-band equalizer** (Deep Bass, Bass Max, Club / Trap, Balanced, Vocal Clarity, Podcast / Speech, Late Night, Flat),
+  automatic headroom and a peak limiter.
+
+**In development: Nyxus Twin.** A project of its own, in pure Rust without outside crates. It rehearses an update on a throwaway,
+offline copy of a system before the real one is touched. It is in its first stage and not part of 2.1.
 
 ## New in version 2.0
 
@@ -135,13 +181,13 @@ browser, step through its ten stages, take the glass apart and read how the swir
 
 Each film stands on a page of the project, as a file beside it and not in an outside player, and starts only when you press play.
 
-| [![A still from the 2.0 film](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its build lanes, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
+| [![A still from the film of Nyxus Suxyn](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its build lanes, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
 |---|---|---|
-| **[Nyxus Suxyn 2.0](https://nyxussuxyn.com/#film)** (2:19), also [on YouTube](https://www.youtube.com/watch?v=itlI8ZPJXSk). Real desktop, demo computer. The Earth in it is a time-lapse. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
+| **[Nyxus Suxyn](https://nyxussuxyn.com/#film)** (3:00), with what v2.1 brings. Real desktop, demo computer. The Earth in it is a time-lapse. The [film of 2.0](https://www.youtube.com/watch?v=itlI8ZPJXSk) is on YouTube. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
 
 [Control Hub](https://nyxussuxyn.com/control-hub/) and [Pocket](https://nyxussuxyn.com/pocket/) are a
-[project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. Upcoming
-real-hardware demo videos are coming soon to the [YouTube channel (`@NyxusSuxyn`)](https://www.youtube.com/@NyxusSuxyn).
+[project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. More films are on the
+[YouTube channel (`@NyxusSuxyn`)](https://www.youtube.com/@NyxusSuxyn).
 
 From before 2.0, and in an older look: the [tour of version 1.0](https://youtu.be/qmyNnICf97c) (1:07) and the
 [first Control Hub tour](https://youtu.be/duV3TDRZ49k) (0:44).

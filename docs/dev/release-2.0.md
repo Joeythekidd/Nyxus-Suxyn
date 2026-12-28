@@ -23,8 +23,6 @@ update. You keep your files, your apps and your settings.
    The channel is at `CHANNEL-ADDRESS`.
 2. **Update:** type `nyxus-update` in a terminal, and again until it ends with "up to date".
 3. **Use the updated desktop:** the same page has the one command, then restart the computer.
-4. **Change your passwords.** Version 1.0 left the password files readable for every program on the computer. The update closes
-   them, but a password that could be read should be changed.
 
 Copy your important files to another disk before you start. If you would rather install again, the image below does that.
 
@@ -81,5 +79,5 @@ The short list. The whole one is in
   25 GB of disk.
 - **Pictures and clips:** [NyxusSuxyn.com](https://nyxussuxyn.com/)
 
-Made by Joseph Anthony, with the help of AI. The code is GPL-3.0-or-later. Shared as it is, without warranty: it installs an
+Created by Joseph Anthony. The code is GPL-3.0-or-later. Shared as it is, without warranty: it installs an
 operating system and changes how the computer starts, so back up first.

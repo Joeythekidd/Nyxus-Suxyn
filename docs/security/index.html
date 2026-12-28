@@ -4,13 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>Security: what protects you in Nyxus Suxyn</title>
-  <meta name="description" content="What protects you in Nyxus Suxyn 2.0, and what is good to know: encryption, firewall, signed packages, permissions, lock screen, updates and privacy." />
+  <title>Security in Nyxus Suxyn: encryption, firewall, permissions, updates</title>
+  <meta name="description" content="What protects you in Nyxus Suxyn: LUKS2 disk encryption, a firewall, AppArmor, signed packages, a permission for each job, Secure Boot and restore points." />
   <meta name="theme-color" content="#030203" />
   <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Security: what protects you in Nyxus Suxyn" />
-  <meta property="og:description" content="What protects you in Nyxus Suxyn 2.0, and what is good to know: encryption, firewall, signed packages, permissions, lock screen, updates and privacy." />
+  <meta property="og:site_name" content="Nyxus Suxyn" />
+  <meta property="og:title" content="Security in Nyxus Suxyn: encryption, firewall, permissions, updates" />
+  <meta property="og:description" content="What protects you in Nyxus Suxyn: LUKS2 disk encryption, a firewall, AppArmor, signed packages, a permission for each job, Secure Boot and restore points." />
   <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
   <meta property="og:url" content="https://nyxussuxyn.com/security/" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -50,8 +51,8 @@
   <div class="wrap">
     <div class="pair" id="disk">
       <h3>Encrypted disk</h3>
-      <div><h4>What it does</h4><p>Full-disk LUKS2 encryption is ON by default during install, locking the system and your files with a passphrase, plus TPM2 PIN and Secure Boot support.</p></div>
-      <div class="not"><h4>Good to know</h4><p>It cannot be added after install without wiping the disk. If you forget the passphrase, your files cannot be recovered.</p><p>While the computer is on or asleep, the key is in its memory.</p></div>
+      <div><h4>What it does</h4><p>LUKS2 locks the system and your files with a passphrase. From v2.1 on it is ticked for you in the installer.</p></div>
+      <div class="not"><h4>Good to know</h4><p>In today&rsquo;s download the choice is yours. It is off unless you tick Encrypt system while installing. It cannot be added later. If you forget the passphrase, your files cannot be recovered.</p><p>While the computer is on or asleep, the key is in its memory.</p></div>
     </div>
     <div class="pair" id="firewall">
       <h3>Firewall</h3>
@@ -118,16 +119,20 @@
 </section>
 <section id="v21">
   <div class="wrap two">
-    <h2>Latest Engineering &amp; Security Updates (v2.1)</h2>
+    <h2>What v2.1 adds</h2>
     <div class="body">
+      <p>This is the next release. Today&rsquo;s download is version 2.0.</p>
       <ul class="rows">
-        <li><b>Default full-disk LUKS2</b><span>Full-disk LUKS2 encryption is ON by default during install, with TPM2 PIN and Secure Boot support.</span></li>
-        <li><b>Live Shield Guardian</b><span><code>nyxus-shieldd</code> watches downloads, autostart entries, and listeners from sign-in, paired with 9 hardened kernel sysctls and key-only SSH (<code>10-nyxus-keyonly.conf</code>).</span></li>
-        <li><b>Power-cut-safe updates</b><span>Kernel updates proven across 7 out of 7 hard power cuts on encrypted disks &mdash; including 4 cuts mid-repair &mdash; booting straight back to the desktop with zero data loss.</span></li>
-        <li><b>Nyxus Twin (Pure Rust)</b><span>Zero-external-crate offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.</span></li>
-        <li><b>Hardware-only fast boot</b><span>Drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154&nbsp;MB to 83&nbsp;MB) with a clean 1-second hidden GRUB straight into the Nyxus planet splash.</span></li>
+        <li><b>Encryption by default</b><span>The installer starts with full-disk LUKS2 encryption ticked. You can still leave it out.</span></li>
+        <li><b>TPM2 with a PIN</b><span>The server installer can tie the disk to the computer&rsquo;s TPM2 chip. A PIN then opens it, on this computer alone.</span></li>
+        <li><b>Shield</b><span>A guardian, <code>nyxus-shieldd</code>, watches from sign-in on: downloads, autostart entries, open ports and USB devices. It tells you what is new. It only watches, it never runs as the administrator, and nothing it sees leaves the computer.</span></li>
+        <li><b>A harder kernel</b><span>Nine kernel settings are set more strictly.</span></li>
+        <li><b>SSH by key</b><span>If you use SSH, it takes keys only and no passwords.</span></li>
+        <li><b>Updates and power cuts</b><span>We cut the power seven times during a kernel update, on an encrypted disk in a virtual machine. Four of the cuts hit the repair itself. Each time the computer came back to the desktop by itself.</span></li>
+        <li><b>A smaller start</b><span>The boot image holds only the drivers this computer needs. On one Intel laptop it went from 154&nbsp;MB to 83&nbsp;MB.</span></li>
       </ul>
-      <p>Upgrading from an earlier version? Follow the step-by-step guide in <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">docs/UPGRADING.md</a>. Upcoming real-hardware demo videos are coming soon to <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.</p>
+      <p><b>Nyxus Twin</b> is a project of its own, written in Rust without outside crates. It rehearses an update on a throwaway, offline copy of a system before the real one is touched. It is in development, and it is not part of 2.1.</p>
+      <p>Do you have an earlier version? The <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">upgrade guide</a> goes step by step.</p>
     </div>
   </div>
 </section>

@@ -89,7 +89,7 @@ no window on a real screen and no Hyprland). It is capped on memory,
 - Every interaction claim (drag, click target, hover, right-click, keys)
   is proven by doing it in the fence, then looking at the capture or the
   recorded state. "The handler is in the code" is not proof.
-- The harness lives in the maintainer's agent scratch area, not in this tree.
+- The harness lives in the maintainer's scratch area, not in this tree.
   It stages from the worktree, so you test exactly what you will commit.
 - Only the **one look** (Black from the glass) is rendered; do not render the
   retired ones.

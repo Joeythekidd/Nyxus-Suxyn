@@ -57,12 +57,12 @@ wallpaper, Your privacy, Keys worth knowing, and You're all set. Run it again fr
   a Welcome note in **Notes**, and this guide as a PDF in your Documents folder. They are yours: delete what you do not
   want and it stays deleted.
 - Wi-Fi is in the bar's tray or Settings. Weather opens with no place set: search for your city once.
-- No AI assistant or AI model is bundled (`iso-builder/RELEASE-NOTES.md`).
+- No AI assistant is built in (`iso-builder/RELEASE-NOTES.md`).
 
 ## Updates
 
 - **You came from version 1.0?** There the updates of Nyxus itself were switched off. `docs/UPGRADING.md` has the steps to
-  2.0, and says why you should change your passwords.
+  2.0.
 - **Settings ▸ Updates** shows what is waiting, for Arch Linux and for Nyxus, and has **Install updates**, which takes a
   restore point first. From a terminal the same engine is `nyxus-update` (`--check` only looks). It asks for your password
   through the desktop's authentication prompt.

@@ -457,7 +457,7 @@ failure is invisible, and the screen will lie.
 - Prefer reversible: Trash instead of delete, a snapshot before a change,
   a backup file before overwrite (`settings.json.bak-...`).
 - **Never delete anything without being told to, per time.** This applies
-  to code and agents as well as users: no "cleanup" pass removes user files,
+  to code and tools as well as users: no "cleanup" pass removes user files,
   records, logs, models or backups. Say what you would remove and wait.
 - Saving never overwrites silently: a new file name or a confirmation.
 

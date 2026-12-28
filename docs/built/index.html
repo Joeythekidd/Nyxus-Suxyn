@@ -4,13 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>How Nyxus Suxyn is built</title>
-  <meta name="description" content="What is inside Nyxus Suxyn, layer by layer and in plain words: Arch Linux, Hyprland, a shell of its own and its apps. And four pages that go deeper." />
+  <title>How Nyxus Suxyn is built: Arch Linux, Hyprland, Qt 6 and Quickshell</title>
+  <meta name="description" content="What Nyxus Suxyn has and what it is built with: Arch Linux, Hyprland, Qt 6, Quickshell, C++20, Rust, Btrfs and Snapper, LUKS2, PipeWire and Polkit." />
   <meta name="theme-color" content="#030203" />
   <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="How Nyxus Suxyn is built" />
-  <meta property="og:description" content="What is inside Nyxus Suxyn, layer by layer and in plain words: Arch Linux, Hyprland, a shell of its own and its apps. And four pages that go deeper." />
+  <meta property="og:site_name" content="Nyxus Suxyn" />
+  <meta property="og:title" content="How Nyxus Suxyn is built: Arch Linux, Hyprland, Qt 6 and Quickshell" />
+  <meta property="og:description" content="What Nyxus Suxyn has and what it is built with: Arch Linux, Hyprland, Qt 6, Quickshell, C++20, Rust, Btrfs and Snapper, LUKS2, PipeWire and Polkit." />
   <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
   <meta property="og:url" content="https://nyxussuxyn.com/built/" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -64,6 +65,68 @@
         <div><dt>The installer</dt><dd>Calamares, on an image that also runs from a USB stick.</dd></div>
       </dl>
       <p>Hardly anything you see move is a recording. The sky, the smoke in the bar and the Earth on the lock screen are drawn while you look.</p>
+    </div>
+  </div>
+</section>
+<section id="has">
+  <div class="wrap two">
+    <h2>What it has</h2>
+    <div class="body">
+      <p>A complete desktop is there when the installer is done. Seventeen apps, all written for it and all in one look.</p>
+      <dl class="rows">
+        <div><dt>Files</dt><dd>Folders, drives and trash, with a card that says what a folder holds and how full the drive is.</dd></div>
+        <div><dt>Media</dt><dd>Songs, albums, playlists and radio. A 10-band equalizer with presets, and the bar draws what is playing.</dd></div>
+        <div><dt>Mail</dt><dd>iCloud, Gmail, Outlook, Yahoo and any other IMAP account.</dd></div>
+        <div><dt>Notes</dt><dd>Write on the left, see the finished page on the right.</dd></div>
+        <div><dt>Calendar</dt><dd>A month in the middle, the day beside it, and events typed as a sentence.</dd></div>
+        <div><dt>Photos</dt><dd>Your library and albums. The editor crops, lights and colours, and keeps the original.</dd></div>
+        <div><dt>Weather</dt><dd>The next hours and the week, in front of the sky they describe.</dd></div>
+        <div><dt>Clock</dt><dd>World time, alarms, timers, a stopwatch and a focus timer.</dd></div>
+        <div><dt>System Monitor</dt><dd>Load, heat, memory, network and the busiest programs, live.</dd></div>
+        <div><dt>Hardware</dt><dd>Every part of the computer, its sensors, its fans and its battery.</dd></div>
+        <div><dt>Store</dt><dd>Programs from Arch, Flathub and the AUR in one place.</dd></div>
+        <div><dt>Text Editor and Reader</dt><dd>Text and code in tabs, and PDF files.</dd></div>
+        <div><dt>Archive, Calculator, Screenshot, Help</dt><dd>The small ones that are always needed.</dd></div>
+        <div><dt>Settings</dt><dd>58 pages in one app, with a search that knows them all.</dd></div>
+        <div><dt>Terminal</dt><dd>Ghostty, in the colours of the desktop. From v2.1 with a night sky and shooting stars behind the text, if you like.</dd></div>
+        <div><dt>Widgets</dt><dd>Seven for the desktop, in three styles.</dd></div>
+        <div><dt>Wallpapers</dt><dd>Seventeen come with version 2.0, twelve of them drawn in code in 4K. Six more follow in 2.1.</dd></div>
+        <div><dt>A way back</dt><dd>A restore point for each update, and one step to return to it.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+<section id="with">
+  <div class="wrap two">
+    <h2>What it is built with</h2>
+    <div class="body">
+      <dl class="rows">
+        <div><dt>Arch Linux</dt><dd>The base of the system: the kernel, the drivers and the packages.</dd></div>
+        <div><dt>Hyprland</dt><dd>The compositor. It places, moves and draws the windows, on Wayland.</dd></div>
+        <div><dt>Qt 6 and Quickshell</dt><dd>The desktop itself: the bar, Start, the widgets, the lock screen, Settings and the apps, written in QML. The glass and the smoke are shaders for the graphics card.</dd></div>
+        <div><dt>C++20</dt><dd>The media engine. It keeps the library, plays the music, runs the equalizer and measures the sound for the bar.</dd></div>
+        <div><dt>Python and Bash</dt><dd>The tools behind the pages, from updates and backups to the hardware readings.</dd></div>
+        <div><dt>Btrfs and Snapper</dt><dd>The file system and its snapshots. One is made before an update and one after it.</dd></div>
+        <div><dt>LUKS2, TPM2 and Secure Boot</dt><dd>LUKS2 locks the disk with a passphrase. Secure Boot runs with keys of your own. In 2.1 the server installer can add the TPM2 chip with a PIN.</dd></div>
+        <div><dt>PipeWire and Easy Effects</dt><dd>PipeWire carries the sound. Easy Effects shapes it for the whole system.</dd></div>
+        <div><dt>Polkit</dt><dd>Each job that touches the system has a name and a permission of its own. There are 66, and 58 of them ask for a password every time.</dd></div>
+        <div><dt>AppArmor and a firewall</dt><dd>On from the first start.</dd></div>
+        <div><dt>Calamares and archiso</dt><dd>The installer, and the tool that makes the image.</dd></div>
+        <div><dt>Rust</dt><dd>Nyxus Twin, a project of its own: an engine that uses nothing but Rust&rsquo;s standard library. It rehearses an update on an offline copy of a system. It is in development and not part of a release.</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+<section id="checked">
+  <div class="wrap two">
+    <h2>Checked three times</h2>
+    <div class="body">
+      <p>Every change goes through three separate stages before it becomes part of the system.</p>
+      <ul class="rows">
+        <li><b>Build and test</b><span>The change is made in a copy of its own and tested there.</span></li>
+        <li><b>Independent check</b><span>It is tested again from the start, apart from the place where it was made.</span></li>
+        <li><b>Last check</b><span>It is looked at once more before it goes in.</span></li>
+      </ul>
     </div>
   </div>
 </section>

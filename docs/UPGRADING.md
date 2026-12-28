@@ -67,34 +67,6 @@ This moves your copy to `~/.config/quickshell.own-` and the date, and keeps it. 
 
 Restart the computer and sign in. Settings > Updates now shows the version of the desktop.
 
-### 5. Change your passwords
-
-The two published 1.0 images had a mistake: on an installed computer every account, and every program, could read the files that
-hold the passwords in scrambled form. A weak password can be guessed from that. The update repairs the files and reminds you when you sign in. It cannot know
-whether somebody has read them. So change the password of every account.
-
-**Keep the old password at hand.** It also opens the "login" keyring, where the mail and browser passwords that you saved are kept,
-and the next command does not change that. From then on, a window asks for the password of the "login" keyring after you sign in. Type the
-**old** one there, and everything you saved is back. Never make a new keyring in its place: what you saved is not in that one.
-
-Each person does this in their own account:
-
-```bash
-passwd
-```
-
-The account `root` got a password during the install too: `sudo passwd root` changes that one.
-
-To be rid of the question, give the keyring the new password as well: install Passwords and Keys (`seahorse`) from the Store, right-click
-**Login** there, and choose **Change Password**.
-
-Change the password too wherever else you use the same one. You do not want to update yet? Then at least close the files now, and change the
-passwords after that:
-
-```bash
-sudo chmod 600 /etc/shadow /etc/gshadow /etc/shadow- /etc/gshadow-
-```
-
 ## What stays as it was
 
 An update does not write into your home folder. Your files, wallpapers, accounts and settings stay. So do the settings files that 1.0 put into
@@ -182,11 +154,9 @@ removes everything on the disk**, so copy your files to another disk first. Then
 **In a virtual machine**, on December 24, 2026: the published 1.0 image was installed and updated with the commands of this page, over a
 private copy of the channel. The channel went on. The first run brought 97 packages, Arch's own updates among them, with the password
 windows and the restore points. The second brought the wallpapers, the look and the settings for new accounts, and the third said
-"up to date". The account moved to the updated desktop, and after a restart the sign-in led into the 2.0 desktop, with the reminder to
-change the password.
+"up to date". The account moved to the updated desktop, and after a restart the sign-in led into the 2.0 desktop.
 
-**In a sealed copy of the 1.0 system without a screen**, with a test channel: the home folder stayed the same, the password files were
-closed, the new Hyprland files went in and out again, and the own copy of the desktop went back. What a new password does to the
-"login" keyring was tried on its own, with the same program.
+**In a sealed copy of the 1.0 system without a screen**, with a test channel: the home folder stayed the same, the new
+Hyprland files went in and out again, and the own copy of the desktop went back.
 
-**Not tried yet:** the public channel, `passwd`, Passwords and Keys, really going back to a restore point, and a real computer.
+**Not tried yet:** the public channel, really going back to a restore point, and a real computer.

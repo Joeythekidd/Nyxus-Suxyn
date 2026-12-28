@@ -89,8 +89,6 @@ windows. When you switch it off, it puts back the options it changed.
   not only those of Arch Linux. Each one is signed. Nothing installs by itself. On a system installed from the image, a restore point is made first.
 - **Your settings stay.** Installing the desktop over an Arch system again keeps your screens, shortcuts, window rules, sleep times
   and terminal settings.
-- **The password files are closed.** Version 1.0 left them readable for every program on an installed computer. The update repairs
-  that and asks you to change your passwords.
 - **Updates, backups and restores** go on when you close Settings. While packages are being changed, Nyxus asks the computer not
   to sleep or shut down.
 - **A restore** goes into a new folder, `~/Restored` and the date, unless you choose the old places. There, a file that is replaced

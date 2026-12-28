@@ -53,7 +53,7 @@ is *not* proof of origin on its own, and it is not treated as proof below.
 | `archive/alien-1224/` | 6 | Authored — two fields of the old mark and the four `companion-*` pictures, in `quickshell/` until 2026-12-24 (T-0207); archived, not shipped; `RESTORE.md` beside them. The four are not settled: see *Authored assets* | GPL-3.0-or-later |
 | `quickshell/art-plate.svg` | 1 | Authored — the app plate of the Nyxus 4K theme on its own: the tile under the pictures Settings draws (T-0184) | GPL-3.0-or-later |
 | `quickshell/textures/ocular-tile-*`, `crystal-well` | 3 | Authored — generated/painted for this build | GPL-3.0-or-later |
-| `docs/assets/`, `docs/from-msi/` | 94 | Authored — pictures and recordings of this build (the web page's 52 pictures, 18 clips, three films with their stills, and share picture, taken in a sealed demo session; the craft pages' 14 pictures; 3 MAGMA captures from the author's other machine) | GPL-3.0-or-later |
+| `docs/assets/`, `docs/from-msi/` | 96 | Authored — pictures and recordings of this build (the web page's 52 pictures, 19 clips, three films with their stills, and share picture, taken in a sealed demo session; the craft pages' 14 pictures; 3 MAGMA captures from the author's other machine) | GPL-3.0-or-later |
 | `installer/calamares/branding/nyxus/*.png` | 2 | Authored — project artwork | GPL-3.0-or-later |
 | `quickshell/textures/earth-*`, `moon-*` | 6 | Third-party, public domain | NASA — see *Resolved* |
 | `fonts/nyxus/Orbitron.ttf` | 1 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — see *Fonts* |
@@ -61,6 +61,7 @@ is *not* proof of origin on its own, and it is not treated as proof below.
 | `docs/live/earth*.webp` | 4 | Third-party — NASA Blue Marble and Black Marble (public domain) and a cloud composite from NASA GIBS (GOES of NOAA/NASA, Himawari of the Japan Meteorological Agency; free to use, source named), for the web page's Earth | NASA — see `ASSET-LICENCES.md`, section B |
 | `docs/live/*` (the rest) | 12 | Generated — own pictures of the running system for the touchable desktop of the web page | GPL-3.0-or-later |
 | `docs/built/layers.jpg` | 1 | Generated — own picture of the glass and its layers, for the page "How it's built" | GPL-3.0-or-later |
+| `docs/news/*.jpg` | 3 | Authored — three stills from the film of the show page (the terminal, a wallpaper, the equalizer), taken in a sealed demo session | GPL-3.0-or-later |
 | `docs/history/show-page-2026-12/assets/*` | 1 | Generated — an earlier clip of the web page (Clock's slider), a recording of this build in a demo session; put aside with a note and a restore script | GPL-3.0-or-later |
 | `fonts/nyxus/Caveat.ttf` | 1 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — see *Fonts* |
 | `fonts/nyxus/PermanentMarker-Regular.ttf` | 1 | Third-party — Apache License 2.0 | Apache-2.0 — see *Fonts* |
@@ -134,7 +135,7 @@ how to put them back. `tests/test_t0190_no_violet.py` holds the result (no shipp
 | `icons/NYXUS-Magma/` (96 SVG) | TRK-4212 overlay, not a second full icon set: app-launcher SVGs are recoloured from NYXUS-Dark with existing MAGMA Theme tokens, while neutral actions/places/status inherit from NYXUS-Dark/Papirus/Adwaita. |
 | `icons/NYXUS-Aurora/` (29 SVG + 13 `meta.hl` + `manifest.hl` + `index.theme`; and `cursors/`) | The **cursor** theme, not an icon theme — hyprcursor shape sources with their size/hotspot descriptors, including the 12-frame `wait` and 6-frame `progress` animations. Recovered from this machine's installed tree during the 2026-09 audit: `hyprland.conf` names it via `XCURSOR_THEME`, `HYPRCURSOR_THEME` and `hyprctl setcursor`, and both `gtk settings.ini` files set `gtk-cursor-theme-name`, but it shipped in no install path. Because it declares `Inherits=Adwaita`, its absence never raised an error — every cursor silently became a stock Adwaita one. `cursors/` holds the same set for programs that read only XCursor files; it was added on 2026-12-02, and the tool that wrote it is not recorded. |
 | `icons/nyxus-4k/` (223 SVG, 161 alias links, `index.theme`) | The Nyxus 4K icon theme (T-0094, 2026-12-22). Every glyph was drawn for it: the markup is paths and gradients only, with no editor metadata, bitmap, text or link, which `tests/test_nyxus_4k_icons.py` holds. One mark in it is not this project's: `bluetooth-active`, `bluetooth-disabled` and their two symbolic twins draw the Bluetooth rune, a trademark of Bluetooth SIG, Inc., as the usual sign for that function (owner's call, 2026-12-22). The outline is this theme's own geometry, not a traced or copied file. `docs/ICONS-4K.md` describes the set. |
-| `docs/assets/shot-*.jpg` (52), `clip-*.mp4` (18), `film-*` (6), `social-cover.png` (1) | The show page's pictures and clips and its share picture: screenshots and screen recordings of this desktop, taken in a sealed demo session by `docs/dev/take-pictures.py` (T-0221, 2026-12-24; the sign-in, the lock screen, the curtain and the start-up clip are from T-0048, 2026-12-19). |
+| `docs/assets/shot-*.jpg` (52), `clip-*.mp4` (19), `film-*` (6), `social-cover.png` (1) | The show page's pictures and clips and its share picture: screenshots and screen recordings of this desktop, taken in a sealed demo session by `docs/dev/take-pictures.py` (T-0221, 2026-12-24; the sign-in, the lock screen, the curtain and the start-up clip are from T-0048, 2026-12-19). |
 | `docs/readme/moving-settings.webp` (1) | The moving picture at the top of README.md: made from the Settings clip in `docs/assets/`, a recording of this desktop in the same sealed demo session (T-0174, 2026-12-24). |
 | `docs/assets/craft-wall-*.jpg` (12) | Small copies (960x600) of the twelve 3840x2400 wallpapers in `hypr/walls/`, for the gallery in `docs/craft/living-sky-and-4k.html` (T-0113, 2026-12-22). Their origin is that of the wallpapers: see *The 4K wallpapers*. |
 | `docs/assets/craft-black-glass.jpg`, `craft-star-zoom.png` (2) | The other pictures of the four craft pages: this build's own desktop sky and glass (T-0113, 2026-12-22). |
@@ -148,7 +149,7 @@ how to put them back. `tests/test_t0190_no_violet.py` holds the result (no shipp
 
 Apart from the four `companion-*` pictures, all of the above are the project's own work and are covered by `LICENSE` (GPL-3.0-or-later).
 
-## AI-generated artwork
+## Artwork made with an image generator
 
 None is in the tree any more. The four Floor pictures that were listed here (three Floor hub doors and
 `music-doodle.jpg`) left with the rest of `quickshell/floor-art/` in T-0041 (2026-12-18); they are kept in
@@ -258,8 +259,8 @@ own — the text of that page already described the look in words.
 ## Traced on 2026-12-19
 
 The gate at the end of this page was not run by anything for a while, and 204 files arrived that no
-rule covered. The owner was asked where they came from: "not sure where they came from, probably the
-build (agents) built them; I only want to keep the current ones." So each file was traced instead of
+rule covered. The owner was asked where they came from, was not sure,
+and wanted to keep only the current ones. So each file was traced instead of
 assumed: the commit that added it, any script that writes it, its embedded metadata, and a comparison
 with the open icon and font sets installed on the build machine (70,187 SVG files and 2,567 font files,
 by sha256 and by exact path data). A row below says only what that trace proved.

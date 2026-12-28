@@ -4,19 +4,27 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>Nyxus Suxyn: a glass desktop on Arch Linux</title>
-  <meta name="description" content="Nyxus Suxyn is a desktop operating system built on Arch Linux: the Hyprland compositor, a shell written in Quickshell, its own apps and one Settings app, in one look: black layered glass with a little wine in it, pure white icons and a dark wine accent." />
+  <title>Nyxus Suxyn: a complete desktop operating system on Arch Linux</title>
+  <meta name="description" content="Nyxus Suxyn is a complete desktop operating system built on Arch Linux, Hyprland, Qt 6 and Quickshell: 17 native apps and 58 Settings pages in black glass." />
   <meta name="theme-color" content="#030203" />
   <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Nyxus Suxyn: a glass desktop on Arch Linux" />
-  <meta property="og:description" content="A desktop operating system built on Arch Linux. Hyprland, a Quickshell shell, its own apps, one Settings app. Black layered glass, pure white icons, a dark wine accent." />
+  <meta property="og:site_name" content="Nyxus Suxyn" />
+  <meta property="og:title" content="Nyxus Suxyn: a complete desktop operating system on Arch Linux" />
+  <meta property="og:description" content="A complete desktop in black glass, built with Arch Linux, Hyprland, Qt 6, Quickshell and C++20. Files, Media with a 10-band equalizer, Mail, Notes, Photos, System Monitor, Settings and more: 17 apps, one look." />
   <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
   <meta property="og:image:alt" content="The Nyxus Suxyn desktop: a starry sky, widgets on the right and the bar along the bottom, with the name Nyxus Suxyn 2.0 over it." />
   <meta property="og:url" content="https://nyxussuxyn.com/" />
+  <meta property="og:video" content="https://nyxussuxyn.com/assets/film-nyxus-2.mp4" />
+  <meta property="og:video:type" content="video/mp4" />
+  <meta property="og:video:width" content="1920" />
+  <meta property="og:video:height" content="1080" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Nyxus Suxyn: a complete desktop operating system on Arch Linux" />
+  <meta name="twitter:description" content="A desktop in black glass with 17 apps of its own, built with Arch Linux, Hyprland, Qt 6 and Quickshell." />
+  <meta name="twitter:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
 
   <!-- The front page shows; details/ explains. No web fonts, no CDN, no analytics, no outside scripts: one small script is
        written into the page itself, the desktop at the top is live.js, and everything sits next to it on disk. tests/test_show_page.py holds it to that,
@@ -278,10 +286,11 @@
 
 <section id="film">
   <div class="wrap">
-    <div class="say"><h2>See 2.0 in motion.</h2></div>
-    <div class="frame film" data-say="Play the film" data-len="2:19, with sound"><video class="film-v" src="assets/film-nyxus-2.mp4" poster="assets/film-nyxus-2.jpg" width="1920" height="1080"
+    <div class="say"><h2>See it in motion.</h2>
+      <p>The whole desktop in three minutes, with what v2.1 brings.</p></div>
+    <div class="frame film" data-say="Play the film" data-len="3:00, with sound"><video class="film-v" src="assets/film-nyxus-2.mp4" poster="assets/film-nyxus-2.jpg" width="1920" height="1080"
         controls playsinline preload="none"
-        aria-label="Two minutes and nineteen seconds of Nyxus Suxyn 2.0, with music. Light rises over a planet and the name appears. A password is typed and the desktop opens. The pointer moves through the smoke in the bar. One click changes the widgets from cards of black glass to words on the sky to one quiet grid, and the three stand side by side. Start finds an app after a few letters. Weather follows. In System Monitor and in Hardware the picture goes close to the moving curves. In the photo editor a picture changes, and the original comes back for a moment. The music app plays, and the bar draws the sound. Then come Settings and five more apps. The Earth turns in time-lapse, from sunrise over Africa out into space, and the lock screen closes the film."></video></div>
+        aria-label="Three minutes of Nyxus Suxyn, with music. Light rises over a planet and the name appears. A password is typed and the desktop opens. The pointer moves through the smoke in the bar, the widgets change their style, and Start finds an app after a few letters. Six pictures of space drawn in characters follow, the wallpapers of v2.1. A falling star crosses the terminal behind the words. Files, Calendar, Weather, Clock, the Store and Notes open one after another, then Settings with a constellation in its corner. The music app plays, and its equalizer changes with each preset. System Monitor, Hardware and the photo editor come next. Six cards of text, each with a drawing in characters, tell of disk encryption, the Shield guardian, updates that survive a power cut, a faster start, Nyxus Twin, and what the system is built with. The Earth turns in time-lapse, and the lock screen closes the film."></video></div>
     <ol class="marks" aria-label="What comes when in the film">
       <li data-at="0"><b>0:00</b>The horizon</li>
       <li data-at="6"><b>0:06</b>Sign-in</li>
@@ -289,17 +298,25 @@
       <li data-at="19.2"><b>0:19</b>The bar</li>
       <li data-at="26.4"><b>0:26</b>Widgets</li>
       <li data-at="38.4"><b>0:38</b>Start</li>
-      <li data-at="43.2"><b>0:43</b>Weather</li>
-      <li data-at="48"><b>0:48</b>System Monitor</li>
-      <li data-at="60"><b>1:00</b>Hardware</li>
-      <li data-at="74.4"><b>1:14</b>Photos</li>
-      <li data-at="84"><b>1:24</b>Media</li>
-      <li data-at="93.6"><b>1:33</b>Settings</li>
-      <li data-at="100.8"><b>1:40</b>More apps</li>
-      <li data-at="112.8"><b>1:52</b>The Earth, in time-lapse</li>
-      <li data-at="124.8"><b>2:04</b>Lock screen</li>
+      <li data-at="43.2"><b>0:43</b>New wallpapers</li>
+      <li data-at="57.6"><b>0:57</b>The terminal</li>
+      <li data-at="67.2"><b>1:07</b>Files and more apps</li>
+      <li data-at="84"><b>1:24</b>Settings</li>
+      <li data-at="96"><b>1:36</b>Media</li>
+      <li data-at="100.8"><b>1:40</b>The equalizer</li>
+      <li data-at="108"><b>1:48</b>System Monitor</li>
+      <li data-at="115.2"><b>1:55</b>Hardware</li>
+      <li data-at="122.4"><b>2:02</b>Photos</li>
+      <li data-at="127.2"><b>2:07</b>Encryption</li>
+      <li data-at="132"><b>2:12</b>Shield</li>
+      <li data-at="136.8"><b>2:16</b>Power cuts</li>
+      <li data-at="141.6"><b>2:21</b>Fast start</li>
+      <li data-at="146.4"><b>2:26</b>Nyxus Twin</li>
+      <li data-at="151.2"><b>2:31</b>Built with</li>
+      <li data-at="158.4"><b>2:38</b>The Earth, in time-lapse</li>
+      <li data-at="168"><b>2:48</b>Lock screen</li>
     </ol>
-    <p class="small"><a href="https://www.youtube.com/watch?v=itlI8ZPJXSk">The film is on YouTube as well</a></p>
+    <p class="small">The <a href="https://www.youtube.com/watch?v=itlI8ZPJXSk">film of version 2.0</a> is on YouTube.</p>
   </div>
 </section>
 
@@ -470,20 +487,62 @@
   </div>
 </section>
 
+<section id="has">
+  <div class="wrap">
+    <div class="say"><h2>What it has.</h2>
+      <p>A whole desktop, ready when the installer is done.</p></div>
+    <ul class="updates">
+      <li><b>Files</b>Folders, drives and archives, and how full the disk is.</li>
+      <li><b>Media</b>Your songs, albums and radio, with a 10-band equalizer.</li>
+      <li><b>Mail, Calendar and Notes</b>Your letters, your days and your thoughts.</li>
+      <li><b>Photos</b>A library and an editor that keeps the original.</li>
+      <li><b>System Monitor and Hardware</b>Load, heat, fans, memory and battery, live.</li>
+      <li><b>Settings</b>58 pages in one app, with a search for all of them.</li>
+      <li><b>Weather and Clock</b>The sky outside, alarms, timers and world time.</li>
+      <li><b>Store</b>Programs from Arch, Flathub and the AUR.</li>
+      <li><b>Terminal</b>Ghostty, dressed like the rest of the desktop.</li>
+      <li><b>The small ones</b>Text Editor, Reader, Archive, Calculator, Screenshot and Help.</li>
+      <li><b>A way back</b>Btrfs and Snapper keep a restore point for each update.</li>
+      <li><b>Protection</b>Disk encryption, a firewall, AppArmor and signed packages.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="with">
+  <div class="wrap">
+    <div class="say"><h2>What it&rsquo;s built with.</h2>
+      <p>Known, open parts, and a desktop of its own on top.</p></div>
+    <ul class="updates">
+      <li><b>Arch Linux</b>The base: the kernel, the drivers, the packages.</li>
+      <li><b>Hyprland</b>The Wayland compositor that places and moves the windows.</li>
+      <li><b>Qt 6 and Quickshell</b>The bar, Start, the widgets, Settings and the apps, written in QML.</li>
+      <li><b>C++20</b>The media engine: library, playback and analysis.</li>
+      <li><b>Python and Bash</b>The tools behind the pages.</li>
+      <li><b>Btrfs and Snapper</b>Snapshots before and after an update.</li>
+      <li><b>LUKS2, TPM2 and Secure Boot</b>The locks on the disk and on the start. TPM2 joins with v2.1, in the server installer.</li>
+      <li><b>PipeWire and Easy Effects</b>The sound, and what shapes it.</li>
+      <li><b>Polkit</b>66 named jobs, each with a permission of its own.</li>
+      <li><b>Rust</b>Nyxus Twin, a project of its own, still in development.</li>
+    </ul>
+    <p class="small">Each change passes three separate stages: build and test, an independent check, and a last check before it goes in. <a href="built/">Layer by layer</a>.</p>
+  </div>
+</section>
+
 <section id="v21">
   <div class="wrap">
-    <div class="say"><h2>Latest Engineering &amp; Security Updates (v2.1).</h2>
-      <p>Hardened defaults, power-cut-safe updates, faster hardware-tuned boot, and new signature visuals.</p></div>
+    <div class="say"><h2>Next: v2.1.</h2>
+      <p>The next release. Today&rsquo;s download is version 2.0.</p></div>
     <ul class="updates">
-      <li><b>Full-disk LUKS2 encryption ON by default</b>Disk encryption is enabled by default during install, paired with TPM2 PIN unlock and Secure Boot support.</li>
-      <li><b>Live Shield Security Guardian (<code>nyxus-shieldd</code>)</b>Watches downloads, autostart entries, and network listeners from sign-in, backed by 9 hardened kernel sysctls and key-only SSH (<code>10-nyxus-keyonly.conf</code>).</li>
-      <li><b>Power-cut-safe kernel updates</b>Proven 7 out of 7 hard power cuts on encrypted disks &mdash; including 4 cuts mid-repair &mdash; booting straight back to the desktop with zero data loss.</li>
-      <li><b>Nyxus Twin (Pure Rust, zero external crates)</b>Offline VM update verification that tests real kernels, rebuilt initramfs images, and service stability before updates touch your system.</li>
-      <li><b>Hardware-only fast boot</b>Drops unused GPU drivers from the boot image (shrinking Intel initramfs from 154&nbsp;MB to 83&nbsp;MB) with a clean 1-second hidden GRUB straight into the Nyxus planet splash.</li>
-      <li><b>Cosmic Terminal &amp; Signature Visuals</b>Shooting-star Ghostty scene with pinned header, curated Files-grade ASCII corner art across signature apps and Settings (with full-size sidebar constellation), and 6 new 4K dot-matrix cosmic wallpapers.</li>
-      <li><b>Pro 10-Band Audio EQ</b>Built-in presets (Deep Bass, Bass Max, Club/Trap, Balanced, Vocal Clarity, Late Night, Flat) with auto-headroom and a true-peak limiter.</li>
+      <li><b>Encryption, ticked by default</b>The installer starts with full-disk LUKS2 on. The server installer can tie the disk to the TPM2 chip, with a PIN.</li>
+      <li><b>Shield, a guardian</b>It watches downloads, autostart, open ports and USB from sign-in on. It never runs as the administrator.</li>
+      <li><b>Updates that survive a power cut</b>Seven cuts during a kernel update, on an encrypted disk in a virtual machine. Seven times the desktop came back by itself.</li>
+      <li><b>A faster start</b>Only the drivers your computer needs. On one Intel laptop the boot image went from 154 to 83&nbsp;MB.</li>
+      <li><b>A terminal under a night sky</b>Falling stars pass behind your words, and NYXUS with its swirl can stay pinned at the top.</li>
+      <li><b>Six wallpapers drawn in characters</b>All in 4K. The apps carry small pieces of that sky in their corners.</li>
+      <li><b>New presets for the 10-band equalizer</b>Deep Bass, Club / Trap, Vocal Clarity, Late Night and more, with automatic headroom and a peak limiter.</li>
+      <li><b>Nyxus Twin, in development</b>A Rust engine without outside crates. It rehearses an update on an offline copy of the system. Not part of 2.1.</li>
     </ul>
-    <p class="small">New real-hardware demo videos are coming soon to <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>. See <a href="news/">News</a> and <a href="security/">Security</a> for details.</p>
+    <p class="small">More in <a href="news/">News</a> and <a href="security/">Security</a>.</p>
   </div>
 </section>
 
@@ -689,5 +748,95 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
 }());
 </script>
 <script src="live.js" defer></script>
+<!-- For search engines: the same facts once more, as data. It runs nothing. -->
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebSite",
+   "@id": "https://nyxussuxyn.com/#site",
+   "url": "https://nyxussuxyn.com/",
+   "name": "Nyxus Suxyn",
+   "inLanguage": "en"
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://nyxussuxyn.com/#software",
+   "name": "Nyxus Suxyn",
+   "alternateName": [
+    "Nyxus",
+    "Nyxus Suxyn OS"
+   ],
+   "applicationCategory": "OperatingSystem",
+   "applicationSubCategory": "Linux desktop operating system",
+   "operatingSystem": "Arch Linux (x86-64, UEFI)",
+   "softwareVersion": "2.0.0",
+   "datePublished": "2026-12-26",
+   "url": "https://nyxussuxyn.com/",
+   "downloadUrl": "https://nyxussuxyn.com/#get",
+   "releaseNotes": "https://nyxussuxyn.com/news/",
+   "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Joseph Anthony"
+   },
+   "description": "A complete desktop operating system on Arch Linux: the Hyprland Wayland compositor, a desktop of its own written with Qt 6 and Quickshell, 17 apps and 58 Settings pages in one look of black glass.",
+   "image": "https://nyxussuxyn.com/assets/social-cover.png",
+   "screenshot": [
+    "https://nyxussuxyn.com/assets/shot-desktop.jpg",
+    "https://nyxussuxyn.com/assets/shot-system-monitor.jpg",
+    "https://nyxussuxyn.com/assets/shot-media-now.jpg",
+    "https://nyxussuxyn.com/assets/shot-files.jpg",
+    "https://nyxussuxyn.com/assets/shot-lock.jpg"
+   ],
+   "fileSize": "6.0 GiB",
+   "processorRequirements": "x86-64",
+   "memoryRequirements": "4 GB",
+   "storageRequirements": "25 GB",
+   "featureList": [
+    "Files",
+    "Media with a 10-band equalizer",
+    "Mail",
+    "Notes",
+    "Photos with an editor",
+    "System Monitor",
+    "Hardware",
+    "Settings with 58 pages",
+    "Weather",
+    "Calendar",
+    "Clock",
+    "Store for Arch, Flathub and the AUR",
+    "Text Editor, Reader, Archive, Calculator, Screenshot and Help",
+    "Ghostty terminal",
+    "Seven desktop widgets in three styles",
+    "4K wallpapers",
+    "Btrfs and Snapper restore points for each update",
+    "LUKS2 disk encryption",
+    "Secure Boot with your own keys",
+    "Firewall and AppArmor",
+    "Signed packages and updates",
+    "No telemetry"
+   ],
+   "keywords": "Arch Linux, Hyprland, Wayland, Quickshell, Qt 6, QML, C++20, Python, Bash, Btrfs, Snapper, LUKS2, TPM2, Secure Boot, PipeWire, Easy Effects, Polkit, Ghostty, Linux desktop"
+  },
+  {
+   "@type": "VideoObject",
+   "name": "Nyxus Suxyn: the desktop in three minutes",
+   "description": "Nyxus Suxyn from the first light to the lock screen: the desktop, its apps, and what v2.1 brings.",
+   "thumbnailUrl": "https://nyxussuxyn.com/assets/film-nyxus-2.jpg",
+   "contentUrl": "https://nyxussuxyn.com/assets/film-nyxus-2.mp4",
+   "uploadDate": "2026-12-28T00:00:00-05:00",
+   "duration": "PT3M"
+  }
+ ]
+}
+</script>
 </body>
 </html>

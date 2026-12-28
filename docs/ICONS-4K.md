@@ -219,8 +219,8 @@ in `quickshell/LookIcons.qml`.
   input method's `input-keyboard-symbolic` is the keyboard, KDE Connect's `kdeconnectindicatordark` the phone
   (`LookIcons.thingName`; letters an input method sends as a picture stay). An item that sends a plain one-colour
   picture (white, grey or black pixels and no hue, read once per picture) shows the app's own coloured icon, found by
-  its desktop entry: the entry whose file name, window class or name is the item's word (`Claude_status_icon_1` is
-  "claude"). A picture with any colour in it (an unread dot, a recording light), an item that asks for attention, an
+  its desktop entry: the entry whose file name, window class or name is the item's word (`Discord_status_icon_1` is
+  "discord"). A picture with any colour in it (an unread dot, a recording light), an item that asks for attention, an
   item with no entry, with two entries that disagree, or whose app icon will not load, stays what the app sends. All
   of it at full strength at rest; it stood at 78 %.
 - **What the bar's signs say.** Wi-Fi: off (`network-wireless-disabled`), on with nothing joined
