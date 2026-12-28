@@ -68,7 +68,7 @@ pictures of it on the [News](https://nyxussuxyn.com/news/) page.
 **In development: Nyxus Twin.** A project of its own, in pure Rust without outside crates. It rehearses an update on a throwaway,
 offline copy of a system before the real one is touched. It is in its first stage and not part of 2.1.
 
-**Licence.** Open source under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`). The Nyxus and Nyxus Suxyn names and logos remain reserved.
+**Licence.** Code and the artwork released with 2.0 are open source under `GPL-3.0-or-later`. New artwork from v2.1 onward, along with the Nyxus and Nyxus Suxyn names and logos, remain all rights reserved.
 See [Licence](#licence).
 
 ## Bare-Metal Benchmarks (MSI)
@@ -348,12 +348,12 @@ help in one page.
 
 ## Licence
 
-Code and first-party artwork are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
+Code and the first-party artwork released with version 2.0 are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
 [`LICENSE`](LICENSE) and [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) for the exceptions it records.
 Copyright (C) 2026 Joseph Anthony.
 
-The names "Nyxus" and "Nyxus Suxyn" and their logos are the project's marks and are not covered by that licence: a
-modified version needs a name of its own. `LICENSE` has the details, and the notices of third-party code.
+First-party artwork new in v2.1 onward (such as the six 4K character wallpapers and new v2.1 cosmic art), together with the names "Nyxus" and "Nyxus Suxyn" and their logos, are all rights reserved and are not covered by that licence: a
+modified version needs a name and branding of its own. `LICENSE` has the details, and the notices of third-party code.
 
 Created by Joseph Anthony.
 
