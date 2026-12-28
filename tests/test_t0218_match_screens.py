@@ -24,18 +24,19 @@ def code(name): return re.sub(r"(?m)//[^\n]*$", "", (qs / name).read_text(encodi
 def flat(s): return re.sub(r"\s+", " ", s)
 
 drop, sec, tour, emoji, usb = (code(n) for n in ("DropGlance.qml", "SecurityScreen.qml", "Tour.qml", "EmojiPicker.qml", "UsbDock.qml"))
+band = code("DropBand.qml")          # T-0248: the sheet's glance (time, sky, machine, running now) is its own file
 ALL = {"DropGlance": drop, "SecurityScreen": sec, "Tour": tour, "EmojiPicker": emoji, "UsbDock": usb}
 
 # ---------------------------------------------------------------- 1. the frames
 frames = re.findall(r"BoardFrame \{(.*?)\n        \}", drop, re.S)
+# T-0248: two pages. Page 1 = the glance band over three framed lists; page 2 = the editor's one frame.
 ok(len(frames) == 4 and [re.search(r'title: qsTr\("([^"]+)"\)', f).group(1) for f in frames]
-   == ["SCRATCH & SCRIPTS", "QUICK FILES", "CLIPBOARD", "NOTIFICATION HISTORY"], "pull-down: four framed columns, by their names")
-ok(all("capH: g.capH" in f and "height: g.bodyH" in f for f in frames), "pull-down: the four lines are level and the frames end together")
-def num(name):
-    m = re.search(r"readonly property int %s: (?:g\.framed \? (\d+) : )?(\d+)" % name, drop); return int(m.group(1) or m.group(2)), int(m.group(2))
-cols = [num(n) for n in ("wScratch", "wFiles", "wClip", "wNotif")]
-ok(sum(c[0] for c in cols) + 3 * 8 == sum(c[1] for c in cols) + 3 * 20 and "colGap: g.framed ? Theme.s4 : Theme.s7" in drop,
-   "pull-down: the sheet is exactly as wide as it was")
+   == ["Notifications", "Clipboard", "Recent files", "Scratch & scripts"], "pull-down: three framed lists and the editor's frame, by their names")
+ok(all("capH: g.capH" in f for f in frames) and all("height: g.listsH" in f for f in frames[:3]), "pull-down: the lines are level and the three lists end together")
+ok("readonly property int wFiles: g._lw - g.wNotif - g.wClip" in drop and "readonly property int colGap: Theme.s4" in drop
+   and "readonly property int wMachine: band._w - band.wToday - band.wSky" in band,
+   "pull-down: the lists and the band's frames share the sheet's width to the pixel (the last takes what the others leave)")
+ok(len(re.findall(r"\bBoardFrame \{", band)) == 4, "pull-down: the band is four frames (today, sky, machine, running now), none inside another")
 ok('title: qsTr("Security options")' in sec and 'title: qsTr("Protection")' in sec and 'title: qsTr("Power")' in sec, "security: the list, the protection and the power list are framed")
 ok('question: qsTr("Change password")' in sec and "id: pwBtns" in sec, "security: the password sheet asks in the frame, its answers stand under it")
 ok(re.search(r"level: Number\(\(sec\.shield\.counts \|\| \{\}\)\.EXPOSED \|\| 0\) > 0 \? 2 : 0", sec) is not None, "security: an open layer turns the protection's line to the failing colour")
@@ -54,7 +55,8 @@ ok("bare: g.framed" in drop, "pull-down: no plate inside a frame")
 ok("FieldRim { visible: g.framed;" in drop and "focused: ed.activeFocus" in drop, "pull-down: the editor shows a field's edge and its focus")
 ok(len(re.findall(r'Nothing \{ visible: \w+\.count === 0;', drop)) == 4 and "EmptyArt { visible: g.framed && has;" in drop, "pull-down: all four empty lists show a drawn picture")
 ok('name: "search"' in emoji and 'name: "box"' in usb, "emoji and USB: the empty view shows a drawn picture")
-ok("MbBar { visible: g.framed; anchors.fill: parent; meter: true;" in drop, "pull-down: the song's place is the system's one meter")
+ok(re.search(r"MbBar \{\s+visible: song\.has && band\.host\.mpFrac >= 0\s[^}]*meter: true; value: song\.has \? Math\.max\(0, band\.host\.mpFrac\) : 0", band) is not None,
+   "pull-down: the song's place is the system's one meter")
 ok("visible: !sec.framed" in sec, "security: no plate over the protection's frame")
 
 # ---------------------------------------------------------------- 4. the tour points at something
@@ -64,6 +66,8 @@ ok("running: root.shown && !Theme.stillMotion" in tour, "tour: the ring's breath
 
 # ---------------------------------------------------------------- 5. nothing new runs
 want = {"DropGlance": (1, 0), "SecurityScreen": (1, 3), "Tour": (0, 0), "EmojiPicker": (1, 1), "UsbDock": (0, 0)}
+ok((len(re.findall(r"\bTimer \{", band)), len(re.findall(r"\bProcess \{", band)), len(re.findall(r'"#[0-9a-fA-F]{6}"', band))) == (0, 0, 0),
+   "DropBand: no timer, no process and no colour of its own")
 for n, t in ALL.items():
     got = (len(re.findall(r"\bTimer \{", t)), len(re.findall(r"\bProcess \{", t)))
     ok(got == want[n], "%s: as many timers and processes as before %s" % (n, got))
@@ -71,9 +75,11 @@ for n, t in ALL.items():
     ok(len(hexes) == (6 if n == "EmojiPicker" else 0), "%s: no colour of its own (the picker's six are the skin tones)" % n)
 
 # ---------------------------------------------------------------- 6. the pull-down's large readings (step two)
-ok("visible: g.framed" in drop and "id: hdrBig" in drop and "font.pixelSize: Theme.tDisplay" in drop and "Theme.swaHeroW(Font.DemiBold)" in drop,
-   "pull-down: the time and the temperature are the sheet's large readings")
-ok("LookIcons.weatherName(g.host.wxKind, g.host.wxDay)" in drop and "visible: !sky.drawn" in drop, "pull-down: the sky is drawn as the Weather app draws it, with the plain mark as the fallback")
+ok("font.family: Theme.fUiTitle" in band and "font.weight: Font.Light" in band and "font.pixelSize: band.figPx" in band
+   and 'objectName: "dropClock"' in band and 'objectName: "dropTemp"' in band,
+   "pull-down: the time and the temperature are the sheet's large readings (one thin figure per frame)")
+ok(band.count("LookIcons.weatherName(") == 2 and "visible: !sky2.drawn" in band and "visible: !hs.drawn" in band,
+   "pull-down: the sky, now and in the next hours, is drawn as the Weather app draws it, with the plain mark as the fallback")
 
 print("%d failure(s)" % bad)
 sys.exit(1 if bad else 0)

@@ -15,8 +15,11 @@ Documentation=file:///usr/local/bin/nyxus-selfcheck
 # waits for org.freedesktop.Notifications on the session bus rather than
 # letting notify-send D-Bus-activate whichever daemon is installed.
 After=graphical-session.target
-# No verdict recorded → nothing to say → do not even start.
-ConditionPathExists=/var/lib/nyxus/update/last.json
+# No verdict recorded and no repair running → nothing to say → do not even start. The "|" makes them alternatives: one of
+# the two is enough. The second is there while nyxus-kernel-repair.service puts back a kernel whose update was cut off
+# (PRP-0549); a computer whose very first update was cut off has no verdict yet.
+ConditionPathExists=|/var/lib/nyxus/update/last.json
+ConditionPathExists=|/run/nyxus-kernel-repair
 # Off switch that needs no Settings page and no admin password.
 ConditionPathExists=!%h/.config/nyxus/selfcheck-notify.disabled
 

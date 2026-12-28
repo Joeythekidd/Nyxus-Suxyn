@@ -211,3 +211,49 @@ function ownWords(text, signature) {
 }
 // file size in words
 function size(n) { n = n || 0; return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
+
+// ── what the pictures of the mail are drawn from (T-0264): only the rows that are really there ───────────────────────
+function dayStart(ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+// how far the day is, 0 .. 1, by the wall clock (a day of 23 or 25 hours still ends at 1)
+function dayShare(ms) { var d = new Date(ms); return (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; }
+// today's messages: [{at: 0 .. 1, unread}], the unread ones last so that they lie on top
+function dayMarks(rows, now) {
+    var t0 = dayStart(now), out = [];
+    (rows || []).forEach(function (m) { var t = (m.date || 0) * 1000; if (t >= t0 && t <= now) out.push({ at: dayShare(t), unread: !m.seen }); });
+    return out.sort(function (a, b) { return (a.unread ? 1 : 0) - (b.unread ? 1 : 0); });
+}
+// messages per step of `days` days, oldest first, the running one last. It goes back only as far as the rows do (at most
+// `most` steps): days before the oldest message that is here are not "no mail", they are not known.
+function counts(rows, now, days, most) {
+    var end = dayStart(now), old = end, list = [];
+    (rows || []).forEach(function (m) { var t = (m.date || 0) * 1000; if (t > 0 && t <= now) { t = dayStart(t); list.push(t); old = Math.min(old, t); } });
+    var step = function (t) { return Math.floor(Math.round((end - t) / 86400000) / days); };
+    var n = Math.min(most, step(old) + 1), out = [];
+    for (var i = 0; i < n; i++) out.push(0);
+    list.forEach(function (t) { var k = step(t); if (k < n) out[n - 1 - k]++; });
+    return out;
+}
+// people's messages of the last two weeks without an answer (the mailbox marks an answered one). Lists, no-reply senders and
+// one's own letters do not wait for one. Of a conversation only the newest counts.
+function waiting(rows, now, own) {
+    var mine = {}, seen = {}, floor = now / 1000 - 14 * 86400;
+    (own || []).forEach(function (e) { mine[String(e).toLowerCase()] = true; });
+    return (rows || []).slice().sort(function (a, b) { return (b.date || 0) - (a.date || 0); }).filter(function (m) {
+        var e = String((m.from || {}).email || "").toLowerCase(), k = (m.acct || "") + (m.thread || m.mid || m.uid);
+        if (seen[k]) return false;
+        seen[k] = true;
+        return e.length > 0 && !mine[e] && !m.answered && !m.list && (m.date || 0) >= floor
+            && !/^(no-?reply|do-?not-?reply|notifications?|newsletter|news|mailer-daemon|postmaster|updates?|alerts?|bounce)([+@._-]|$)/.test(e);
+    });
+}
+// who the rows are from: [{name, email, n}], the busiest first
+function senders(rows) {
+    var by = {}, out = [];
+    (rows || []).forEach(function (m) {
+        var f = m.from || {}, e = String(f.email || "").toLowerCase();
+        if (!e.length) return;
+        if (!by[e]) { by[e] = { name: f.name || f.email, email: e, n: 0 }; out.push(by[e]); }
+        by[e].n++;
+    });
+    return out.sort(function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); });
+}

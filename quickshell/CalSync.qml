@@ -25,25 +25,20 @@ Singleton {
     function start() { alertLater.restart(); }       // touching it builds it (shell.qml)
 
     function io() { return Quickshell.shellPath("calendar-io.py"); }
-    // one short-lived helper call; the reply is its JSON (null when it said nothing parseable)
+    // one short-lived helper call; the reply is its JSON (null when it said nothing parseable, was not there or did not
+    // answer in time: every job ends, or the alerts would never be looked at again, T-0276)
     function job(args, cb) {
-        var p = jobC.createObject(cal, { command: ["python3", cal.io()].concat(args), cb: cb || null });
-        p.running = true;
+        (jobC.createObject(cal, { limit: args[0] === "sub-refresh" ? 600000 : 30000 }) as HelperAsk).put(["python3", cal.io()].concat(args), cb || null);
     }
     Component {
         id: jobC
-        Process {
+        HelperAsk {
             id: jp
-            property var cb: null
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    var j = null;
-                    try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
-                    var f = jp.cb;
-                    jp.cb = null;
-                    if (f) f(j);
-                    Qt.callLater(jp.destroy);
-                }
+            onAnswered: function (text, cb) {
+                var j = null;
+                try { j = JSON.parse(text); } catch (e) { j = null; }
+                if (cb) cb(j);
+                Qt.callLater(jp.destroy);
             }
         }
     }

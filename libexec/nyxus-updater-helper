@@ -80,6 +80,8 @@ This file is the whole privileged surface instead, and it does exactly four thin
         itself, then the rest. Only nyxus-tools is downloaded when its file is missing or damaged,
         and the login screen never waits long for that (STALL, FETCH, WHOLE). What cannot be
         finished stays for the next start or the next update. Nothing cut off = it ends at once.
+        The update may have been cut off after the last package and before pacman's hooks: the
+        login screen it brought is put in place then (nyxus-signin-files place).
 
 pacman's lock (/var/lib/pacman/db.lck) stays behind when the computer goes off while pacman works, and
 every later pacman then refuses to start. upgrade, install-bundle and finish remove a lock from before
@@ -261,6 +263,7 @@ BUSY = 75                               # exit code: another program is installi
 LEFT_OUT = "/var/lib/nyxus/left-out"
 # Without these nobody signs in, or updates.
 NEEDED = ("/usr/local/bin/nyxus-greeter", "/usr/local/bin/nyxus-update", "/usr/local/libexec/nyxus-updater-helper")
+SIGNIN_FILES = "/usr/lib/nyxus/nyxus-signin-files"
 
 
 def _real_root():
@@ -324,6 +327,7 @@ def need(prog):
     return P(prog)
 
 
+FINISHING = False                       # the login screen waits for this run: 90-nyxus-startup.hook makes no start-up images in it
 GUARD_SKIP = ""                         # "pin" after upgrade --ignore-pin, and while a pin goes in that pin_going_in() let through
 
 
@@ -335,6 +339,8 @@ def _env():
         env.pop("LC_ALL")
     if GUARD_SKIP:
         env["NYXUS_GUARD_SKIP"] = GUARD_SKIP
+    if FINISHING:
+        env["NYXUS_STARTUP_LATER"] = "1"
     term = os.environ.get("TERM", "")
     if re.fullmatch(r"[A-Za-z0-9._+-]{1,32}", term):
         env["TERM"] = term
@@ -1109,7 +1115,13 @@ def all_here(pacman, name):
     return rc == 0 and all(f.startswith("file://") and os.path.isfile(f[7:]) for f in out.split("\n") if f)
 
 
+def place_signin():
+    if os.access(P(SIGNIN_FILES), os.X_OK):
+        run([P(SIGNIN_FILES), "place"])
+
+
 def verb_finish(args):
+    global FINISHING
     if args or os.environ.get("PKEXEC_UID"):
         die("finish is for nyxus-tools-repair.service only")
     begin, half, lost = time.monotonic(), half_installed(), not all(map(there, NEEDED))
@@ -1119,6 +1131,7 @@ def verb_finish(args):
     for s in (signal.SIGTERM, signal.SIGINT):
         signal.signal(s, lambda *_: setattr(Limit, "stop", True))
     mark(True)
+    FINISHING = True
     if not free_lock() or pacman_users():
         return 0
     cut = {name_of(d) for d in half} | ({"nyxus-tools"} if lost or not installed("nyxus-tools") else set())
@@ -1128,6 +1141,7 @@ def verb_finish(args):
         cut |= {r.split()[0] for r in run([pacman, "-Qkq"] + whole, capture=True)[1].splitlines() if r.strip()}
     names = [n for n in ADOPTABLE if n in cut and n not in LOOK]       # the look can wait for the next update
     if not names:
+        place_signin()
         mark(False)
         return 0
     say("an update was cut off: finishing %s" % ", ".join(names))
@@ -1152,6 +1166,7 @@ def verb_finish(args):
                 install([n])
     finally:
         settle()
+    place_signin()
     if screen in left:
         lend_updater()
         say("%s could not be finished: %s." % (screen, why))

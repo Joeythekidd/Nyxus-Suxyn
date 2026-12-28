@@ -34,6 +34,8 @@ Item {
     property bool showNav: true
     property bool showWeeks: false
     property bool titleBig: false
+    property bool fill: false             // T-0265: the rows grow to the height given (the year's months fill their part of the window)
+    property string note: ""             // a word at the end of the month's name (the year: how many events)
 
     signal picked(int y, int m, int d)
     signal doublePicked(int y, int m, int d)
@@ -52,19 +54,28 @@ Item {
     readonly property int navW: mm.showNav ? 2 * mm.navBtn + 2 : 0
     readonly property int navGap: Theme.s5
     readonly property int titleX: mm.weekW + 4
+    // T-0276: the word before the arrows takes its room from the month's name, which is written short then; where even the
+    // short name would not stand beside it, the word gives way to a dash
+    readonly property real noteRoom: mm.showNav && noteT.visible ? noteT.implicitWidth + Theme.s4 : 0
+    readonly property bool noteTight: {
+        var w = 0;
+        for (var i = 0; i < mm.names.length; i++) w = Math.max(w, ttlFm.advanceWidth(mm.names[i].slice(0, 3) + mm.titleTail));
+        return mm.showNav && w + noteM.advanceWidth(mm.note) + Theme.s4 > mm.titleRoom;
+    }
+    FontMetrics { id: noteM; font: noteT.font }
     readonly property real titleRoom: Math.max(0, mm.width - mm.titleX - (mm.showNav ? mm.navW + mm.navGap : 0))
     readonly property string titleTail: mm.titleBig ? "" : "  " + mm.viewYear
     readonly property real titleWidest: {
         var w = 0;
         for (var i = 0; i < mm.names.length; i++) w = Math.max(w, ttlFm.advanceWidth(mm.names[i] + mm.titleTail));
-        return w;
+        return w + mm.noteRoom;
     }
     readonly property bool titleShort: mm.titleWidest > mm.titleRoom
     FontMetrics { id: ttlFm; font: ttl.font }
     readonly property int dowH: 16
     readonly property int weekW: mm.showWeeks ? 18 : 0
     readonly property int cellW: Math.max(14, Math.floor((mm.width - mm.weekW) / 7))
-    readonly property int cellH: Math.max(14, Math.min(mm.cellW, 26))
+    readonly property int cellH: Math.max(14, Math.min(mm.cellW, mm.fill ? Math.min(44, Math.floor((mm.height - mm.headH - mm.dowH - 2) / 6)) : 26))
     readonly property int off: (new Date(mm.viewYear, mm.viewMonth, 1).getDay() - mm.weekStart + 7) % 7
     implicitHeight: mm.headH + mm.dowH + 6 * mm.cellH + 2
 
@@ -136,6 +147,20 @@ Item {
             }
         }
     }
+
+    // T-0265: the year's months stand on a hairline each, with their events at its end
+    Text {
+        id: noteT
+        visible: mm.note.length > 0
+        anchors.right: parent.right; anchors.rightMargin: mm.showNav ? mm.navW + Theme.s2 : Theme.s2          // T-0276: before the arrows, where there are any
+        y: Math.round((mm.headH - height) / 2)
+        renderType: Theme.textCrisp; textFormat: Text.PlainText
+        text: mm.noteTight ? "–" : mm.note
+        Accessible.role: Accessible.StaticText; Accessible.name: mm.note
+        color: Theme.swaTextSoft
+        font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
+    }
+    Rectangle { visible: mm.fill; y: mm.headH - 1; width: mm.width; height: 1; color: Theme.soften(Theme.wineLine, 0.6) }
 
     // ── weekday initials ──
     Row {
@@ -216,14 +241,17 @@ Item {
                 }
                 // the year view's heat
                 Rectangle { property color swaInk: Theme.swaFill(Qt.tint(Theme.swaWeaveDeep, Theme.swaFill(Theme.swaWeaveGlow, t)), 0.30 + 0.45 * t); SwaPool {}
-                    visible: c.h > 0
+                    visible: c.h > 0 && !mm.fill          // T-0265: on the glass the line under the number says it, without a box
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 2; height: width; radius: 6
                     // how busy a day is = heat: the copper ramp (deep -> lit), never a cool tone
                     readonly property real t: Math.min(1, c.h / Math.max(1, mm.heatMax))
                     color: Theme.mxBleed ? "transparent" : Theme.soften(Qt.tint(Theme.swaWeaveDeep, Theme.soften(Theme.swaWeaveGlow, t)), 0.30 + 0.45 * t)
                 }
+                // T-0265: today in the year is the white disc it is in the month and on the desktop
+                Rectangle { visible: mm.fill && c.today; anchors.centerIn: parent; width: Math.min(mm.cellH - 2, 28); height: width; radius: width / 2; antialiasing: true; color: Theme.swaIcePrime }
                 RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    visible: !(mm.fill && c.today)
                     plain: true; small: true; roseRadius: width / 2; spillA: c.today ? 0.6 : 0; rimRest: 0
                     inkBody: c.today || c.sel || cHov.hovered; on: c.today; pressed: rfTap2.pressed; hot: cHov.hovered || c.sel
                     anchors.centerIn: parent
@@ -238,10 +266,10 @@ Item {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: c.dt.getDate()
-                    color: c.today ? (Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid) : (c.inMonth ? (c.sel ? Theme.swaTextValue : Theme.swaTextSoft) : Theme.swaTextLabel)
+                    color: c.today ? (Theme.rose && !mm.fill ? Theme.swaRoseWhite : Theme.swaVoid) : (c.inMonth ? (c.sel ? Theme.swaTextValue : Theme.swaTextSoft) : Theme.swaTextLabel)
                     opacity: c.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
                     font.family: Theme.swaNum
-                    font.pixelSize: Theme.tCaption + (mm.cellH >= 22 ? 1 : 0)
+                    font.pixelSize: mm.fill && mm.cellH >= 32 ? Theme.tBody : Theme.tCaption + (mm.cellH >= 22 ? 1 : 0)
                     font.weight: c.today || c.sel ? Font.DemiBold : Font.Normal
                     font.features: ({ "tnum": 1 })
                 }
@@ -255,6 +283,14 @@ Item {
                         model: Math.min(2, c.n)
                         Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? (Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid) : Theme.swaIcePrime }
                     }
+                }
+                // T-0265: on the glass a busy day of the year carries a line under its number, as long as the day is full
+                Rectangle {
+                    visible: Theme.mxBleed && c.h > 0
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Math.round(parent.height / 2 + (c.today ? Math.min(mm.cellH - 2, 28) / 2 + 2 : mm.cellH >= 32 ? 12 : 9))
+                    width: Math.round(6 + 14 * Math.min(1, c.h / Math.max(1, mm.heatMax))); height: 2; radius: 1
+                    color: Theme.meterCopper
                 }
                 HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler {

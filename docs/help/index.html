@@ -84,19 +84,19 @@
     <div class="body">
       <!-- release:image-html -->
     <div class="note">
-      <b>Version 2.0.0, image <code>2026.12.27</code>.</b>
-      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso">nyxus-suxyn-2026.12.27-x86_64.iso</a>,
-      6.0&nbsp;GiB, for x86-64 PCs. It is signed.
+      <b>Version 2.1.0, image <code>2026.12.28</code>.</b>
+      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso">nyxus-suxyn-2026.12.28-x86_64.iso</a>,
+      6.1&nbsp;GiB, for x86-64 PCs. It is signed.
     </div>
     <!-- /release:image-html -->
-      <p><!-- release:sum-html -->The SHA-256 is <code class="long">d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360</code>.<!-- /release:sum-html --></p>
+      <p><!-- release:sum-html -->The SHA-256 is <code class="long">bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890</code>.<!-- /release:sum-html --></p>
       <!-- release:files-html -->
     <p class="sub">
       The files beside it:
-      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sha256">.sha256</a>,
-      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sig">.sig</a>,
-      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.b2">.b2</a> (a second checksum) and
-      <a href="https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.buildinfo">.buildinfo</a> (how the image was made).
+      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256">.sha256</a>,
+      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig">.sig</a>,
+      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2">.b2</a> (a second checksum) and
+      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo">.buildinfo</a> (how the image was made).
     </p>
     <!-- /release:files-html -->
       <p>Put the image, these files and the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/raw/main/packaging/keys/nyxus-signing.asc">public key</a> in one folder.</p>
@@ -109,10 +109,10 @@
     <div class="body">
       <p>This shows two things: the file arrived whole, and it is the one that was built. On Linux, open a terminal in that folder:</p>
       <!-- release:check-html -->
-    <pre><code>sha256sum -c nyxus-suxyn-2026.12.27-x86_64.iso.sha256
+    <pre><code>sha256sum -c nyxus-suxyn-2026.12.28-x86_64.iso.sha256
 gpg --import nyxus-signing.asc
 gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40
-gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64.iso</code></pre>
+gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64.iso</code></pre>
     <!-- /release:check-html -->
       <p>The first line must end with <b>OK</b>. The last one must say <b>Good signature</b>. The key&rsquo;s fingerprint must be the one above: compare it with a second source, for example the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/packaging/keys/FINGERPRINT">file on GitHub</a>.</p>
       <p>On Windows, <code>certutil -hashfile</code> with the name of the image and <code>SHA256</code> prints the number to compare with the SHA-256 above.</p>
@@ -130,7 +130,7 @@ gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64
         <li><b>In a terminal</b><span>The command below.</span></li>
       </ul>
       <!-- release:write-html -->
-    <pre><code>sudo dd if=nyxus-suxyn-2026.12.27-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
+    <pre><code>sudo dd if=nyxus-suxyn-2026.12.28-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
     <!-- /release:write-html -->
       <p><code>/dev/sdX</code> stands for the whole stick, not for a part of it. Look with <code>lsblk</code> first: the command does not ask, and the wrong name erases the wrong disk.</p>
     </div>

@@ -728,6 +728,12 @@ AppWindow {
         TapHandler { id: tbTap; enabled: !tb.off; onTapped: tb.tapped() }
     }
 
+    component Undoes: RowLayout {
+        spacing: Theme.s2
+        ToolBtn { glyph: "undo"; tip: qsTr("Undo   Ctrl+Z"); off: !ed.canUndo; onTapped: ed.undo() }
+        ToolBtn { glyph: "shot-redo"; tip: qsTr("Redo   Ctrl+Shift+Z"); off: !ed.canRedo; onTapped: ed.redo() }
+    }
+
     component Swatch: Item {
         id: sw
         property string value: "#ffffff"
@@ -742,7 +748,7 @@ AppWindow {
             width: 16; height: 16; radius: 8
             color: sw.value
             border.width: Theme.hair
-            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaTextValue, 0.35)
+            border.color: Theme.mxBleed && Qt.color(sw.value).hslLightness > 0.2 ? "transparent" : Theme.soften(Theme.swaTextValue, 0.35)      // black ink on black glass needs its edge
         }
         Rectangle {
             anchors.centerIn: parent
@@ -871,6 +877,8 @@ AppWindow {
             AppBar {
                 id: bar1
                 readonly property bool compact: ed.width < 1000
+                // T-0276: where the tools and the actions fill the row, undo and redo stand in the row under it (they lay over Crop and Copy text)
+                readonly property bool full: ed.width < 1070
 
                 RowLayout {
                     spacing: Theme.s2
@@ -914,12 +922,8 @@ AppWindow {
                 }
 
                 trailing: [
-                    RowLayout {
-                        spacing: Theme.s2
-                        ToolBtn { glyph: "undo"; tip: qsTr("Undo   Ctrl+Z"); off: !ed.canUndo; onTapped: ed.undo() }
-                        ToolBtn { glyph: "shot-redo"; tip: qsTr("Redo   Ctrl+Shift+Z"); off: !ed.canRedo; onTapped: ed.redo() }
-                    },
-                    AppDiv {},
+                    Undoes { visible: !bar1.full },
+                    AppDiv { visible: !bar1.full },
                     RowLayout {
                         spacing: Theme.s2
                         ToolBtn { glyph: "copy"; tip: qsTr("Copy to clipboard   Ctrl+C"); visible: bar1.compact; onTapped: ed.copyImage() }
@@ -941,6 +945,7 @@ AppWindow {
             // ── the option row: what the current tool or selection can set ──
             AppBar {
                 minH: 48
+                trailing: Undoes { visible: bar1.full }
 
                 RowLayout {
                     id: colourRow
@@ -1022,6 +1027,10 @@ AppWindow {
 
             }
 
+            RowLayout {
+              Layout.fillWidth: true
+              Layout.fillHeight: true
+              spacing: Theme.s4
             // ── the well ────────────────────────────────────────────────
             RoseFace {
                 asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
@@ -1091,7 +1100,7 @@ AppWindow {
                                             mipmap: true
                                             smooth: true
                                             cache: false
-                                            onStatusChanged: if (status === Image.Ready) { ed.iw = implicitWidth; ed.ih = implicitHeight; }
+                                            onStatusChanged: if (status === Image.Ready) { ed.iw = implicitWidth; ed.ih = implicitHeight; } else if (status === Image.Error) { ed.iw = 0; ed.ih = 0; }
                                         }
                                         Repeater {
                                             model: ed.redIdx
@@ -1321,10 +1330,25 @@ AppWindow {
                 SetEmpty {
                     visible: ed.iw === 0
                     anchors.fill: parent
+                    error: base.status === Image.Error
                     icon: "img"
-                    title: qsTr("Nothing to annotate")
-                    text: qsTr("Pick a shot in Screenshot, or press Annotate.")
+                    title: base.status === Image.Error ? qsTr("This picture cannot be shown") : qsTr("Nothing to annotate")
+                    text: base.status === Image.Error ? qsTr("It is not there any more, or it cannot be read.") : qsTr("Pick a shot in Screenshot, or press Annotate.")
                 }
+            }
+
+              // T-0266: the picture's facts and its marks
+              Loader {
+                active: ed.width >= 980
+                visible: active
+                Layout.fillHeight: true
+                Layout.preferredWidth: Math.round(Math.max(232, Math.min(320, ed.width * 0.2)))
+                sourceComponent: ShotEditSide {
+                    doc: ed
+                    there: base.status === Image.Ready && ed.iw > 0
+                    seen: Qt.rect(ed.cx + Math.max(0, (fl.contentX - frame.x) / ed.zoom), ed.cy + Math.max(0, (fl.contentY - frame.y) / ed.zoom), Math.min(ed.vw, fl.width / ed.zoom), Math.min(ed.vh, fl.height / ed.zoom))
+                }
+              }
             }
 
             // ── the foot ────────────────────────────────────────────────

@@ -55,6 +55,7 @@ def get(name):
     if name == "media-title": return (info(c)["tags"].get("title") or os.path.basename(c)) if c else None
     if name == "metadata": return info(c)["tags"] if c else None
     if name == "path": return c
+    if name.startswith("playlist/") and name.endswith("/filename"): return S["pl"][int(name.split("/")[1])]
     if name == "idle-active": return c is None
     if name == "playlist": return [{"filename": f, **({"current": True, "playing": True} if k == S["i"] else {})} for k, f in enumerate(S["pl"])]
     if name == "speed": return S["speed"]
@@ -89,14 +90,18 @@ def do(c):
         mode = c[2] if len(c) > 2 else "replace"
         if mode.startswith("append"):
             S["pl"].append(c[1])
-            if S["i"] < 0: play_index(len(S["pl"]) - 1)
+            if S["i"] < 0 and mode.endswith("play"): play_index(len(S["pl"]) - 1)
         elif mode == "insert-next": S["pl"].insert(S["i"] + 1, c[1])
         else: S["pl"] = [c[1]]; play_index(0)
     elif op == "playlist-play-index": play_index(int(c[1]))
     elif op == "playlist-next":
-        if S["i"] + 1 < len(S["pl"]): play_index(S["i"] + 1)
+        if S["i"] >= 0 and S["i"] + 1 < len(S["pl"]): play_index(S["i"] + 1)
+        elif S["i"] >= 0 and S["lp"] != "no": play_index(0)
+        else: raise RuntimeError("at the end, as mpv says it")
     elif op == "playlist-prev":
         if S["i"] > 0: play_index(S["i"] - 1)
+        elif S["lp"] != "no": play_index(len(S["pl"]) - 1)
+        else: raise RuntimeError("at the start")
     elif op == "playlist-remove":
         k = int(c[1])
         if 0 <= k < len(S["pl"]) and k != S["i"]:

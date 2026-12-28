@@ -33,6 +33,7 @@ import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import "SetIcons.js" as SetIcons
+import "appkit/CornerArtPlaces.js" as CornerArtPlaces
 
 Item {
     id: page
@@ -140,6 +141,14 @@ Item {
             p = p.parent;
         return (p && p.parent === column) ? p : null;
     }
+
+    // THE PAGE'S OWN PIECE OF SKY: its row in appkit/CornerArtPlaces.js, by the page's key; a page without one has none.
+    // (not `sky`: the Appearance page has a property of that name, and a page's own property would take this one's place)
+    readonly property var skyRow: {
+        var e = page.heroEntry, o = e ? CornerArtPlaces.PAGES[e.key] : undefined;
+        return o !== undefined && SettingsStore.value("sky_art", true) !== false ? o : null;
+    }
+    readonly property Item skyItem: pageSky                // for tests: what was painted, and that it takes no pointer
 
     default property alias body: column.data
 
@@ -344,6 +353,18 @@ Item {
                     GradientStop { position: 1.0; color: Theme.soften(Theme.swaPlumLit, 0) }
                 }
             }
+        }
+
+        // The piece of sky (T-0317, T-0319): a still picture behind the cards, in the column's upper right corner. It is part of
+        // the page, so it scrolls with it. Nothing of it is drawn under a word, a picture, a drawing, a box or a control of the
+        // page: the art looks the page over itself (`over`). Declared before the column and under it.
+        AppCornerArt {
+            id: pageSky
+            z: -1
+            place: page.skyRow
+            over: page.skyRow ? frame : null
+            width: Math.min(420, frame.width); height: 190
+            x: frame.x + frame.width - width
         }
 
         ColumnLayout {

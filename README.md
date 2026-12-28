@@ -43,14 +43,14 @@ baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland sy
 | **PipeWire and Easy Effects** | The sound, and what shapes it |
 | **Polkit** | 66 named jobs for the system, each with a permission of its own |
 | **Calamares and archiso** | The installer, and the tool that makes the image |
-| **Rust** | [Nyxus Twin](#next-v21), a project of its own that is in development: standard library only, no outside crates |
+| **Rust** | [Nyxus Twin](#new-in-version-21), a project of its own that is in development: standard library only, no outside crates |
 
 Every change passes three separate stages: build and test, an independent check, and a last check before it goes in.
 
-## Next: v2.1
+## New in version 2.1
 
-The next release. **Today's download is version 2.0.0**; the film already shows what is coming. There are
-pictures of it on the [News](https://nyxussuxyn.com/news/) page.
+**Out now:** [download it](#install-it-yourself). There are pictures on the [News](https://nyxussuxyn.com/news/) page, and the whole
+list is in [`CHANGELOG.md`](CHANGELOG.md).
 
 - **Encryption by default.** The installer starts with full-disk LUKS2 encryption ticked. The server installer can tie the disk
   to the computer's TPM2 chip, with a PIN.
@@ -65,6 +65,9 @@ pictures of it on the [News](https://nyxussuxyn.com/news/) page.
 - **New presets for the 10-band equalizer** (Deep Bass, Bass Max, Club / Trap, Balanced, Vocal Clarity, Podcast / Speech, Late Night, Flat),
   automatic headroom and a peak limiter.
 
+**Known fault.** On laptops with Intel graphics, System Monitor can show the graphics chip busier than it is. The repair is ready and
+comes as an update.
+
 **In development: Nyxus Twin.** A project of its own, in pure Rust without outside crates. It rehearses an update on a throwaway,
 offline copy of a system before the real one is touched. It is in its first stage and not part of 2.1.
 
@@ -73,7 +76,7 @@ See [Licence](#licence).
 
 ## Bare-Metal Benchmarks (MSI)
 
-v2.1, in development, measured on December 28, 2026 on a real laptop: an MSI with an Intel Core i7-12700H, an RTX 3060, 8 GB of
+Version 2.1, measured on December 28, 2026 on a real laptop: an MSI with an Intel Core i7-12700H, an RTX 3060, 8 GB of
 memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in [the film](https://nyxussuxyn.com/#film), at 2:31.
 
 | | Measured | |
@@ -232,7 +235,7 @@ on other hardware, and please report them.
 **Secure Boot must be off to install**: the USB image is not signed for it. Once the system is installed,
 `nyxus-secureboot` sets it up with keys of your own and you switch it on in the firmware;
 [`docs/SECURE-BOOT.md`](docs/SECURE-BOOT.md) has the steps and says what Secure Boot does and does not check. **Disk encryption:** the installer's automatic
-partitioning offers **Encrypt system**, which locks the disk with a passphrase (LUKS2).
+partitioning has **Encrypt system** ticked, which locks the disk with a passphrase (LUKS2).
 
 **Not supported yet:** NVIDIA cards older than Turing (GTX 16xx / RTX 20xx is the oldest that gets the NVIDIA
 driver; older ones run on the open `nouveau` driver), and right-to-left languages (Arabic, Hebrew, Persian,
@@ -246,16 +249,16 @@ stick. See [`docs/ISO.md`](docs/ISO.md) for the full requirements.
 ### 1. Download the ISO and verify it
 
 <!-- release:image -->
-Version 2.0.0 is the signed image `nyxus-suxyn-2026.12.27-x86_64.iso`: 6.0 GiB (6,465,044,480 bytes), built from commit `7bf2fe25` with 380 packages on its list.
+Version 2.1.0 is the signed image `nyxus-suxyn-2026.12.28-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `3ad5e1f4` with 380 packages on its list.
 
 | File | |
 |---|---|
-| [`nyxus-suxyn-2026.12.27-x86_64.iso`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso) | the image |
-| [`.sha256`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.b2) | checksums |
-| [`.sig`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sig) | the signature |
-| [`.buildinfo`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.buildinfo) | how it was made |
+| [`nyxus-suxyn-2026.12.28-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso) | the image |
+| [`.sha256`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2) | checksums |
+| [`.sig`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig) | the signature |
+| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo) | how it was made |
 
-SHA-256: `d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360`
+SHA-256: `bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890`
 <!-- /release:image -->
 
 Check it before you write it to a stick. From a checkout of this repository, with the files above in one folder:
@@ -263,7 +266,7 @@ Check it before you write it to a stick. From a checkout of this repository, wit
 <!-- release:tool -->
 ```bash
 gpg --import packaging/keys/nyxus-signing.asc   # once
-bin/nyxus-iso-verify path/to/nyxus-suxyn-2026.12.27-x86_64.iso
+bin/nyxus-iso-verify path/to/nyxus-suxyn-2026.12.28-x86_64.iso
 ```
 <!-- /release:tool -->
 
@@ -273,10 +276,10 @@ the `.iso`, `.iso.sha256`, `.iso.sig` and the public key in one folder:
 
 <!-- release:check -->
 ```bash
-sha256sum -c nyxus-suxyn-2026.12.27-x86_64.iso.sha256      # integrity
+sha256sum -c nyxus-suxyn-2026.12.28-x86_64.iso.sha256      # integrity
 gpg --import nyxus-signing.asc      # once
 gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40 # must match a fingerprint you got from a second source
-gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64.iso
+gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64.iso
 ```
 <!-- /release:check -->
 
@@ -289,7 +292,7 @@ Writing erases the stick, and `/dev/sdX` must be the whole stick, not a partitio
 
 <!-- release:write -->
 ```bash
-sudo dd if=nyxus-suxyn-2026.12.27-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress
+sudo dd if=nyxus-suxyn-2026.12.28-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress
 ```
 <!-- /release:write -->
 
@@ -301,7 +304,7 @@ needs no stick.
 
 The live desktop starts by itself; nothing is written to your disk until you double-click
 **Install Nyxus Suxyn** and confirm. "Erase disk" wipes the whole disk you select and sets it up with Btrfs;
-tick **Encrypt system** there if you want the disk locked with a passphrase. After the install, restart, remove
+**Encrypt system** is ticked there and locks the disk with a passphrase: write it down, there is no other way in. Untick it if you do not want that. After the install, restart, remove
 the stick, and sign in. A short setup wizard runs once. For Secure Boot afterwards, see
 [`docs/SECURE-BOOT.md`](docs/SECURE-BOOT.md).
 

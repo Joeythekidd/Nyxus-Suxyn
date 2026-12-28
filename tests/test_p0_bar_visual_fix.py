@@ -408,8 +408,12 @@ else:
         c, o, s2, cl, sh = (h[k] for k in ("card", "sheet-open", "second-card", "closing", "shut"))
         ok(c["cards"] == 1 and c["open"] is False and c["reach"] == 0 and c["top"] is not None and c["room"] == 0,
            "sheet shut: the hero card is in its usual place (top %s px), the sheet reports no reach" % c["top"])
-        ok(o["open"] is True and o["reach"] > 100 and abs((o["top"] - c["top"]) - o["reach"]) <= 1 and o["winH"] - c["winH"] == o["reach"],
-           "sheet open (%s px down): the card now starts %s px lower, clear of it, and its window has the room" % (o["reach"], o["top"] - c["top"]))
+        # T-0248: the sheet is a glance of the whole day now and reaches further down; under cage's 720 px screen one card
+        # no longer fits below it, and the step is cut by the same rule as for two cards (the pile stays on the screen)
+        fit1 = o["reach"] if not o.get("scrH") else max(0, min(o["reach"], o["scrH"] - c["winH"]))
+        ok(o["open"] is True and o["reach"] > 100 and abs((o["top"] - c["top"]) - fit1) <= 1 and o["winH"] - c["winH"] == fit1,
+           "sheet open (%s px down, screen %s px tall): the card now starts %s px lower (%s), and its window has the room"
+           % (o["reach"], o.get("scrH"), o["top"] - c["top"], "clear of it" if fit1 == o["reach"] else "as far as the screen lets it"))
         # two cards may not fit under the sheet on this run's screen (720 px tall under cage): then the step is cut so the pile stays on the screen
         pile2 = sh["winH"]; fit2 = o["reach"] if not s2["scrH"] else max(0, min(o["reach"], s2["scrH"] - pile2))
         ok(s2["open"] is True and s2["cards"] == 2 and s2["reach"] == o["reach"], "a second card arrives while the sheet is open: the sheet STAYS open (a card never closes it)")

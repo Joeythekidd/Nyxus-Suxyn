@@ -106,6 +106,9 @@ Clock         1.0 Clock.qml
 UsbDock       1.0 UsbDock.qml
 PullGlance    1.0 PullGlance.qml
 DropGlance    1.0 DropGlance.qml
+DropBand      1.0 DropBand.qml
+DropHost      1.0 DropHost.qml
+DropMark      1.0 DropMark.qml
 PowerMenu     1.0 PowerMenu.qml
 SessionEnd    1.0 SessionEnd.qml
 SecurityScreen 1.0 SecurityScreen.qml
@@ -324,6 +327,7 @@ SkyForeground 1.0 SkyForeground.qml
 
 # Next Cut — one FloatingWindow chrome for migrated GTK apps.
 AppWindow     1.0 AppWindow.qml
+AppCornerArt  1.0 AppCornerArt.qml
 AppSlot       1.0 AppSlot.qml
 singleton AppPolicy 1.0 AppPolicy.qml
 AppDoors      1.0 AppDoors.qml
@@ -366,6 +370,8 @@ ReaderFlow    1.0 ReaderFlow.qml
 ReaderSide    1.0 ReaderSide.qml
 ReaderShelf   1.0 ReaderShelf.qml
 ReaderLook    1.0 ReaderLook.qml
+ReaderPlace   1.0 ReaderPlace.qml
+ReaderSpines  1.0 ReaderSpines.qml
 Editor        1.0 Editor.qml
 Mail          1.0 Mail.qml
 MailCompose   1.0 MailCompose.qml
@@ -376,6 +382,8 @@ CalTimeGrid    1.0 CalTimeGrid.qml
 CalAgenda      1.0 CalAgenda.qml
 CalSheet       1.0 CalSheet.qml
 CalMiniMonth   1.0 CalMiniMonth.qml
+CalStrip       1.0 CalStrip.qml
+CalTrend       1.0 CalTrend.qml
 CalEditor      1.0 CalEditor.qml
 Viewer        1.0 Viewer.qml
 ViewerEditState 1.0 ViewerEditState.qml
@@ -579,7 +587,13 @@ ToastStack    1.0 ToastStack.qml
 OsdCard       1.0 OsdCard.qml
 OsdGlyph      1.0 OsdGlyph.qml
 singleton LookIcons 1.0 LookIcons.qml
+HelperAsk 1.0 HelperAsk.qml
 ShotHub 1.0 ShotHub.qml
+ShotAsk 1.0 ShotAsk.qml
+ShotDesk 1.0 ShotDesk.qml
+ShotPanel 1.0 ShotPanel.qml
+ShotOpt 1.0 ShotOpt.qml
+ShotEditSide 1.0 ShotEditSide.qml
 ShotEditor 1.0 ShotEditor.qml
 ShotPin 1.0 ShotPin.qml
 ShotCountdown 1.0 ShotCountdown.qml
@@ -589,6 +603,8 @@ ShotCountdownCard 1.0 ShotCountdownCard.qml
 NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
 NotesLead       1.0 NotesLead.qml
+NotesPlan       1.0 NotesPlan.qml
+NotesDesk       1.0 NotesDesk.qml
 singleton BarGeo 1.0 BarGeo.qml
 # Q-002b — is anybody there (idle + audible music): ONE source for the samplers that rest while nobody is (the bar fog's away pause reads it too, once landed).
 singleton AwayWatch 1.0 AwayWatch.qml

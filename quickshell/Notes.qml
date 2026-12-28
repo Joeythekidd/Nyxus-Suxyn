@@ -28,7 +28,8 @@ AppWindow {
 
     titleText: qsTr("Notes")
     iconName: "nyxus-notes"
-    subtitleText: win.scope === "tasks" ? qsTr("Tasks")
+    subtitleText: win.indexBad ? qsTr("Your notes can't be read right now.") : win.scope === "tasks" ? qsTr("Tasks")
+                  : win.loadError.length ? qsTr("This note can't be read right now.")
                   : win.noteLocked
                     ? qsTr("Locked")
                     : (win.savedAt.length > 0
@@ -47,6 +48,11 @@ AppWindow {
     minimumSize: Qt.size(640, 420)
 
     property var notes: []
+    // T-0269: the last reading of the notes gave nothing that can be used. The title says so and it is tried again; notes read
+    // before stay, and with none there is nothing to show: that is not an empty notebook
+    property bool indexBad: false
+    readonly property bool lost: win.indexBad && win.notes.length === 0
+    Timer { interval: 15000; repeat: true; running: win.indexBad && Bus.notesOpen; onTriggered: win.refresh() }
     // notes last edited on each of the past seven days, today last (a note counts once, on the day of its latest edit)
     readonly property var weekCounts: {
         var out = [0, 0, 0, 0, 0, 0, 0], d0 = new Date(); d0.setHours(0, 0, 0, 0);
@@ -59,7 +65,15 @@ AppWindow {
     }
     readonly property int weekTotal: { var n = 0; for (var i = 0; i < 7; i++) n += win.weekCounts[i]; return n; }
     property string selectedPath: ""
-    onSelectedPathChanged: { win.recovered = null; win.recoverFail = ""; win.slotNote = ""; win.settleRescued(); if (win.selectedPath.length) win.prepDraft(win.selectedPath);
+    // T-0269: whose text the editor holds. Choosing a note clears it, and only that note's own text sets it again; until then
+    // nothing is typed, changed or saved, so one note's words never land in another note's file.
+    property string loadedPath: ""
+    property string loadError: ""       // the chosen note could not be read, in words
+    readonly property bool unread: win.loadError.length > 0 || win.loadedPath !== win.selectedPath
+    readonly property bool shut: win.noteLocked || win.unread                    // its text is not to be used
+    readonly property bool covered: win.noteLocked || win.loadError.length > 0   // something else stands in the page's place
+    property string movingPath: ""      // a note on its way to another folder: that its file goes away is no news
+    onSelectedPathChanged: { win.loadedPath = ""; win.loadError = ""; win.recovered = null; win.recoverFail = ""; win.slotNote = ""; win.settleRescued(); if (win.selectedPath.length) win.prepDraft(win.selectedPath);
                              win.undoRemove = null; win.mediaInfo = ({}); win.mediaKey = ""; win.viewing = ""; }
     Component.onCompleted: {
         win.runOp(["python3", win.io(), "draft-prep", win.spellPath()], function (j) { win.spellReady = !!(j && j.ok); });
@@ -175,6 +189,7 @@ AppWindow {
         }
         var size = !n ? "" : n.size < 1024 ? n.size + " " + qsTr("B") : (n.size / 1024).toFixed(1) + " " + qsTr("KB");
         var where = n ? String(n.book || "Notes") : "";
+        if (win.loadError.length) return [{ title: qsTr("Note"), note: qsTr("Can't be read"), level: 2, keep: true, big: "–", sub: where }];
         if (win.noteLocked) {
             out.push({ title: qsTr("Note"), note: qsTr("Locked"), big: size, sub: where });
         } else {
@@ -255,7 +270,7 @@ AppWindow {
     // what the caret's line is, so the format key that made it is lit
     property string lineKind: ""
     function readLineKind() {
-        if (!win.visible || win.loading || win.noteLocked) { win.lineKind = ""; return; }
+        if (!win.visible || win.loading || win.covered) { win.lineKind = ""; return; }
         // a window round the caret, never the whole note: this runs on every caret move
         var p = editor.cursorPosition, a = Math.max(0, p - 400);
         var pre = editor.getText(a, p).split(/[\n\u2029]/), post = editor.getText(p, Math.min(editor.length, p + 80)).split(/[\n\u2029]/);
@@ -325,6 +340,7 @@ AppWindow {
     }
 
     function refresh() {
+        listProc.got = false;
         listProc.running = false;
         listProc.running = true;
     }
@@ -334,7 +350,7 @@ AppWindow {
         if (path === win.selectedPath)
             return;
         win.flush();
-        if (win.dirty && !win.noteLocked) {       // an edit is still waiting to be written: do not leave it behind
+        if (win.dirty && !win.shut) {             // an edit is still waiting to be written: do not leave it behind
             win.pendingOpen = path;
             return;
         }
@@ -355,7 +371,7 @@ AppWindow {
     function flush(force) {
         if (!win.dirty || win.selectedPath.length === 0)
             return;
-        if (win.noteLocked)
+        if (win.shut)
             return;
         if (win.loading && force !== true) {
             win.savedAt = "";
@@ -403,7 +419,7 @@ AppWindow {
         win.refreshBooks();
     }
     function duplicateCurrent() {
-        if (win.selectedPath.length === 0 || win.noteLocked) return;
+        if (win.selectedPath.length === 0 || win.shut) return;
         win.flush();
         var t = String(editor.text), nl = t.indexOf("\n");
         var first = nl < 0 ? t : t.substring(0, nl);
@@ -441,12 +457,14 @@ AppWindow {
     }
     function moveTo(path, book) {
         win.flush();
+        win.movingPath = path;
         win.runOp(["python3", win.io(), "move", path, book], function (j) {
+            win.movingPath = "";
             if (j && j.ok && j.path) {
                 win.pendingOpen = j.path;
                 win.selectedPath = "";
                 win.say(qsTr("Moved"));
-            } else win.say(qsTr("Could not move the note"));
+            } else { win.say(qsTr("Could not move the note")); if (path === win.selectedPath) noteFile.reload(); }
             win.refreshBooks();
             win.refresh();
         });
@@ -468,14 +486,14 @@ AppWindow {
         Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy', "sh", String(s)]);
     }
     function copyAs(kind) {
-        if (win.noteLocked || win.selectedPath.length === 0) return;
+        if (win.shut || win.selectedPath.length === 0) return;
         win.copyText(kind === "plain" ? NM.plainOf(editor.text) : editor.text);
         win.say(kind === "plain" ? qsTr("Copied as plain text") : qsTr("Copied as Markdown"));
     }
 
     // ── to-dos: edit ONE line, in the editor if the note is open, else on disk with a stale-line guard ──
     function editLine(path, line, raw, next) {
-        if (path === win.selectedPath && !win.noteLocked) {
+        if (path === win.selectedPath && !win.shut) {
             var t = NM.replaceLine(editor.text, line, raw, next);
             if (t === null) { win.say(qsTr("That line changed - refreshed")); win.refresh(); return; }
             editor.text = t;
@@ -494,6 +512,7 @@ AppWindow {
         win.editLine(path, line, raw, m[1] + (wasDone ? " " : "x") + m[3]);
     }
     function toggleAt(line, wasDone) {
+        if (win.shut) return;
         var t = NM.toggleTask(editor.text, line, wasDone);
         if (t === null) return;
         editor.text = t;
@@ -508,7 +527,7 @@ AppWindow {
         win.runOp(["python3", win.io(), "create", "Notes", "--name", "todo.txt", "--text-uri", win.enc("To-do\n\n")], function (j, out) {
             var p = String(out).trim();
             if (p.length === 0) { win.say(qsTr("Could not add the to-do")); return; }
-            if (p === win.selectedPath) {
+            if (p === win.selectedPath && !win.shut) {
                 var t = String(editor.text);
                 editor.text = t + (t.length && t.charAt(t.length - 1) !== "\n" ? "\n" : "") + line + "\n";
                 win.dirty = true;
@@ -567,7 +586,7 @@ AppWindow {
 
     // ── writing aids ──
     function wrapSel(a, b) {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         let s = win.clampPos(editor.selectionStart), e = win.clampPos(editor.selectionEnd);
         if (e < s) { const tmp = s; s = e; e = tmp; }
         editor.forceActiveFocus();
@@ -589,7 +608,7 @@ AppWindow {
     }
     // toggle a line marker ("## ", "- ", "- [ ] ", "> ") on every selected line
     function linePrefix(p) {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         editor.forceActiveFocus();
         var bd = win.lineBounds(), t = String(editor.text);
         var lines = t.substring(bd.a, bd.b).split("\n"), allHave = true, i;
@@ -614,13 +633,13 @@ AppWindow {
     }
     // code: a word or a phrase goes in `ticks`; a selection over several lines becomes a fenced block
     function codeSel() {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         var t = editor.getText(editor.selectionStart, editor.selectionEnd);
         if (/[\n\u2029]/.test(t)) win.wrapSel("```\n", "\n```");
         else win.wrapSel("`", "`");
     }
     function insertDivider() {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         editor.forceActiveFocus();
         var d = NM.dividerAt(String(editor.text), editor.cursorPosition);
         if (d.remove > 0) editor.remove(d.at, d.at + d.remove);
@@ -628,7 +647,7 @@ AppWindow {
         editor.cursorPosition = win.clampPos(d.caret);
     }
     function setLineDue(iso) {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         editor.forceActiveFocus();
         var bd = win.lineBounds(), t = String(editor.text);
         var ln = t.substring(bd.a, bd.b);
@@ -644,7 +663,7 @@ AppWindow {
     // ── TABLES: a Markdown pipe table in the text; the menu edits the one under the caret ──
     function tableCtx() { return NM.tableFind(String(editor.text), editor.cursorPosition); }
     function insertTable(nr, nc) {
-        if (win.noteLocked || win.selectedPath.length === 0) return;
+        if (win.shut || win.selectedPath.length === 0) return;
         editor.forceActiveFocus();
         win.insertMd(NM.tableNew(nr, nc));
         var t = NM.tableFind(String(editor.text), Math.max(0, editor.cursorPosition - 3));
@@ -661,7 +680,7 @@ AppWindow {
         win.dirty = true;
     }
     function tableDo(op) {
-        if (win.noteLocked) return false;
+        if (win.shut) return false;
         var t = win.tableCtx();
         if (!t) { win.say(qsTr("Put the cursor in a table first")); return false; }
         editor.forceActiveFocus();
@@ -763,7 +782,7 @@ AppWindow {
     }
 
     function replaceCurrent() {
-        if (win.noteLocked || !win.findNeedle.length)
+        if (win.shut || !win.findNeedle.length)
             return;
         var hay = editor.text;
         var n = win.findNeedle;
@@ -781,7 +800,7 @@ AppWindow {
     }
 
     function replaceAll() {
-        if (win.noteLocked || !win.findNeedle.length)
+        if (win.shut || !win.findNeedle.length)
             return;
         var hay = editor.text;
         var n = win.findNeedle;
@@ -904,7 +923,7 @@ AppWindow {
         win.refreshSoon();
     }
     function writeDraft() {
-        if (!win.dirty || win.noteLocked || win.selectedPath.length === 0 || win.loading) return;
+        if (!win.dirty || win.shut || win.selectedPath.length === 0 || win.loading) return;
         if (win.slotNote !== win.selectedPath || !win.draftReady.length || win.recovering === win.selectedPath) { draftTimer.restart(); return; }
         draftFile.setText(win.selectedPath + "\n" + win.draftBaseMark + win.diskSig + "\n" + editor.text);
     }
@@ -958,7 +977,7 @@ AppWindow {
         return Quickshell.shellPath("spell-io.py");
     }
     function runSpell() {
-        if (win.noteLocked || !win.visible)
+        if (win.shut || !win.visible)
             return;
         if (!win.spellReady) { spellDebounce.restart(); return; }
         spellDraft.setText(editor.text);
@@ -975,6 +994,7 @@ AppWindow {
         return null;
     }
     function applySuggestion(word, start, next) {
+        if (win.shut) return;
         var hay = editor.text;
         var a = Math.floor(Number(start));
         if (!isFinite(a) || a < 0 || a > hay.length)
@@ -1005,7 +1025,7 @@ AppWindow {
         var hasSel = String(editor.selectedText || "").length > 0;
         entries.push({
             label: qsTr("Cut"),
-            enabled: hasSel && !win.noteLocked,
+            enabled: hasSel && !win.shut,
             action: function () { editor.cut(); }
         });
         entries.push({
@@ -1015,10 +1035,10 @@ AppWindow {
         });
         entries.push({
             label: qsTr("Paste"),
-            enabled: !win.noteLocked,
+            enabled: !win.shut,
             action: function () { win.pasteSmart(); }
         });
-        entries.push({ label: win.tableCtx() ? qsTr("Table") + "…" : qsTr("Insert table…"), icon: "grid", hint: "Ctrl+Alt+T", enabled: !win.noteLocked,
+        entries.push({ label: win.tableCtx() ? qsTr("Table") + "…" : qsTr("Insert table…"), icon: "grid", hint: "Ctrl+Alt+T", enabled: !win.shut,
                        action: function () { if (win.tableCtx()) win.openTableMenu(); else tableSheet.open(); } });
         entries.push({
             label: qsTr("Insert picture…"),
@@ -1144,7 +1164,7 @@ AppWindow {
     // lives in notes/_media beside the notes. Paste, drag a picture file onto the window, or insert from a file
     // (the Nyxus file picker). Split / Read show it inline; right-click it for Open / Copy / Remove.
     readonly property string mediaRoot: (Quickshell.env("HOME") || "") + "/.config/nyxus/notes"
-    property bool canPicture: win.selectedPath.length > 0 && !win.noteLocked
+    property bool canPicture: win.selectedPath.length > 0 && !win.shut
     function insertMd(md) {
         if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = win.clampPos(editor.length); }
         var t = String(editor.text), pos = win.clampPos(editor.cursorPosition);
@@ -1179,7 +1199,7 @@ AppWindow {
     function addPictureFile(path) { win.addPaths([String(path)], "picture"); }
     // one answer from notes-io (add / addimage / addfile / pasteimage): insert what came, say what did not
     function mediaAnswer(j, into, verb) {
-        if (into !== win.selectedPath) { win.say(qsTr("The note changed before the files arrived. Nothing was added.")); return false; }
+        if (into !== win.selectedPath || win.shut) { win.say(qsTr("The note changed before the files arrived. Nothing was added.")); return false; }
         if (!(j && j.ok)) { win.say(j && j.error ? String(j.error) : qsTr("That could not be added.")); return false; }
         win.insertMd(String(j.md));
         var p = Number(j.pictures || (j.kind === "picture" ? 1 : 0)), f = Number(j.files || (j.kind === "file" ? 1 : 0));
@@ -1192,7 +1212,7 @@ AppWindow {
     // Ctrl+V / Paste: a picture on the clipboard (a screenshot, a copied image) or copied files (from Files) go in
     // as pictures / attachments; anything else pastes as text exactly as before
     function pasteSmart() {
-        if (win.noteLocked || win.selectedPath.length === 0) return;
+        if (win.shut || win.selectedPath.length === 0) return;
         var into = win.selectedPath;
         win.runOp(["python3", win.io(), "pasteimage", win.selectedPath], function (j) {
             if (j && j.none) { editor.paste(); return; }
@@ -1234,7 +1254,7 @@ AppWindow {
     // the notes folder, so Undo brings it straight back; Ctrl+Z in the editor works too)
     property var undoRemove: null           // { path, at, text, what }
     function removeLine(line, what) {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         var ls = String(editor.text).split("\n");
         var re = what === "file" ? /^\s*\[[^\]]+\]\(_media\/[^)\s]+\)\s*$/ : /^\s*!\[[^\]]*\]\([^)\s]+\)\s*$/;
         if (line < 0 || line >= ls.length || !re.test(ls[line])) { win.say(qsTr("That is no longer there.")); return; }
@@ -1256,7 +1276,7 @@ AppWindow {
         var u = win.undoRemove;
         win.undoRemove = null;
         undoTimer.stop();
-        if (!u || u.path !== win.selectedPath || win.noteLocked) { win.say(qsTr("Nothing to undo here.")); return; }
+        if (!u || u.path !== win.selectedPath || win.shut) { win.say(qsTr("Nothing to undo here.")); return; }
         var at = win.clampPos(u.at);
         if (at > 0 && String(editor.text).charAt(at - 1) !== "\n") { editor.insert(at, "\n"); at = win.clampPos(at + 1); }
         render.refocusLine = String(editor.text).substring(0, at).split("\n").length - 1;
@@ -1269,7 +1289,7 @@ AppWindow {
     Timer { id: undoTimer; interval: 10000; onTriggered: win.undoRemove = null }
     // a picture's display size: small / medium (default) / full. ONE edit of that one line, saved at once.
     function setPictureSize(line, size) {
-        if (win.noteLocked) return;
+        if (win.shut) return;
         var ls = String(editor.text).split("\n");
         if (line < 0 || line >= ls.length) return;
         var nl = NM.picWithSize(ls[line], size);
@@ -1300,7 +1320,7 @@ AppWindow {
             { label: qsTr("Show in Files"), icon: "folder", action: function () { Quickshell.execDetached(["qs", "ipc", "call", "files", "at", full.replace(/\/[^\/]*$/, "")]); } },
             { label: qsTr("Copy picture"), icon: "copy", action: function () { Run.cmd(["sh", "-c", 'wl-copy -t "$(file --mime-type -b "$1")" < "$1"', "sh", full], function () { win.say(qsTr("Picture copied")); }, function (why) { win.say(qsTr("Couldn't copy the picture — %1").arg(why)); }); } }
         ];
-        if (!win.noteLocked) {
+        if (!win.shut) {
             rows.push({ separator: true });
             rows.push({ label: qsTr("Small"), hint: "1", check: cur === "small", action: function () { win.setPictureSize(line, "small"); } });
             rows.push({ label: qsTr("Medium"), hint: "2", check: cur === "medium", action: function () { win.setPictureSize(line, "medium"); } });
@@ -1329,7 +1349,7 @@ AppWindow {
             { label: qsTr("Show in Files"), icon: "folder", action: function () { Quickshell.execDetached(["qs", "ipc", "call", "files", "at", full.replace(/\/[^\/]*$/, "")]); } },
             { label: qsTr("Copy file path"), icon: "copy", action: function () { win.copyText(full); win.say(qsTr("Path copied")); } }
         ];
-        if (!win.noteLocked) {
+        if (!win.shut) {
             rows.push({ separator: true });
             rows.push({ label: qsTr("Remove from the note"), icon: "x", hint: "Delete", danger: true, confirm: false, why: "undo-restores", action: function () { win.removeLine(line, "file"); } });
         }
@@ -1376,7 +1396,7 @@ AppWindow {
     }
     // Print: the note as a document (title, text, its pictures)
     function printNote() {
-        if (win.selectedPath.length === 0 || win.noteLocked) return;
+        if (win.selectedPath.length === 0 || win.shut) return;
         win.flush();
         var ls = editor.text.replace(/\r/g, "").split("\n"), blocks = [], buf = [];
         var title = String(ls.shift() || "").replace(/^#+\s*/, "").trim() || win.currentTitle;
@@ -1402,7 +1422,7 @@ AppWindow {
         if (win.selectedPath.length === 0)
             return;
         win.trashing = true;
-        if (win.dirty && !win.noteLocked) {
+        if (win.dirty && !win.shut) {
             win.trashAfterSave = win.selectedPath;
             win.flush(true);
             if (!win.dirty) return;            // the write is on its way: onSaved starts the move
@@ -1425,7 +1445,7 @@ AppWindow {
     }
 
     function lockCurrent() {
-        if (win.selectedPath.length === 0 || win.noteLocked)
+        if (win.selectedPath.length === 0 || win.shut)
             return;
         win.flush();
         win.loading = true;
@@ -1501,7 +1521,7 @@ AppWindow {
     }
 
     function recomputeFind() {
-        if (win.noteLocked) {
+        if (win.shut) {
             win.findHits = [];
             win.findAt = 0;
             return;
@@ -1576,7 +1596,7 @@ AppWindow {
 
     Shortcut {
         sequences: ["Ctrl+F"]
-        enabled: win.visible && !win.noteLocked && win.selectedPath.length > 0 && win.scope !== "tasks" && win.mode !== "read"
+        enabled: win.visible && !win.shut && win.selectedPath.length > 0 && win.scope !== "tasks" && win.mode !== "read"
         onActivated: { win.findOpen = true; Qt.callLater(function () { findField.inputItem.forceActiveFocus(); }); }
     }
     Shortcut {
@@ -1597,12 +1617,12 @@ AppWindow {
     // Ctrl+P prints, as in every document app (pin moved to Ctrl+Shift+P)
     Shortcut {
         sequences: ["Ctrl+P"]
-        enabled: win.visible && win.selectedPath.length > 0 && !win.noteLocked
+        enabled: win.visible && win.selectedPath.length > 0 && !win.shut
         onActivated: win.printNote()
     }
     Shortcut {
         sequences: ["Ctrl+Alt+T"]
-        enabled: win.visible && win.selectedPath.length > 0 && !win.noteLocked && win.mode !== "read"
+        enabled: win.visible && win.selectedPath.length > 0 && !win.shut && win.mode !== "read"
         onActivated: tableSheet.open()
     }
     Shortcut {
@@ -1634,22 +1654,22 @@ AppWindow {
     }
     Shortcut {
         sequences: ["Ctrl+B"]
-        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        enabled: win.visible && !win.shut && editor.activeFocus
         onActivated: win.wrapSel("**", "**")
     }
     Shortcut {
         sequences: ["Ctrl+I"]
-        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        enabled: win.visible && !win.shut && editor.activeFocus
         onActivated: win.wrapSel("*", "*")
     }
     Shortcut {
         sequences: ["Ctrl+Return", "Ctrl+Enter"]
-        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        enabled: win.visible && !win.shut && editor.activeFocus
         onActivated: win.toggleBoxHere()
     }
     Shortcut {
         sequences: ["Ctrl+."]
-        enabled: win.visible && !win.noteLocked && editor.activeFocus
+        enabled: win.visible && !win.shut && editor.activeFocus
         onActivated: win.openSpellMenu()
     }
     Shortcut {
@@ -1728,7 +1748,9 @@ AppWindow {
 
     Process {
         id: listProc
+        property bool got: false                 // this reading gave the notes
         running: false
+        onRunningChanged: if (!listProc.running) listEnd.restart()
         command: ["python3", win.io(), "index"]
         onExited: function (code) { if (code !== 0 && code !== 15) console.warn("[Notes] note index exited code " + code); }
         stdout: StdioCollector {
@@ -1739,7 +1761,10 @@ AppWindow {
                 } catch (e) {
                     return;
                 }
+                if (!Array.isArray(rows)) return;
                 for (var i = 0; i < rows.length; i++) NM.enrich(rows[i]);
+                listProc.got = true;
+                win.indexBad = false;
                 win.notes = rows;
                 if (win.pendingOpen.length > 0) {
                     win.select(win.pendingOpen);
@@ -1751,6 +1776,8 @@ AppWindow {
             }
         }
     }
+    // a reading that was stopped for a newer one is still running here, and that one tells
+    Timer { id: listEnd; interval: 400; onTriggered: if (!listProc.running && !listProc.got) win.indexBad = true }
     Timer { id: refreshTimer; interval: 350; onTriggered: win.refresh() }
     Timer { id: flashTimer; interval: 6000; onTriggered: win.flash = "" }
     Timer { id: liveTimer; interval: 140; onTriggered: win.liveText = editor.text }
@@ -1796,7 +1823,12 @@ AppWindow {
         id: createProc
         running: false
         command: ["python3", win.io(), "create", "Notes"]
-        onExited: function (code) { if (code !== 0) console.warn("[Notes] note create exited code " + code); }
+        onExited: function (code) {
+            if (code === 0) return;
+            console.warn("[Notes] note create exited code " + code);
+            win.newKind = false;
+            if (code === 1) win.say(qsTr("The note could not be made. Check that the disk is not full."));       // else it was stopped by the next one
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 var p = String(this.text).trim();
@@ -1824,7 +1856,11 @@ AppWindow {
         id: importProc
         running: false
         command: ["python3", win.io(), "list"]
-        onExited: function (code) { if (code !== 0) console.warn("[Notes] import was refused (code " + code + "): not a text file, or too large"); }
+        onExited: function (code) {
+            if (code === 0) return;
+            console.warn("[Notes] import was refused (code " + code + "): not a text file, or too large, or the disk is full");
+            if (code === 1) win.say(qsTr("That file did not become a note: it is no text, too large, or the disk is full."));
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 var p = String(this.text).trim();
@@ -1898,7 +1934,29 @@ AppWindow {
         watchChanges: true
         printErrors: false
         onFileChanged: noteFile.reload()
-        onLoadFailed: function (error) { win.loading = false; }
+        onLoadFailed: function (error) {
+            // words typed into this very note stay and are written; a note that is being moved or thrown away is no fault
+            if (win.selectedPath.length === 0 || win.trashing || win.movingPath === win.selectedPath
+                    || (win.dirty && win.loadedPath === win.selectedPath)) { win.loading = false; return; }
+            saveTimer.stop();
+            draftTimer.stop();
+            flushRetry.stop();
+            win.loading = true;
+            editor.text = "";
+            win.liveText = "";
+            win.dirty = false;
+            win.diskSig = "";
+            win.savedAt = "";
+            win.fileLocked = false;
+            win.spellMiss = [];
+            win.pendingLine = -1;
+            win.loadedPath = "";
+            win.loadError = qsTr("This note couldn't be read (%1). Nothing was overwritten.").arg(
+                error === FileViewError.PermissionDenied ? qsTr("its file may not be opened")
+                : error === FileViewError.FileNotFound ? qsTr("its file is not there any more") : FileViewError.toString(error));
+            win.loading = false;
+            win.recomputeFind();
+        }
         onSaved: {
             win.saveError = "";
             if (win.trashAfterSave.length && win.trashAfterSave === win.selectedPath) Qt.callLater(win.startTrash);
@@ -1920,14 +1978,20 @@ AppWindow {
             // autosave timer, and say so in plain words.
             win.dirty = true;
             win.saveError = qsTr("This note could not be saved (%1). Your text is still in the window; nothing was lost. Check the disk space and try again.").arg(String(error));
+            // FileView takes the same words a second time for written already and answers nothing: they would count as saved, and be
+            // gone with the next reading. Reading the file anew, after this handler, makes it forget them; until then no save begins,
+            // also not the one of the page that loses the keys to the dialog: flushRetry tries again (T-0269)
+            if (win.selectedPath.length > 0 && win.loadedPath === win.selectedPath) { win.loading = true; Qt.callLater(noteFile.reload); }
             ask.show({ title: qsTr("Note not saved"), body: win.saveError, choices: [], cancelLabel: qsTr("OK") }, null);
         }
         onLoaded: {
             win.loading = true;
-            if (win.dirty) {                  // an unsaved edit always wins over a reload of the file
+            if (win.dirty && win.loadedPath === win.selectedPath) {      // an unsaved edit of this note always wins over a reload of its file
                 win.loading = false;
                 return;
             }
+            win.loadError = "";
+            win.loadedPath = win.selectedPath;
             var t = noteFile.text() || "";
             var locked = t.indexOf(win.lockMark) === 0;
             win.fileLocked = locked;
@@ -1982,13 +2046,13 @@ AppWindow {
         repeat: false
         onTriggered: {
             win.flush();
-            if (win.dirty && !win.noteLocked) restart();
+            if (win.dirty && !win.shut) restart();
             else if (win.pendingOpen.length > 0 && !win.dirty) { var p = win.pendingOpen; win.pendingOpen = ""; win.select(p); }
         }
     }
     // closing the window, or the shell going down, must not lose the last edit: write it now, in this call
     Component.onDestruction: {
-        if (win.dirty && win.selectedPath.length > 0 && !win.noteLocked) {
+        if (win.dirty && win.selectedPath.length > 0 && !win.shut) {
             noteFile.blockWrites = true;
             win.flush(true);
         }
@@ -2034,13 +2098,13 @@ AppWindow {
             if (!win.wantEmoji)
                 return;
             win.wantEmoji = false;
-            if (win.noteLocked)
+            if (win.shut)
                 return;
             editor.insert(editor.cursorPosition, glyph);
             editor.forceActiveFocus();
         }
         function onEmojiOpenChanged() {
-            if (Bus.emojiOpen && win.visible && !win.noteLocked
+            if (Bus.emojiOpen && win.visible && !win.shut
                     && (editor.activeFocus || win.wantEmoji))
                 win.wantEmoji = true;
         }
@@ -2191,7 +2255,7 @@ AppWindow {
 
             AppNav { cap: qsTr("Library") }
             AppNav {
-                icon: "note"; label: qsTr("All notes"); count: String(win.notes.length)
+                icon: "note"; label: qsTr("All notes"); count: win.lost ? "" : String(win.notes.length)
                 current: win.scope === "all" && win.query.trim() === ""
                 onTapped: { win.scope = "all"; win.query = ""; queryField.text = ""; }
             }
@@ -2253,7 +2317,7 @@ AppWindow {
                 delegate: AppNav {
                     required property string modelData
                     icon: "folder"; label: modelData
-                    count: String(win.tally.folders[modelData] || 0)
+                    count: win.lost ? "" : String(win.tally.folders[modelData] || 0)
                     current: win.scope === "folder" && win.scopeKey === modelData && win.query.trim() === ""
                     onTapped: { win.scope = "folder"; win.scopeKey = modelData; win.query = ""; queryField.text = ""; }
                 }
@@ -2270,9 +2334,9 @@ AppWindow {
                 }
             }
             // one-surface-1212: Notes' one drawing: the week's writing, a column a day, today on the right (the Vitals strip)
-            AppNav { cap: qsTr("This week"); visible: Theme.mxBleed }
+            AppNav { cap: qsTr("This week"); visible: Theme.mxBleed && !win.lost }
             AppWeek {
-                visible: Theme.mxBleed
+                visible: Theme.mxBleed && !win.lost
                 counts: win.weekCounts
                 note: win.weekTotal === 0 ? qsTr("Nothing written this week") : win.weekTotal === 1 ? qsTr("1 note edited this week") : qsTr("%1 notes edited this week").arg(win.weekTotal)
             }
@@ -2283,8 +2347,9 @@ AppWindow {
         ColumnLayout {
             id: listCol
             visible: win.sidebarOn && win.scope !== "tasks"
-            Layout.preferredWidth: 244
-            Layout.maximumWidth: 244
+            readonly property int wideAs: win.width >= 1500 ? 300 : 244
+            Layout.preferredWidth: wideAs
+            Layout.maximumWidth: wideAs
             Layout.fillHeight: true
             spacing: Theme.s4
 
@@ -2356,7 +2421,7 @@ AppWindow {
                 AppCap {
                     ruled: true; ruleFade: win.query.trim() !== ""
                     Layout.fillWidth: true
-                    label: win.query.trim() !== "" ? qsTr("%1 found").arg(win.shownCount)
+                    label: win.lost ? qsTr("Notes") : win.query.trim() !== "" ? qsTr("%1 found").arg(win.shownCount)
                            : (win.shownCount === 1 ? qsTr("1 note") : qsTr("%1 notes").arg(win.shownCount))
                 }
                 AppSeg {
@@ -2607,7 +2672,8 @@ AppWindow {
                     Text {
                         width: parent.width
                         textFormat: Text.PlainText
-                        text: win.query.length > 0 ? qsTr("No note matches “%1”").arg(win.query)
+                        text: win.lost ? qsTr("Your notes can't be read right now.")
+                              : win.query.length > 0 ? qsTr("No note matches “%1”").arg(win.query)
                               : win.scope === "pinned" ? qsTr("Nothing pinned yet. Press Ctrl+Shift+P on a note.")
                               : qsTr("Nothing here yet.")
                         color: Theme.swaTextSoft
@@ -2623,12 +2689,13 @@ AppWindow {
 
         // ── TASKS board ─────────────────────────────────────────────
         NotesTasks {
-            visible: win.scope === "tasks"
+            visible: win.scope === "tasks" && !win.lost
             Layout.fillWidth: true
             Layout.preferredWidth: 100
             Layout.minimumWidth: 0
             Layout.fillHeight: true
             groups: win.taskGroups
+            notes: win.notes
             roomy: win.roomy
             now: win.now
             showDone: win.showDone
@@ -2645,7 +2712,7 @@ AppWindow {
         // ── EDITOR ──────────────────────────────────────────────────
         ColumnLayout {
             id: edCol
-            visible: win.scope !== "tasks"
+            visible: win.scope !== "tasks" || win.lost
             Layout.fillWidth: true
             Layout.preferredWidth: 100
             Layout.minimumWidth: 0
@@ -2671,11 +2738,11 @@ AppWindow {
                 subtitle: win.currentNote
                           ? String(win.currentNote.book || "Notes") + "  ·  " + qsTr("edited %1").arg(win.ageText(win.currentNote.mtime))
                           : qsTr("Pick a note, or press Ctrl+N")
-                status: win.selectedPath.length === 0 ? qsTr("Empty")
+                status: win.selectedPath.length === 0 ? qsTr("Empty") : win.loadError.length ? qsTr("Can't be read")
                         : win.noteLocked ? qsTr("Locked")
                         : (win.saveError.length ? qsTr("NOT SAVED") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved")))
-                level: win.selectedPath.length === 0 || win.noteLocked ? -1 : (win.saveError.length ? 2 : (win.dirty ? 1 : 0))
-                stats: (win.roomy && win.selectedPath.length > 0 && !win.noteLocked) ? [
+                level: win.loadError.length ? 2 : win.selectedPath.length === 0 || win.noteLocked ? -1 : (win.saveError.length ? 2 : (win.dirty ? 1 : 0))
+                stats: (win.roomy && win.selectedPath.length > 0 && !win.covered) ? [
                     { label: qsTr("Words"), value: String(win.wordCount) },
                     { label: qsTr("Characters"), value: String(win.charCount) },
                     { label: qsTr("Read"), value: String(win.liveStats.readMin), unit: qsTr("min") },
@@ -2696,7 +2763,7 @@ AppWindow {
                 Layout.fillWidth: true
                 visible: win.selectedPath.length > 0
                 AppSeg {
-                    visible: win.markdownOn && !win.noteLocked
+                    visible: win.markdownOn && !win.covered
                     options: win.wide
                              ? [{ value: "write", label: qsTr("Write") }, { value: "split", label: qsTr("Split") }, { value: "read", label: qsTr("Read") }]
                              : [{ value: "write", label: qsTr("Write") }, { value: "read", label: qsTr("Read") }]
@@ -2706,15 +2773,19 @@ AppWindow {
                 trailing: [
                     Ghost { icon: "star"; on: win.currentNote ? win.currentNote.pinned === true : false; onTapped: win.togglePin("") },
                     Ghost { icon: "lock"; visible: win.noteLocked; on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: win.unlockCurrent() },
-                    Ghost { icon: "img"; visible: win.fullBar && !win.noteLocked; onTapped: win.pickPicture() },
-                    Ghost { icon: "printer"; visible: win.fullBar && !win.noteLocked; onTapped: win.printNote() },
-                    Ghost { icon: "dl"; tip: qsTr("Export"); visible: win.fullBar && !win.noteLocked; onTapped: win.openExportMenu() },
-                    Ghost { icon: "more"; visible: !win.noteLocked; onTapped: win.openMoreMenu() },
+                    Ghost { icon: "img"; visible: win.fullBar && !win.covered; onTapped: win.pickPicture() },
+                    Ghost { icon: "printer"; visible: win.fullBar && !win.covered; onTapped: win.printNote() },
+                    Ghost { icon: "dl"; tip: qsTr("Export"); visible: win.fullBar && !win.covered; onTapped: win.openExportMenu() },
+                    Ghost { icon: "more"; visible: !win.covered; onTapped: win.openMoreMenu() },
                     AppDiv {},
                     Ghost { icon: "trash"; danger: true; onTapped: win.trashCurrent() }
                 ]
             }
 
+            RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: Theme.s4
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -2735,7 +2806,7 @@ AppWindow {
                     anchors.fill: parent
                     anchors.margins: Theme.hair
                     spacing: 0
-                    visible: !win.noteLocked && win.selectedPath.length > 0
+                    visible: !win.covered && win.selectedPath.length > 0
 
                     // ── the focus bar (t0102) ──────────────────────────────────────────
                     // One quiet line over the page, so the stage needs nothing else while writing: the pin (its star stands in a
@@ -3000,7 +3071,7 @@ AppWindow {
                             SetField {
                                 id: findField
                                 placeholder: qsTr("Find in note")
-                                enabled: win.selectedPath.length > 0 && !win.noteLocked
+                                enabled: win.selectedPath.length > 0 && !win.covered
                                 onEdited: function (t) {
                                     win.findNeedle = t;
                                     win.findAt = 0;
@@ -3129,8 +3200,8 @@ AppWindow {
                                 selectByMouse: true
                                 persistentSelection: true
                                 activeFocusOnPress: true
-                                enabled: win.selectedPath.length > 0 && !win.noteLocked
-                                readOnly: win.trashing
+                                enabled: win.selectedPath.length > 0 && !win.shut
+                                readOnly: win.trashing || win.unread
                                 selectionColor: Theme.soften(win.iceFocus, 0.28)
                                 onSelectedTextChanged: win.selText = editor.selectedText.length > 0
                                     ? qsTr("%1 words").arg(editor.selectedText.trim().split(/\s+/).length) : ""
@@ -3144,7 +3215,7 @@ AppWindow {
                                         editFlick.contentY = Math.max(0, r.y + r.height + Theme.s5 - editFlick.height);
                                 }
                                 onTextChanged: {
-                                    if (win.loading || !win.visible || win.noteLocked)
+                                    if (win.loading || !win.visible || win.shut)
                                         return;
                                     if (win.selectedPath.length === 0)
                                         return;
@@ -3162,8 +3233,9 @@ AppWindow {
                                     spellDebounce.restart();
                                 }
                                 Keys.onPressed: function (e) {
+                                    if (win.shut) return;
                                     if (((e.key === Qt.Key_V && (e.modifiers & Qt.ControlModifier) && !(e.modifiers & Qt.ShiftModifier))
-                                         || (e.key === Qt.Key_Insert && (e.modifiers & Qt.ShiftModifier))) && !win.noteLocked) {
+                                         || (e.key === Qt.Key_Insert && (e.modifiers & Qt.ShiftModifier))) && !win.shut) {
                                         win.pasteSmart(); e.accepted = true; return;
                                     }
                                     if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter)
@@ -3232,7 +3304,7 @@ AppWindow {
                                 fontSize: win.editorSize
                                 now: win.now
                                 mediaRoot: win.mediaRoot
-                                editable: !win.noteLocked && !win.trashing
+                                editable: !win.covered && !win.trashing
                                 fileInfo: win.mediaInfo
                                 onImageMenu: function (line, src) { win.openImageMenu(line, src); }
                                 onImageOpen: function (full) { win.viewFrom = render.lastFocus; win.viewPicture(full); }
@@ -3264,7 +3336,7 @@ AppWindow {
                         for (var i = 0; i < bl.length; i++) if (bl[i].type === "image" || bl[i].type === "file") out.push(bl[i]);
                         return out;
                     }
-                    visible: win.mode === "write" && shelf.items.length > 0 && !win.noteLocked
+                    visible: win.mode === "write" && shelf.items.length > 0 && !win.covered
                     Layout.fillWidth: true
                     Layout.preferredHeight: 96
                     radius: Theme.r1
@@ -3364,15 +3436,24 @@ AppWindow {
                 }
                 }
 
+                // T-0264: under it, where the page is tall enough, the notes written last and what is due next
+                NotesDesk {
+                    id: desk
+                    visible: Theme.mxBleed && win.selectedPath.length === 0 && win.notes.length > 0 && parent.width >= 500 && parent.height >= blankStage.height + 220
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; top: blankStage.bottom; margins: Theme.s6; topMargin: Theme.s7 }
+                    notes: win.notes; now: win.now; age: win.ageText
+                    onOpened: function (path, line) { if (line < 0) win.select(path); else win.openTask(path, line); }
+                }
                 // nothing open: the centerpiece of an empty stage (t0102). The family's picture stands in a pool of velvet plum,
                 // and under the words are the four ways a page begins, each one tap or one key away: a fresh notebook starts
                 // here, not at a blank wall.
                 Column {
                     id: blankStage
                     visible: win.selectedPath.length === 0
-                    anchors.centerIn: parent
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: desk.visible ? Theme.s7 : Math.round((parent.height - height) / 2)
                     spacing: Theme.s5
-                    readonly property bool fresh: win.notes.length === 0          // a notebook with nothing in it yet
+                    readonly property bool fresh: win.notes.length === 0 && !win.lost          // a notebook with nothing in it yet
                     readonly property bool roomFor: edCol.width >= 500              // the four starts side by side
                     readonly property var starts: [
                         { icon: "note", label: qsTr("Blank note"), keys: "Ctrl+N", kind: "blank" },
@@ -3403,7 +3484,7 @@ AppWindow {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         textFormat: Text.PlainText
-                        text: blankStage.fresh ? qsTr("Nothing here yet.") : qsTr("No note open")
+                        text: win.lost ? qsTr("Your notes can't be read right now.") : blankStage.fresh ? qsTr("Nothing here yet.") : qsTr("No note open")
                         color: Theme.swaTextValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tHead
@@ -3412,14 +3493,15 @@ AppWindow {
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: qsTr("Pick a note, or press Ctrl+N for a new one.")
+                        textFormat: Text.PlainText
+                        text: win.lost ? qsTr("Nothing in the notes folder was changed.") : qsTr("Pick a note, or press Ctrl+N for a new one.")
                         color: Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
                     }
                     Row {
-                        visible: blankStage.roomFor
+                        visible: blankStage.roomFor && !win.lost
                         anchors.horizontalCenter: parent.horizontalCenter
                         spacing: Theme.s4
                         Repeater {
@@ -3471,7 +3553,14 @@ AppWindow {
                         }
                     }
                     AppGhost {
-                        visible: !blankStage.roomFor
+                        visible: win.lost
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        icon: "refresh"
+                        mark: qsTr("Try again")
+                        onTapped: win.refresh()
+                    }
+                    AppGhost {
+                        visible: !blankStage.roomFor && !win.lost
                         anchors.horizontalCenter: parent.horizontalCenter
                         icon: "plus"
                         mark: qsTr("New note")
@@ -3479,10 +3568,50 @@ AppWindow {
                     }
                 }
 
+                // T-0269: the chosen note can not be read: said in its place, instead of an empty page that could be written on
+                Column {
+                    id: unreadStage
+                    visible: win.loadError.length > 0 && win.selectedPath.length > 0
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width - Theme.s8, 420)
+                    z: 2
+                    spacing: Theme.s4
+                    SetGlyph { mx: Theme.mx; anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: 32; color: Theme.swaDangerMi }
+                    Text {
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        text: qsTr("This note can't be read right now.")
+                        color: Theme.swaTextValue
+                        font.family: Theme.fUiTitle
+                        font.pixelSize: Theme.tHead
+                        font.weight: Font.DemiBold
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        renderType: Theme.textCrisp
+                    }
+                    Text {
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        text: win.loadError
+                        color: Theme.swaTextSoft
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption + 1
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        renderType: Theme.textCrisp
+                    }
+                    AppGhost {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        icon: "refresh"
+                        mark: qsTr("Try again")
+                        onTapped: { win.loadError = ""; win.loading = true; noteFile.reload(); win.refreshSoon(); }
+                    }
+                }
+
                 // locked
                 Item {
                     anchors.fill: parent
-                    visible: win.noteLocked && win.selectedPath.length > 0
+                    visible: win.noteLocked && !win.loadError.length && win.selectedPath.length > 0
                     z: 2
 
                     Column {
@@ -3528,13 +3657,27 @@ AppWindow {
                     }
                 }
             }
+            // T-0264: in a wide window the rest of the notebook stands beside the open note
+            Item {
+                visible: Theme.mxBleed && edCol.width >= 1160 && win.selectedPath.length > 0 && win.notes.length > 1
+                Layout.preferredWidth: 340; Layout.maximumWidth: 340
+                Layout.fillHeight: true
+                BoardFrame { anchors.fill: parent; pool: false }
+                NotesDesk {
+                    anchors.fill: parent; anchors.margins: Theme.s6
+                    stacked: true
+                    notes: win.notes; current: win.selectedPath; tags: win.liveTags; now: win.now; age: win.ageText
+                    onOpened: function (path, line) { if (line < 0) win.select(path); else win.openTask(path, line); }
+                }
+            }
+            }
 
             // links: who points here, and where this note points
             Item {
                 id: linkRow
                 Layout.fillWidth: true
                 Layout.preferredHeight: visible ? 30 : 0
-                visible: win.selectedPath.length > 0 && !win.noteLocked && (win.backlinks.length > 0 || win.outLinks.length > 0)
+                visible: win.selectedPath.length > 0 && !win.covered && (win.backlinks.length > 0 || win.outLinks.length > 0)
 
                 Flickable {
                     anchors.fill: parent
@@ -3672,7 +3815,7 @@ AppWindow {
                 }
                 Text {
                     renderType: Theme.textCrisp
-                    visible: win.selectedPath.length > 0 && win.noteLocked
+                    visible: win.selectedPath.length > 0 && win.noteLocked && !win.loadError.length
                     text: qsTr("Locked")
                     color: Theme.swaTextSoft
                     font.family: Theme.swaNum
@@ -3681,7 +3824,7 @@ AppWindow {
                 // the writing telemetry: follows every keystroke (liveText, 140 ms behind the fingers)
                 Row {
                     id: telemetry
-                    visible: win.selectedPath.length > 0 && !win.noteLocked && !lead.visible
+                    visible: win.selectedPath.length > 0 && !win.covered && !lead.visible
                     Layout.preferredHeight: 20
                     spacing: Theme.s5
                     Accessible.role: Accessible.StaticText
@@ -3790,6 +3933,6 @@ AppWindow {
     // session-end flow asks windows to close (SessionEnd.qml, Bus.sessionEnding)
     Connections {
         target: Bus
-        function onSessionEnding() { if (win.dirty && win.selectedPath.length > 0 && !win.noteLocked) win.flush(true); }
+        function onSessionEnding() { if (win.dirty && win.selectedPath.length > 0 && !win.shut) win.flush(true); }
     }
 }

@@ -34,13 +34,32 @@ Item {
         id: sideFrame
         x: 0; y: tabRow.height + Theme.s4
         width: parent.width - Theme.s4
-        height: Math.max(0, parent.height - y)
+        height: Math.max(0, parent.height - y - sd.placeH)
         title: sd.tabName
         pool: false
+    }
+    // T-0265: where you are, as the one large figure of the reading window; a low window keeps the height for the lists
+    readonly property bool placeUp: sideFrame.on && sd.height >= 520 && !!sd.rd && sd.rd.hasDoc
+    readonly property int placeH: sd.placeUp ? place.implicitHeight + placeFrame.inset + 2 * Theme.s5 + Theme.s4 : 0
+    BoardFrame {
+        id: placeFrame
+        visible: sd.placeUp
+        x: 0; y: parent.height - height
+        width: parent.width - Theme.s4
+        height: Math.max(0, sd.placeH - Theme.s4)
+        title: qsTr("Your place")
+        pool: false
+        ReaderPlace {
+            id: place
+            x: Theme.s5; y: placeFrame.inset + Theme.s4
+            width: parent.width - 2 * Theme.s5
+            rd: sd.placeUp ? sd.rd : null
+        }
     }
     ColumnLayout {
         anchors.fill: parent
         anchors.rightMargin: Theme.s4
+        anchors.bottomMargin: sd.placeH
         spacing: Theme.s4
 
         // tabs: every tab a glyph, the open one also named (so five fit the rail)

@@ -1,0 +1,74 @@
+#!/bin/sh
+# 42_nyxus_kernel_guard -- the boot menu passes over a kernel that is marked, or whose files are missing (T-0301).
+# Runs after 10_linux and 41_snapshots-btrfs and only changes which line starts by itself. No whole kernel at all:
+# the newest restore point.
+set -e
+. /usr/share/grub/grub-mkconfig_lib
+BOOT="${NYXUS_GUARD_BOOT_DIR:-/boot}"
+rel="$(make_system_path_relative_to_its_root "$BOOT")"; rel="${rel%/}"
+id="$(grub_get_device_id "${GRUB_DEVICE}")"
+main=linux
+[ -z "${GRUB_TOP_LEVEL:-}" ] || main="${GRUB_TOP_LEVEL##*/vmlinuz-}"
+pre="gnulinux-advanced-$id>"
+[ "x${GRUB_DISABLE_SUBMENU:-}" != xtrue ] || pre=""
+names=""
+for f in "$BOOT/vmlinuz-$main" "$BOOT"/vmlinuz-* "$BOOT"/nyxus-kernel-busy/*; do
+  [ -e "$f" ] || continue
+  n="${f##*/}"; n="${n#vmlinuz-}"
+  case "$n" in *[!a-z0-9@._+-]*) continue ;; esac
+  case " $names " in *" $n "*) ;; *) names="$names $n" ;; esac
+done
+[ -n "$names" ] || exit 0
+echo "# nyxus-kernel-guard menu 1"      # count up when the text below changes: menus that are there get the new one then
+echo "Boot menu guard for the kernels:$names" >&2
+# shellcheck disable=SC2154    # grub-mkconfig sets it
+prepare_grub_to_access_device "$(${grub_probe} --target=device "$BOOT")"
+echo 'set nyxus_good=""'
+i=0
+for n in $names; do
+  i=$((i + 1))
+  # a kernel that has no image of that name (one of another program, or a uki) is not looked at for one
+  image=" -a -s \"$rel/initramfs-$n.img\""
+  [ -e "$BOOT/initramfs-$n.img" ] || [ -e "$BOOT/nyxus-kernel-busy/$n" ] || grep -qs '^[a-z]*_image=' "/etc/mkinitcpio.d/$n.preset" || image=""
+  cat << EOF
+set nyxus_ok$i=""
+if [ -s "$rel/vmlinuz-$n"$image ]; then
+  if [ ! -f "$rel/nyxus-kernel-busy/$n" ]; then
+    set nyxus_ok$i=1
+    if [ -z "\$nyxus_good" ]; then set nyxus_good="${pre}gnulinux-$n-advanced-$id"; fi
+  fi
+fi
+EOF
+done
+# In the list of restore points: 0 is its heading, 1 the newest one. In that: 0 its heading, then the main kernel with its
+# fallback image, if it has one, and with its normal image.
+line=1
+[ ! -e "$BOOT/initramfs-$main-fallback.img" ] || line=2
+# (source, not configfile: that one forgets which line is to start)
+cat << EOF
+if [ -z "\$nyxus_good" ]; then
+  if [ -s "$rel/grub/grub-btrfs.cfg" -a ! -f "$rel/grub/grub-btrfs.cfg.bkp" ]; then
+    submenu 'The newest restore point' --id nyxus-restore-points { source "$rel/grub/grub-btrfs.cfg"; }
+    set nyxus_good="nyxus-restore-points>1>$line"
+  elif [ -s "$rel/grub/nyxus-restore-points.cfg" ]; then
+    # the power went while that list was being written: the copy from just before
+    submenu 'The newest restore point' --id nyxus-restore-points { source "$rel/grub/nyxus-restore-points.cfg"; }
+    set nyxus_good="nyxus-restore-points>1>$line"
+  fi
+fi
+EOF
+i=0
+for n in $names; do
+  i=$((i + 1))
+  cond="\"\$default\" = \"${pre}gnulinux-$n-advanced-$id\""
+  # the line that starts when nobody chose one
+  [ "$i" != 1 ] || cond="$cond -o \"\$default\" = \"0\" -o -z \"\$default\" -o \"\$default\" = \"gnulinux-simple-$id\""
+  cat << EOF
+if [ $cond ]; then
+  if [ -z "\$nyxus_ok$i" -a -n "\$nyxus_good" ]; then
+    set default="\$nyxus_good"
+    echo "The update of the kernel $n was cut off. Starting what is whole."
+  fi
+fi
+EOF
+done

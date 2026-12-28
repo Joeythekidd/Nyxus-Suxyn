@@ -47,14 +47,29 @@ _nyxus_restore_points() { # $1 = root folder ('' on a real system)
   return 0
 }
 
+# scripts/stage-t0301-kernel-guard.sh put the same guard on a computer by hand, before this package had it. Its first
+# hook and its unit are in /etc and would win over ours for good.
+_nyxus_guard_by_hand() { # $1 = root folder ('' on a real system)
+  local root="${1:-}" f
+  for f in etc/pacman.d/hooks/59-nyxus-kernel-busy.hook etc/systemd/system/nyxus-kernel-repair.service; do
+    [[ -e "${root}/${f}" ]] || continue
+    echo ":: nyxus-tools: /${f} was put there by stage-t0301-kernel-guard.sh and is used instead of the one in this package."
+    echo ":: nyxus-tools: To use this package's: sudo bash scripts/stage-t0301-kernel-guard.sh --undo"
+    return 0
+  done
+  return 0
+}
+
 post_install() {
   _nyxus_prime_run
   _nyxus_restore_points
+  _nyxus_guard_by_hand
 }
 
 post_upgrade() {
   _nyxus_prime_run
   _nyxus_restore_points
+  _nyxus_guard_by_hand
 }
 
 post_remove() {
@@ -62,4 +77,6 @@ post_remove() {
   if [[ "$(readlink -- /usr/local/bin/prime-run)" == /usr/local/libexec/nyxus-prime-run ]]; then
     rm -f -- /usr/local/bin/prime-run
   fi
+  # nyxus-kernel-guard put it there. What it wrote into the boot menu does nothing without its marks.
+  rm -f -- /etc/grub.d/42_nyxus_kernel_guard
 }

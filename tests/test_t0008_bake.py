@@ -334,6 +334,17 @@ with tempfile.TemporaryDirectory(prefix="t0008-ix-") as t:
        "kpmcore's signature is in the channel database, so pacstrap checks it; the unsigned packages carry none", db[:300])
 ok(CHB.count("repo-add --include-sigs ") == 2 and "repo-add \"" not in CHB, "both repo-add calls include the signatures beside the packages")
 
+# ── the channel chroot root is 755 so makechrootpkg -U nyxbuild can traverse it (T-0323) ──
+ch_mk = CHB.index('CHROOT="$(mktemp -d ')
+ch_end = CHB.index("cleanup() {", ch_mk)
+ch_init = CHB[ch_mk:ch_end]
+ok(re.search(r'(?m)^chmod 755 "\$\{CHROOT\}"\s*$', ch_init) is not None,
+   "build-nyxus-channel.sh opens CHROOT to 755 right after mktemp -d (so nyxbuild can read CHROOT/build/etc/makepkg.conf)")
+with tempfile.TemporaryDirectory(prefix="t0323-chroot-") as t:
+    r = bash(ch_init + '\nstat -c "%a" "${CHROOT}"\nrm -rf -- "${CHROOT}"\n', TMPDIR=t)
+    ok(r.returncode == 0 and r.stdout.strip() == "755",
+       "the channel builder's CHROOT directory actually gets mode 755 at runtime (not mktemp -d's 700)", r.stdout + r.stderr)
+
 # ── a new account (F-D5-11, F-D2-03, F-D4-01, F-D6-06) and the staged files (F-D3-16, F-D1-06, F-D3-15) ──
 stage_code = block("# ══ A NEW ACCOUNT STARTS THE WAY", 'if [[ -d "${REPO_ROOT}/systemd/user" ]]')
 with tempfile.TemporaryDirectory(prefix="t0008-st-") as t:

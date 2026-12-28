@@ -27,6 +27,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import struct
 import subprocess
 import sys
@@ -63,13 +64,15 @@ def _is_dict(d) -> bool:
     return isinstance(d, dict)
 
 
-def save_pref(key: str, value) -> None:
+def save_pref(key: str, value) -> str:
+    """"" once it is saved, else why it is not."""
     with _safe.locked(PREFS_PATH):
         cur = _safe.read_json(PREFS_PATH, validate=_is_dict)[0] or {}
         cur[key] = value
         err = _safe.write_json(PREFS_PATH, cur, indent=2, validate=_is_dict)
     if err:
         _safe.tell("Screenshot", err)
+    return err
 
 
 def out(obj) -> None:
@@ -252,15 +255,29 @@ def cmd_capture(mode: str) -> None:
 
 
 def cmd_recents(limit: int = 60, scope: str = "today") -> None:
-    p = prefs()
-    folder = Path(p["folder"])
-    folder.mkdir(parents=True, exist_ok=True)
+    why = _safe.unreadable(PREFS_PATH)          # it names the folder: another folder's captures are not the answer
+    if why:
+        out({"ok": False, "error": why})
+        return
+    folder = Path(prefs()["folder"])
     today_key = datetime.now().strftime("%Y-%m-%d")
-    files = sorted((x for x in folder.iterdir() if x.is_file() and x.suffix.lower() in EXTS),
-                   key=lambda x: x.stat().st_mtime, reverse=True)
+    files = []
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        for x in folder.iterdir():
+            if x.suffix.lower() in EXTS:
+                try:
+                    st = x.stat()
+                except FileNotFoundError:       # moved away while the folder was being read
+                    continue
+                if stat.S_ISREG(st.st_mode):
+                    files.append((x, st))
+    except OSError as e:
+        out({"ok": False, "error": f"{folder} can not be read ({e.strerror or e})."})
+        return
+    files.sort(key=lambda f: f[1].st_mtime, reverse=True)
     shots, total_bytes, today_n = [], 0, 0
-    for x in files:
-        st = x.stat()
+    for x, st in files:
         total_bytes += st.st_size
         day = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d")
         if day == today_key:
@@ -287,11 +304,16 @@ def cmd_record(kind: str) -> None:
         out({"ok": False, "error": "nyxus-record not installed"})
         return
     try:
-        subprocess.Popen([rec, kind], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        out({"ok": True})
+        p = subprocess.Popen([rec, kind], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError as e:
         out({"ok": False, "error": str(e)})
+        return
+    try:                                        # a recorder that can not start ends at once; one that runs is left alone
+        rc = p.wait(timeout=8 if kind == "stop" else 1.2)
+    except subprocess.TimeoutExpired:
+        rc = 0
+    out({"ok": True} if rc == 0 else {"ok": False, "error": f"The recorder ended with an error ({rc})."})
 
 
 def cmd_copy(path: str) -> None:
@@ -574,7 +596,7 @@ if __name__ == "__main__":
     elif op == "prefs":
         out(prefs())
     elif op == "setpref" and len(sys.argv) == 4:
-        save_pref(sys.argv[2], json.loads(sys.argv[3]))
-        out({"ok": True})
+        err = save_pref(sys.argv[2], json.loads(sys.argv[3]))
+        out({"ok": not err, "error": err})
     else:
         cmd_recents()

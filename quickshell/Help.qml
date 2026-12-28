@@ -16,6 +16,10 @@ pragma ComponentBehavior: Bound
 // what the keys really do today, filterable, copyable), FIND ON THIS PAGE
 // (Ctrl+F, Enter / Shift+Enter, F3), an ON THIS PAGE outline of the headings,
 // and SAVE A PAGE to Downloads as text or a web page (never overwrites).
+//
+// T-0270, the look: Home leads with THE BOOK ITSELF: one spine for every page, part by part, the ones read lately lit. The
+// shortcuts lead with A KEYBOARD whose keys light for the chosen shortcut, and stand in as many columns as there is room
+// for. A page keeps a width that can be read, and in a wide window its headings and its neighbours stand beside it.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -336,34 +340,48 @@ AppWindow {
     }
 
     function io() { return Quickshell.shellPath("help-io.py"); }   // the running tree, wherever it is installed
+    // T-0276: every reading ends (HelperAsk), and one that failed says so where its answer would have stood. What was read
+    // before stays on show; an answer is taken only for the place it was asked for.
+    property bool listFailed: false          // the list of pages could not be read the last time
+    property bool searchFailed: false
+    property string hitsFor: ""              // the search the hits on show answer
+    property string pageOf: ""               // the page the text on show is
+    property string pageFault: ""            // "" · "unread" · "gone" (the book has no such page): why there is no text
+    readonly property bool listLost: win.listFailed && win.topics.length === 0
+    readonly property bool pageUnread: win.isTopic && win.pageOf === ""
+    function noPage() {                      // no text on show, and the title bar names the page that was chosen
+        win.pageOf = "";
+        win.body = "";
+        win.pageTitle = win.isTopic && !win.topicOf(win.slug) ? "" : win.titleOf(win.slug);
+    }
+    function answer(text) { try { var j = JSON.parse(text); return j !== null && typeof j === "object" ? j : null; } catch (e) { return null; } }
     function refresh() {
-        listProc.running = false;
-        listProc.running = true;
-        tipsProc.running = false;
-        tipsProc.running = true;
+        listAsk.put(["python3", win.io(), "list"]);
+        tipsAsk.put(["python3", win.io(), "tips"]);
     }
     function openSlug(s) {
         win.slug = s;
+        win.pageFault = "";
         if (win.findOn)
             win.closeFind();
-        if (s === "@home") { win.pageTitle = qsTr("Home"); win.body = ""; return; }
-        if (s === "@keys") {
-            win.pageTitle = qsTr("Keyboard shortcuts");
-            win.body = "";
-            bindsProc.running = false;
-            bindsProc.running = true;            // live: re-read every time the page is opened
+        if (!win.isTopic) {
+            pageAsk.drop();
+            win.noPage();
+            if (win.isKeys)
+                win.readKeys();                  // live: re-read every time the page is opened
             return;
         }
-        pageProc.command = ["python3", win.io(), "page", s];
-        pageProc.running = false;
-        pageProc.running = true;
+        if (win.pageOf === "")
+            win.noPage();
+        pageAsk.put(["python3", win.io(), "page", s], s);
     }
+    function readKeys() { bindsAsk.put(["python3", win.io(), "binds"]); }
+    function goFirst(s) { if (s) win.go(s); else win.refresh(); }      // a page of the list; without a list it is read again
     function exportPage(kind) {
         if (!win.isTopic)
             return;
-        exportProc.command = ["python3", win.io(), "export", win.slug, kind];
-        exportProc.running = false;
-        exportProc.running = true;
+        if (exportAsk.open) { win.note = qsTr("The last page is still being saved."); return; }
+        exportAsk.put(["python3", win.io(), "export", win.slug, kind]);
     }
     function troubleshoot() { Quickshell.execDetached(["qs", "ipc", "call", "condition", "at", "Health"]); }
 
@@ -374,7 +392,7 @@ AppWindow {
         qField.text = "";
         win.slug = s;
         if (win.topics.length) win.go(s);
-        else win.refresh();               // the list handler opens win.slug
+        else { win.refresh(); win.openSlug(s); }               // the list handler opens win.slug again
     }
     function takeTopic() {
         if (Bus.helpTopic.length) {
@@ -393,11 +411,9 @@ AppWindow {
         onTriggered: win.runSearch()
     }
     function runSearch() {
-        searchProc.running = false;
         var q = win.query.trim();
-        if (!q.length) { win.hits = []; return; }
-        searchProc.command = ["python3", win.io(), "search", q];
-        searchProc.running = true;
+        if (!q.length) { searchAsk.drop(); win.hits = []; win.hitsFor = ""; win.searchFailed = false; return; }
+        searchAsk.put(["python3", win.io(), "search", q], q);
     }
     onQueryChanged: searchDebounce.restart()
     Timer { id: noteClear; interval: 6000; onTriggered: win.note = "" }
@@ -426,63 +442,64 @@ AppWindow {
         }
     }
 
-    Process {
-        id: listProc
-        running: false
-        command: ["python3", win.io(), "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    win.categories = j.categories || [];
-                    win.topics = j.topics || [];
-                    if (win.slug.length > 0)
-                        win.openSlug(win.slug);          // reload the page we are on / asked for
-                    else
-                        win.go("@home");
-                } catch (e) { }
-            }
+    HelperAsk {
+        id: listAsk
+        onAnswered: function (text) {
+            var j = win.answer(text);
+            win.listFailed = !(j && j.ok === true && Array.isArray(j.topics) && j.topics.length > 0 && Array.isArray(j.categories));
+            if (!win.listFailed) {
+                win.categories = j.categories;
+                win.topics = j.topics;
+            } else if (win.topics.length > 0)
+                win.note = qsTr("The list of pages could not be read again. This is the one read before.");
+            if (win.isKeys && bindsAsk.open || pageAsk.open && pageAsk.about === win.slug)
+                return;                          // what is on show is being read already: asked again, a silent helper kept "Reading…" up for twice as long
+            if (win.slug.length > 0)
+                win.openSlug(win.slug);          // reload the page we are on / asked for
+            else
+                win.go("@home");
         }
     }
-    Process {
-        id: tipsProc
-        running: false
-        command: ["python3", win.io(), "tips"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { win.tips = JSON.parse(String(this.text)).tips || []; } catch (e) { win.tips = []; }
-            }
+    HelperAsk {
+        id: tipsAsk
+        onAnswered: function (text) {
+            var j = win.answer(text);
+            if (j && Array.isArray(j.tips)) win.tips = j.tips;
         }
     }
-    Process {
-        id: searchProc
-        running: false
-        command: ["python3", win.io(), "search", ""]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    // ignore an answer to a question that has since changed
-                    if (j.query === win.query.trim()) win.hits = j.hits || [];
-                } catch (e) { }
-            }
+    HelperAsk {
+        id: searchAsk
+        onSlowChanged: if (searchAsk.slow && win.hitsFor !== searchAsk.about) win.hits = []       // the last search's pages do not answer this one
+        onAnswered: function (text, about) {
+            if (about !== win.query.trim()) return;      // an answer to a question that has since changed
+            var j = win.answer(text);
+            win.searchFailed = !(j && j.ok === true && Array.isArray(j.hits));
+            win.hits = win.searchFailed ? [] : j.hits;
+            win.hitsFor = about;
         }
     }
-    Process {
-        id: pageProc
-        running: false
-        command: ["python3", win.io(), "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    win.pageTitle = j.title || "";
-                    win.body = j.body || "";
-                    pageFlick.contentY = 0;
-                    if (j.ok !== false)
-                        win.noteRecent(win.slug);
-                } catch (e) { }
+    HelperAsk {
+        id: pageAsk
+        // the page shown before stands only for a glance while the chosen one is on its way
+        onSlowChanged: if (pageAsk.slow && win.pageOf !== win.slug) win.noPage()
+        onAnswered: function (text, about) {
+            if (about !== win.slug) return;              // Home, the shortcuts or another page is on show by now
+            var j = win.answer(text);
+            if (j && j.ok === true && typeof j.body === "string" && j.body.length > 0) {
+                win.pageFault = "";
+                win.pageTitle = j.title || win.titleOf(about);
+                win.body = j.body;
+                pageFlick.contentY = 0;
+                win.pageOf = about;
+                win.noteRecent(about);
+                return;
             }
+            win.pageFault = j && j.error === "unknown topic" ? "gone" : "unread";
+            if (win.pageOf === about) {                  // it was read before: that text stays
+                win.note = qsTr("This page could not be read again. What you see was read before.");
+                return;
+            }
+            win.noPage();
         }
     }
     // the live shortcut list
@@ -517,33 +534,21 @@ AppWindow {
                   { label: qsTr("Copy the whole list"), icon: "list", action: function () { win.copy(win.keyRows.map(function (x) { return x.head ? "\n" + x.does.toUpperCase() : x.keys + "\t" + x.does; }).join("\n").trim()); win.note = qsTr("Shortcut list copied"); } });
         Menu.openAtPointer(rows, null, r.keys, 0, 0);
     }
-    Process {
-        id: bindsProc
-        running: false
-        command: ["python3", win.io(), "binds"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    win.binds = j.binds || [];
-                    win.bindsError = j.ok === false ? (j.error || qsTr("The desktop did not answer.")) : "";
-                } catch (e) { win.binds = []; win.bindsError = qsTr("The shortcut list could not be read."); }
-                win.bindsLoaded = true;
-            }
+    HelperAsk {
+        id: bindsAsk
+        onAnswered: function (text) {
+            var j = win.answer(text), good = j !== null && j.ok === true && Array.isArray(j.binds);
+            win.binds = good ? j.binds : [];
+            win.bindsError = good ? "" : j !== null && j.ok === false && j.error ? String(j.error) : qsTr("The shortcut list could not be read.");
+            win.bindsLoaded = true;
         }
     }
-    Process {
-        id: exportProc
-        running: false
-        command: ["true"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    if (j.ok) { win.lastExport = j.path; win.note = qsTr("Saved to Downloads: %1").arg(String(j.path).replace(/^.*\//, "")); }
-                    else win.note = j.error || qsTr("Could not save the page.");
-                } catch (e) { win.note = qsTr("Could not save the page."); }
-            }
+    HelperAsk {
+        id: exportAsk
+        onAnswered: function (text) {
+            var j = win.answer(text);
+            if (j && j.ok === true) { win.lastExport = j.path; win.note = qsTr("Saved to Downloads: %1").arg(String(j.path).replace(/^.*\//, "")); }
+            else win.note = j && j.error ? String(j.error) : qsTr("Could not save the page.");
         }
     }
 
@@ -551,6 +556,136 @@ AppWindow {
         for (var i = 0; i < win.topics.length; i++)
             if (win.topics[i].slug === win.slug) return win.topics[i].category || "";
         return "";
+    }
+
+    // a panel: the Board's line round it, its name in the line; where the look draws no lines on the glass, a plate
+    component Pane: BoardFrame {
+        id: pane
+        default property alias inside: paneIn.data
+        property int need: 0                      // what stands in it needs this much height
+        readonly property int over: (pane.on ? pane.inset : Theme.lhLabel) + Theme.s4
+        implicitHeight: pane.need + pane.over + Theme.s5
+        SetEtch { visible: !pane.on; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
+        AppCap { visible: !pane.on && pane.title !== ""; x: Theme.s5; y: Theme.s3; label: pane.title }
+        Item { id: paneIn; x: pane.on ? pane.lead : Theme.s5; y: pane.over; width: pane.width - 2 * x; height: pane.height - pane.over - Theme.s5 }
+    }
+    // one large thin figure with its unit
+    component Figure: Item {
+        id: figI
+        property string n: ""
+        property string unit: ""
+        property int px: Theme.typePx(56)
+        implicitWidth: figN.implicitWidth + Theme.s3 + figU.implicitWidth
+        implicitHeight: figN.implicitHeight
+        Accessible.role: Accessible.StaticText
+        Accessible.name: figI.n + " " + figI.unit
+        Text { id: figN; textFormat: Text.PlainText; text: figI.n; color: Theme.swaText; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: figI.px; font.weight: Theme.swaHeroW(Font.DemiBold); renderType: Theme.textCrisp }
+        MbT { id: figU; anchors.left: figN.right; anchors.leftMargin: Theme.s3; anchors.baseline: figN.baseline; px: 14; tone: 2; text: figI.unit }
+    }
+    // THE SPINES: one for each of these pages, in the book's order. Read lately = lit, bookmarked = a point over it.
+    component Spines: Row {
+        id: sps
+        property var pages: []
+        property int each: 12
+        property string now: ""                   // the page that is open
+        Repeater {
+            model: sps.pages
+            delegate: Item {
+                id: sp
+                required property var modelData
+                readonly property bool on: sps.now !== "" ? sps.now === sp.modelData.slug : win.recent.indexOf(sp.modelData.slug) >= 0
+                width: sps.each; height: sps.height
+                Accessible.role: Accessible.Button
+                Accessible.name: sp.modelData.title
+                Accessible.onPressAction: win.go(sp.modelData.slug)
+                Rectangle {
+                    x: Math.floor((parent.width - width) / 2); width: Math.max(2, Math.round(sps.each * (sps.height < 24 ? 0.5 : 0.62))); y: spHov.hovered ? 0 : sps.height < 24 ? 2 : 5; height: parent.height - y
+                    radius: 1; antialiasing: true
+                    color: Theme.soften(Theme.mbW, sp.on ? 0.86 : spHov.hovered ? 0.42 : 0.10)
+                    border.width: width > 4 ? 1 : 0; border.color: Theme.soften(Theme.mbW, sp.on || spHov.hovered ? 0.9 : 0.34)
+                    Behavior on y { enabled: !Theme.stillMotion; NumberAnimation { duration: Theme.durQuick } }
+                }
+                Rectangle { visible: win.isMarked(sp.modelData.slug); anchors.horizontalCenter: parent.horizontalCenter; y: 0; width: 3; height: 3; radius: 1.5; color: Theme.mbW }
+                HoverHandler { id: spHov; cursorShape: Qt.PointingHandCursor }
+                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: win.go(sp.modelData.slug) }
+                TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.topicMenu({ kind: "topic", slug: sp.modelData.slug, title: sp.modelData.title }) }
+                KitTip { mx: Theme.mx; side: "above"; hovered: spHov.hovered; text: sp.modelData.title }
+            }
+        }
+    }
+    // a line of a list in a panel: a word that opens something
+    component Line: Item {
+        id: ln
+        property string text: ""
+        property string icon: ""
+        property bool on: false
+        property int indent: 0
+        property string sub: ""
+        signal hit()
+        signal menu()
+        implicitHeight: 30
+        Accessible.role: Accessible.Button
+        Accessible.name: ln.text
+        Accessible.onPressAction: ln.hit()
+        Rectangle { anchors.fill: parent; anchors.margins: 1; radius: Theme.r1; antialiasing: true; color: Theme.mbA(ln.on ? 0.12 : lnHov.hovered ? 0.07 : 0) }
+        SetGlyph { visible: ln.icon !== ""; mx: Theme.mx; x: Theme.s3 + ln.indent; anchors.verticalCenter: parent.verticalCenter; name: ln.icon; size: 14; color: Theme.swaTextSoft }
+        Text { id: lnT; x: Theme.s3 + ln.indent + (ln.icon !== "" ? 22 : 0); width: Math.min(Math.ceil(implicitWidth), ln.width - x - Theme.s3); anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText; text: ln.text; color: ln.on || lnHov.hovered ? Theme.swaText : Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+        MbT { visible: ln.sub !== "" && Math.ceil(implicitWidth) <= ln.width - x - Theme.s3; x: lnT.x + lnT.width + Theme.s5; anchors.baseline: lnT.baseline; px: 11; tone: 2; text: ln.sub }
+        HoverHandler { id: lnHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: ln.hit() }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: ln.menu() }
+    }
+    // A KEYBOARD, DRAWN. Every key the desktop listens for has a clearer edge; the chosen shortcut's keys are lit.
+    component KeyBoard: Item {
+        id: kb
+        property var down: []                     // the keys of the chosen shortcut
+        readonly property var used: { var o = {}; for (var i = 0; i < win.binds.length; i++) String(win.binds[i].keys).split("+").forEach(function (k) { o[k] = true; }); return o; }
+        readonly property var plan: [
+            [["Esc", 1], ["F1", 1], ["F2", 1], ["F3", 1], ["F4", 1], ["F5", 1], ["F6", 1], ["F7", 1], ["F8", 1], ["F9", 1], ["F10", 1], ["F11", 1], ["F12", 1], ["PrtSc", 1], ["Del", 1]],
+            [["\u0060", 1], ["1", 1], ["2", 1], ["3", 1], ["4", 1], ["5", 1], ["6", 1], ["7", 1], ["8", 1], ["9", 1], ["0", 1], ["-", 1], ["=", 1], ["Backspace", 2]],
+            [["Tab", 1.5], ["Q", 1], ["W", 1], ["E", 1], ["R", 1], ["T", 1], ["Y", 1], ["U", 1], ["I", 1], ["O", 1], ["P", 1], ["[", 1], ["]", 1], ["\\", 1.5]],
+            [["Caps", 1.75], ["A", 1], ["S", 1], ["D", 1], ["F", 1], ["G", 1], ["H", 1], ["J", 1], ["K", 1], ["L", 1], [";", 1], ["'", 1], ["Enter", 2.25]],
+            [["Shift", 2.25], ["Z", 1], ["X", 1], ["C", 1], ["V", 1], ["B", 1], ["N", 1], ["M", 1], [",", 1], [".", 1], ["/", 1], ["Shift", 2.75]],
+            [["Ctrl", 1.25], ["Super", 1.25], ["Alt", 1.25], ["Space", 4.75], ["Alt", 1.25], ["Ctrl", 1.25], ["←", 1], ["↑", 1], ["↓", 1], ["→", 1]]]
+        readonly property real u: Math.floor(Math.min(width / 15, height / 6))
+        Accessible.role: Accessible.Graphic
+        Accessible.name: kb.down.length ? qsTr("A keyboard with %1 lit").arg(kb.down.join(" + ")) : qsTr("A keyboard")
+        Column {
+            anchors.centerIn: parent
+            Repeater {
+                model: kb.plan
+                delegate: Row {
+                    id: kbRow
+                    required property var modelData
+                    Repeater {
+                        model: kbRow.modelData
+                        delegate: Item {
+                            id: ky
+                            required property var modelData
+                            readonly property bool on: kb.down.indexOf(ky.modelData[0]) >= 0
+                            readonly property bool use: kb.used[ky.modelData[0]] === true
+                            width: ky.modelData[1] * kb.u; height: kb.u
+                            Rectangle {
+                                anchors.fill: parent; anchors.margins: kb.u > 26 ? 2 : 1
+                                radius: 3; antialiasing: true
+                                color: Theme.soften(Theme.mbW, ky.on ? 0.90 : 0.03)
+                                border.width: 1; border.color: Theme.soften(Theme.mbW, ky.on ? 1 : ky.use ? 0.42 : 0.14)
+                                Behavior on color { enabled: !Theme.stillMotion; ColorAnimation { duration: Theme.durQuick } }
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                visible: kb.u >= 18
+                                textFormat: Text.PlainText; text: ky.modelData[0]
+                                color: ky.on ? Theme.swaVoid : Theme.soften(Theme.mbW, ky.use ? 0.78 : 0.34)
+                                font.family: Theme.fUi; font.pixelSize: ky.modelData[0].length > 1 ? Math.min(11, Math.round(kb.u * 0.30)) : Math.min(13, Math.round(kb.u * 0.38))
+                                font.weight: ky.on ? Font.DemiBold : Font.Normal
+                                renderType: Theme.textCrisp
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // a Home tile
@@ -563,7 +698,10 @@ AppWindow {
         signal tapped()
         Layout.fillWidth: true
         Layout.preferredWidth: 1
-        implicitHeight: Theme.mxBleed ? 84 : 92
+        property int lines: 3
+        // as high as its words, and as its neighbours in the row (T-0276: in a narrow window the third line stood outside)
+        implicitHeight: Math.max(62, tileCol.implicitHeight + 2 * Theme.s4)
+        Layout.fillHeight: true
         HoverHandler { id: tileHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: tile.tapped() }
         // T-0218: a card is the glass with the Board's line round it; it wakes under the pointer
@@ -575,9 +713,11 @@ AppWindow {
             fill: tileHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
         }
         ColumnLayout {
+            id: tileCol
             anchors.fill: parent
-            anchors.margins: Theme.mxBleed ? Theme.s5 : Theme.s4
-            spacing: Theme.s2
+            anchors.margins: Theme.s4
+            anchors.leftMargin: Theme.s5
+            spacing: Theme.s1
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s3
@@ -604,10 +744,32 @@ AppWindow {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
-                maximumLineCount: 3
+                maximumLineCount: tile.lines
                 elide: Text.ElideRight
             }
         }
+    }
+    // one tip a day, an existing line of the book, with a key for the next one
+    component TipPane: Pane {
+        id: tipP
+        title: qsTr("Tip of the day")
+        note: win.tipNow ? win.tipNow.title : ""
+        need: Math.max(tipT.implicitHeight, 28)
+        lit: tipHov.hovered
+        Text {
+            id: tipT
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - tipNext.width - Theme.s5
+            wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: win.tipNow ? win.tipNow.text : ""
+            color: Theme.swaTextValue
+            font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            renderType: Theme.textCrisp
+            HoverHandler { id: tipHov; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: if (win.tipNow) win.go(win.tipNow.slug) }
+        }
+        SetButton { id: tipNext; visible: win.tipNow !== null; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; small: true; ghost: true; text: qsTr("Next tip"); onClicked: win.tipShift = win.tipShift + 1 }
     }
     // an app on the shelf: its own icon and light, its name; a button that opens the app's page
     component ShelfApp: Item {
@@ -615,7 +777,7 @@ AppWindow {
         property string slug: ""
         property string icon: ""
         property string name: ""
-        width: 88; height: 84
+        width: 88; height: 70
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("%1: read its page").arg(sa.name)
@@ -632,8 +794,8 @@ AppWindow {
         FocusRing { anchors.fill: parent; radius: Theme.r2; active: sa.activeFocus }
         OwnKit.Mark {
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Theme.s3
-            size: 44
+            y: 2
+            size: 36
             icon: sa.icon
             glyph: "book"
             glow: saHov.hovered || sa.activeFocus ? 0.44 : 0.30
@@ -643,8 +805,9 @@ AppWindow {
         Text {
             renderType: Theme.textCrisp; textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Theme.s3 + 44 + Theme.s2
-            width: parent.width - Theme.s2
+            y: 2 + 36 + 2
+            width: parent.width
+            wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: 0.95
             horizontalAlignment: Text.AlignHCenter
             text: sa.name
             color: saHov.hovered || sa.activeFocus ? Theme.swaTextValue : Theme.swaTextSoft
@@ -701,6 +864,7 @@ AppWindow {
                 Flickable {
                     id: topFlick
                     anchors.fill: parent
+                    anchors.bottomMargin: lostCard.visible ? lostCard.height + Theme.s3 : 0
                     anchors.rightMargin: Theme.s4
                     clip: true
                     contentWidth: width
@@ -752,11 +916,30 @@ AppWindow {
                     anchors.top: parent.top; anchors.bottom: parent.bottom
                 }
                 SetEmpty {
-                    visible: win.searchOn && win.hits.length === 0
+                    readonly property bool answered: win.hitsFor === win.query.trim() && !searchAsk.open
+                    visible: win.searchOn && win.hits.length === 0 && (answered ? !win.searchFailed : searchAsk.slow)
                     anchors.fill: parent
                     icon: "search"
-                    title: qsTr("Nothing in the book matches")
-                    text: qsTr("Try fewer words, or the name of the app.")
+                    title: answered ? qsTr("Nothing in the book matches") : qsTr("Searching…")
+                    text: answered ? qsTr("Try fewer words, or the name of the app.") : ""
+                }
+                SetEmpty {
+                    visible: win.searchOn && win.searchFailed && !searchAsk.open && win.hitsFor === win.query.trim()
+                    anchors.fill: parent
+                    icon: "warn"; error: true
+                    title: qsTr("The search did not work")
+                    text: qsTr("The book could not be searched. It may still have a page about this.")
+                    SetButton { small: true; icon: "redo"; text: qsTr("Try again"); onClicked: win.runSearch() }
+                }
+                // the list of pages did not come: said here too, for beside the shortcuts or a single page nothing else says it
+                SetEmpty {
+                    id: lostCard
+                    visible: win.listLost && !win.searchOn
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    compact: true
+                    icon: "warn"; error: true
+                    title: qsTr("The pages could not be listed")
+                    SetButton { small: true; icon: "redo"; text: listAsk.open ? qsTr("Trying…") : qsTr("Try again"); onClicked: if (!listAsk.open) win.refresh() }
                 }
             }
         }
@@ -767,8 +950,8 @@ AppWindow {
             spacing: Theme.s3
             AppBar {
                 Layout.fillWidth: true
-                SetButton { small: true; ghost: true; icon: "prev"; enabled: win.canBack; onClicked: win.back() }
-                SetButton { small: true; ghost: true; icon: "next"; enabled: win.canFwd; onClicked: win.forward() }
+                SetButton { small: true; ghost: true; icon: "chevl"; enabled: win.canBack; onClicked: win.back() }
+                SetButton { small: true; ghost: true; icon: "chev"; enabled: win.canFwd; onClicked: win.forward() }
                 SetButton { small: true; ghost: true; icon: "home"; enabled: !win.isHome; onClicked: win.go("@home") }
                 AppDiv {}
                 OwnKit.Mark { visible: win.pageIcon !== ""; size: 32; icon: win.pageIcon; glow: 0.30; reach: 2.4 }
@@ -784,8 +967,8 @@ AppWindow {
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
                         textFormat: Text.PlainText
-                        text: win.isHome ? qsTr("%1 pages · search on the left, or pick a place to start").arg(win.topics.length)
-                              : (win.isKeys ? (win.bindsLoaded ? qsTr("%1 shortcuts, read live from the desktop").arg(win.keyCount) : qsTr("Reading the desktop's shortcuts…"))
+                        text: win.isHome ? (win.topics.length > 0 ? qsTr("%1 pages · search on the left, or pick a place to start").arg(win.topics.length) + "\u009C" + qsTr("%1 pages").arg(win.topics.length) : win.listLost ? qsTr("The book could not be read") : qsTr("Reading the book…"))
+                              : (win.isKeys ? (win.bindsLoaded && win.bindsError.length ? qsTr("The shortcuts could not be read") : win.bindsLoaded ? qsTr("%1 shortcuts, read live from the desktop").arg(win.keyCount) + "\u009C" + qsTr("%1 shortcuts").arg(win.keyCount) : qsTr("Reading the desktop's shortcuts…"))
                                  : (win.pageCat.length ? win.pageCat : qsTr("Help")) + (win.bookAt >= 0 && (win.pageIcon === "" || win.width >= 1180) ? qsTr("  ·  topic %1 of %2").arg(win.bookAt + 1).arg(win.book.length) : ""))
                         color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     }
@@ -863,26 +1046,120 @@ AppWindow {
                     visible: win.isHome
                     clip: true
                     contentWidth: width
-                    contentHeight: homeCol.implicitHeight + Theme.s6
+                    contentHeight: homeCol.height
                     boundsBehavior: Flickable.StopAtBounds
                     ColumnLayout {
                         id: homeCol
+                        readonly property bool broad: width >= 1000
+                        readonly property bool slim: width < 560          // T-0276: the figure stands over the parts, not beside them: they ran out through the frame
                         width: parent.width
-                        spacing: Theme.mxBleed ? Theme.s5 : Theme.s3          // T-0218: air between the cards' lines
+                        height: Math.max(implicitHeight, homeFlick.height)
+                        spacing: Theme.s4
+
+                        // T-0270: the book, drawn: what Help leads with. In a wide window what was read last stands under its figure.
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.maximumHeight: homeCol.broad ? 1e6 : implicitHeight + 90
+                            spacing: homeCol.spacing
+                            Pane {
+                                id: bookPane
+                                Layout.fillWidth: true; Layout.fillHeight: true
+                                title: qsTr("The book")
+                                note: win.topics.length > 0 ? qsTr("%1 parts").arg(win.catCards.length) : ""
+                                need: Math.max(8, win.catCards.length) * 21 + (homeCol.slim ? bookFig.height + Theme.s4 : 0)
+                                SetFailStrip {
+                                    visible: win.listLost
+                                    anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                    line: qsTr("The book could not be read")
+                                    busy: listAsk.open
+                                    onRetry: win.refresh()
+                                }
+                                Column {
+                                    id: bookWords
+                                    visible: !win.listLost
+                                    width: homeCol.slim ? parent.width : homeCol.broad ? 290 : 148
+                                    spacing: Theme.s2
+                                    Figure { id: bookFig; n: win.topics.length > 0 ? String(win.topics.length) : "–"; unit: qsTr("pages"); px: Theme.typePx(homeCol.broad ? 84 : 56) }
+                                    MbT { visible: !homeCol.slim; width: parent.width; elide: Text.ElideRight; px: 12; tone: 1; text: win.recent.length > 0 ? qsTr("%1 read lately").arg(win.recent.length) : qsTr("None read yet") }
+                                    MbT { visible: !homeCol.slim; width: parent.width; elide: Text.ElideRight; px: 12; tone: 2; text: win.marks.length > 0 ? qsTr("%1 bookmarked").arg(win.marks.length) : qsTr("Ctrl D bookmarks one") }
+                                }
+                                Column {
+                                    visible: homeCol.slim && !win.listLost
+                                    x: bookFig.implicitWidth + Theme.s7; width: parent.width - x
+                                    y: Math.round((bookFig.height - height) / 2)
+                                    spacing: Theme.s2
+                                    MbT { width: parent.width; elide: Text.ElideRight; px: 12; tone: 1; text: win.recent.length > 0 ? qsTr("%1 read lately").arg(win.recent.length) : qsTr("None read yet") }
+                                    MbT { width: parent.width; elide: Text.ElideRight; px: 12; tone: 2; text: win.marks.length > 0 ? qsTr("%1 bookmarked").arg(win.marks.length) : qsTr("Ctrl D bookmarks one") }
+                                }
+                                // what was marked and what was read last, as much as fits
+                                Column {
+                                    id: lately
+                                    visible: homeCol.broad && !win.listLost
+                                    readonly property var list: win.marks.map(function (m) { return { icon: "star", slug: m }; }).concat(win.recent.filter(function (r) { return !win.isMarked(r); }).map(function (r) { return { icon: "clock", slug: r }; }))
+                                    readonly property int fits: Math.max(0, Math.floor((parent.height - y - 24) / 30))
+                                    x: -Theme.s3; y: bookWords.height + Theme.s7
+                                    width: bookWords.width
+                                    SecHead { x: Theme.s3; width: parent.width - x; height: 24; text: qsTr("LATELY READ") }
+                                    Repeater {
+                                        model: homeCol.broad ? lately.list.slice(0, lately.fits) : []
+                                        delegate: Line { required property var modelData; width: lately.width; icon: modelData.icon; text: win.titleOf(modelData.slug); sub: win.topicOf(modelData.slug) ? win.topicOf(modelData.slug).category : ""; onHit: win.go(modelData.slug); onMenu: win.topicMenu({ kind: "topic", slug: modelData.slug, title: win.titleOf(modelData.slug) }) }
+                                    }
+                                    MbT { visible: lately.list.length === 0; x: Theme.s3; topPadding: Theme.s3; px: 12; tone: 2; text: qsTr("The pages you read stand here") }
+                                }
+                                ColumnLayout {
+                                    id: parts
+                                    x: homeCol.slim ? 0 : bookWords.width + Theme.s5; width: parent.width - x
+                                    y: homeCol.slim ? bookFig.height + Theme.s4 : 0; height: parent.height - y
+                                    spacing: 0
+                                    readonly property int nameW: homeCol.broad ? 270 : 120
+                                    readonly property int most: win.catCards.reduce(function (a, c) { return Math.max(a, c.count); }, 1)
+                                    readonly property int each: Math.max(3, Math.min(46, Math.floor((width - parts.nameW - 34) / parts.most)))
+                                    Repeater {
+                                        model: win.catCards
+                                        delegate: Item {
+                                            id: part
+                                            required property var modelData
+                                            required property int index
+                                            readonly property bool two: height >= 40 && homeCol.broad
+                                            Layout.fillWidth: true; Layout.fillHeight: true
+                                            Layout.minimumHeight: 21; Layout.preferredHeight: 21; Layout.maximumHeight: 92
+                                            Rectangle { visible: part.index > 0; width: parent.width; height: Theme.hair; color: Theme.soften(Theme.wineLine, 0.45) }
+                                            Item {
+                                                width: parts.nameW; height: parent.height
+                                                Accessible.role: Accessible.Button
+                                                Accessible.name: part.modelData.name
+                                                Accessible.onPressAction: win.go(part.modelData.first)
+                                                Column {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: parent.width - Theme.s4
+                                                    Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: part.modelData.name; color: partHov.hovered ? Theme.swaText : Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: part.two ? Theme.tBody : Theme.tLabel; font.weight: Font.Medium; renderType: Theme.textCrisp }
+                                                    MbT { visible: part.two; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight; px: 11; tone: 2; text: part.modelData.titles.replace(/ · /g, "\u00a0· ") }
+                                                }
+                                                HoverHandler { id: partHov; cursorShape: Qt.PointingHandCursor }
+                                                TapHandler { onTapped: win.go(part.modelData.first) }
+                                            }
+                                            Spines { id: partSpines; x: parts.nameW; y: Theme.s1; height: parent.height - 2 * y; each: parts.each; pages: win.topics.filter(function (t) { return t.category === part.modelData.name; }) }
+                                            MbT { x: parts.nameW + partSpines.width + Theme.s4; anchors.verticalCenter: parent.verticalCenter; px: 12; tone: 2; text: String(part.modelData.count) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         // T-0147: the stage. What Help opens on: the apps this book has a page about, each as itself.
                         Item {
                             id: shelfStage
                             visible: win.shelf.length > 0
                             Layout.fillWidth: true
-                            implicitHeight: shelfCol.implicitHeight + 2 * Theme.s4 + shelfPlate.inset
+                            implicitHeight: shelfCol.implicitHeight + Theme.s3 + Theme.s2 + shelfPlate.inset
                             Accessible.role: Accessible.Grouping
                             Accessible.name: qsTr("The apps in this book")
                             HoverHandler { id: shelfHov }
                             OwnKit.Plate { id: shelfPlate; anchors.fill: parent; radius: Theme.r3; lit: shelfHov.hovered; title: qsTr("The apps in this book"); note: String(win.shelf.length) }
                             Column {
                                 id: shelfCol
-                                x: Theme.s5; y: Theme.s4 + shelfPlate.inset
-                                width: parent.width - 2 * Theme.s5
+                                x: Theme.s4; y: Theme.s3 + shelfPlate.inset
+                                width: parent.width - 2 * Theme.s4
                                 spacing: Theme.s2
                                 Row {
                                     visible: !Theme.mxBleed          // on the black glass they stand in the frame's line
@@ -896,47 +1173,34 @@ AppWindow {
                                     }
                                 }
                                 Flow {
+                                    id: shelfFlow
                                     width: parent.width
-                                    spacing: Theme.s1
+                                    // as few rows as fit, and the apps shared out evenly among them
+                                    readonly property int most: Math.max(1, Math.floor(width / 70))
+                                    readonly property int across: Math.max(1, Math.ceil(win.shelf.length / Math.ceil(win.shelf.length / shelfFlow.most)))
                                     Repeater {
                                         model: win.shelf
-                                        ShelfApp { required property var modelData; slug: modelData.slug; icon: modelData.icon; name: modelData.name }
+                                        ShelfApp { required property var modelData; width: Math.floor(shelfFlow.width / shelfFlow.across); slug: modelData.slug; icon: modelData.icon; name: modelData.name }
                                     }
                                 }
                             }
                         }
-                        RowLayout {
+                        GridLayout {
                             Layout.fillWidth: true
-                            spacing: homeCol.spacing
-                            Tile { icon: "home"; title: qsTr("Start here"); sub: qsTr("The first ten minutes: the bar, Start, windows and where things are."); onTapped: win.go(win.firstOf("Start here", win.book[0] || "")) }
-                            Tile { icon: "star"; title: qsTr("What's new"); sub: qsTr("Everything that changed lately, with a pointer to each."); onTapped: win.go(win.topicOf("whats-new") ? "whats-new" : win.firstOf("What's new", win.book[0] || "")) }
+                            columns: homeCol.width >= 1100 ? 6 : homeCol.slim ? 2 : 3
+                            Layout.fillHeight: false
+                            columnSpacing: homeCol.spacing; rowSpacing: homeCol.spacing
+                            Tile { icon: "home"; title: qsTr("Start here"); sub: qsTr("The first ten minutes: the bar, Start, windows and where things are."); onTapped: win.goFirst(win.firstOf("Start here", win.book[0] || "")) }
+                            Tile { icon: "star"; title: qsTr("What's new"); sub: qsTr("Everything that changed lately, with a pointer to each."); onTapped: win.goFirst(win.topicOf("whats-new") ? "whats-new" : win.firstOf("What's new", win.book[0] || "")) }
+                            Tile { icon: "key"; title: qsTr("Keyboard shortcuts"); sub: qsTr("Every shortcut this desktop listens for right now."); onTapped: win.go("@keys") }
+                            Tile { icon: "warn"; hot: true; title: qsTr("Something is wrong"); sub: qsTr("Condition's health checks: what is failing, and the fix."); onTapped: win.troubleshoot() }
+                            Tile { icon: "help"; title: qsTr("Take the tour"); sub: qsTr("A guided walk: Start, search, the flyout, the widgets."); onTapped: Bus.openTour() }
+                            Tile { icon: "user"; title: qsTr("Run the welcome again"); sub: qsTr("Your picture, Wi-Fi, wallpaper and privacy choices."); onTapped: Bus.openWelcome() }
                         }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: homeCol.spacing
-                            Tile { icon: "key"; title: qsTr("Keyboard shortcuts"); sub: qsTr("Every shortcut this desktop is listening for right now — searchable."); onTapped: win.go("@keys") }
-                            Tile { icon: "warn"; hot: true; title: qsTr("Something is wrong"); sub: qsTr("Open Condition's health checks: what is failing, the fix, and what happens if you wait."); onTapped: win.troubleshoot() }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: homeCol.spacing
-                            Tile { icon: "help"; title: qsTr("Take the tour"); sub: qsTr("A guided walk that points at Start, search, the flyout, the widgets, Task View and Settings."); onTapped: Bus.openTour() }
-                            Tile { icon: "user"; title: qsTr("Run the welcome again"); sub: qsTr("Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."); onTapped: Bus.openWelcome() }
-                        }
-                        RowLayout {
-                            visible: win.tipNow !== null
-                            Layout.fillWidth: true
-                            spacing: homeCol.spacing
-                            Tile {
-                                icon: "bell"; title: qsTr("Tip of the day")
-                                sub: win.tipNow ? win.tipNow.text : ""
-                                onTapped: if (win.tipNow) win.go(win.tipNow.slug)
-                            }
-                            SetButton { small: true; ghost: true; text: qsTr("Next tip"); onClicked: win.tipShift = win.tipShift + 1 }
-                        }
-                        SecHead { visible: win.marks.length > 0; text: qsTr("BOOKMARKS") }
+                        TipPane { visible: win.tipNow !== null; Layout.fillWidth: true }
+                        SecHead { visible: !homeCol.broad && win.marks.length > 0; text: qsTr("BOOKMARKS") }
                         Repeater {
-                            model: win.marks
+                            model: homeCol.broad ? [] : win.marks
                             AppRow {
                                 required property var modelData
                                 required property int index
@@ -949,9 +1213,9 @@ AppWindow {
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.topicMenu({ kind: "mark", slug: parent.modelData, title: win.titleOf(parent.modelData) }) }
                             }
                         }
-                        SecHead { visible: win.recent.length > 0; text: qsTr("RECENTLY READ") }
+                        SecHead { visible: !homeCol.broad && win.recent.length > 0; text: qsTr("RECENTLY READ") }
                         Repeater {
-                            model: win.recent
+                            model: homeCol.broad ? [] : win.recent
                             AppRow {
                                 required property var modelData
                                 required property int index
@@ -964,24 +1228,6 @@ AppWindow {
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.topicMenu({ kind: "topic", slug: parent.modelData, title: win.titleOf(parent.modelData) }) }
                             }
                         }
-                        SecHead { text: qsTr("BROWSE THE BOOK") }
-                        GridLayout {
-                            Layout.fillWidth: true
-                            columns: width > 560 ? 2 : 1
-                            columnSpacing: homeCol.spacing
-                            rowSpacing: homeCol.spacing
-                            Repeater {
-                                model: win.catCards
-                                Tile {
-                                    required property var modelData
-                                    icon: "book"
-                                    title: modelData.name + "  ·  " + modelData.count
-                                    sub: modelData.titles
-                                    implicitHeight: 76
-                                    onTapped: win.go(modelData.first)
-                                }
-                            }
-                        }
                     }
                 }
                 ScrollRail { visible: win.isHome; flick: homeFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
@@ -990,7 +1236,48 @@ AppWindow {
                 ColumnLayout {
                     anchors.fill: parent
                     visible: win.isKeys
-                    spacing: Theme.s3
+                    spacing: Theme.s4
+                    // T-0270: the keyboard leads; the chosen shortcut is lit on it and said beside it
+                    Pane {
+                        id: kbPane
+                        readonly property var sel: { var r = win.keyRows[win.keySel]; return r && !r.head ? r : null; }
+                        readonly property bool big: width >= 1000
+                        Layout.fillWidth: true
+                        title: qsTr("Shortcuts")
+                        note: kbPane.sel ? kbPane.sel.group : ""
+                        need: kbPane.big ? 270 : 168
+                        Column {
+                            id: kbWords
+                            width: kbPane.big ? Math.round(parent.width * 0.22) : Math.max(150, parent.width - kbDraw.width - Theme.s6)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.s2
+                            Figure { n: win.bindsLoaded && !win.bindsError.length ? String(win.keyCount) : "–"; unit: win.keyQuery.trim() !== "" ? qsTr("match") : qsTr("shortcuts"); px: Theme.typePx(kbPane.big ? 84 : 48) }
+                            Text { visible: kbPane.sel !== null; width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: kbPane.sel ? String(kbPane.sel.keys).split("+").join(" + ") : ""; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.Medium; renderType: Theme.textCrisp }
+                            MbT { visible: kbPane.sel !== null; width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight; px: 12; tone: 1; text: kbPane.sel ? kbPane.sel.does : "" }
+                        }
+                        KeyBoard { id: kbDraw; x: kbPane.big ? Math.round((kbWords.width + parent.width - kbSplit.width - width) / 2) : parent.width - width; height: parent.height; width: Math.min(parent.width - 170, height * 2.5); down: kbPane.sel ? String(kbPane.sel.keys).split("+") : [] }
+                        // how the shortcuts are shared out: each kind with its number, as long as it is many
+                        Column {
+                            id: kbSplit
+                            readonly property var kinds: { var out = [], at = {}; win.keyRows.forEach(function (r) { if (r.head) return; if (at[r.group] === undefined) { at[r.group] = out.length; out.push({ name: r.group, n: 0 }); } out[at[r.group]].n++; }); return out; }
+                            readonly property int most: kbSplit.kinds.reduce(function (a, k) { return Math.max(a, k.n); }, 1)
+                            visible: kbPane.big
+                            width: kbPane.big ? Math.round(parent.width * 0.22) : 0
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            Repeater {
+                                model: kbPane.big ? kbSplit.kinds : []
+                                delegate: Item {
+                                    id: kind
+                                    required property var modelData
+                                    width: kbSplit.width; height: Math.min(34, Math.floor(kbSplit.parent.height / Math.max(1, kbSplit.kinds.length)))
+                                    MbT { id: kindN; anchors.verticalCenter: parent.verticalCenter; px: 12; tone: 1; width: 112; elide: Text.ElideRight; text: kind.modelData.name }
+                                    Rectangle { x: 120; anchors.verticalCenter: parent.verticalCenter; width: Math.max(2, Math.round((parent.width - 150) * kind.modelData.n / kbSplit.most)); height: 3; radius: 1.5; color: Theme.wineGraph }
+                                    MbT { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; px: 12; tone: 0; text: String(kind.modelData.n) }
+                                }
+                            }
+                        }
+                    }
                     SetField {
                         id: keyField
                         Layout.fillWidth: true
@@ -1005,86 +1292,96 @@ AppWindow {
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
-                        ListView {
+                        // as many columns as have room, each with its share of the rows; the keys stand before what they do
+                        Flickable {
                             id: keyList
+                            readonly property int across: Math.max(1, Math.min(4, Math.floor(width / (400 * Math.max(1, win.zoom)))))
+                            readonly property int per: Math.max(1, Math.ceil(win.keyRows.length / keyList.across))
+                            readonly property int rowH: Math.round(28 * win.zoom)
+                            readonly property int capsW: Math.round(166 * win.zoom)
                             anchors.fill: parent
-                            anchors.margins: Theme.s3
                             clip: true
+                            contentWidth: width
+                            contentHeight: keyCols.height
                             boundsBehavior: Flickable.StopAtBounds
-                            model: win.keyRows
-                            currentIndex: win.keySel
-                            onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-                            delegate: Item {
-                                id: krow
-                                required property var modelData
-                                required property int index
-                                width: keyList.width - Theme.s4
-                                height: krow.modelData.head ? 34 : Math.round(30 * win.zoom)
-                                HoverHandler { id: kHov }
-                                TapHandler { id: rfTap1; enabled: !krow.modelData.head; onTapped: { win.keySel = krow.index; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
-                                TapHandler { enabled: !krow.modelData.head; acceptedButtons: Qt.RightButton; onTapped: { win.keySel = krow.index; win.keyMenu(krow.modelData); } }
-                                RoseFace {
-                                    plain: true; asRow: true; on: win.keySel === krow.index; pressed: rfTap1.pressed; hot: kHov.hovered
-                                    visible: !krow.modelData.head
-                                    anchors.fill: parent
-                                    anchors.topMargin: 1
-                                    anchors.bottomMargin: 1
-                                    radius: 5
-                                    color: win.keySel === krow.index ? FaceKit.instWashHot : (kHov.hovered ? FaceKit.instWash : "transparent")
-                                }
-                                Text {
-                                    visible: krow.modelData.head
-                                    renderType: Theme.textCrisp
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: Theme.s3
-                                    anchors.bottom: parent.bottom
-                                    anchors.bottomMargin: Theme.s2
-                                    textFormat: Text.PlainText
-                                    text: String(krow.modelData.does).toUpperCase()
-                                    color: FaceKit.instDim
-                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
-                                    font.pixelSize: Theme.instTLabel
-                                    font.weight: Font.DemiBold
-                                    font.letterSpacing: 0.14 * Theme.instTLabel
-                                }
-                                RowLayout {
-                                    visible: !krow.modelData.head
-                                    anchors.fill: parent
-                                    anchors.leftMargin: Theme.s3
-                                    anchors.rightMargin: Theme.s3
-                                    spacing: Theme.s4
-                                    Text {
-                                        renderType: Theme.textCrisp
-                                        Layout.fillWidth: true
-                                        textFormat: Text.PlainText
-                                        text: krow.modelData.does
-                                        color: Theme.swaTextValue
-                                        font.family: Theme.fUi
-                                        font.pixelSize: Math.round(Theme.tLabel * win.zoom)
-                                        elide: Text.ElideRight
-                                    }
-                                    Row {
-                                        spacing: 4
+                            function show() {
+                                var y = (win.keySel % keyList.per) * keyList.rowH;
+                                if (y < keyList.contentY + keyList.rowH) keyList.contentY = Math.max(0, y - keyList.rowH);
+                                else if (y + keyList.rowH > keyList.contentY + keyList.height) keyList.contentY = Math.min(Math.max(0, keyList.contentHeight - keyList.height), y + keyList.rowH - keyList.height);
+                            }
+                            Connections { target: win; function onKeySelChanged() { keyList.show(); } }
+                            Row {
+                                id: keyCols
+                                spacing: Theme.s6
+                                Repeater {
+                                    model: win.isKeys ? keyList.across : 0
+                                    delegate: Column {
+                                        id: kcol
+                                        required property int index
+                                        width: Math.floor((keyList.width - Theme.s4 - (keyList.across - 1) * keyCols.spacing) / keyList.across)
                                         Repeater {
-                                            model: krow.modelData.head ? [] : String(krow.modelData.keys).split("+")
-                                            Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.5); SwaPool {}
-                                                required property string modelData
-                                                width: capT.implicitWidth + 12
-                                                height: Math.round(20 * win.zoom)
-                                                radius: 4
-                                                color: Theme.mxBleed ? "transparent" : FaceKit.a(Theme.swaVoid, 0.5)
-                                                border.width: 1
-                                                border.color: Theme.mxBleed ? "transparent" : win.iceHair
+                                            model: win.keyRows.slice(kcol.index * keyList.per, (kcol.index + 1) * keyList.per)
+                                            delegate: Item {
+                                                id: krow
+                                                required property var modelData
+                                                required property int index
+                                                readonly property int at: kcol.index * keyList.per + krow.index
+                                                width: kcol.width
+                                                height: keyList.rowH
+                                                HoverHandler { id: kHov }
+                                                TapHandler { id: rfTap1; enabled: !krow.modelData.head; onTapped: { win.keySel = krow.at; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
+                                                TapHandler { enabled: !krow.modelData.head; acceptedButtons: Qt.RightButton; onTapped: { win.keySel = krow.at; win.keyMenu(krow.modelData); } }
+                                                RoseFace {
+                                                    plain: true; asRow: true; on: win.keySel === krow.at; pressed: rfTap1.pressed; hot: kHov.hovered
+                                                    visible: !krow.modelData.head
+                                                    anchors.fill: parent
+                                                    anchors.topMargin: 1
+                                                    anchors.bottomMargin: 1
+                                                    radius: 5
+                                                    color: win.keySel === krow.at ? FaceKit.instWashHot : (kHov.hovered ? FaceKit.instWash : "transparent")
+                                                }
+                                                SecHead { visible: krow.modelData.head; x: Theme.s3; width: parent.width - x; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2; text: String(krow.modelData.does).toUpperCase() }
+                                                Row {
+                                                    id: caps
+                                                    visible: !krow.modelData.head
+                                                    x: Theme.s3
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    spacing: Theme.s1
+                                                    Repeater {
+                                                        model: krow.modelData.head ? [] : String(krow.modelData.keys).split("+")
+                                                        Rectangle {
+                                                            required property string modelData
+                                                            width: Math.max(height, capT.implicitWidth + 12)
+                                                            height: Math.round(20 * win.zoom)
+                                                            radius: 4; antialiasing: true
+                                                            color: Theme.soften(Theme.mbW, 0.04)
+                                                            border.width: 1
+                                                            border.color: Theme.mxBleed ? Theme.soften(Theme.mbW, 0.24) : win.iceHair
+                                                            Text {
+                                                                id: capT
+                                                                renderType: Theme.textCrisp
+                                                                anchors.centerIn: parent
+                                                                textFormat: Text.PlainText
+                                                                text: parent.modelData
+                                                                color: FaceKit.text
+                                                                font.family: Theme.swaNum; font.features: Theme.swaTnum
+                                                                font.pixelSize: Math.round(Theme.tMicro * win.zoom)
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                                 Text {
-                                                    id: capT
+                                                    visible: !krow.modelData.head
                                                     renderType: Theme.textCrisp
-                                                    anchors.centerIn: parent
+                                                    x: Math.max(keyList.capsW, caps.x + caps.width + Theme.s4)
+                                                    width: parent.width - x - Theme.s2
+                                                    anchors.verticalCenter: parent.verticalCenter
                                                     textFormat: Text.PlainText
-                                                    text: parent.modelData
-                                                    color: FaceKit.text
-                                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
-                                                    font.pixelSize: Math.round(Theme.tMicro * win.zoom)
+                                                    text: krow.modelData.does
+                                                    color: Theme.swaTextValue
+                                                    font.family: Theme.fUi
+                                                    font.pixelSize: Math.round(Theme.tLabel * win.zoom)
+                                                    elide: Text.ElideRight
                                                 }
                                             }
                                         }
@@ -1092,7 +1389,7 @@ AppWindow {
                                 }
                             }
                         }
-                        ScrollRail { flick: keyList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        ScrollRail { flick: keyList; visible: keyList.contentHeight > keyList.height + 1; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
                         SetEmpty {
                             visible: win.bindsLoaded && win.keyCount === 0
                             anchors.fill: parent
@@ -1106,9 +1403,12 @@ AppWindow {
                 // ── A PAGE OF THE BOOK ───────────────────────────────────
                 Flickable {
                     id: pageFlick
-                    anchors.fill: parent
-                    anchors.rightMargin: Theme.s4
-                    visible: win.isTopic
+                    // T-0270: a line of words that can be read, not the whole width of the screen
+                    readonly property bool beside: parent.width >= 900
+                    x: beside ? Theme.s5 : 0
+                    width: beside ? Math.min(parent.width - 300 - Theme.s6 - x, Math.round(820 * win.zoom)) : parent.width - Theme.s4
+                    height: parent.height
+                    visible: win.isTopic && !win.pageUnread
                     clip: true
                     contentWidth: width
                     contentHeight: pageCol.height
@@ -1143,25 +1443,96 @@ AppWindow {
                             visible: win.book.length > 1
                             SetButton {
                                 visible: win.bookAt > 0
-                                ghost: true; small: true; icon: "prev"
+                                ghost: true; small: true; icon: "chevl"
                                 text: win.bookAt > 0 ? win.titleOf(win.book[win.bookAt - 1]) : ""
                                 onClicked: win.go(win.book[win.bookAt - 1])
                             }
                             Item { Layout.fillWidth: true }
                             SetButton {
                                 visible: win.bookAt >= 0 && win.bookAt < win.book.length - 1
-                                ghost: true; small: true; icon: "next"
+                                ghost: true; small: true; icon: "chev"
                                 text: win.bookAt >= 0 && win.bookAt < win.book.length - 1 ? win.titleOf(win.book[win.bookAt + 1]) : ""
                                 onClicked: win.go(win.book[win.bookAt + 1])
                             }
                         }
                     }
                 }
+                SetEmpty {
+                    visible: win.pageUnread && (win.pageFault === "gone" || pageAsk.slow)
+                    x: pageFlick.x; width: pageFlick.width; height: Math.min(parent.height, 360)
+                    icon: win.pageFault === "gone" ? "search" : "book"
+                    title: win.pageFault === "gone" ? qsTr("The book has no such page") : qsTr("Reading the page…")
+                    text: win.pageFault === "gone" ? qsTr("Search on the left, or start from Home.") : ""
+                }
+                SetEmpty {
+                    visible: win.pageUnread && win.pageFault === "unread"
+                    x: pageFlick.x; width: pageFlick.width; height: Math.min(parent.height, 360)
+                    icon: "warn"; error: true
+                    title: qsTr("This page could not be read")
+                    text: qsTr("Its text did not come. Another try may bring it.")
+                    SetButton { small: true; icon: "redo"; text: qsTr("Try again"); onClicked: win.openSlug(win.slug) }
+                }
                 ScrollRail {
-                    visible: win.isTopic
+                    visible: pageFlick.visible
                     flick: pageFlick
-                    anchors.right: parent.right
+                    x: pageFlick.beside ? pageFlick.x + pageFlick.width + Theme.s3 : parent.width - width
                     anchors.top: parent.top; anchors.bottom: parent.bottom
+                }
+                // beside a page: where it stands in the book, its headings, and the other pages of its part
+                Loader {
+                    active: win.isTopic && pageFlick.beside
+                    x: pageFlick.x + pageFlick.width + Theme.s6
+                    width: parent.width - x; height: parent.height
+                    sourceComponent: ColumnLayout {
+                        id: aside
+                        readonly property var kin: win.topics.filter(function (t) { return t.category === win.pageCat; })
+                        spacing: Theme.s4
+                        Pane {
+                            visible: win.bookAt >= 0
+                            Layout.fillWidth: true
+                            title: qsTr("Page")
+                            note: win.pageCat
+                            need: 92
+                            Figure { id: pageFig; n: String(win.bookAt + 1); unit: qsTr("of %1").arg(win.book.length); px: Theme.typePx(48) }
+                            Spines { y: parent.height - height; height: 26; each: Math.max(4, Math.floor(parent.width / Math.max(1, win.topics.length))); pages: win.topics; now: win.slug }
+                        }
+                        Pane {
+                            visible: win.headings.length > 1
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.preferredHeight: implicitHeight; Layout.maximumHeight: implicitHeight; Layout.minimumHeight: 90
+                            title: qsTr("On this page")
+                            note: String(win.headings.length)
+                            need: win.headings.length * 28
+                            Flickable {
+                                anchors.fill: parent; anchors.leftMargin: -Theme.s3; anchors.rightMargin: -Theme.s3; clip: true; boundsBehavior: Flickable.StopAtBounds
+                                contentWidth: width; contentHeight: headCol.height
+                                Column {
+                                    id: headCol
+                                    width: parent.width
+                                    Repeater { model: win.headings; delegate: Line { required property var modelData; width: headCol.width; implicitHeight: 28; indent: modelData.level > 2 ? Theme.s5 : 0; text: modelData.text; onHit: win.jumpTo(modelData.text) } }
+                                }
+                            }
+                        }
+                        Pane {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 110
+                            title: win.pageCat.length ? win.pageCat : qsTr("Help")
+                            note: String(aside.kin.length)
+                            Flickable {
+                                id: kinFlick
+                                anchors.fill: parent; anchors.leftMargin: -Theme.s3; anchors.rightMargin: -Theme.s3; clip: true; boundsBehavior: Flickable.StopAtBounds
+                                contentWidth: width; contentHeight: kinCol.height
+                                Column {
+                                    id: kinCol
+                                    width: parent.width
+                                    Repeater { model: aside.kin; delegate: Line { required property var modelData; width: kinCol.width; text: modelData.title; on: modelData.slug === win.slug; sub: modelData.summary || ""; onHit: win.go(modelData.slug); onMenu: win.topicMenu({ kind: "topic", slug: modelData.slug, title: modelData.title }) } }
+                                }
+                            }
+                            ScrollRail { flick: kinFlick; visible: kinFlick.contentHeight > kinFlick.height + 1; anchors.right: parent.right; anchors.rightMargin: -Theme.s4; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                        }
+                    }
                 }
             }
         }

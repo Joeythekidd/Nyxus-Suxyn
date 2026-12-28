@@ -247,13 +247,13 @@ def main():
         ok(got.get(k, NONE)["ticks"] < 80 and any(p[5] == last for p in keys) and any(p[5] == "More" for p in keys) and not over, "half a screen, %s: every key and the list stay inside the page %s" % (k, over[:4]))
 
     dead = str(SHORT / "mute")
-    got, log = boot("later", (("sources", 'm.go("sources")', "m.care.total === 36"), ("more", 'top.sh("mkdir $HOME/Music/New; for n in 1 2 3; do cp $HOME/Music/*/Tidewater/0$n*.wav $HOME/Music/New/; done", m.refresh)', "m.tracks.length === 39 && m.care.total === 39"),
+    got, log = boot("later", (("sources", 'm.go("sources")', "m.care.total === 36"), ("more", 'top.sh("mkdir $HOME/Music/New; for n in 1 2 3; do cp $HOME/Music/*/Tidewater/0$n*.wav $HOME/Music/New/; done", m.look)', "m.tracks.length === 39 && m.care.total === 39"),
                               ("before", 'm.go("sound")', "m.eqSays.length > 0"), ("play", 'm.playRows(m.songsRows, 2, "Songs")', "m.isPlaying"),
                               ("silent", 'top.sh("touch %s", top.other)' % dead, 'm.eqSays.indexOf("Could not") === 0'), ("again", 'top.sh("rm %s", top.other)' % dead, 'm.eqSays.indexOf("Could not") < 0 && !m.eqBusy && m.eqSays.length > 0'),
                               ("shut", 'top.sh("chmod 555 $HOME/.config/nyxus", top.other)', 'm.eqSays.indexOf("could not be saved") > 0 || m.eqSays.indexOf("Could not be saved") === 0'),
                               ("open", 'top.sh("chmod 755 $HOME/.config/nyxus", top.other)', 'm.eqSays.indexOf("not be saved") < 0 && !m.eqBusy'),
-                              ("away", 'm.go("home"); top.sh("mv $HOME/Music $HOME/Away", m.refresh)', 'has("Your music folder is not there") && has("Try again")'), ("gone", 'm.go("sources")', 'has("Not found")'),
-                              ("back", 'top.sh("mv $HOME/Away $HOME/Music", m.refresh)', "m.tracks.length === 39 && m.care.total === 39")), dies=True)
+                              ("away", 'm.go("home"); top.sh("mv $HOME/Music $HOME/Away", m.look)', 'has("Your music folder is not there") && has("Try again")'), ("gone", 'm.go("sources")', 'has("Not found")'),
+                              ("back", 'top.sh("mv $HOME/Away $HOME/Music", m.look)', "m.tracks.length === 39 && m.care.total === 39")), dies=True)
     ok(len(got) == 11, "the runs with a helper that dies, a shut settings folder and a folder that goes away (%s)" % ", ".join(got))
     a, b = got.get("more", NONE), got.get("back", NONE)
     ok(a["songs"] == a["care"] == 39 and b["songs"] == b["care"] == 39, "Folders & players: the figures are those of the listing beside them (%s of %s, %s of %s)" % (a["care"], a["songs"], b["care"], b["songs"]))
@@ -274,7 +274,7 @@ def main():
     got, log = boot("never", (("home", 'm.go("home")', 'kind("MediaEmpty") && has("Your music goes here")'),), music=False, folder=False)
     e = got.get("home", NONE)
     ok(says(e, "Your music goes here", "Add music folder") and not says(e, "not there") and not says(e, "Try again") and not says(e, "drive"), "a home that never had a Music folder: the friendly start, no word of a lost drive")
-    print("test_t0258_media_shown: %s" % ("PASS" if not BAD else "FAIL %d" % len(BAD)))
+    print("test_t0258_media_shown: %s" % ("PASS" if not BAD else "FAIL %d: %s" % (len(BAD), " | ".join(BAD)[:900])))
     if not os.environ.get("KEEP"): shutil.rmtree(RUN, ignore_errors=True); shutil.rmtree(SHORT, ignore_errors=True)
     return 1 if BAD else 0
 

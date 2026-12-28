@@ -1,19 +1,28 @@
-# Nyxus Suxyn 2.0.0 — release notes
+# Nyxus Suxyn 2.1.0 — release notes
 
 <!-- release:image -->
-Version 2.0.0 is the signed image `nyxus-suxyn-2026.12.27-x86_64.iso`: 6.0 GiB (6,465,044,480 bytes), built from commit `7bf2fe25` with 380 packages on its list.
+Version 2.1.0 is the signed image `nyxus-suxyn-2026.12.28-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `3ad5e1f4` with 380 packages on its list.
 
 | File | |
 |---|---|
-| [`nyxus-suxyn-2026.12.27-x86_64.iso`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso) | the image |
-| [`.sha256`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.b2) | checksums |
-| [`.sig`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sig) | the signature |
-| [`.buildinfo`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.buildinfo) | how it was made |
+| [`nyxus-suxyn-2026.12.28-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso) | the image |
+| [`.sha256`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2) | checksums |
+| [`.sig`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig) | the signature |
+| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo) | how it was made |
 
-SHA-256: `d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360`
+SHA-256: `bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890`
 <!-- /release:image -->
 
 **Signed by:** Nyxus OS Packaging, key `7537 EEED 1D9F CC21 0A36  B386 6E39 E1D8 D3AE 8D40`
+
+## Since 2.0.0
+
+The whole list is in [`CHANGELOG.md`](../CHANGELOG.md). In short:
+
+- **Encrypt system** is ticked from the start in the installer. Without its passphrase there is no way into the disk.
+- **Shield** watches downloads, autostart entries, open ports and USB devices from sign-in on. It only watches.
+- **Kernel updates survive a power cut**, and the start-up image holds only the drivers of this computer.
+- **A night sky in the terminal, six wallpapers drawn in characters**, new equalizer presets, and lighter smoke in the bar.
 
 ## Since 1.0.0
 
@@ -29,7 +38,7 @@ Three things matter most to people who have 1.0.0:
 
 ## Version scheme
 
-The release has a number, `MAJOR.MINOR.PATCH`: this one is 2.0.0. The image
+The release has a number, `MAJOR.MINOR.PATCH`: this one is 2.1.0. The image
 file has a date in its name instead, `nyxus-suxyn-YYYY.MM.DD-x86_64.iso`: the
 UTC date of the commit being baked. That is the date `archiso` stamps into the
 image (`iso_version` in `iso-builder/profile/profiledef.sh`). A second image
@@ -97,10 +106,10 @@ The public key is not kept beside the image. It is in the source tree, `packagin
 
 <!-- release:check -->
 ```bash
-sha256sum -c nyxus-suxyn-2026.12.27-x86_64.iso.sha256      # integrity
+sha256sum -c nyxus-suxyn-2026.12.28-x86_64.iso.sha256      # integrity
 gpg --import nyxus-signing.asc      # once
 gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40 # must match a fingerprint you got from a second source
-gpg --verify nyxus-suxyn-2026.12.27-x86_64.iso.sig nyxus-suxyn-2026.12.27-x86_64.iso
+gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64.iso
 ```
 <!-- /release:check -->
 
@@ -130,9 +139,11 @@ the image is the one that was built.
 - **Tested:** the image of 1.0.0 was installed from start to finish on a QEMU/KVM
   virtual machine (UEFI/OVMF): Erase disk with Encrypt system (LUKS2), Btrfs
   and a swap file, then the disk unlock, the boot animation, the login screen
-  and a sign-in to the desktop. Earlier builds of the same tree run on the
-  author's own laptops. This release has not been tested on other hardware
-  yet.
+  and a sign-in to the desktop. Nyxus Suxyn is
+  installed on the author's three laptops: an MSI Stealth GS77 from the image of
+  2.0.0, a Lenovo IdeaPad 1 from a test image of 2.1, and an Alienware 15 from an
+  early image. This exact image has not been installed on a real computer yet,
+  and nothing was tested on other hardware.
 - **BIOS/CSM boot** is built in but has not been regularly tested. UEFI is
   the tested path.
 - **NVIDIA graphics: Turing (GTX 16xx / RTX 20xx) and newer only.** The image
@@ -148,8 +159,11 @@ the image is the one that was built.
   Do not expect a usable desktop in an RTL language.
 - **Secure Boot:** turn it off in the firmware. The image is not signed for
   Secure Boot.
-- **Disk encryption** is off unless you tick **Encrypt system** in the
-  installer.
+- **Disk encryption** is on unless you untick **Encrypt system** in the
+  installer. There is no way into the disk without its passphrase: write it
+  down before you install.
+- **System Monitor on laptops with Intel graphics** can show the graphics chip
+  busier than it is. The repair is ready and comes as an update.
 - **"Restart shell" can, rarely, leave the shell down** until the fallback
   card is closed. It needs the button to be pressed in a window of about a
   millisecond while the shell is already being restarted. Closing the card

@@ -232,11 +232,12 @@ class Box(unittest.TestCase):
         self.addCleanup(self.clean)
         for d in ("usr/local/bin", "usr/local/libexec", "opt", "etc/pacman.d/hooks", "var/lib/pacman/local", "var/cache/pacman/pkg", "var/log", "var/tmp", "home", "root", "channel", *FARM):
             (self.t / d).mkdir(parents=True, exist_ok=True)
+        ours = {p.name for p in (REPO / "bin").iterdir()}           # this machine may have nyxus-tools itself: its programs are not in the box
         for d in FARM:
             for e in os.scandir("/" + d):
-                if not (self.t / d / e.name).exists() and not e.name.startswith("nyxus"):
+                if not (self.t / d / e.name).exists() and not e.name.startswith("nyxus") and not (d == "usr/bin" and e.name in ours):
                     (self.t / d / e.name).symlink_to("/host/%s/%s" % (d, e.name))
-        for d in ("usr/share/libalpm/hooks", "usr/share/polkit-1/actions"):
+        for d in ("usr/share/libalpm/hooks", "usr/share/polkit-1/actions", "usr/lib/tmpfiles.d", "usr/lib/systemd"):
             (self.t / d).unlink()
             (self.t / d).mkdir()
         self.put("etc/passwd", "root:x:0:0::/root:/bin/bash\n")
@@ -296,7 +297,8 @@ class Box(unittest.TestCase):
             view += [snapshots, self.t / "snapshots", "/.snapshots"] if snapshots == "--bind" else ["--dir", "/.snapshots"]
         view += ["--clearenv", "--setenv", "HOME", "/root", "--setenv", "PATH", "/usr/local/bin:/usr/bin", "--setenv", "LANG", "C.UTF-8", "--chdir", "/"]
         r = subprocess.run([str(a) for a in [*view, *cmd]], stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
+        if rc is not None:                                          # None: cut off, any number
+            self.assertEqual(r.returncode, rc, r.stdout + r.stderr)
         return r.stdout + r.stderr
 
     def have(self):

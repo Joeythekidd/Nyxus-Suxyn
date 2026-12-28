@@ -162,7 +162,7 @@ def run():
     # colour flashes) — do NOT also start nyxus-beatd, which would fight it
     # over general:col.active_border. Restored exactly on exit.
     eww_push(True)
-    notify("NYXUS SUPERNOVA", "ENGAGED — the rig is locked to the beat", "critical")
+    notify("NYXUS SUPERNOVA", "ENGAGED — the rig is locked to the beat")
 
     cava, cfgpath = start_cava()
     sock = mpv_connect()

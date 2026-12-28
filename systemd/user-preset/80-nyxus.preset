@@ -15,6 +15,8 @@
 #                             started by their timers
 enable nyxus-update-check.timer
 enable nyxus-usb-watch.service
+# T-0307: the live guardian (docs/SHIELD-DAEMON.md)
+enable nyxus-shieldd.service
 enable nyxus-sentry.timer
 enable nyxus-crashd.service
 enable nyxus-trust-watch.timer

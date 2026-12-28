@@ -1184,9 +1184,13 @@ void main() {
     // goes with it (exactly 0 then). See `dyeGrow`.
     gGrow = base.w > 0.5 ? 1.0 : dyeGrow();
     gLod = gGrow > 1.0 ? log2(gGrow) : 0.0;
+    // T-0327: the shadow glow (the bar's black smoke) is made of three taps, the height here, near and over the whole
+    // field. The paint in full light, `c` below, is thrown away there: eleven more taps and four powers, on every pixel.
+    bool dark = shadow.x > 0.0 && liquid.x <= 0.0 && base.w <= 0.5;
 
 #ifndef NYX_OPEN_TOP
     float fine = step(base.w, 0.5);          // (never in the reference-exact mode)
+    if (dark) fine = 0.0;
     vec3 raw = texture(dye, uv).rgb;
     if (fine * crisp > 0.0) raw = mix(raw, dyeCrisp(uv), fine * crisp);
     vec3 lin = raw;
@@ -1227,6 +1231,7 @@ void main() {
     // always was), and less the higher the paint has climbed: `bias` is the
     // host asking for it to diffuse up there.
     float fine = (base.w > 0.5 || fogA.x > 0.0) ? 0.0 : 1.0 - clamp(bias, 0.0, 1.0);
+    if (dark) fine = 0.0;
     vec3 raw = texture(dye, uv, bias).rgb;
     if (fine * crisp > 0.0) raw = mix(raw, dyeCrisp(uv), fine * crisp);
     vec3 lin = raw;                          // (the paint before it evaporates)
@@ -1297,6 +1302,7 @@ void main() {
     // reference's bloom exactly.
     float bloomG = look.y * (1.0 + 0.45 * audio.x + 0.60 * audio.w);
     vec3 c = body;
+    if (!dark) {
     vec3 nearB = textureLod(dye, uv, 1.5 + gLod).rgb;
 #ifndef NYX_OPEN_TOP
     c += 0.10 * bloomG * nearB;
@@ -1312,6 +1318,7 @@ void main() {
     // thins and evaporates with the paint it belongs to.
     if (fine > 0.0) c = max(c + 0.18 * fine * thin * evap * (lin - nearB), 0.0);
 #endif
+    }
 
     // wet sheen: pseudo-normal from paint height, light drifts with time
     // T-0086: the three height taps are fetched only for a host that uses
@@ -1319,13 +1326,15 @@ void main() {
     // all three off, which is the bar's own paint, they were three taps and a
     // lobe multiplied by nothing.
     float hC = 0.0, hX = 0.0, hY = 0.0;
-    if (look.w > 0.0 || liquid.x > 0.0 || shadow.x > 0.0 || base.w > 0.5) {
+    if (dark) hC = lum(texture(dye, uv, gLod).rgb);
+    else if (look.w > 0.0 || liquid.x > 0.0 || shadow.x > 0.0 || base.w > 0.5) {
         // T-0099: the slope is taken over the tuned distance, from the level a
         // tuned texel is (times one and plus nothing on the tuned grid)
         hC = lum(texture(dye, uv, gLod).rgb);
         hX = lum(texture(dye, uv + vec2(size.z * (1.5 * gGrow), 0.0), gLod).rgb);
         hY = lum(texture(dye, uv + vec2(0.0, size.w * (1.5 * gGrow)), gLod).rgb);
     }
+    if (!dark) {
     if (look.w > 0.0 || base.w > 0.5) {      // (the reference mode walks the reference's own path)
         vec3 n = normalize(vec3((hC - hX) * 4.5, (hC - hY) * 4.5, 1.0));
         vec3 Ld = normalize(vec3(0.4 * sin(time * 0.23), 0.55, 0.75));
@@ -1346,6 +1355,7 @@ void main() {
     c = pow(c, vec3(0.90));
     float l2 = lum(c);
     c = clamp(mix(vec3(l2), c, look.z), 0.0, 1.0);
+    }
 
     // corner-bleed: paint dims into the panel corners (the signature)
 #ifndef NYX_OPEN_TOP

@@ -608,6 +608,12 @@ SetPage {
                 SetSwitch { key: "app_media_resume"; defaultValue: true }
             }
             SetRow {
+                icon: "next"
+                title: qsTr("Keep playing")
+                sub: qsTr("More songs when the last one ends")
+                SetSwitch { key: "app_media_keep_playing"; defaultValue: true }
+            }
+            SetRow {
                 icon: "refresh"
                 title: qsTr("Repeat")
                 sub: qsTr("Starts over when it ends")
@@ -701,6 +707,6 @@ SetPage {
 
     SetResetRow {
         what: qsTr("Media")
-        keys: ["app_media_auto_mixes", "app_media_resume", "app_media_repeat"]
+        keys: ["app_media_auto_mixes", "app_media_resume", "app_media_keep_playing", "app_media_repeat"]
     }
 }

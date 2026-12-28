@@ -410,7 +410,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
-                            text: np.a.upNext.length ? np.a.comingWords : np.hasSong ? qsTr("Nothing after this one") : ""
+                            text: np.a.upNext.length ? np.a.comingWords : np.a.elsewhere.length ? "" : np.hasSong ? qsTr("Nothing after this one") : ""
                             color: Theme.swaT1; font.family: Theme.fUi; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp
                         }
                         MediaKey { visible: np.a.qrows.length > 0; icon: "save"; gsize: 16; below: true; tipEnd: true; tip: qsTr("Save as a playlist"); onTapped: np.a.saveQueueAsPlaylist() }
@@ -425,8 +425,8 @@ Item {
                         sortable: false
                         cols: ["grip", "art", "title", "loved", "time"]
                         rows: np.a.qrows
-                        emptyTitle: qsTr("Up Next is empty")
-                        emptyBody: qsTr("Play an album or playlist, or use Play next from any song's menu.")
+                        emptyTitle: np.a.elsewhere.length ? np.a.elsewhereTitle : qsTr("Up Next is empty")
+                        emptyBody: np.a.elsewhere.length ? np.a.elsewhereBody : qsTr("Play an album or playlist, or use Play next from any song's menu.")
                     }
                 }
 

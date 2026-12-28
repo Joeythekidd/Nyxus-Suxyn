@@ -25,7 +25,7 @@ Item {
     Item {
         id: songSide
         x: deck.edge
-        width: deck.compact ? parent.width * 0.5 : Math.max(180, mid.x - x - 20)
+        width: deck.compact ? parent.width * 0.5 : Math.max(180, (line.visible && deck.lines2 ? Math.min(mid.x, line.x) : mid.x) - x - 20)      // it ends before the keys, and before the time under them
         height: parent.height
         MediaCover {
             id: art
@@ -80,7 +80,7 @@ Item {
                 readonly property bool goes: !!(deck.a.curTrack && deck.a.curTrack.artist)
                 width: parent.width
                 textFormat: Text.PlainText
-                text: deck.a.shownTitle.length ? deck.a.shownSub : (deck.a.tracks.length ? qsTr("Press play to shuffle your library") : qsTr("Add music to begin"))
+                text: deck.a.shownTitle.length ? deck.a.shownSub : (deck.a.tracks.length ? qsTr("Press play to shuffle your library") : deck.a.looking ? qsTr("Reading your music") : qsTr("Add music to begin"))
                 color: subHov.hovered && sub.goes ? Theme.swaW : Theme.swaT1
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.underline: subHov.hovered && sub.goes
                 elide: Text.ElideRight; renderType: Theme.textCrisp
@@ -127,6 +127,7 @@ Item {
         }
     }
     MediaSeek {
+        id: line
         app: deck.a
         visible: !deck.compact && deck.a.page !== "now"
         x: deck.wide ? mid.x + mid.width + 28 : Math.round((parent.width - width) / 2)

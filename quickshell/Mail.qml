@@ -31,6 +31,7 @@ import QtQuick.Layouts
 import "MailPalette.js" as Paper
 import "MailLogic.js" as ML
 import "./appkit"
+import "./mail"
 
 AppWindow {
     id: win
@@ -40,7 +41,12 @@ AppWindow {
     escCloses: false
     subtitleText: win.composeOn ? qsTr("New message") : win.curAcct ? (win.folderLabel + " — " + win.acctName(win.curAcct)) : win.accounts.length ? win.folderLabel : win.fileOpen ? qsTr("Opened file") : qsTr("Set up mail")
     open: Bus.mailOpen
-    onDismissed: { if (win.composeOn) composer.saveNow(); Bus.mailOpen = false; }
+    onDismissed: {
+        if (win.composeOn && !composer.isEmpty()) composer.keep(function (r) {
+            if (!r.ok) Bus.announceWith(qsTr("Your message is not saved"), qsTr("It stays open in Mail until it can be. %1").arg(r.error), "Mail", "notification", [], true, false);
+        });
+        Bus.mailOpen = false;
+    }
     implicitWidth: 1280
     implicitHeight: 800
     minimumSize: Qt.size(900, 540)
@@ -80,7 +86,7 @@ AppWindow {
     property var inboxUnread: ({})           // account id -> unread in the Inbox (the badge)
     property var stores: []                  // what is wrong with Mail's own files right now (mail-io.py _store)
     property var storeNotes: []              // what happened to them, until it is read
-    readonly property bool acctsClosed: win.stores.some(function (s) { return s.what === "accounts" && s.state === "closed"; })
+    readonly property bool acctsClosed: win.stores.some(function (s) { return s.what === "accounts" && (s.state === "closed" || s.state === "silent"); })
     // the list can not be used: that is not "no accounts", and the page says what it is
     readonly property bool acctsLost: !win.accounts.length && win.stores.some(function (s) { return s.what === "accounts" && s.state !== "backup"; })
     property string filter: "all"            // all | unread | starred | files
@@ -88,6 +94,7 @@ AppWindow {
     property bool serverResults: false
     property bool syncing: false
     property string listError: ""
+    property bool listLost: false            // the copy of the open folder on this computer can not be read: that is not "no mail"
     property real syncedAt: 0
     property var sel: ({})
     property string curKey: ""
@@ -104,7 +111,11 @@ AppWindow {
     property bool composeOn: false
     property int undoLeft: 0
     property var pendingSend: null
+    property var pendingKept: null           // (then): then() once the disk has answered about that letter
     property var pendingOpen: null           // {acct, folder, uid, then} from a notification button
+    property var openRow: null               // the letter openMsg was given: it stays the open one when the list has no row for it (T-0269)
+    property var afterOpen: null             // {key, act}: asked for while that letter was still being opened
+    property var givenBack: []               // letters that did not go, waiting for the writer to be free: {d, why}
     property string defaultMailer: ""
     property var attPaths: ({})              // "acct:folder:uid:n" -> a private temp copy (drag out)
     property string lastSaved: ""
@@ -123,7 +134,7 @@ AppWindow {
     readonly property bool alive: Bus.mailOpen || (win.booted && win.prefs.background)
     // AppSlot: with an account and "When Mail is closed" on, push, reminders and scheduled mail work from here all day; a letter
     // being written, an undo that is still counting, or a check in progress is never cut off either.
-    readonly property bool keepAlive: (win.alive && win.accounts.length > 0) || win.composeOn || win.undoLeft > 0 || win.pendingSend !== null
+    readonly property bool keepAlive: (win.alive && win.accounts.length > 0) || win.composeOn || win.givenBack.length > 0 || win.undoLeft > 0 || win.pendingSend !== null || netLane.active || localLane.active      // a helper that sends or saves is not stopped halfway
                                       || netLane.active || reading.active || localLane.active || dialog.active || authLane.active
 
     function say(m) { win.notice = String(m || ""); noticeT.restart(); }
@@ -193,6 +204,7 @@ AppWindow {
     function storeWords(s) {
         var acc = s.what === "accounts", f = s.file;
         if (win.isList(s) && s.state !== "unsaved" && s.state !== "odd") return win.listWords(s);
+        if (s.state === "silent") return qsTr("Mail can't read your list of accounts: %1. Your accounts are not gone.").arg(f);
         if (s.state === "closed") return (acc ? qsTr("Mail can't read your list of accounts: %1. Your accounts are not gone.") : qsTr("Mail can't read your saved passwords: %1. They are not gone.")).arg(f) + " "
             + qsTr("The file stays as it is, and nothing is saved to it until it can be read. Check that its drive is connected and that you are allowed to read it, then press Try again.");
         if (s.state === "damaged") return acc ? qsTr("Your list of accounts is damaged and has no backup: %1. Your mail is safe with your provider. Add your accounts again; the damaged file is kept beside the new one.").arg(f)
@@ -222,7 +234,7 @@ AppWindow {
     }
     // why a list is not on the screen, or "": an empty one must not look like "you have none"
     function listBad(name) { var b = win.stores.filter(function (s) { return s.what === name && s.state !== "backup"; })[0]; return b ? win.storeWords(b) : ""; }
-    function storeNow(s) { return s.state === "closed" || s.state === "shape" || s.state === "damaged" || s.state === "backup"; }      // else it happened, and is said until it is read
+    function storeNow(s) { return s.state === "closed" || s.state === "silent" || s.state === "shape" || s.state === "damaged" || s.state === "backup"; }      // else it happened, and is said until it is read
     // Every answer of the helper comes through here first: its words in the person's language, and the two files' state.
     function heed(r) {
         if (r.store) r.error = win.storeWords(r.store);
@@ -236,10 +248,16 @@ AppWindow {
         });
     }
     function setStores(l) { l = win.stores.filter(win.isList).concat(l); if (JSON.stringify(l) !== JSON.stringify(win.stores)) win.stores = l; }      // the lists tell of themselves
+    // what the answer about the accounts says is wrong; no usable answer is not "no accounts" (T-0269)
+    function storesOf(r) {
+        var l = Array.isArray(r.stores) ? r.stores : [];
+        return r.ok && Array.isArray(r.accounts) || !r.ok && l.length ? l : [{ what: "accounts", state: "silent", file: "accounts.json", text: "" }];
+    }
     function ownBad() { return win.stores.some(function (s) { return !win.isList(s); }); }
     function checkStores() {
         local.run(["accounts", "lists"], function (r) {
-            var was = win.stores, now = r.stores || [];
+            var was = win.stores, now = win.storesOf(r);
+            if (now.some(function (s) { return s.state === "silent"; })) { win.setStores(now); return; }
             var well = was.filter(function (s) { return !now.some(function (x) { return x.what === s.what; }); });      // can be used again
             if (JSON.stringify(now) !== JSON.stringify(was)) win.stores = now;
             if (well.some(win.isList)) win.loadOwn();
@@ -275,8 +293,9 @@ AppWindow {
         }
         function cancel() { lane.q = []; if (proc.running) { lane.dropNext = true; proc.running = false; } lane.cb = null; }
         function done(text) {
-            var r = { ok: false, error: qsTr("That did not work.") };
+            var r = null;
             try { r = JSON.parse(String(text).trim().split("\n").pop()); } catch (e) { }
+            if (!r || r.ok === undefined) r = { ok: false, silent: true, error: qsTr("That did not work.") };       // it ended without a word: what it did is not known
             var c = lane.cb;
             lane.cb = null;
             lane.busy = false;
@@ -298,6 +317,7 @@ AppWindow {
     Lane { id: reading }                     // opening messages and attachments (not stuck behind a long sync)
     Lane { id: localLane }                   // this computer only
     property alias local: localLane
+    Lane { id: peopleLane }                  // who wrote the open letter (this computer only)
     Lane { id: dialog }                      // the Open / Save dialogs (they wait for a person)
     Lane { id: authLane }                    // a Microsoft sign-in waiting for its code
     property alias auth: authLane
@@ -319,8 +339,8 @@ AppWindow {
         });
         local.run(["presets"], function (r) { if (r.ok) win.presets = r.presets; });
         local.run(["accounts"], function (r) {
-            win.setStores(r.stores || []);
-            if (r.ok) win.accounts = r.accounts || [];
+            win.setStores(win.storesOf(r));
+            if (r.ok && Array.isArray(r.accounts)) win.accounts = r.accounts;
             win.accounts.forEach(function (a) { local.run(["cachedfolders", a.id], function (f) { if (f.ok && !win.folders[a.id]) win.setFolders(a.id, f.folders); }); });
             win.loadLists();
             win.booted = true;
@@ -332,8 +352,8 @@ AppWindow {
     }
     function loadLists() {
         ["rules", "vip", "blocked", "templates", "searches"].forEach(function (n) { local.run(["kv", n], function (r) { if (r.ok) win[n] = win.onDisk[n] = r.value || []; }); });
-        local.run(["marks"], function (r) { if (r.ok) win.marks = r; });
-        local.run(["outbox"], function (r) { if (r.ok) win.outbox = r.outbox; });
+        win.loadMarks();
+        win.loadOutbox();
     }
     function loadOwn() {
         win.loadLists();
@@ -353,8 +373,8 @@ AppWindow {
     }
     function loadAccounts(pick) {
         local.run(["accounts"], function (r) {
-            win.setStores(r.stores || []);
-            if (!r.ok) return;
+            win.setStores(win.storesOf(r));
+            if (!r.ok || !Array.isArray(r.accounts)) return;
             if (!(r.accounts || []).length && win.ownBad()) { win.accounts = []; win.idleKey = ""; win.acctId = ""; win.msgs = []; return; }    // damaged: the page says so
             win.accounts = r.accounts || [];
             win.idleKey = win.accounts.map(function (a) { return a.id; }).join(",");
@@ -377,9 +397,24 @@ AppWindow {
             win.setFolders(aid, r.folders);
         });
     }
-    function loadDrafts() { local.run(["drafts"], function (r) { if (r.ok) win.drafts = r.drafts; }); }
-    function loadMarks() { local.run(["marks"], function (r) { if (r.ok) win.marks = r; }); }
-    function loadOutbox() { local.run(["outbox"], function (r) { if (r.ok) win.outbox = r.outbox; }); }
+    // how many of the letters kept here can not be read (-1: none of them, the folder itself or the helper)
+    property int draftsBad: 0
+    property int outboxBad: 0
+    function badLetters(n) { return n === 0 ? "" : n < 0 ? qsTr("The messages kept here can't be read right now. They were left as they are.")
+        : n === 1 ? qsTr("1 message kept here can't be read right now. It was left as it is.") : qsTr("%1 messages kept here can't be read right now. They were left as they are.").arg(n); }
+    function loadDrafts() { local.run(["drafts"], function (r) { if (r.ok) win.drafts = r.drafts; win.draftsBad = r.ok ? r.bad || 0 : -1; if (win.draftsBad && win.folder === "@drafts") win.say(win.badLetters(win.draftsBad)); }); }
+    property string marksBad: ""             // why the snoozes and reminders are not here: that is not "there are none" (T-0269)
+    function loadMarks() { local.run(["marks"], function (r) { if (r.ok) win.marks = r; win.marksBad = r.ok ? "" : r.store ? r.error : qsTr("The snoozes and reminders can't be read right now."); }); }
+    property var unsureTold: ({})            // scheduled letters about which it was said that nobody knows whether they went out
+    function tellUnsure() {
+        win.outbox.forEach(function (o) {
+            if (!o.unsure || win.unsureTold[o.id]) return;
+            win.unsureTold[o.id] = true;
+            Bus.announceWith(qsTr("Did this message go out?"), (o.subject || qsTr("(no subject)")) + " — " + qsTr("Nobody confirmed it, so Mail does not send it again by itself. Look in Sent, then decide in Scheduled."), "Mail", "notification",
+                             [{ text: qsTr("Open"), invoke: function () { Bus.mailOpen = true; win.firstOpen(); win.boot(function () { win.openFolder(win.acctId, "@scheduled"); }); } }], true, false);
+        });
+    }
+    function loadOutbox() { local.run(["outbox"], function (r) { if (r.ok) { win.outbox = r.outbox; win.tellUnsure(); if (r.back) win.loadDrafts(); } win.outboxBad = r.ok ? r.bad || 0 : -1; if (win.outboxBad && win.folder === "@scheduled") win.say(win.badLetters(win.outboxBad)); }); }
     function setPref(k, v) {
         var p = Object.assign({}, win.prefs), was = p[k]; p[k] = v; win.prefs = p;
         var o = {}; o[k] = v;
@@ -469,8 +504,8 @@ AppWindow {
     function openFolder(aid, name) {
         if (aid) win.acctId = aid;
         win.folder = name;
-        win.sel = ({}); win.curKey = ""; win.body = null; win.bodyError = ""; win.anchorIdx = -1; win.readOpen = false;
-        win.serverResults = false; win.listError = "";
+        win.sel = ({}); win.curKey = ""; win.body = null; win.bodyError = ""; win.bodyLoading = false; win.anchorIdx = -1; win.readOpen = false;
+        win.serverResults = false; win.listError = ""; win.listLost = false;
         searchField.text = ""; win.query = "";
         if (name === "@drafts") { win.msgs = []; win.loadDrafts(); return; }
         if (name === "@all") { win.loadAll(true); return; }
@@ -491,7 +526,11 @@ AppWindow {
             return;
         }
         if (name.indexOf("@s:") === 0) { var s = win.searches[parseInt(name.substring(3), 10)]; if (s) { var q = ML.parseQuery(s.query, Date.now()); q.everything = !!q.everywhere; win.localQuery(q, name); } return; }
-        local.run(["list", aid, name], function (r) { if (r.ok && aid === win.acctId && name === win.folder && !win.serverResults) win.msgs = win.tag(r.messages, aid, name); });
+        local.run(["list", aid, name], function (r) {
+            if (aid !== win.acctId || name !== win.folder || win.serverResults) return;
+            win.listLost = !r.ok || !!r.lost;
+            if (r.ok) win.msgs = win.tag(r.messages, aid, name);
+        });
         win.sync();
     }
     function localQuery(q, name) {
@@ -505,11 +544,12 @@ AppWindow {
     }
     function tag(rows, aid, name) { return (rows || []).map(function (m) { m.acct = aid; m.folder = name; return m; }); }
     function loadAll(alsoSync) {
-        var all = [], left = win.accounts.length;
+        var all = [], left = win.accounts.length, lost = false;
         win.accounts.forEach(function (a) {
             local.run(["list", a.id, "INBOX"], function (r) {
                 if (r.ok) all = all.concat(win.tag(r.messages, a.id, "INBOX"));
-                if (--left === 0 && win.folder === "@all" && !win.serverResults) { all.sort(function (x, y) { return y.date - x.date; }); win.msgs = all; }
+                lost = lost || !r.ok || !!r.lost;
+                if (--left === 0 && win.folder === "@all" && !win.serverResults) { win.listLost = lost; all.sort(function (x, y) { return y.date - x.date; }); win.msgs = all; }
             });
             if (alsoSync) win.syncInbox(a.id, false);
         });
@@ -522,7 +562,7 @@ AppWindow {
             win.syncing = false;
             if (aid !== win.acctId || name !== win.folder) { if (r.ok && name === "INBOX") win.afterInboxSync(aid, r, true); return; }
             if (!r.ok) { win.listError = r.error || qsTr("Couldn't reach the mail server."); win.setConn(aid, "offline", win.listError, 0); return; }
-            win.listError = "";
+            win.listError = ""; win.listLost = false;
             win.syncedAt = Date.now();
             if (!win.serverResults) win.msgs = win.tag(r.messages, aid, name);
             if (name === "INBOX") win.afterInboxSync(aid, r, false);
@@ -557,7 +597,7 @@ AppWindow {
         // a notification asked for this message: open it (and reply) once its list is here
         var p = win.pendingOpen;
         if (!p || win.acctId !== p.acct || win.folder !== p.folder) return;
-        for (var i = 0; i < win.shown.length; i++) if (win.shown[i].uid === p.uid) { win.pendingOpen = null; win.selectAt(i, 0); return; }
+        for (var i = 0; i < win.shown.length; i++) if (win.shown[i].uid === p.uid) { win.pendingOpen = null; win.selectAt(i, 0); if (p.then === "reply") win.withLetter(function () { win.reply(false); }); return; }
     }
     function checkAll() {
         if (win.acctsLost) { win.checkStores(); return; }
@@ -572,9 +612,10 @@ AppWindow {
     }
     // what the list shows: snoozed hidden, filter, search words, conversations
     readonly property var parsedQuery: ML.parseQuery(win.query, Date.now())
+    readonly property bool threaded: win.prefs.threads && (win.folder.charAt(0) !== "@" || win.folder === "@all" || win.folder === "@vip")
     readonly property var shown: {
         var f = win.filter, out = [], src = win.virtualRows(), pq = win.parsedQuery, hasQ = win.query.trim().length > 0 && !win.serverResults;
-        var threaded = win.prefs.threads && win.folder.charAt(0) !== "@" || win.prefs.threads && (win.folder === "@all" || win.folder === "@vip");
+        var threaded = win.threaded;
         var threads = {}, seenThread = {}, unreadIn = {}, sz = win.snoozedMids, fl = win.marks.flags || {}, mu = win.marks.muted || {};
         if (threaded) for (var t = 0; t < src.length; t++) { var k0 = (src[t].acct || "") + (src[t].thread || src[t].mid); threads[k0] = (threads[k0] || 0) + 1; if (!src[t].seen) unreadIn[k0] = true; }
         for (var i = 0; i < src.length; i++) {
@@ -594,11 +635,11 @@ AppWindow {
     function virtualRows() {
         if (win.folder === "@drafts") return win.drafts.map(function (d) {
             return { uid: d.id, draftId: d.id, subject: d.subject || qsTr("(no subject)"), from: { name: qsTr("To: %1").arg(d.to || "—"), email: "" },
-                     date: d.mtime || 0, seen: true, flagged: false, attach: (d.attachments || []).length > 0, snippet: String(d.text || "").substring(0, 220), acct: d.account, folder: "@drafts" };
+                     date: d.mtime || 0, seen: true, flagged: false, attach: (d.attachments || []).length > 0, snippet: (d.unsure ? qsTr("Nobody knows whether this went out.") + " " : "") + String(d.text || "").substring(0, 220), acct: d.account, folder: "@drafts" };
         });
         if (win.folder === "@scheduled") return win.outbox.map(function (d) {
             return { uid: d.id, outId: d.id, subject: d.subject || qsTr("(no subject)"), from: { name: qsTr("To: %1").arg(d.to || "—"), email: "" }, date: d.sendAt || 0, sortAt: d.sendAt || 0,
-                     seen: true, attach: (d.attachments || []).length > 0, snippet: (d.error ? qsTr("Didn't go: %1 — trying again.").arg(d.error) + " " : qsTr("Goes %1. ").arg(win.whenWords(d.sendAt * 1000))) + String(d.text || "").substring(0, 160),
+                     seen: true, attach: (d.attachments || []).length > 0, snippet: (d.unsure ? qsTr("Nobody knows whether this went out.") + " " : d.error ? qsTr("Didn't go: %1 — trying again.").arg(d.error) + " " : qsTr("Goes %1. ").arg(win.whenWords(d.sendAt * 1000))) + String(d.text || "").substring(0, 160),
                      acct: d.account, folder: "@scheduled", sched: d };
         });
         if (win.folder === "@snoozed") return (win.marks.snooze || []).map(function (s) {
@@ -611,7 +652,24 @@ AppWindow {
         });
         return win.msgs;
     }
-    readonly property var curMsg: { for (var i = 0; i < win.shown.length; i++) if (win.keyOf(win.shown[i]) === win.curKey) return win.shown[i]; return null; }
+    // the row of the open letter: its own, or the one its conversation stands under
+    readonly property int curRow: {
+        if (!win.curKey.length) return -1;
+        for (var i = 0; i < win.shown.length; i++) if (win.keyOf(win.shown[i]) === win.curKey) return i;
+        var m = win.threaded ? win.inThread : null;
+        if (m) for (i = 0; i < win.shown.length; i++) if (win.shown[i].acct === m.acct && (win.shown[i].thread || win.shown[i].mid) === (m.thread || m.mid)) return i;
+        return -1;
+    }
+    readonly property var inThread: { for (var i = 0; i < win.msgs.length; i++) if ((win.msgs[i].thread || win.msgs[i].mid) && win.keyOf(win.msgs[i]) === win.curKey) return win.msgs[i]; return null; }
+    readonly property var curMsg: {
+        var row = win.curRow < 0 ? null : win.shown[win.curRow], fl = win.marks.flags || {};
+        if (!row && win.openRow && win.curKey.length && win.keyOf(win.openRow) === win.curKey) {      // from another folder, or the filter dropped it once it was read
+            var o = win.openRow, mu = win.marks.muted || {};
+            return Object.assign({ count: 1, threadUnread: false }, o, { fcol: fl[o.mid] !== undefined ? fl[o.mid] : -1, muted: !!mu[o.thread || o.mid] || !!mu[o.mid], vipFrom: !!(o.from && win.vipSet[String(o.from.email).toLowerCase()]) });
+        }
+        if (!row || win.keyOf(row) === win.curKey) return row;
+        return Object.assign({}, row, { fcol: fl[win.inThread.mid] !== undefined ? fl[win.inThread.mid] : -1 }, win.inThread);
+    }
     readonly property var selRows: { var a = []; for (var i = 0; i < win.shown.length; i++) if (win.sel[win.keyOf(win.shown[i])]) a.push(win.shown[i]); return a; }
     readonly property var targets: (win.selRows.length ? win.selRows : (win.curMsg ? [win.curMsg] : [])).filter(function (m) { return m.folder.charAt(0) !== "@" && m.acct !== "@file"; })
     // one-surface-1212: the open list's messages by the day they arrived, past seven days, today last (the rail's drawing)
@@ -626,8 +684,34 @@ AppWindow {
     }
     readonly property int weekTotal: { var n = 0; for (var i = 0; i < 7; i++) n += win.weekCounts[i]; return n; }
     readonly property string weekNote: {
-        var a = win.weekTotal === 0 ? qsTr("Nothing new this week") : win.weekTotal === 1 ? qsTr("1 message this week") : qsTr("%1 messages this week").arg(win.weekTotal);
-        return win.unreadTotal > 0 ? qsTr("%1, %2 unread").arg(a).arg(win.unreadTotal) : a;
+        return win.weekTotal === 0 ? qsTr("Nothing new this week") : win.weekTotal === 1 ? qsTr("1 message this week") : qsTr("%1 messages this week").arg(win.weekTotal);
+    }
+    // T-0264: the day and the week the pictures are drawn against; it moves on while the window is open
+    property real nowMs: Date.now()
+    Timer { interval: 60000; repeat: true; triggeredOnStart: true; running: Bus.mailOpen; onTriggered: win.nowMs = Date.now() }
+    onMsgsChanged: win.nowMs = Date.now()
+    readonly property bool hasMail: win.accounts.length > 0 || win.fileOpen
+    // a message told somewhere beside the list: chosen in the list when it stands there, opened by itself when it does not
+    function showRow(m) {
+        var k = win.keyOf(m);
+        for (var i = 0; i < win.shown.length; i++) if (win.keyOf(win.shown[i]) === k) { win.selectAt(i, 0); return; }
+        win.sel = ({}); win.openMsg(m); win.takeKeys();
+    }
+    function folderWord(m) { var fl = win.folders[m.acct] || []; for (var i = 0; i < fl.length; i++) if (fl[i].name === m.folder) return fl[i].label; return ""; }
+    // every letter from the address of the open one that is kept on this computer (the same local search the search box uses)
+    property var fromHere: ({ email: "", rows: [], ready: false })
+    readonly property string fromEmail: win.body && win.body.from && win.body.acct !== "@file" ? String(win.body.from.email || "").toLowerCase() : ""
+    onFromEmailChanged: { win.fromHere = { email: win.fromEmail, rows: [], ready: false }; peopleLane.q = []; if (win.fromEmail.length) peopleT.restart(); else peopleT.stop(); }
+    Timer {
+        id: peopleT
+        interval: 200
+        onTriggered: {
+            var who = win.fromEmail;
+            peopleLane.run(["localsearch", JSON.stringify({ from: [who] })], function (r) {
+                if (who !== win.fromEmail || !r.ok || !Array.isArray(r.messages)) return;
+                win.fromHere = { email: who, ready: true, rows: r.messages.filter(function (m) { return !!m.from && String(m.from.email || "").toLowerCase() === who; }) };
+            });
+        }
     }
     readonly property int unreadHere: { var n = 0; for (var i = 0; i < win.msgs.length; i++) if (!win.msgs[i].seen) n++; return n; }
     function threadOf(m) {
@@ -643,7 +727,7 @@ AppWindow {
         if (mods & Qt.ControlModifier) {
             var s = Object.assign({}, win.sel);
             if (s[k]) delete s[k]; else s[k] = true;
-            if (win.curKey && !Object.keys(win.sel).length) s[win.curKey] = true;
+            if (win.curRow >= 0 && !Object.keys(win.sel).length) s[win.keyOf(win.shown[win.curRow])] = true;
             win.sel = s; win.anchorIdx = i;
             return;
         }
@@ -660,6 +744,9 @@ AppWindow {
     }
     function openMsg(m) {
         win.curKey = win.keyOf(m);
+        win.openRow = m;
+        win.afterOpen = null;
+        win.bodyLoading = false;                 // of the letter before: its answer is not waited for any more
         if (m.folder === "@drafts") { win.body = null; win.editDraft(m.draftId); return; }
         if (m.folder === "@scheduled") { win.body = null; return; }
         if (m.folder === "@followups" && !m.uid) { win.body = null; return; }
@@ -675,14 +762,29 @@ AppWindow {
         reading.run(["body", m.acct, m.folder, String(m.uid), win.showRemote ? "1" : "0"], function (r) {
             if (win.curKey !== k) return;
             win.bodyLoading = false;
-            if (!r.ok) { win.body = null; win.bodyError = r.error || qsTr("That message couldn't be opened."); return; }
-            r.acct = m.acct; r.folderName = m.folder;
+            if (!r.ok) { win.afterOpen = null; win.body = null; win.bodyError = r.error || qsTr("That message couldn't be opened."); return; }
+            r.acct = m.acct; r.folderName = m.folder; r.key = k;
             win.body = r;
             if (!m.seen && win.prefs.markRead >= 0) { if (win.prefs.markRead === 0) win.flag([m], "seen", true, true); else readT.restart(); }
             if (r.text && !m.snippet) win.patch([m], function (x) { x.snippet = r.text.replace(/\s+/g, " ").substring(0, 220); });
-            var p = win.pendingOpen;
-            if (p && p.then === "reply") { win.pendingOpen = null; win.reply(false); }
+            win.opened(k);
         });
+    }
+    function opened(k) { var a = win.afterOpen; win.afterOpen = null; if (a && a.key === k) a.act(); }
+    // The letter on the page, or null: while another one is being opened, `body` still holds the one before it, and with
+    // several chosen the page shows none. What answers, forwards, prints or saves asks here (T-0269).
+    function letter() { var b = win.body; return b && !win.bodyLoading && b.key === win.curKey && win.selRows.length < 2 ? b : null; }
+    // act() on the chosen letter: now, or as soon as it is open. Choosing another one meanwhile calls it off.
+    function withLetter(act) {
+        if (win.letter()) act();
+        else if (win.selRows.length > 1) win.say(qsTr("Choose one message for that."));
+        else if (win.bodyLoading) win.afterOpen = { key: win.curKey, act: act };
+        else {                                   // chosen, but the page holds another letter or none: it is opened first
+            var m = win.curMsg;
+            if (!m || !m.uid || m.acct === "@file" || m.folder === "@drafts" || m.folder === "@scheduled") return;
+            win.openMsg(m);
+            win.afterOpen = { key: win.curKey, act: act };
+        }
     }
     Timer { id: readT; interval: Math.max(1, win.prefs.markRead * 1000); onTriggered: { var m = win.curMsg; if (m && !m.seen) win.flag([m], "seen", true, true); } }
     // A saved message (.eml) with no account set up: the reading pane alone, in place of the welcome.
@@ -691,6 +793,7 @@ AppWindow {
     function openEmlPath(p) {
         if (!win.accounts.length && win.sheet === "setup" && !setupView.busy) win.closeSheet();       // it would lie over the message
         win.curKey = "@file:" + p + ":0";
+        win.openRow = null; win.afterOpen = null;
         win.bodyLoading = true; win.bodyError = ""; win.showRemote = false; win.original = false;
         if (win.prefs.pane === "off") win.readOpen = true;
         var key = win.curKey;
@@ -699,9 +802,10 @@ AppWindow {
             win.bodyLoading = false;
             if (!r.ok && win.fileOpen) { win.closeFile(); win.say(r.error); return; }       // back to the welcome, which says why
             if (!r.ok) { win.body = null; win.bodyError = r.error; return; }
-            r.acct = "@file"; r.folderName = r.path; r.uid = 0;
+            r.acct = "@file"; r.folderName = r.path; r.uid = 0; r.key = key;
             win.body = r;
             win.say(qsTr("Opened “%1” from a file").arg(String(r.path).split("/").pop()));
+            win.opened(key);
         });
     }
     function openEml() { dialog.run(["pickeml"], function (r) { if (r.ok && r.path) win.openEmlPath(r.path); else if (r.error) win.say(r.error); }); }
@@ -710,17 +814,22 @@ AppWindow {
     function patch(rows, fn) {
         var keys = {};
         rows.forEach(function (m) { keys[win.keyOf(m)] = true; });
-        win.msgs = win.msgs.map(function (m) { if (keys[win.keyOf(m)]) { var c = Object.assign({}, m); fn(c); return c; } return m; });
+        var one = function (m) { if (!keys[win.keyOf(m)]) return m; var c = Object.assign({}, m); fn(c); return c; };
+        win.msgs = win.msgs.map(one);
+        if (win.openRow) win.openRow = one(win.openRow);
+        if (win.fromHere.rows.some(function (m) { return keys[win.keyOf(m)]; })) win.fromHere = Object.assign({}, win.fromHere, { rows: win.fromHere.rows.map(one) });
     }
     function drop(rows) {
         var keys = {};
         rows.forEach(function (m) { keys[win.keyOf(m)] = true; });
         var idx = -1;
         for (var i = 0; i < win.shown.length; i++) if (keys[win.keyOf(win.shown[i])]) { idx = i; break; }
+        if (idx < 0 && keys[win.curKey]) idx = win.curRow;
         win.msgs = win.msgs.filter(function (m) { return !keys[win.keyOf(m)]; });
+        if (win.fromHere.rows.some(function (m) { return keys[win.keyOf(m)]; })) win.fromHere = Object.assign({}, win.fromHere, { rows: win.fromHere.rows.filter(function (m) { return !keys[win.keyOf(m)]; }) });
         win.sel = ({});
         if (keys[win.curKey]) {
-            win.curKey = ""; win.body = null;
+            win.curKey = ""; win.body = null; win.bodyLoading = false;
             if (idx >= 0 && win.shown.length && win.prefs.pane !== "off") Qt.callLater(function () { win.selectAt(Math.min(idx, win.shown.length - 1), 0); });
             else win.readOpen = false;
         }
@@ -760,7 +869,10 @@ AppWindow {
     // Every message goes to the folder its OWN account has for it: destOf(account) names that, "" = it has none, and then
     // its messages stay where they are. `verb`: what to say, or a function of how many went. -> how many went.
     function moveEach(rows, destOf, verb) {
-        rows = rows.filter(function (m) { return m.folder.charAt(0) !== "@" && m.acct !== "@file" && m.folder !== destOf(m.acct); });
+        rows = rows.filter(function (m) { return m.folder.charAt(0) !== "@" && m.acct !== "@file"; });
+        var lies = rows.length ? win.folderNameLabel(rows[0].acct, rows[0].folder) : "", all = rows.length;
+        rows = rows.filter(function (m) { return m.folder !== destOf(m.acct); });
+        if (!rows.length && all) win.say(all === 1 ? qsTr("It is in %1 already").arg(lies) : qsTr("They are in %1 already").arg(lies));
         var stay = rows.filter(function (m) { return !destOf(m.acct); }).length;
         rows = rows.filter(function (m) { return !!destOf(m.acct); });
         if (!rows.length) return 0;
@@ -847,16 +959,18 @@ AppWindow {
         if (!t.some(function (m) { return !!win.archiveOf(m.acct); })) { win.say(qsTr("This account has no Archive folder. Use Move instead.")); return; }
         win.moveEach(t, win.archiveOf, function (n) { return n === 1 ? qsTr("Archived") : qsTr("%1 messages archived").arg(n); });
     }
+    function allJunk(rows) { return rows.length > 0 && rows.every(function (m) { return m.folder === win.useFolder(m.acct, "junk"); }); }      // where they lie, not what the list shows
     function junk(rows) {
         var t = rows || win.targets;
         if (!t.length) return;
         if (!t.some(function (m) { return !!win.useFolder(m.acct, "junk"); })) { win.say(qsTr("This account has no Junk folder.")); return; }
-        if (win.folderUse === "junk") { win.move(t, "INBOX", qsTr("Not junk — moved to the Inbox")); return; }
+        if (win.allJunk(t)) { win.move(t, "INBOX", qsTr("Not junk — moved to the Inbox")); return; }
         win.moveEach(t, function (aid) { return win.useFolder(aid, "junk"); }, qsTr("Moved to Junk"));
     }
-    function trash() {
-        if (win.folder === "@drafts" || win.folder === "@scheduled") {
-            var c = win.curMsg;
+    // rows: the letters a menu was opened on; without them, what is chosen
+    function trash(rows) {
+        var c = rows ? rows[0] : win.curMsg;     // a letter opened from the side is none of these lists' own
+        if ((win.folder === "@drafts" || win.folder === "@scheduled") && (!c || c.folder === win.folder)) {
             if (!c) return;
             var isD = win.folder === "@drafts";
             ask.show({ title: isD ? qsTr("Delete this draft?") : qsTr("Cancel this scheduled message?"), body: isD ? qsTr("The unsent message will be gone.") : qsTr("It won't be sent. It goes back to Drafts."),
@@ -864,13 +978,13 @@ AppWindow {
                 if (id !== "del") return;
                 if (isD) { local.run(["dropdraft", c.draftId], function () { win.loadDrafts(); }); }
                 else win.unschedule(c.sched, false);
-                win.curKey = "";
+                if (win.curKey === win.keyOf(c)) win.curKey = "";
             });
             return;
         }
-        if (win.folder === "@followups") { var r0 = win.curMsg; if (r0 && r0.rem) win.dropReminder(r0.rem); return; }
-        if (win.folder === "@snoozed") { var s0 = win.curMsg; if (s0) win.unsnooze([s0]); return; }
-        var t = win.targets;
+        if (win.folder === "@followups" && (!c || c.rem)) { if (c) (rows || [c]).forEach(function (m) { if (m.rem) win.dropReminder(m.rem); }); return; }
+        if (win.folder === "@snoozed" && (!c || c.snz)) { if (c) win.unsnooze(rows || [c]); return; }
+        var t = rows ? rows.filter(function (m) { return m.folder.charAt(0) !== "@" && m.acct !== "@file"; }) : win.targets;
         if (!t.length) return;
         // Decided for each account's folder on its own (audit A9, 2026-12-21). One answer used to be taken from the first
         // message for all of them: with mail of two accounts selected, the second one's could be destroyed unasked.
@@ -980,10 +1094,10 @@ AppWindow {
         return (win.folders[id] || []).some(function (x) { return x.name === f.name; }) ? f.name : "";
     }
     function allFolderNames() { var fl = win.folders[win.acctId] || (win.accounts.length ? win.folders[win.accounts[0].id] : []) || []; return fl.filter(function (f) { return f.use !== "inbox"; }).map(function (f) { return f.name; }); }
-    function folderGlyph(use) { return ({ inbox: "mail", drafts: "pen", sent: "next", archive: "box", junk: "warn", trash: "trash", all: "layers", flagged: "star", important: "bolt", localdrafts: "pen" })[use] || "folder"; }
+    function folderGlyph(use) { return ({ inbox: "mail", drafts: "pen", sent: "share", archive: "box", junk: "warn", trash: "trash", all: "layers", flagged: "star", important: "bolt", localdrafts: "pen" })[use] || "folder"; }
 
     // marks: colour flags, mute, snooze, reminders (kept on this computer)
-    function setMark(o, then) { local.run(["setmark", JSON.stringify(o)], function (r) { if (r.ok) { win.marks = r; if (then) then(); } else win.say(r.error); }); }
+    function setMark(o, then) { local.run(["setmark", JSON.stringify(o)], function (r) { if (r.ok) { win.marks = r; win.marksBad = ""; if (then) then(); } else win.say(r.error); }); }
     function brief(m) { return { mid: m.mid, acct: m.acct, folder: m.folder, uid: m.uid, subject: m.subject, from: m.from }; }
     function colourFlag(rows, c) {
         rows = rows.filter(function (m) { return m.mid; });
@@ -1154,7 +1268,7 @@ AppWindow {
         return rows;
     }
     function openAttachment(a, save) {
-        var b = win.body;
+        var b = win.letter();
         if (!b) return;
         if (save) {
             dialog.run(["picksave", a.name], function (p) {
@@ -1177,13 +1291,13 @@ AppWindow {
         });
     }
     function stageAttachment(a) {
-        var b = win.body, k = b ? b.acct + ":" + b.folderName + ":" + b.uid + ":" + a.n : "";
+        var b = win.letter(), k = b ? b.acct + ":" + b.folderName + ":" + b.uid + ":" + a.n : "";
         if (!b || win.attPaths[k] || a.size > 40 * 1048576) return;
         reading.run(["att", b.acct, b.folderName, String(b.uid), String(a.n), "@drag"], function (r) { if (r.ok) { var o = Object.assign({}, win.attPaths); o[k] = r.path; win.attPaths = o; } });
     }
     function attPath(a) { var b = win.body; return b ? (win.attPaths[b.acct + ":" + b.folderName + ":" + b.uid + ":" + a.n] || "") : ""; }
     function saveAllAttachments() {
-        var b = win.body;
+        var b = win.letter();
         if (!b || !b.attachments.length) return;
         dialog.run(["picksave", b.attachments[0].name], function (p) {
             if (!p.ok) return;
@@ -1193,7 +1307,7 @@ AppWindow {
         });
     }
     function printMsg() {
-        var b = win.body;
+        var b = win.letter();
         if (!b) return;
         var head = qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("To: %1").arg(win.addrList(b.to)) + (b.cc.length ? "\n" + qsTr("Cc: %1").arg(win.addrList(b.cc)) : "")
                  + "\n" + qsTr("Date: %1").arg(win.fmtStamp(b.date, ("ddd d MMM yyyy, " + Prefs.timeFmt))) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n\n";
@@ -1215,7 +1329,7 @@ AppWindow {
         Quickshell.execDetached(["xdg-open", l]);
     }
     function showUnsub() {
-        var b = win.body;
+        var b = win.letter();
         if (!b || !b.unsub || !b.unsub.how) return;
         sheets.showUnsub(Object.assign({}, b.unsub, { listName: b.listName, from: b.from, acct: b.acct, folder: b.folderName, uid: b.uid }));
         win.openSheet("unsub");
@@ -1224,10 +1338,19 @@ AppWindow {
     // ══ COMPOSE ═════════════════════════════════════════════════════════════════════════════════
     function identityFor(aid, toList) { return ML.identityFor(ML.identities(win.accounts), aid, toList); }
     function sigFor(id) { return id && id.signature ? id.signature : ""; }
-    function compose(seed) {
+    // then(): the new letter is in the writer. One that is being written is kept in Drafts first, and stays when that fails.
+    function compose(seed, then) {
         if (win.acctsLost) { Bus.mailOpen = true; win.closeSheet(); return; }         // the page says what is wrong and what to do
         if (!win.accounts.length) { win.openSheet("setup"); win.say(qsTr("Set up an account first.")); return; }
         Bus.mailOpen = true;
+        if (win.composeOn && !composer.isEmpty()) {
+            composer.keep(function (r) {
+                if (!r.ok) { win.say(qsTr("The message you are writing could not be saved, so it stays open.")); return; }
+                win.composeOn = false;
+                win.compose(seed, then);
+            });
+            return;
+        }
         var aid = (seed && seed.account) || (win.curAcct ? win.acctId : win.accounts[0].id);
         var id = (seed && seed.fromEmail) ? null : win.identityFor(aid, seed && seed.toMe ? seed.toMe : []);
         var rich = win.prefs.compose !== "plain";
@@ -1239,10 +1362,30 @@ AppWindow {
             d.html = rich ? ML.textToHtml(own) + (sig ? "<br><br>-- <br>" + ML.textToHtml(sig) : "") : "";
         }
         d.rich = d.rich !== undefined ? d.rich : rich;
+        // its name in Drafts from the first moment: two saves on their way never make two drafts, of which one stays behind when it is sent
+        if (!d.id) { d.id = "d" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); d.fresh = true; }
         local.run(["contacts"], function (r) { if (r.ok) win.contacts = r.contacts; });
         win.composeOn = true;
         composer.load(d);
+        if (d.unsure) composer.setError(qsTr("It is not known whether this message went out."));
+        if (then) then();
     }
+    // A letter that did not go comes back into the writer; with another one in there it waits until that is closed.
+    function giveBack(d, why) {
+        if (win.composeOn && !composer.isEmpty()) {
+            win.givenBack = win.givenBack.concat([{ d: d, why: why }]);
+            win.say(why + " " + qsTr("It opens again when you close the message you are writing."));
+            return;
+        }
+        win.compose(d, function () { composer.setError(why); });
+        win.say(why);
+    }
+    onComposeOnChanged: if (!win.composeOn && win.givenBack.length) Qt.callLater(function () {
+        if (win.composeOn || !win.givenBack.length) return;
+        var g = win.givenBack[0];
+        win.givenBack = win.givenBack.slice(1);
+        win.giveBack(g.d, g.why);
+    })
     function quoteHead(b) { return b.date > 0 ? qsTr("On %1, %2 wrote:").arg(win.fmtStamp(b.date, ("d MMM yyyy, " + Prefs.timeFmt))).arg(win.who(b.from)) : qsTr("%1 wrote:").arg(win.who(b.from)); }
     function replySeed(b, all, extra) {
         var a = win.acctById(b.acct), mine = {};
@@ -1263,29 +1406,37 @@ AppWindow {
                  text: text, html: rich ? html : "", rich: rich, inReplyTo: b.mid, references: (b.references ? b.references + " " : "") + b.mid,
                  replyTo: b.acct === "@file" ? 0 : b.uid, replyFolder: b.acct === "@file" ? "" : b.folderName, caretTop: true };
     }
-    function reply(all, extra) { var b = win.body; if (b) win.compose(win.replySeed(b, all, extra)); }
-    function forward() {
+    function reply(all, extra) { win.withLetter(function () { win.compose(win.replySeed(win.body, all, extra)); }); }
+    function forward() { win.withLetter(win.forwardNow); }
+    function forwardNow() {
         var b = win.body;
-        if (!b) return;
         var a = win.acctById(b.acct), id = win.identityFor(b.acct, b.to || []), sig = win.sigFor(id), rich = win.prefs.compose !== "plain";
         var headT = qsTr("---------- Forwarded message ----------") + "\n" + qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("Date: %1").arg(win.fmtStamp(b.date, ("d MMM yyyy, " + Prefs.timeFmt))) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n" + qsTr("To: %1").arg(win.addrList(b.to));
         var text = (sig ? "\n\n-- \n" + sig : "") + "\n\n" + headT + "\n\n" + (b.text || "");
         var html = (sig ? "<br><br>-- <br>" + ML.textToHtml(sig) : "") + "<br><br>" + ML.textToHtml(headT) + "<br><br>" + (b.hasHtml ? String(b.html).replace(/@@QUOTE@@/g, Paper.sentQuote) : ML.textToHtml(b.text || ""));
         var fwd = /^fwd?:/i.test(b.subject) ? b.subject : "Fwd: " + b.subject;
-        win.compose({ account: b.acct === "@file" ? win.acctId : b.acct, fromEmail: id ? id.email : "", subject: fwd, text: text, html: rich ? html : "", rich: rich, caretTop: true });
-        b.attachments.forEach(function (at) {
-            reading.run(["att", b.acct, b.folderName, String(b.uid), String(at.n), "-"], function (r) { if (r.ok) composer.addFiles([r.path], true); });
+        win.compose({ account: b.acct === "@file" ? win.acctId : b.acct, fromEmail: id ? id.email : "", subject: fwd, text: text, html: rich ? html : "", rich: rich, caretTop: true }, function () {
+            var no = composer.loads;                 // its files go to this letter, not to one that is opened meanwhile
+            b.attachments.forEach(function (at) {
+                reading.run(["att", b.acct, b.folderName, String(b.uid), String(at.n), "-"], function (r) {
+                    if (composer.loads !== no) return;
+                    if (r.ok) composer.addFiles([r.path], true); else composer.setError(qsTr("“%1” is not attached: %2").arg(at.name).arg(r.error));
+                });
+            });
         });
     }
-    function quickReply(t) { var b = win.body; if (!b) return; win.compose(win.replySeed(b, false, t)); }
+    function quickReply(t) { win.reply(false, t); }
     function editDraft(id) { for (var i = 0; i < win.drafts.length; i++) if (win.drafts[i].id === id) { win.compose(win.drafts[i]); return; } }
     function pickAttachments() { dialog.run(["pickatt"], function (r) { if (r.ok) composer.addFiles(r.paths || [r.path]); else if (r.error) win.say(r.error); }); }
     function pickPictures() { dialog.run(["pickimg"], function (r) { if (r.ok) composer.insertPictures(r.paths || [r.path]); else if (r.error) win.say(r.error); }); }
     function closeCompose(keep) {
-        composer.stopTimers();
-        if (keep && !composer.isEmpty()) { composer.saveNow(); win.say(qsTr("Saved in Drafts")); }
-        win.composeOn = false;
-        win.takeKeys();
+        var shut = function () { composer.stopTimers(); win.composeOn = false; win.takeKeys(); };
+        if (!keep || composer.isEmpty()) { shut(); return; }
+        composer.keep(function (r) {                 // it closes when the letter is on the disk, and not before
+            if (!r.ok) { win.say(qsTr("Not saved, so the message stays open.")); return; }
+            win.say(qsTr("Saved in Drafts"));
+            shut();
+        });
     }
     function discardCompose() {
         var done = function () { composer.stopTimers(); if (composer.draft.id) local.run(["dropdraft", composer.draft.id], function () { win.loadDrafts(); }); win.composeOn = false; win.takeKeys(); };
@@ -1315,53 +1466,71 @@ AppWindow {
             ask.show({ title: qsTr("These files are probably too big"), body: qsTr("They add up to %1; %2 takes about %3 MB in one message, so it may come back undelivered. A share link from a cloud drive works for big files.").arg(ML.size(composer.totalBytes)).arg(win.providerName(d.account)).arg(win.maxMB(d.account)),
                        choices: [{ id: "back", label: qsTr("Go back") }, { id: "send", label: qsTr("Try anyway") }], defaultId: "back" }, function (id) { if (id === "send") next(); });
         });
+        if (d.unsure) steps.push(function (next) { win.askAgain(next); });
         var i = 0;
         var next = function () { if (i < steps.length) steps[i++](next); else win.sendGo(d, at); };
         next();
     }
     function sendGo(d, at) {
         d.draft = d.id || "";
+        if (win.pendingSend) { undoT.stop(); win.reallySend(); }       // the one before this goes now: its time to undo is over
         composer.stopTimers();
         win.composeOn = false;
         win.takeKeys();
         if (at) {
-            local.run(["queue", d.account, JSON.stringify(Object.assign({}, d, { sendAt: at / 1000, id: "" }))], function (r) {
-                if (!r.ok) { win.say(r.error); win.compose(d); return; }
+            win.write(local, ["queue", d.account], Object.assign({}, d, { sendAt: at / 1000, id: "" }), function (r) {
                 win.loadOutbox(); win.loadDrafts();
+                if (!r.ok) { win.giveBack(r.silent ? Object.assign({}, d, { unsure: true }) : d, r.silent ? qsTr("It is not known whether this message was scheduled. Look in Scheduled.") : qsTr("Not scheduled: %1").arg(r.error)); return; }
                 win.say(qsTr("Scheduled for %1. It goes out while the shell is running (Mail can be closed).").arg(win.whenWords(at)));
             });
             return;
         }
-        if (!win.prefs.undoSeconds) { win.pendingSend = d; win.reallySend(); return; }
-        local.run(["savedraft", JSON.stringify(d)], function (r) { if (r.ok) d.draft = r.id; });
+        var kept = false, after = null;
         win.pendingSend = d;
+        win.pendingKept = function (then) { if (kept) then(); else after = then; };
+        win.write(local, ["savedraft"], d, function (r) {
+            if (r.ok) d.id = d.draft = r.id;
+            kept = true;
+            if (after) after();
+        });
+        if (!win.prefs.undoSeconds) { win.reallySend(); return; }
         win.undoLeft = win.prefs.undoSeconds;
         undoT.restart();
     }
+    // A letter for the helper. One argument holds 128 KB at most, and a long letter is longer: then it goes in on stdin.
+    function write(lane, args, d, cb) {
+        var t = JSON.stringify(d), long = t.length > 30000;
+        lane.run(args.concat([long ? "-" : t]), cb, long ? t : undefined);
+    }
     Timer { id: undoT; interval: 1000; repeat: true; onTriggered: { win.undoLeft--; if (win.undoLeft <= 0) { undoT.stop(); win.reallySend(); } } }
     function reallySend() {
-        var d = win.pendingSend;
+        var d = win.pendingSend, kept = win.pendingKept;
         win.pendingSend = null;
         win.undoLeft = 0;
-        if (!d) return;
-        net.run(["send", d.account, JSON.stringify(d)], function (r) {
+        if (d) kept(function () { win.sendNow(d); });
+    }
+    function sendNow(d) {
+        win.write(net, ["send", d.account], d, function (r) {
             if (r.ok) {
-                win.say(r.savedIn ? qsTr("Sent. A copy is in %1.").arg(r.savedIn) : qsTr("Sent."));
+                var not = r.refused || [];
+                win.say(not.length ? qsTr("Sent, but not to %1: the server did not take that address.").arg(not.join(", ")) : r.savedIn ? qsTr("Sent. A copy is in %1.").arg(r.savedIn) : qsTr("Sent."));
                 if (d.replyTo && d.replyFolder) win.msgs = win.msgs.map(function (m) { return m.uid === d.replyTo && m.folder === d.replyFolder && m.acct === d.account ? Object.assign({}, m, { answered: true }) : m; });
                 win.loadDrafts();
                 if (d.followUp) win.loadMarks();
                 if (win.folderUse === "sent") win.sync();
                 return;
             }
-            if (r.kind === "offline" || r.kind === "server") {
+            win.loadDrafts();
+            if (r.kind === "unsure" || r.silent) {       // never again by itself: the person looks, and decides
+                win.giveBack(Object.assign({}, d, { unsure: true }), qsTr("It is not known whether this message went out."));
+            } else if (r.kind === "offline" || r.kind === "server") {
                 // no connection: it waits in Scheduled and goes as soon as it can
-                local.run(["queue", d.account, JSON.stringify(Object.assign({}, d, { sendAt: (Date.now() + 60000) / 1000, id: "", error: r.error }))], function () { win.loadOutbox(); win.loadDrafts(); });
-                win.say(qsTr("Not sent yet: %1 It waits in Scheduled and goes by itself.").arg(r.error));
-            } else {
-                win.say(qsTr("Not sent: %1").arg(r.error));
-                win.compose(d);
-                composer.setError(r.error);
-            }
+                win.write(local, ["queue", d.account], Object.assign({}, d, { sendAt: (Date.now() + 60000) / 1000, id: "", error: r.error }), function (q) {
+                    win.loadOutbox(); win.loadDrafts();
+                    if (q.ok) win.say(qsTr("Not sent yet: %1 It waits in Scheduled and goes by itself.").arg(r.error));
+                    else win.giveBack(q.silent ? Object.assign({}, d, { unsure: true }) : d, qsTr("Not sent, and not kept in Scheduled: %1").arg(q.error));
+                });
+            } else win.giveBack(d, qsTr("Not sent: %1").arg(r.error));
         });
     }
     function undoSend() {
@@ -1369,19 +1538,36 @@ AppWindow {
         var d = win.pendingSend;
         win.pendingSend = null;
         win.undoLeft = 0;
-        if (d) { win.compose(d); win.say(qsTr("Not sent. You can keep writing.")); }
+        if (d) win.giveBack(d, qsTr("Not sent. You can keep writing."));
     }
-    function sendScheduledNow(s) { local.run(["queue", s.account, JSON.stringify(Object.assign({}, s, { sendAt: (Date.now() - 1000) / 1000 }))], function () { win.sendQueue(); }); }
-    function unschedule(s, edit) {
-        local.run(["unqueue", s.id], function (r) {
+    // yes() when the person wants a letter sent again that may have gone out already
+    function askAgain(yes) {
+        ask.show({ title: qsTr("Send this message again?"), body: qsTr("It may have gone out already: the connection ended before the server confirmed it. Look in Sent, or ask the person, so that it does not arrive twice."),
+                   choices: [{ id: "back", label: qsTr("Go back") }, { id: "send", label: qsTr("Send it again") }], defaultId: "back" }, function (id) { if (id === "send") yes(); });
+    }
+    // a scheduled letter gets another time. One that may have gone out already only after a question.
+    function requeue(s, ms, done, again) {
+        if (s.unsure && !again) { win.askAgain(function () { win.requeue(s, ms, done, true); }); return; }
+        win.write(local, ["queue", s.account], Object.assign({}, s, { sendAt: ms / 1000 }, again ? { again: true } : {}), function (r) {
             win.loadOutbox();
-            if (!r.ok || !r.message) return;
-            var d = Object.assign({}, r.message); delete d.sendAt; delete d.error; delete d.tries; d.id = "";
-            if (edit) win.compose(d);
-            else local.run(["savedraft", JSON.stringify(d)], function () { win.loadDrafts(); win.say(qsTr("It's back in Drafts")); });
+            if (r.ok) done();
+            else if (r.kind === "unsure" && !again) win.askAgain(function () { win.requeue(s, ms, done, true); });
+            else win.say(r.error);
         });
     }
-    function reschedule(s) { win.pickWhen(qsTr("Send it on"), function (ms) { local.run(["queue", s.account, JSON.stringify(Object.assign({}, s, { sendAt: ms / 1000 }))], function () { win.loadOutbox(); win.say(qsTr("Goes %1").arg(win.whenWords(ms))); }); }); }
+    function sendScheduledNow(s) { win.requeue(s, Date.now() - 1000, function () { win.sendQueue(); }); }
+    function unschedule(s, edit) {
+        local.run(["unqueue", s.id], function (r) {
+            win.loadOutbox(); win.loadDrafts();
+            if (!r.ok) { win.say(r.error); return; }
+            if (!r.message) return;
+            var d = r.message;                       // it is in Drafts already: the helper moved it there
+            if (edit) win.compose(d);
+            else if (!r.draft) win.giveBack(d, qsTr("Taken back, but not saved yet."));
+            else win.say(d.unsure ? qsTr("It's back in Drafts. It is not known whether it went out before.") : qsTr("It's back in Drafts"));
+        });
+    }
+    function reschedule(s) { win.pickWhen(qsTr("Send it on"), function (ms) { win.requeue(s, ms, function () { win.say(qsTr("Goes %1").arg(win.whenWords(ms))); }); }); }
 
     // ══ SHEETS ══════════════════════════════════════════════════════════════════════════════════
     function openSheet(k) {
@@ -1462,15 +1648,24 @@ AppWindow {
         repeat: true
         triggeredOnStart: true
         running: win.alive && win.booted && win.outbox.length > 0
-        onTriggered: { var due = win.outbox.some(function (o) { return o.sendAt * 1000 <= Date.now() + 1000; }); if (due) win.sendQueue(); }
+        onTriggered: { var due = win.outbox.some(function (o) { return !o.unsure && o.sendAt * 1000 <= Date.now() + 1000; }); if (due) win.sendQueue(); }
     }
     function sendQueue() {
         net.run(["sendqueue"], function (r) {
-            if (!r.ok) return;
             win.loadOutbox();
-            (r.sent || []).forEach(function (s) { win.say(qsTr("Sent “%1” as scheduled").arg(s.subject || qsTr("(no subject)"))); });
-            if ((r.sent || []).length && !Bus.mailOpen) Bus.announceWith(qsTr("Scheduled mail sent"), (r.sent || []).map(function (s) { return s.subject || qsTr("(no subject)"); }).join(", "), "Mail", "notification", [], false, false);
-            (r.failed || []).forEach(function (f) { if (f.kind === "auth" || f.kind === "size" || f.kind === "quota") Bus.announceWith(qsTr("Scheduled mail didn't go"), (f.subject || qsTr("(no subject)")) + " — " + f.error, "Mail", "notification", [], true, false); });
+            if (!r.ok) { if (r.kind === "disk") win.say(r.error); return; }
+            // an address the server refused is told with a card that stays, whether Mail is open or not, and no other letter's
+            // good news takes its place (T-0269)
+            var name = function (s) { return s.subject || qsTr("(no subject)"); }, sent = r.sent || [];
+            var refused = sent.filter(function (s) { return (s.refused || []).length > 0; }), clean = sent.filter(function (s) { return !(s.refused || []).length; });
+            refused.forEach(function (s) {
+                Bus.announceWith(qsTr("Scheduled mail didn't reach everybody"), qsTr("“%2” was sent, but not to %1: the server did not take that address.").arg(s.refused.join(", ")).arg(name(s)), "Mail", "notification", [], true, false);
+            });
+            if (refused.length) win.say(refused.length === 1 ? qsTr("Sent, but not to %1: the server did not take that address.").arg(refused[0].refused.join(", "))
+                                        : qsTr("%1 messages were sent, but not to every address: %2").arg(refused.length).arg(refused.map(function (s) { return s.refused.join(", "); }).join(", ")));
+            else if (clean.length) win.say(clean.length === 1 ? qsTr("Sent “%1” as scheduled").arg(name(clean[0])) : qsTr("%1 messages sent as scheduled").arg(clean.length));
+            if (clean.length && !Bus.mailOpen) Bus.announceWith(qsTr("Scheduled mail sent"), clean.map(name).join(", "), "Mail", "notification", [], false, false);
+            (r.failed || []).forEach(function (f) { if (f.kind === "disk") win.say(f.error); if (f.kind === "auth" || f.kind === "size" || f.kind === "quota") Bus.announceWith(qsTr("Scheduled mail didn't go"), (f.subject || qsTr("(no subject)")) + " — " + f.error, "Mail", "notification", [], true, false); });
         });
     }
     // one card for one message, with buttons that act on it
@@ -1576,7 +1771,7 @@ AppWindow {
         }
         return false;
     }
-    function curIndex() { for (var i = 0; i < win.shown.length; i++) if (win.keyOf(win.shown[i]) === win.curKey) return i; return -1; }
+    function curIndex() { return win.curRow; }
     function takeKeys() { keyHost.forceActiveFocus(); }
 
     function msgMenu(m) {
@@ -1592,11 +1787,11 @@ AppWindow {
         ];
         if (m.folder === "@drafts") return [
             { label: qsTr("Keep writing"), icon: "pen", action: function () { win.editDraft(m.draftId); } },
-            { label: qsTr("Delete draft"), icon: "trash", danger: true, action: function () { win.curKey = win.keyOf(m); win.trash(); } }
+            { label: qsTr("Delete draft"), icon: "trash", danger: true, action: function () { win.trash([m]); } }
         ];
         var out = [
-            { label: qsTr("Reply"), icon: "prev", hint: "R", enabled: one && real, action: function () { win.openMsg(m); win.pendingOpen = { acct: m.acct, folder: m.folder, uid: m.uid, then: "reply" }; } },
-            { label: qsTr("Forward"), icon: "next", hint: "F", enabled: one && real, action: function () { win.openMsg(m); fwdAfter.restart(); } },
+            { label: qsTr("Reply"), icon: "undo", hint: "R", enabled: one && real, action: function () { win.sel = ({}); win.openMsg(m); win.reply(false); } },
+            { label: qsTr("Forward"), icon: "redo", hint: "F", enabled: one && real, action: function () { win.sel = ({}); win.openMsg(m); win.forward(); } },
             { separator: true },
             { label: rows[0].seen ? qsTr("Mark as unread") : qsTr("Mark as read"), icon: "mail", hint: "U", enabled: real, action: function () { win.flag(rows, "seen", !rows[0].seen, false); } },
             { label: rows[0].flagged ? qsTr("Remove star") : qsTr("Star"), icon: "star", hint: "S", enabled: real, action: function () { win.flag(rows, "flagged", !rows[0].flagged, false); } },
@@ -1607,19 +1802,18 @@ AppWindow {
             { separator: true },
             { label: qsTr("Archive"), icon: "box", hint: "E", enabled: real && !!win.archiveOf(m.acct), action: function () { win.archive(rows); } },
             { label: qsTr("Move to"), icon: "folder", hint: "V", enabled: real, items: win.moveMenuRows(rows) },
-            { label: win.folderUse === "junk" ? qsTr("Not junk") : qsTr("Junk"), icon: "warn", hint: "!", enabled: real && !!win.useFolder(m.acct, "junk"), action: function () { win.junk(rows); } },
+            { label: win.allJunk(rows) ? qsTr("Not junk") : qsTr("Junk"), icon: "warn", hint: "!", enabled: real && !!win.useFolder(m.acct, "junk"), action: function () { win.junk(rows); } },
             { separator: true },
             { label: win.vipSet[e] ? qsTr("Remove %1 from VIPs").arg(win.who(m.from)) : qsTr("Add %1 to VIPs").arg(win.who(m.from)), icon: "heart", enabled: e.length > 0, action: function () { win.toggleVip(e); } },
             { label: qsTr("Block %1…").arg(e), icon: "shield", enabled: e.length > 0, action: function () { win.blockSender(e, true); } },
             { label: qsTr("Make a rule from this…"), icon: "filter", enabled: e.length > 0, action: function () { win.ruleFrom(m); } },
             { label: qsTr("Save as .eml…"), icon: "dl", hint: "Ctrl+S", enabled: one && real, action: function () { win.saveEml(m); } },
             { separator: true },
-            { label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true, enabled: real, action: function () { var s = {}; rows.forEach(function (x) { s[win.keyOf(x)] = true; }); win.sel = rows.length > 1 ? s : ({}); if (rows.length === 1) win.curKey = win.keyOf(m); win.trash(); } }
+            { label: qsTr("Delete"), icon: "trash", hint: "Del", danger: true, enabled: real, action: function () { win.trash(rows); } }
         ];
         if (m.rem) out.unshift({ label: qsTr("Done — remove the reminder"), icon: "check", action: function () { win.dropReminder(m.rem); } }, { separator: true });
         return out;
     }
-    Timer { id: fwdAfter; interval: 700; onTriggered: if (win.body) win.forward() }
     function moreRows() {
         return [
             { label: qsTr("Add an account…"), icon: "plus", action: function () { win.openSheet("setup"); } },
@@ -1888,32 +2082,33 @@ AppWindow {
         AppBar {
             id: bar
             Layout.fillWidth: true
-            Tool { icon: "pen"; mark: qsTr("New"); tip: qsTr("New message"); keys: "Ctrl+N"; onTapped: win.compose(null) }
-            Tool { icon: "refresh"; on: win.syncing; tip: win.syncedAt ? qsTr("Check for new mail (last %1)").arg(Qt.formatTime(new Date(win.syncedAt), Prefs.timeFmt)) : qsTr("Check for new mail"); keys: "F5"; onTapped: win.checkAll() }
-            AppDiv { }
-            Tool { icon: "prev"; tip: qsTr("Reply"); keys: "R"; onTapped: win.reply(false) }
-            Tool { icon: "layers"; tip: qsTr("Reply all"); keys: "Shift+R"; onTapped: win.reply(true) }
-            Tool { icon: "next"; tip: qsTr("Forward"); keys: "F"; onTapped: win.forward() }
-            AppDiv { }
-            Tool { icon: "box"; tip: qsTr("Archive"); keys: "E"; onTapped: win.archive() }
-            Tool { icon: "trash"; tip: win.folderUse === "trash" ? qsTr("Delete for good") : qsTr("Delete"); keys: "Del"; onTapped: win.trash() }
-            Tool { icon: "warn"; tip: win.folderUse === "junk" ? qsTr("Not junk") : qsTr("Junk"); keys: "!"; onTapped: win.junk() }
-            Tool { id: moveBtn; icon: "folder"; tip: qsTr("Move to…"); keys: "V"; onTapped: { var r = win.moveMenuRows(win.targets); if (r.length) win.menuAt(moveBtn, qsTr("Move to"), r); } }
-            AppDiv { }
-            Tool { icon: "mail"; on: !!win.curMsg && !win.curMsg.seen; tip: win.curMsg && !win.curMsg.seen ? qsTr("Mark as read") : qsTr("Mark as unread"); keys: "U"; onTapped: win.toggleRead() }
-            Tool { icon: "star"; on: !!win.curMsg && win.curMsg.flagged; tip: qsTr("Star"); keys: "S"; onTapped: win.toggleStar() }
-            Tool { id: flagBtn; icon: "filter"; tip: qsTr("Flag with a colour"); keys: "L"; onTapped: if (win.targets.length) win.menuAt(flagBtn, qsTr("Flag"), win.flagMenu(win.targets)) }
-            Tool { id: snzBtn; icon: "clock"; tip: qsTr("Snooze"); keys: "B"; onTapped: if (win.targets.length) win.menuAt(snzBtn, qsTr("Snooze until"), win.snoozeMenu(win.targets)) }
+            Tool { visible: win.hasMail; icon: "pen"; mark: qsTr("New"); tip: qsTr("New message"); keys: "Ctrl+N"; onTapped: win.compose(null) }
+            Tool { visible: win.hasMail; icon: "refresh"; on: win.syncing; tip: win.syncedAt ? qsTr("Check for new mail (last %1)").arg(Qt.formatTime(new Date(win.syncedAt), Prefs.timeFmt)) : qsTr("Check for new mail"); keys: "F5"; onTapped: win.checkAll() }
+            AppDiv { visible: win.hasMail }
+            Tool { visible: win.hasMail; icon: "undo"; tip: qsTr("Reply"); keys: "R"; onTapped: win.reply(false) }
+            Tool { visible: win.hasMail; icon: "layers"; tip: qsTr("Reply all"); keys: "Shift+R"; onTapped: win.reply(true) }
+            Tool { visible: win.hasMail; icon: "redo"; tip: qsTr("Forward"); keys: "F"; onTapped: win.forward() }
+            AppDiv { visible: win.hasMail }
+            Tool { visible: win.hasMail; icon: "box"; tip: qsTr("Archive"); keys: "E"; onTapped: win.archive() }
+            Tool { visible: win.hasMail; icon: "trash"; tip: win.folderUse === "trash" ? qsTr("Delete for good") : qsTr("Delete"); keys: "Del"; onTapped: win.trash() }
+            Tool { visible: win.hasMail; icon: "warn"; tip: win.folderUse === "junk" ? qsTr("Not junk") : qsTr("Junk"); keys: "!"; onTapped: win.junk() }
+            Tool { visible: win.hasMail; id: moveBtn; icon: "folder"; tip: qsTr("Move to…"); keys: "V"; onTapped: { var r = win.moveMenuRows(win.targets); if (r.length) win.menuAt(moveBtn, qsTr("Move to"), r); } }
+            AppDiv { visible: win.hasMail }
+            Tool { visible: win.hasMail; icon: "mail"; on: !!win.curMsg && !win.curMsg.seen; tip: win.curMsg && !win.curMsg.seen ? qsTr("Mark as read") : qsTr("Mark as unread"); keys: "U"; onTapped: win.toggleRead() }
+            Tool { visible: win.hasMail; icon: "star"; on: !!win.curMsg && win.curMsg.flagged; tip: qsTr("Star"); keys: "S"; onTapped: win.toggleStar() }
+            Tool { visible: win.hasMail; id: flagBtn; icon: "filter"; tip: qsTr("Flag with a colour"); keys: "L"; onTapped: if (win.targets.length) win.menuAt(flagBtn, qsTr("Flag"), win.flagMenu(win.targets)) }
+            Tool { visible: win.hasMail; id: snzBtn; icon: "clock"; tip: qsTr("Snooze"); keys: "B"; onTapped: if (win.targets.length) win.menuAt(snzBtn, qsTr("Snooze until"), win.snoozeMenu(win.targets)) }
             trailing: [
                 SetField {
                     id: searchField
+                    visible: win.accounts.length > 0
                     Layout.preferredWidth: Theme.px(Math.max(220, Math.min(340, win.width * 0.22)))
                     placeholder: qsTr("Search — try from: or has:attachment")
                     onEdited: function (t) { win.query = t; if (win.serverResults && !t.length) win.clearSearch(); }
                     onAccepted: { if (win.query.trim().length) win.serverSearch(); win.takeKeys(); }
                     Keys.onPressed: function (ev) { if (ev.key === Qt.Key_Escape) { win.clearSearch(); win.takeKeys(); ev.accepted = true; } }
                 },
-                Tool { id: sfBtn; icon: "chevd"; tip: qsTr("Search filters"); onTapped: win.menuAt(sfBtn, qsTr("Search"), win.searchMenu()) },
+                Tool { id: sfBtn; visible: win.accounts.length > 0; icon: "chevd"; tip: qsTr("Search filters"); onTapped: win.menuAt(sfBtn, qsTr("Search"), win.searchMenu()) },
                 Tool { id: moreBtn; icon: "more"; tip: qsTr("More"); onTapped: win.menuAt(moreBtn, qsTr("Mail"), win.moreRows()) }
             ]
         }
@@ -1942,16 +2137,23 @@ AppWindow {
             spacing: 0
 
             // ── the rail: smart folders, accounts and folders ──
-            AppRail {
+            ColumnLayout {
+              id: railCol
+              Layout.fillHeight: true
+              Layout.fillWidth: false
+              visible: win.accounts.length > 0
+              spacing: Theme.s4
+              // T-0264: the week stands at the rail's foot as long as the folders keep room of their own above it
+              readonly property bool footed: Theme.mxBleed && railCol.height >= 520
+              AppRail {
                 Layout.fillHeight: true
-                visible: win.accounts.length > 0
                 AppNav { visible: win.accounts.length > 1; icon: "mail"; label: qsTr("All inboxes"); count: win.unreadTotal ? String(win.unreadTotal) : ""; badge: win.unreadTotal > 0; current: win.folder === "@all"; onTapped: win.openFolder(win.acctId, "@all") }
                 AppNav { visible: win.vip.length > 0; icon: "heart"; label: qsTr("VIP"); current: win.folder === "@vip"; onTapped: win.openFolder(win.acctId, "@vip") }
                 AppNav { icon: "star"; label: qsTr("Flagged"); current: win.folder === "@flagged"; onTapped: win.openFolder(win.acctId, "@flagged") }
                 AppNav { visible: (win.marks.snooze || []).length > 0; icon: "clock"; label: qsTr("Snoozed"); count: String((win.marks.snooze || []).length); current: win.folder === "@snoozed"; onTapped: win.openFolder(win.acctId, "@snoozed") }
-                AppNav { visible: win.outbox.length > 0; icon: "next"; label: qsTr("Scheduled"); count: String(win.outbox.length); current: win.folder === "@scheduled"; onTapped: win.openFolder(win.acctId, "@scheduled") }
+                AppNav { visible: win.outbox.length > 0 || win.outboxBad !== 0; icon: "next"; label: qsTr("Scheduled"); count: win.outbox.length ? String(win.outbox.length) : ""; current: win.folder === "@scheduled"; onTapped: win.openFolder(win.acctId, "@scheduled") }
                 AppNav { visible: (win.marks.remind || []).length > 0; icon: "bell"; label: qsTr("Follow-ups"); count: String((win.marks.remind || []).length); current: win.folder === "@followups"; onTapped: win.openFolder(win.acctId, "@followups") }
-                AppNav { visible: win.drafts.length > 0; icon: "pen"; label: qsTr("Unsent drafts"); count: String(win.drafts.length); current: win.folder === "@drafts"; onTapped: win.openFolder(win.acctId, "@drafts") }
+                AppNav { visible: win.drafts.length > 0 || win.draftsBad !== 0; icon: "pen"; label: qsTr("Unsent drafts"); count: win.drafts.length ? String(win.drafts.length) : ""; current: win.folder === "@drafts"; onTapped: win.openFolder(win.acctId, "@drafts") }
                 Repeater {
                     model: win.searches
                     delegate: AppNav {
@@ -2057,8 +2259,10 @@ AppWindow {
                 AppNav { icon: "plus"; label: qsTr("Add an account…"); onTapped: win.openSheet("setup") }
                 // one-surface-1212: Mail's one drawing: the week's arrivals in the open list, a column a day, today on the
                 // right (the Vitals strip, as in Notes), and how much is unread
-                AppNav { cap: qsTr("This week"); visible: Theme.mxBleed }
-                AppWeek { visible: Theme.mxBleed; counts: win.weekCounts; note: win.weekNote }
+                AppNav { cap: qsTr("This week"); visible: Theme.mxBleed && !railCol.footed }
+                AppWeek { visible: Theme.mxBleed && !railCol.footed; counts: win.weekCounts; note: win.weekNote }
+              }
+              MailFoot { visible: railCol.footed; Layout.fillWidth: true; app: win; any: win.msgs.length > 0 }
             }
 
             // ── the list and the message: right, below, or one at a time ──
@@ -2074,7 +2278,7 @@ AppWindow {
                     id: listBox
                     visible: !(win.prefs.pane === "off" && win.readOpen) && !win.fileOpen
                     Layout.fillWidth: win.prefs.pane !== "right"
-                    Layout.preferredWidth: win.prefs.pane === "right" ? Theme.px(Math.max(340, Math.min(460, win.width * 0.33))) : -1
+                    Layout.preferredWidth: win.prefs.pane === "right" ? Theme.px(Math.max(300, Math.min(460, win.width * 0.33))) : -1
                     Layout.fillHeight: win.prefs.pane !== "bottom"
                     Layout.preferredHeight: win.prefs.pane === "bottom" ? Theme.px(Math.max(220, mainGrid.height * 0.42)) : -1
                     // T-0218: the list stands in the Board's frame, its folder and what is unread in the line
@@ -2106,6 +2310,22 @@ AppWindow {
                                 elide: Text.ElideRight
                             }
                             Label { renderType: Theme.textCrisp; text: win.syncing ? qsTr("Checking…") : win.unreadHere && !win.virtualFolder ? qsTr("%1 unread").arg(win.unreadHere) : "" }
+                        }
+                        // T-0264: what waits here, and today as one line with a point for every message
+                        RowLayout {
+                            visible: !win.serverResults && win.msgs.length > 0 && listBox.height >= 420
+                            Layout.fillWidth: true
+                            Layout.topMargin: Theme.s1
+                            Layout.bottomMargin: Theme.s2
+                            spacing: Theme.s5
+                            MailFigure {
+                                Layout.fillWidth: false
+                                size: Theme.tDisplay
+                                value: String(win.unreadHere > 0 ? win.unreadHere : win.msgs.length)
+                                word: win.unreadHere > 0 ? qsTr("unread") : qsTr("messages")
+                                sub: win.unreadHere > 0 ? qsTr("of %1").arg(win.msgs.length) : ""
+                            }
+                            MailDay { Layout.fillWidth: true; rows: win.msgs; now: win.nowMs }
                         }
                         AppSeg {
                             Layout.fillWidth: true
@@ -2170,7 +2390,7 @@ AppWindow {
                                 required property int index
                                 readonly property var m: row.modelData
                                 readonly property string k: win.keyOf(row.m)
-                                readonly property bool current: row.k === win.curKey
+                                readonly property bool current: row.index === win.curRow
                                 readonly property bool picked: !!win.sel[row.k]
                                 readonly property bool unread: !row.m.seen || (row.m.count > 1 && row.m.threadUnread)
                                 readonly property bool fresh: (row.m.date || 0) > win.freshFloor       // just in: the dot beats
@@ -2277,7 +2497,7 @@ AppWindow {
                                             Text { textFormat: Text.PlainText; id: cnt; anchors.centerIn: parent; text: String(row.m.count); color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
                                         NyxIcon { visible: row.m.muted; name: "sound"; size: 12; color: Theme.swaTextLabel; opacity: 0.7 }
-                                        NyxIcon { visible: !!row.m.answered; name: "prev"; size: 12; color: Theme.swaTextLabel }
+                                        SetGlyph { mx: Theme.mx; visible: !!row.m.answered; name: "undo"; size: 12; color: Theme.swaTextLabel }
                                         NyxIcon { visible: !!row.m.attach; name: "clip"; size: 12; color: Theme.swaTextSoft }
                                         Rectangle { visible: row.m.fcol >= 0; width: 8; height: 8; radius: 2; rotation: 45; color: row.m.fcol >= 0 ? win.flagTones[row.m.fcol] : "transparent" }
                                         Text { textFormat: Text.PlainText; text: win.when(row.m.date); color: row.unread ? Theme.swaAccInk : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
@@ -2338,8 +2558,7 @@ AppWindow {
                                 TapHandler { id: rowTap; acceptedButtons: Qt.LeftButton; onTapped: function (ep) { win.keyNav = false; win.selectAt(row.index, ep.modifiers); win.takeKeys(); } onDoubleTapped: { if (row.m.folder === "@drafts") win.editDraft(row.m.draftId); else { win.readOpen = true; } } }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
-                                    onTapped: function (ep) {
-                                        if (!win.sel[row.k]) { win.sel = ({}); win.curKey = row.k; win.anchorIdx = row.index; }
+                                    onTapped: function (ep) {         // the menu knows its letter: what is open and chosen stays (T-0269)
                                         var g = row.mapToItem(null, ep.position.x, ep.position.y);
                                         Menu.openAtPointer(win.msgMenu(row.m), null, row.m.subject || "", win.x + g.x, win.y + g.y);
                                     }
@@ -2357,7 +2576,7 @@ AppWindow {
                                 Emblem {
                                     id: listEmblem
                                     Layout.alignment: Qt.AlignHCenter
-                                    readonly property bool zero: !win.syncing && !win.query.length && win.filter === "all" && win.folderUse === "inbox"
+                                    readonly property bool zero: !win.syncing && !win.listLost && !win.query.length && win.filter === "all" && win.folderUse === "inbox"
                                     size: 64
                                     icon: win.syncing ? "refresh" : win.query.length ? "search" : win.folder === "@vip" ? "heart" : win.folder === "@snoozed" ? "clock" : win.folder === "@followups" ? "bell" : listEmblem.zero ? "check" : win.folderGlyph(win.folderUse)
                                 }
@@ -2370,16 +2589,17 @@ AppWindow {
                                     font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp
                                     text: win.syncing && !win.msgs.length ? qsTr("Getting your mail…")
+                                        : win.listLost && !win.msgs.length ? qsTr("The copy of this folder on this computer can't be read. It comes back as soon as the mail server answers.")
                                         : win.query.length ? qsTr("Nothing here matches. Press Enter to ask the server, or add in:anywhere to look everywhere.")
                                         : win.filter === "unread" ? qsTr("No unread mail. Nice.")
                                         : win.filter === "starred" ? qsTr("Nothing starred or flagged here.")
                                         : win.filter === "files" ? qsTr("No messages with attachments.")
-                                        : win.folder === "@drafts" ? qsTr("No unsent drafts.")
+                                        : win.folder === "@drafts" ? win.badLetters(win.draftsBad) || qsTr("No unsent drafts.")
                                         : win.folder === "@vip" ? (win.vip.length ? qsTr("Nothing from your VIPs saved on this computer yet.") : qsTr("Right-click a message ▸ Add to VIPs."))
                                         : win.folder === "@flagged" ? qsTr("Star or flag a message and it shows up here, from every account.")
-                                        : win.folder === "@snoozed" ? qsTr("Nothing is snoozed.")
-                                        : win.folder === "@scheduled" ? qsTr("Nothing waiting to be sent.")
-                                        : win.folder === "@followups" ? qsTr("No reminders.")
+                                        : win.folder === "@snoozed" ? win.listBad("marks") || win.marksBad || qsTr("Nothing is snoozed.")
+                                        : win.folder === "@scheduled" ? win.badLetters(win.outboxBad) || qsTr("Nothing waiting to be sent.")
+                                        : win.folder === "@followups" ? win.listBad("marks") || win.marksBad || qsTr("No reminders.")
                                         : win.folderUse === "trash" ? qsTr("Trash is empty.")
                                         : win.folderUse === "junk" ? qsTr("No junk mail.")
                                         : win.folderUse === "inbox" ? qsTr("Inbox zero. Nothing waiting.")
@@ -2413,76 +2633,52 @@ AppWindow {
                     // the plum hairline under it, what is waiting in it, and the three things most often done from here.
                     ColumnLayout {
                         id: welcome
-                        anchors.centerIn: parent
+                        anchors.fill: parent
+                        anchors.margins: Theme.s6
                         visible: ((!win.body && !win.bodyLoading) || win.selRows.length > 1) && !readBox.sched && !readBox.rem
-                        width: Math.min(parent.width - Theme.s8 * 2, Theme.px(520))
-                        spacing: Theme.s3
+                        spacing: Theme.s4
                         readonly property bool calm: !win.bodyError.length && win.selRows.length < 2      // nothing chosen and nothing wrong
+                        MailStage { visible: welcome.calm; Layout.fillWidth: true; Layout.fillHeight: true; app: win; title: win.serverResults ? qsTr("Search results") : win.folderLabel; unread: win.unreadHere; note: win.weekNote }
+                        // several chosen, or a message that did not open
+                        Item { visible: !welcome.calm; Layout.fillHeight: true }
                         Emblem {
+                            visible: !welcome.calm
                             Layout.alignment: Qt.AlignHCenter
                             size: 84
-                            icon: win.bodyError.length ? "warn" : win.selRows.length > 1 ? "layers" : "mail"
+                            icon: win.bodyError.length ? "warn" : "layers"
                             ink: win.bodyError.length ? Theme.swaWarnMi : Theme.swaTextValue
                         }
                         Text { textFormat: Text.PlainText;
                             Layout.fillWidth: true
-                            Layout.topMargin: Theme.s2
-                            visible: welcome.calm
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: win.serverResults ? qsTr("Search results") : win.folderLabel
-                            color: Theme.swaTextValue
-                            font.family: Theme.fUiTitle
-                            font.pixelSize: Theme.tTitle
-                            renderType: Theme.textCrisp
-                        }
-                        Rectangle {
-                            Layout.alignment: Qt.AlignHCenter
-                            visible: welcome.calm
-                            implicitWidth: Theme.px(120); implicitHeight: 2; radius: 1
-                            gradient: Gradient { orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: Theme.soften(Theme.calTodayPool, 0) }
-                                GradientStop { position: 0.5; color: Theme.mxBleed ? Theme.wineGraph : Theme.swaTextLabel }
-                                GradientStop { position: 1; color: Theme.soften(Theme.calTodayPool, 0) } }
-                        }
-                        Text { textFormat: Text.PlainText;
-                            Layout.fillWidth: true
+                            visible: !welcome.calm
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
-                            text: win.selRows.length > 1 ? qsTr("%1 messages selected").arg(win.selRows.length) : win.bodyError.length ? win.bodyError : qsTr("Pick a message to read it here.")
-                            color: Theme.swaTextSoft
+                            text: win.selRows.length > 1 ? qsTr("%1 messages selected").arg(win.selRows.length) : win.bodyError
+                            color: Theme.swaTextValue
                             font.family: Theme.fUi
-                            font.pixelSize: Theme.tBody
+                            font.pixelSize: Theme.tHead
                             renderType: Theme.textCrisp
                         }
                         Tool { Layout.alignment: Qt.AlignHCenter; visible: win.bodyError.length > 0 && !!win.curMsg; mark: qsTr("Try again"); onTapped: win.loadBody(win.curMsg) }
-                        // what is waiting: unread here, and the week's arrivals (the words the rail's drawing carries)
-                        Label {
-                            Layout.fillWidth: true
-                            textFormat: Text.PlainText
-                            visible: welcome.calm && !win.virtualFolder
-                            horizontalAlignment: Text.AlignHCenter
-                            font.family: Theme.swaNum; font.features: Theme.swaTnum
-                            color: win.unreadHere > 0 ? Theme.swaTextValue : Theme.swaTextLabel
-                            text: (win.unreadHere > 0 ? qsTr("%1 unread").arg(win.unreadHere) + "   ·   " : "") + win.weekNote
-                        }
+                        Item { visible: !welcome.calm; Layout.fillHeight: true }
+                        // the foot of the stage: what to do from here
                         RowLayout {
-                            Layout.alignment: Qt.AlignHCenter
-                            Layout.topMargin: Theme.s2
+                            Layout.fillWidth: true
                             visible: welcome.calm
                             spacing: Theme.s2
                             Tool { icon: "pen"; mark: qsTr("New message"); onTapped: win.compose(null) }
                             Tool { icon: "refresh"; on: win.syncing; mark: qsTr("Check for new mail"); onTapped: win.checkAll() }
-                            Tool { icon: "kb"; tip: qsTr("Keyboard shortcuts"); onTapped: win.openSheet("keys") }
+                            Tool { visible: welcome.width >= 350; icon: "kb"; tip: qsTr("Keyboard shortcuts"); onTapped: win.openSheet("keys") }
+                            Label { Layout.fillWidth: true; Layout.leftMargin: Theme.s4; horizontalAlignment: Text.AlignRight; visible: readBox.width >= 520; color: Theme.swaTextLabel; text: qsTr("Pick a message to read it here.") }
                         }
                         Text { textFormat: Text.PlainText;
                             Layout.fillWidth: true
-                            visible: !win.bodyError.length && !win.selRows.length
-                            horizontalAlignment: Text.AlignHCenter
+                            visible: !win.bodyError.length && !win.selRows.length && readBox.width >= 520 && readBox.height >= 420
                             text: qsTr("↑ ↓ move · R reply · E archive · B snooze · Del delete · ? all shortcuts")
                             color: Theme.swaTextLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
+                            elide: Text.ElideRight
                             renderType: Theme.textCrisp
                         }
                     }
@@ -2492,9 +2688,9 @@ AppWindow {
                         anchors.fill: parent
                         anchors.margins: Theme.s6
                         spacing: Theme.s3
-                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.typePx(26); font.weight: Theme.swaHeroW(Font.Medium); renderType: Theme.textCrisp }
                         Label { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.swaAccInk }
-                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.swaWarnMi; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
+                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; visible: !!readBox.sched && (!!readBox.sched.error || !!readBox.sched.unsure); wrapMode: Text.WordWrap; color: Theme.swaWarnMi; text: readBox.sched && readBox.sched.unsure ? qsTr("Nobody knows whether this went out: the connection ended before the server confirmed it. Look in Sent. Mail does not send it again by itself.") : readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
                         RowLayout {
                             spacing: Theme.s2
                             Tool { icon: "next"; mark: qsTr("Send now"); onTapped: win.sendScheduledNow(readBox.sched) }
@@ -2530,12 +2726,15 @@ AppWindow {
                         visible: !!win.body && !win.bodyLoading && win.selRows.length < 2 && !readBox.sched
                         anchors.fill: parent
                         anchors.margins: Theme.s6
-                        contentHeight: readCol.implicitHeight + Theme.s6
+                        anchors.rightMargin: sideBox.visible ? sideBox.width + Theme.s6 * 2 + Theme.s4 : Theme.s6
+                        contentHeight: readCol.height
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
                         ColumnLayout {
                             id: readCol
+                            readonly property bool tight: readCol.width < 420       // the smallest window: signs instead of words
                             width: readFlick.width
+                            height: Math.max(readCol.implicitHeight, readFlick.height)
                             spacing: Theme.s3
                             RowLayout {
                                 Layout.fillWidth: true
@@ -2551,7 +2750,8 @@ AppWindow {
                                 wrapMode: Text.Wrap
                                 color: Theme.swaTextValue
                                 font.family: Theme.fUiTitle
-                                font.pixelSize: 22
+                                font.pixelSize: Theme.typePx(26)
+                                font.weight: Theme.swaHeroW(Font.Medium)
                                 renderType: Theme.textCrisp
                             }
                             // the hairline under the subject (t0102): velvet plum where it starts, the label light in the middle, gone
@@ -2586,6 +2786,7 @@ AppWindow {
                                 Crest {
                                     name: win.body && win.body.from ? win.body.from.name : ""; email: win.body && win.body.from ? win.body.from.email : ""
                                     vip: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]
+                                    Layout.leftMargin: vip ? Theme.s2 : 0      // its ring stands outside of it
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
@@ -2603,20 +2804,27 @@ AppWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.s2
-                                Tool { icon: "prev"; mark: qsTr("Reply"); onTapped: win.reply(false) }
-                                Tool { icon: "layers"; mark: qsTr("Reply all"); visible: !!win.body && (win.body.to.length + win.body.cc.length) > 1; onTapped: win.reply(true) }
-                                Tool { icon: "next"; mark: qsTr("Forward"); onTapped: win.forward() }
+                                Tool { icon: "undo"; mark: qsTr("Reply"); onTapped: win.reply(false) }
+                                Tool { icon: "layers"; mark: readCol.tight ? "" : qsTr("Reply all"); tip: readCol.tight ? qsTr("Reply all") : ""; visible: !!win.body && (win.body.to.length + win.body.cc.length) > 1; onTapped: win.reply(true) }
+                                Tool { icon: "redo"; mark: readCol.tight ? "" : qsTr("Forward"); tip: readCol.tight ? qsTr("Forward") : ""; onTapped: win.forward() }
                                 Tool { id: rSnz; icon: "clock"; tip: qsTr("Snooze"); visible: !!win.curMsg && win.targets.length > 0; onTapped: win.menuAt(rSnz, qsTr("Snooze until"), win.snoozeMenu(win.targets)) }
                                 Tool { id: rRem; icon: "bell"; tip: qsTr("Remind me"); visible: !!win.curMsg && win.targets.length > 0; onTapped: win.menuAt(rRem, qsTr("Remind me"), win.remindMenu(win.targets)) }
                                 Tool { id: rMore; icon: "more"; tip: qsTr("More"); visible: !!win.curMsg; onTapped: win.menuAt(rMore, win.curMsg.subject, win.msgMenu(win.curMsg)) }
                                 Item { Layout.fillWidth: true }
                                 AppSeg {
-                                    visible: !!win.body && win.body.hasHtml
+                                    visible: !!win.body && win.body.hasHtml && readCol.width >= 560
                                     small: true
                                     options: [{ value: false, label: qsTr("Reader") }, { value: true, label: qsTr("Original") }]
                                     value: win.original
                                     onSelected: function (v) { win.original = v; }
                                 }
+                            }
+                            AppSeg {          // a row of its own where the buttons need theirs
+                                visible: !!win.body && win.body.hasHtml && readCol.width < 560
+                                small: true
+                                options: [{ value: false, label: qsTr("Reader") }, { value: true, label: qsTr("Original") }]
+                                value: win.original
+                                onSelected: function (v) { win.original = v; }
                             }
                             // pictures blocked
                             RoseFace { bare: Theme.mxBleed; SwaPlate {}
@@ -2633,7 +2841,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "shield"; size: 16; color: Theme.swaAccInk }
-                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.swaTextValue; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; color: Theme.swaTextValue; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
                                     Tool { mark: qsTr("Show pictures"); onTapped: { win.showRemote = true; if (win.curMsg) win.loadBody(win.curMsg); } }
                                 }
                             }
@@ -2652,7 +2860,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "list"; size: 16; color: Theme.swaTextSoft }
-                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.swaTextValue; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 2; color: Theme.swaTextValue; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
                                     Tool { icon: "x"; mark: qsTr("Unsubscribe"); onTapped: win.showUnsub() }
                                 }
                             }
@@ -2671,7 +2879,7 @@ AppWindow {
                                     selectByMouse: true
                                     textFormat: TextEdit.RichText
                                     wrapMode: TextEdit.Wrap
-                                    text: !win.body ? "" : win.original && win.body.original ? win.body.original : String(win.body.html).replace(/@@QUOTE@@/g, String(Theme.swaTextSoft))   // plaintext-ok: mail-io rebuilds the body from an allow-list, remote pictures blocked (Q-039a D1)
+                                    text: !win.body ? "" : win.original && win.body.original ? win.body.original : "<style>a { color: " + String(Theme.swaTextValue) + "; }</style>" + String(win.body.html).replace(/@@QUOTE@@/g, String(Theme.swaTextSoft))   // plaintext-ok: mail-io rebuilds the body from an allow-list, remote pictures blocked (Q-039a D1)
                                     color: win.original ? Paper.paper.ink : Theme.swaTextValue
                                     selectionColor: Theme.soften(Theme.swaAccFill, 0.35)
                                     font.family: Theme.fUi
@@ -2695,8 +2903,12 @@ AppWindow {
                                         id: chip
                                         required property var modelData
                                         readonly property string staged: win.attPath(chip.modelData)
-                                        width: Math.min(300, chipRow.implicitWidth + Theme.s3 * 2)
-                                        height: 46
+                                        // T-0264: a picture shows itself over its name (from the same private copy a drag uses)
+                                        readonly property bool pic: !chip.modelData.risky && /^image\/(png|jpe?g|webp)$/.test(chip.modelData.type || "") && chip.modelData.size < 8 * 1048576
+                                        readonly property bool shows: chip.pic && chip.staged.length > 0 && thumb.status === Image.Ready
+                                        Component.onCompleted: if (chip.pic) win.stageAttachment(chip.modelData)
+                                        width: chip.shows ? 260 : Math.min(300, chipRow.implicitWidth + Theme.s3 * 2)
+                                        height: chip.shows ? 46 + 146 : 46
                                         radius: Theme.r1
                                         color: chipHov.hovered ? Theme.soften(Theme.swaAccFill, Theme.aFaint) : Theme.swaElevated
                                         border.width: Theme.hair
@@ -2710,9 +2922,18 @@ AppWindow {
                                         Keys.onReturnPressed: win.openAttachment(chip.modelData, false)
                                         Keys.onEnterPressed: win.openAttachment(chip.modelData, false)
                                         FocusRing { anchors.fill: parent; radius: Theme.r1; active: chip.activeFocus }
+                                        Image {
+                                            id: thumb
+                                            visible: chip.shows
+                                            x: Theme.s2; y: Theme.s2; width: parent.width - 2 * x; height: 146 - y
+                                            fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false
+                                            sourceSize.width: 520
+                                            source: chip.pic && chip.staged.length ? "file://" + chip.staged.split("/").map(encodeURIComponent).join("/") : ""
+                                        }
                                         RowLayout {
                                             id: chipRow
-                                            anchors.fill: parent
+                                            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                                            height: 46
                                             anchors.leftMargin: Theme.s3
                                             anchors.rightMargin: Theme.s2
                                             spacing: Theme.s2
@@ -2763,7 +2984,7 @@ AppWindow {
                                 spacing: Theme.s2
                                 Repeater {
                                     model: win.prefs.quickReplies || []
-                                    delegate: Tool { required property string modelData; icon: "prev"; mark: modelData; tip: qsTr("Reply with this (you can still change it)"); onTapped: win.quickReply(modelData) }
+                                    delegate: Tool { required property string modelData; icon: "undo"; mark: modelData; tip: qsTr("Reply with this (you can still change it)"); onTapped: win.quickReply(modelData) }
                                 }
                             }
                             // the rest of the conversation
@@ -2778,31 +2999,44 @@ AppWindow {
                                     title: win.who(tr.modelData.from) + " — " + win.when(tr.modelData.date)
                                     sub: tr.modelData.snippet || tr.modelData.subject
                                     selected: !!win.body && tr.modelData.uid === win.body.uid
-                                    onTapped: win.loadBody(Object.assign({}, tr.modelData, { acct: win.curMsg.acct, folder: win.curMsg.folder }))
+                                    onTapped: win.openMsg(tr.modelData)
                                 }
                             }
+                            // and what a short letter leaves free: who wrote it, and what is still unread
+                            MailSender {
+                                visible: !readBox.roomy && win.fromEmail.length > 0
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                Layout.topMargin: Theme.s4
+                                app: win; who: win.body ? win.body.from : null; rows: win.fromHere.rows; ready: win.fromHere.ready
+                            }
+                            MailNext { visible: readBox.roomy && win.fromEmail.length > 0; Layout.fillWidth: true; Layout.fillHeight: true; Layout.topMargin: Theme.s5; app: win }
+                            Item { visible: !win.fromEmail.length; Layout.fillHeight: true }
                         }
                     }
-                    ScrollRail { flick: readFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom; visible: readFlick.visible }
+                    // T-0264: in a wide window the writer stands beside the letter, the whole height of it
+                    readonly property bool roomy: readBox.width >= 860
+                    MailSender {
+                        id: sideBox
+                        visible: readFlick.visible && readBox.roomy && win.fromEmail.length > 0
+                        side: true
+                        anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
+                        anchors.margins: Theme.s6
+                        width: Theme.px(Math.max(300, Math.min(400, readBox.width * 0.32)))
+                        app: win; who: win.body ? win.body.from : null; rows: win.fromHere.rows; ready: win.fromHere.ready
+                    }
+                    Rectangle { visible: sideBox.visible; x: sideBox.x - Theme.s6; anchors.top: sideBox.top; anchors.bottom: sideBox.bottom; width: Theme.hair; color: Theme.soften(Theme.wineLine, Theme.boardLineA) }
+                    ScrollRail { flick: readFlick; anchors.right: sideBox.visible ? sideBox.left : parent.right; anchors.rightMargin: sideBox.visible ? Theme.s6 : 0; anchors.top: parent.top; anchors.bottom: parent.bottom; visible: readFlick.visible }
                 }
             }
 
             // ── no account yet: the welcome ──
-            Item {
+            MailWelcome {
                 visible: win.accounts.length === 0 && !win.fileOpen
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                ColumnLayout {
-                    anchors.centerIn: parent
-                    width: Math.min(560, parent.width - Theme.s8 * 2)
-                    spacing: Theme.s4
-                    NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.acctsLost ? "warn" : "mail"; size: 48; color: win.acctsLost ? Theme.swaWarnMi : Theme.swaAccInk }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: win.acctsClosed ? qsTr("Your accounts can't be read right now") : win.acctsLost ? qsTr("Your list of accounts is damaged") : qsTr("All your mail, in Nyxus"); color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: 24; renderType: Theme.textCrisp }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: win.acctsLost ? win.stores.map(win.storeWords).join("\n\n") : qsTr("iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — as many as you like, side by side. Thunderbird keeps working too."); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                    SetButton { Layout.alignment: Qt.AlignHCenter; visible: !win.acctsClosed; text: qsTr("Add an account"); primary: true; onClicked: win.openSheet("setup") }
-                    SetButton { Layout.alignment: Qt.AlignHCenter; visible: win.acctsLost; text: qsTr("Try again"); onClicked: win.checkStores() }
-                    Tool { Layout.alignment: Qt.AlignHCenter; icon: "folder"; mark: qsTr("Open a saved message (.eml)"); onTapped: win.openEml() }
-                }
+                app: win
+                onProvider: function (pid) { win.openSheet("setup"); setupView.found = null; setupView.usePreset(pid); }
             }
         }
 
@@ -2815,7 +3049,7 @@ AppWindow {
             Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: win.hoverLink.length ? qsTr("Opens %1").arg(win.hoverLink) + (win.body && win.body.deceptive && win.body.deceptive[win.hoverLink] ? "  —  " + qsTr("not the site the text names") : "")
-                    : win.notice.length ? win.notice : win.curAcct ? qsTr("%1 messages · %2").arg(win.msgs.length).arg(win.curAcct.email) : ""
+                    : win.notice.length ? win.notice : win.curAcct ? (win.msgs.length === 1 ? qsTr("1 message · %1") : qsTr("%1 messages · %2").arg(win.msgs.length)).arg(win.curAcct.email) : ""
                 color: win.hoverLink.length ? (win.body && win.body.deceptive && win.body.deceptive[win.hoverLink] ? Theme.swaWarnMi : Theme.swaAccInk) : win.notice.length ? Theme.swaTextValue : Theme.swaTextLabel
                 elide: Text.ElideMiddle
                 font.family: win.hoverLink.length ? Theme.swaNum : Theme.fUi; font.features: Theme.swaTnum
@@ -2910,7 +3144,7 @@ AppWindow {
         MouseArea { anchors.fill: parent; onClicked: { if (!setupView.busy && (win.accounts.length || win.sheet !== "setup") && win.sheet !== "prompt" && win.sheet !== "when") win.closeSheet(); } }
         Rectangle { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
             anchors.centerIn: parent
-            width: Math.min(parent.width - Theme.s8 * 2, win.sheet === "prefs" || win.sheet === "rules" || win.sheet === "keys" || win.sheet === "templates" ? 820 : win.sheet === "when" ? 700 : 660)
+            width: Math.min(parent.width - Theme.s8 * 2, win.sheet === "prefs" || win.sheet === "rules" || win.sheet === "keys" || win.sheet === "templates" ? 820 : win.sheet === "when" ? 700 : setupSide.visible ? 1000 : 660)
             height: Math.min(parent.height - Theme.s8 * 2, sheetFlick.contentHeight + (Theme.mxBleed ? Theme.s8 : Theme.s6) * 2)
             radius: Theme.r3
             color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
@@ -2923,10 +3157,12 @@ AppWindow {
                 anchors.fill: parent
                 anchors.margins: Theme.mxBleed ? Theme.s8 - 6 : Theme.s6      // 6 px inside the clip for the focus rings
                 readonly property int ringPad: Theme.mxBleed ? 6 : 0
-                contentHeight: (win.sheet === "setup" || win.sheet === "account" ? setupView.implicitHeight : sheets.implicitHeight) + 2 * ringPad
+                contentHeight: (win.sheet === "setup" || win.sheet === "account" ? Math.max(setupView.implicitHeight + (setupFacts.visible ? setupFacts.implicitHeight + Theme.s7 : 0), setupSide.visible ? setupSide.implicitHeight : 0) : sheets.implicitHeight) + 2 * ringPad
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                MailSetup { id: setupView; app: win; x: sheetFlick.ringPad; y: x; width: sheetFlick.width - 2 * x; visible: win.sheet === "setup" || win.sheet === "account" }
+                MailSetup { id: setupView; app: win; x: sheetFlick.ringPad; y: x; width: setupSide.visible ? setupSide.x - x - Theme.s8 : sheetFlick.width - 2 * x; visible: win.sheet === "setup" || win.sheet === "account" }
+                MailSetupSide { id: setupSide; app: win; setup: setupView; visible: win.sheet === "setup" && setupView.step !== "provider" && win.width >= 1000; width: Math.round(sheetFlick.width * 0.42); x: sheetFlick.width - width - sheetFlick.ringPad; y: sheetFlick.ringPad; height: sheetFlick.contentHeight - 2 * y }
+                MailFacts { id: setupFacts; visible: setupSide.visible && setupView.step === "address"; x: setupView.x; width: setupView.width; y: sheetFlick.contentHeight - implicitHeight - sheetFlick.ringPad }
                 MailSheets { id: sheets; app: win; x: sheetFlick.ringPad; y: x; width: sheetFlick.width - 2 * x; visible: !setupView.visible }
             }
             ScrollRail { flick: sheetFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }

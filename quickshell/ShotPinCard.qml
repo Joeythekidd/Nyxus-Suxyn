@@ -12,6 +12,7 @@ Item {
     property real zoom: 1
     property real natW: 0
     property real natH: 0
+    property bool lost: false            // no picture can be read there: the pin says so, it is not an unseen spot (T-0276)
     readonly property real fitK: Math.min(1, 460 / Math.max(1, Math.max(pin.natW, pin.natH)))
     signal unpinned()
     signal annotate(string path)
@@ -47,7 +48,22 @@ Item {
             smooth: true
             mipmap: true
             fillMode: Image.Stretch
-            onStatusChanged: if (status === Image.Ready) { pin.natW = implicitWidth; pin.natH = implicitHeight; }
+            onStatusChanged: {
+                if (status === Image.Loading || status === Image.Null) return;
+                pin.lost = status === Image.Error;
+                pin.natW = pin.lost ? 320 : implicitWidth; pin.natH = pin.lost ? 120 : implicitHeight;
+            }
+        }
+        Rectangle {
+            visible: pin.lost
+            anchors.fill: parent
+            color: Theme.soften(Theme.void_, 0.82)
+            Column {
+                anchors.centerIn: parent
+                width: parent.width - 2 * Theme.s4
+                MbT { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; px: 13; tone: 0; text: qsTr("This picture cannot be shown") }
+                MbT { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideMiddle; px: 12; tone: 2; text: pin.path.replace(/^.*\//, "") }
+            }
         }
         Rectangle {
             anchors.fill: parent
@@ -99,6 +115,27 @@ Item {
                         }
                     }
                 }
+            }
+        }
+
+        // T-0266: what it is, at its foot while the pointer is on it: its size, and how large it is shown
+        SmoothRect {
+            visible: pinHov.hovered && !pin.lost && pin.natW > 0 && pin.width >= 200 && pin.height >= 90
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: Theme.s3
+            width: pinSays.width + 2 * Theme.s4
+            height: 24
+            radius: Theme.r1
+            color: Theme.soften(Theme.void_, 0.82)
+            border.width: Theme.hair
+            border.color: Theme.mxBleed ? Theme.wineLine : Theme.soften(Theme.seamInk, Theme.aFocus)
+            Row {
+                id: pinSays
+                anchors.centerIn: parent
+                spacing: Theme.s4
+                MbT { px: 12; tone: 0; text: pin.natW + " × " + pin.natH }
+                MbT { px: 12; tone: 2; text: Math.round(100 * pin.width / Math.max(1, pin.natW)) + "%" }
             }
         }
 

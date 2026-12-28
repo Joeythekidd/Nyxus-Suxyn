@@ -1,9 +1,22 @@
 {
   "about": "The facts of each release, in one place. tools/check-public-pages.py --fill writes them after the bake, and puts them into the pages. Do not edit a page's marked blocks by hand.",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "signing_key": "7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40",
   "channel": "https://joeythekidd.github.io/nyxus-repo/$arch",
   "releases": [
+    {
+      "version": "2.1.0",
+      "image": {
+        "date": "2026.12.28",
+        "name": "nyxus-suxyn-2026.12.28-x86_64.iso",
+        "size_bytes": 6503493632,
+        "sha256": "bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890",
+        "commit": "3ad5e1f4",
+        "package_list": 380,
+        "url": "https://download.nyxussuxyn.com/v2.1.0",
+        "released": "2026-12-28"
+      }
+    },
     {
       "version": "2.0.0",
       "image": {

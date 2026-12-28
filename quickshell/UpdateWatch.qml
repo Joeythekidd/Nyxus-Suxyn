@@ -138,6 +138,9 @@ Singleton {
     IdleMonitor { id: idleMon; timeout: 300; respectInhibitors: true }
     property bool restartNeeded: false
     property bool restartChecked: false
+    property bool restartFailed: false
+    property int restartTimeoutSecs: 15
+    property int restartWatchdogMs: 20000
     property string restartWhat: ""
     property string restartSig: ""
     property var restartReasons: []
@@ -158,7 +161,21 @@ Singleton {
     property string updateNote: ""
 
     function io() { return Quickshell.shellPath("updates-io.py"); }
-    function checkRestart() { if (!restartProc.running) restartProc.running = true; }
+    function _clearRestartState(failed) {
+        watch.restartChecked = !failed;
+        watch.restartFailed = !!failed;
+        watch.restartNeeded = false;
+        watch.restartWhat = "";
+        watch.restartSig = "";
+        watch.restartReasons = [];
+        watch.restartShellOnly = false;
+    }
+    function checkRestart() {
+        if (restartProc.running)
+            return;
+        restartProc._resetRun();
+        restartProc.running = true;
+    }
     function _now() { return Math.floor(Date.now() / 1000); }
     function _cap(t) { t = String(t); return t.length ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
 
@@ -233,25 +250,105 @@ Singleton {
     }
     Process {
         id: restartProc
-        command: ["python3", watch.io(), "restartneeded"]
-        onExited: function (code) { if (code !== 0) console.warn("[UpdateWatch] restart check exited code " + code); }
+        property bool _timedOut: false
+        property bool _gotStdout: false
+        property bool _gotExit: false
+        property int _exitCode: -1
+        property int _runId: 0
+        property string _raw: ""
+        command: ["timeout", "-k", "2", String(Math.max(1, watch.restartTimeoutSecs)),
+                  "python3", watch.io(), "restartneeded"]
+
+        function _resetRun() {
+            restartProc._runId += 1;
+            restartProc._timedOut = false;
+            restartProc._gotStdout = false;
+            restartProc._gotExit = false;
+            restartProc._exitCode = -1;
+            restartProc._raw = "";
+        }
+
+        function _settle() {
+            if (restartProc._timedOut || !restartProc._gotExit || !restartProc._gotStdout)
+                return;
+            if (restartProc._exitCode === 124 || restartProc._exitCode === 137) {
+                console.warn("[UpdateWatch] restart check timed out (code " + restartProc._exitCode + ")");
+                watch._clearRestartState(true);
+                return;
+            }
+            if (restartProc._exitCode !== 0) {
+                console.warn("[UpdateWatch] restart check exited code " + restartProc._exitCode);
+                watch._clearRestartState(true);
+                return;
+            }
+            var j = null;
+            try { j = JSON.parse(restartProc._raw); } catch (e) { j = null; }
+            if (!j || !j.ok) {
+                console.warn("[UpdateWatch] restart check returned an unreadable answer");
+                watch._clearRestartState(true);
+                return;
+            }
+            watch.restartFailed = false;
+            watch.restartChecked = true;
+            watch.restartNeeded = j.needed === true;
+            watch.restartWhat = String(j.what || "");
+            watch.restartSig = String(j.sig || "");
+            watch.restartReasons = j.reasons || [];
+            watch.restartShellOnly = j.shell_only === true;
+            if (!watch.restartNeeded && (watch.tonightAt > 0 || watch.remindUntil > 0)) {
+                SettingsStore.setValue("restart_tonight_at", 0);      // the restart happened: forget the plan
+                SettingsStore.setValue("restart_remind_until", 0);
+            }
+            watch._restartPrompt();
+        }
+
+        onExited: function (code) {
+            if (restartProc._timedOut)
+                return;
+            restartProc._gotExit = true;
+            restartProc._exitCode = code;
+            restartProc._settle();
+        }
+
+        onRunningChanged: {
+            if (restartProc.running)
+                return;
+            var rid = restartProc._runId;
+            Qt.callLater(function () {
+                if (restartProc._runId !== rid || restartProc.running || restartProc._timedOut)
+                    return;
+                if (!restartProc._gotExit) {
+                    console.warn("[UpdateWatch] restart check could not be started");
+                    watch._clearRestartState(true);
+                } else if (!restartProc._gotStdout) {
+                    restartProc._gotStdout = true;
+                    restartProc._settle();
+                }
+            });
+        }
+
         stdout: StdioCollector {
             onStreamFinished: {
-                var j = null;
-                try { j = JSON.parse(this.text); } catch (e) { j = null; }
-                watch.restartChecked = true;
-                if (!j || !j.ok) return;                       // unreadable: keep what was known
-                watch.restartNeeded = j.needed === true;
-                watch.restartWhat = String(j.what || "");
-                watch.restartSig = String(j.sig || "");
-                watch.restartReasons = j.reasons || [];
-                watch.restartShellOnly = j.shell_only === true;
-                if (!watch.restartNeeded && (watch.tonightAt > 0 || watch.remindUntil > 0)) {
-                    SettingsStore.setValue("restart_tonight_at", 0);      // the restart happened: forget the plan
-                    SettingsStore.setValue("restart_remind_until", 0);
-                }
-                watch._restartPrompt();
+                if (restartProc._timedOut)
+                    return;
+                restartProc._raw = String(this.text);
+                restartProc._gotStdout = true;
+                restartProc._settle();
             }
+        }
+    }
+    Timer {
+        id: restartWatchdog
+        interval: watch.restartWatchdogMs
+        repeat: false
+        running: restartProc.running
+        onTriggered: {
+            if (!restartProc.running)
+                return;
+            restartProc._timedOut = true;
+            restartProc.running = false;
+            console.warn("[UpdateWatch] restart check timed out (watchdog)");
+            watch._clearRestartState(true);
         }
     }
     Connections {

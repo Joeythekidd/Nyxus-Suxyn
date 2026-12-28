@@ -171,8 +171,9 @@ function weeksIn(y, m, weekStart) {
 // The names used to stand beside the number and were cut after a few letters while the cell below was empty.
 //   pillTop / pillH   where the first event row starts in a day without a name, and one row's height
 //   dotsH             the band the event dots need at the foot of a low cell
+//   pillH2            one event with a second line (its time and place)
 //   foot / gap        kept free at the foot of the cell; between the names and the first event row
-var CELL = { pillTop: 24, pillH: 18, dotsH: 14, foot: 2, gap: 1, minW: 56 };
+var CELL = { pillTop: 24, pillH: 18, pillH2: 31, dotsH: 14, foot: 2, gap: 1, minW: 56 };
 
 // How many lines the names of a day may take.
 //   h          the cell's height            noteTop     where the first line of a name starts

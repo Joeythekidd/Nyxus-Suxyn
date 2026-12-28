@@ -206,8 +206,37 @@ PanelWindow {
 
     // Envelope sized to the cards that are actually up (no fixed overlay).
     implicitHeight: stack.count > 0
-                    ? (Theme.bloomPad * 2 + stack.count * 168 + 40)
+                    ? (Theme.bloomPad * 2 + stack.count * 168 + 40 + Math.ceil(root.liftRoom))
                     : 1
+
+    // ── T-0249 (PRP-0472) · CLEAR OF THE ROOMS MAP ──────────────────────────
+    // The Rooms map (Station) comes up in a bottom corner, by default the one the cards use, and lay on top of them. The pile
+    // stands above it instead, the way the hero cards stand below an open pull-down sheet (T-0045, below): `liftWant` is how far,
+    // 0 while the map is down, in the other corner or on another screen. The pile eases up and down INSIDE this window
+    // (stack.lift); the window takes the room at once and gives it back when the pile is down again, so no card is cut on the way.
+    // The map goes by itself about a second after the last step, maybe with the mouse on a card's button: the pile then waits
+    // until the mouse has left the card (`stack.held`).
+    readonly property real below: Theme.chromeH + Theme.s5 + Theme.bloomPad      // from the screen's edge to the pile at rest
+    property var _deskOf: root.screen       // held as a var, as hero._scr is
+    readonly property bool _mapHere: Bus.roomsMapReach > 0 && Bus.roomsMapLeft === root.atLeft && !root.atTop
+                                     && (!root._deskOf || Bus.roomsMapScreen === String(root._deskOf.name || ""))
+    // On a short screen the step is cut to what keeps the pile on the screen, as for the hero cards.
+    readonly property real liftWant: root._mapHere
+        ? Math.max(0, Math.min(Bus.roomsMapReach + Theme.s5 - root.below,
+                               root._deskOf && root._deskOf.height > 0 ? root._deskOf.height - root.below - stack.implicitHeight - Theme.s5 : Infinity))
+        : 0
+    property real liftTo: 0
+    property real liftRoom: 0
+    function _lift() {
+        if (root.liftWant < root.liftTo && stack.held)
+            return;
+        root.liftTo = root.liftWant;
+        if (root.liftTo >= root.liftRoom) { liftSettle.stop(); root.liftRoom = root.liftTo; }
+        else liftSettle.restart();
+    }
+    onLiftWantChanged: root._lift()
+    Connections { target: stack; function onHeldChanged() { root._lift(); } }
+    Timer { id: liftSettle; interval: Theme.durBase + 60; onTriggered: root.liftRoom = root.liftTo }
 
     mask: Region { item: stack.count > 0 ? stack : null }
     visible: stack.count > 0
@@ -859,7 +888,10 @@ PanelWindow {
         }
         anchors.leftMargin: root.atLeft ? Theme.s5 : 0
         anchors.rightMargin: root.atLeft ? 0 : Theme.s5
-        anchors.bottomMargin: root.atTop ? 0 : Theme.bloomPad
+        anchors.bottomMargin: root.atTop ? 0 : Theme.bloomPad + stack.lift
+        property real lift: root.liftTo
+        // a pile with nothing in it is simply there already when its first card comes
+        Behavior on lift { enabled: stack.count > 0; NumberAnimation { duration: root.still ? 0 : Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         anchors.topMargin: root.atTop ? Theme.bloomPad : 0
         focus: true
 

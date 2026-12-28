@@ -1065,8 +1065,7 @@ def start_refresh(*words) -> None:
 
 # ── refresh ─────────────────────────────────────────────────────────────────
 def _roots() -> list[Path]:
-    raw = io._load_cfg().get("folders")
-    return [Path(p).expanduser() for p in raw if isinstance(p, str) and p] if isinstance(raw, list) and raw else [Path.home() / "Music"]
+    return [Path(p) for p in io._wanted(io._load_cfg())]
 
 
 def _folder_state() -> dict:
@@ -1398,6 +1397,36 @@ def cmd_more() -> None:
                 **({} if paths else _say("more-few", "There is nothing like it in the library.")))
     except NoIndex:
         _answer(**_wait_index())
+
+
+def go_on(last: str, have: set[str], n: int) -> list[str] | None:
+    """What plays when the queue is at its end: songs by the same people and of the same genre as `last` first, then anything the
+    person is likely to want. Nothing that was in the queue, also not as another file. None: nothing is worked out yet."""
+    st, _ = _personal()
+    try:
+        ix = Index()
+        here = ix.q("SELECT genre, space, sure FROM songs WHERE path=?", (last,))
+        genre, keys = (here[0][0], set(json.loads(here[0][1])) if here[0][2] else set()) if here else ("", set())
+        P, with_ = Pool(ix, st or {}), _company(ix, sorted(keys))
+    except NoIndex:
+        return None
+    was = {P.double.get(p, p) for p in have}
+    names_ = {P.songs[p].song for p in was if p in P.songs}
+    now, rng = clock(), random.Random()
+
+    def fresh(s):
+        return 0.1 if now - s.last < 6 * 3600 else 1
+
+    def like(s):
+        own = 9 if s.sure and keys.intersection(s.space) else 0
+        return (own * s.patience() + _alike(P, s, with_, genre)) * fresh(s)
+    left = [s for s in P.proper if s.path not in was and s.song not in names_]
+    near = _shuffled(left, like, rng)[:n]
+    took = {s.path for s in near}
+    line = near + _shuffled([s for s in left if s.path not in took], lambda s: P.weight(s) * fresh(s), rng)[:n]
+    first, _ = arrange(line, min(n, 50), set())
+    took = {s.path for s in first}
+    return [s.path for s in first] + [s.path for s in line if s.path not in took]
 
 
 def cmd_name() -> None:

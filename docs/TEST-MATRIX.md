@@ -22,6 +22,7 @@ The steps are in [`RELEASING.md`](RELEASING.md), and the results of each image i
 |---|---|---|---|
 | 1.0.0 | Installed from start to finish with "Erase disk", Encrypt system, Btrfs and a swap file; then the disk unlock, the boot animation, the sign-in screen and the desktop | Not recorded | Earlier builds of the same source on the author's laptops |
 | 1.0.0, then updated to 2.0.0 | Done on December 24, 2026, from a private copy of the update channel, up to the sign-in and the 2.0 desktop: [`UPGRADING.md`](UPGRADING.md#what-was-tried) | | |
+| 2.1.0 | Not installed yet from the published image itself. A test image of 2.1 from the same day was installed on the IdeaPad below, with Encrypt system and Btrfs | Checksums, signature and contents checked | The MSI below runs the shell of 2.1, updated from 2.0.0; the IdeaPad runs the test image |
 | 2.0.0 (image of December 26, 2026) | Installed from start to finish with "Erase disk" on Btrfs; then the sign-in screen, Setup Assistant and the desktop; updated from a private copy of the update channel, restarted and signed in again | Started from the image to the live desktop; not installed | Installed on December 27, 2026 on the MSI below, with Encrypt system and Btrfs: the unlock, the sign-in and the desktop |
 
 ## The computers

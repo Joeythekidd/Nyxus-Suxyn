@@ -600,6 +600,36 @@ function groupTasks(notes, now, showDone) {
     return groups;
 }
 
+// T-0264: the days from today on, each with the open to-dos due on it: [{ iso, date, rows: [{ note, task }] }]
+function daysAhead(notes, now, n) {
+    var t = now || new Date(), out = [], at = {}, i, j;
+    for (i = 0; i < n; i++) {
+        var dt = new Date(t.getFullYear(), t.getMonth(), t.getDate() + i), k = iso(dt);
+        at[k] = { iso: k, date: dt, rows: [] };
+        out.push(at[k]);
+    }
+    for (i = 0; i < notes.length; i++) {
+        if (notes[i].locked) continue;
+        for (j = 0; j < notes[i].tasks.length; j++) {
+            var tk = notes[i].tasks[j];
+            if (!tk.done && tk.due && at[tk.due]) at[tk.due].rows.push({ note: notes[i], task: tk });
+        }
+    }
+    return out;
+}
+// the notes that still have something open, the one with most to do first
+function listsOf(notes) {
+    return notes.filter(function (n) { return !n.locked && n.tasksOpen > 0; })
+                .sort(function (a, b) { return b.tasksOpen - a.tasksOpen || b.mtime - a.mtime; });
+}
+
+// every open to-do that has a day, the nearest day first
+function dueNext(notes) {
+    var out = [];
+    notes.forEach(function (n) { if (!n.locked) n.tasks.forEach(function (t) { if (!t.done && t.due) out.push({ note: n, task: t }); }); });
+    return out.sort(function (a, b) { return a.task.due < b.task.due ? -1 : a.task.due > b.task.due ? 1 : b.note.mtime - a.note.mtime; });
+}
+
 
 // ══ TABLES ═══════════════════════════════════════════════════════════════════════════════════════
 // A table is a Markdown pipe table in the note's text (header row, `|---|:-:|--:|` rule, body rows), so any

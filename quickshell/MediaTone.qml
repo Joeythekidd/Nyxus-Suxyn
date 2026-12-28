@@ -17,11 +17,11 @@ import QtQuick.Layouts
 import "MediaLib.js" as ML
 
 Item {
-    id: tone
+    id: tonePage
     property var app
-    readonly property var a: tone.app
+    readonly property var a: tonePage.app
     readonly property var freqs: [31, 50, 80, 125, 250, 500, 2000, 4000, 8000, 16000]
-    readonly property var system: tone.a.eePresets.filter(function (p) { return !p.ours; })      // this page's own is the curve itself
+    readonly property var system: tonePage.a.eePresets.filter(function (p) { return !p.ours; })      // this page's own is the curve itself
     readonly property var mainPresets: ["Deep Bass", "Bass Max", "Club / Trap", "Balanced", "Vocal Clarity", "Podcast / Speech", "Late Night", "Flat"]
 
     component Card: Item {
@@ -53,15 +53,15 @@ Item {
         required property string modelData
         compact: true
         mark: modelData
-        on: !!tone.a && tone.a.eqPreset === modelData
-        onTapped: tone.a.applyPreset(modelData)
+        on: !!tonePage.a && tonePage.a.eqPreset === modelData
+        onTapped: tonePage.a.applyPreset(modelData)
     }
 
     // half a screen: the curve keeps the whole width, and the two cards stand side by side under it
-    readonly property bool slim: tone.width < 860 && tone.height >= 680
+    readonly property bool slim: tonePage.width < 860 && tonePage.height >= 680
     GridLayout {
         anchors.fill: parent
-        columns: tone.slim ? 1 : 2
+        columns: tonePage.slim ? 1 : 2
         columnSpacing: Theme.s6; rowSpacing: Theme.s5
 
         // ══ EQ ══
@@ -69,19 +69,19 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             title: qsTr("Equalizer")
-            note: tone.a.eqSays
+            note: tonePage.a.eqSays
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
                 SetSwitch {
-                    checked: tone.a.eqEnabled
-                    onToggled: function (v) { tone.a.eqEnabled = v; tone.a.writeEq(false); }
+                    checked: tonePage.a.eqEnabled
+                    onToggled: function (v) { tonePage.a.eqEnabled = v; tonePage.a.writeEq(false); }
                 }
-                Text { textFormat: Text.PlainText; text: tone.a.eqEnabled ? qsTr("On") : qsTr("Off — music plays untouched"); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                Text { textFormat: Text.PlainText; text: tonePage.a.eqEnabled ? qsTr("On") : qsTr("Off — music plays untouched"); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                 Item { Layout.fillWidth: true }
                 Text { text: qsTr("Preset"); color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-                Text { textFormat: Text.PlainText; text: tone.a.eqPreset; color: Theme.swaTealInk; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                AppGhost { compact: true; icon: "restart"; mark: qsTr("Flat"); onTapped: tone.a.applyPreset("Flat") }
+                Text { textFormat: Text.PlainText; text: tonePage.a.eqPreset; color: Theme.swaTealInk; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                AppGhost { compact: true; icon: "restart"; mark: qsTr("Flat"); onTapped: tonePage.a.applyPreset("Flat") }
             }
 
             // the curve
@@ -90,7 +90,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 190
-                opacity: tone.a.eqEnabled ? 1 : 0.45
+                opacity: tonePage.a.eqEnabled ? 1 : 0.45
                 readonly property real padL: 34
                 readonly property real padB: 22
                 readonly property real pw: width - padL - 8
@@ -98,14 +98,14 @@ Item {
                 function xOf(f) { return padL + pw * Math.log(f / 20) / Math.log(20000 / 20); }
                 function yOf(db) { return 8 + ph * (1 - (db + span) / (2 * span)); }
                 function dbAt(f) {
-                    var g = 0, b = tone.a.eqBands;
+                    var g = 0, b = tonePage.a.eqBands;
                     for (var i = 0; i < 10; i++) {
-                        var oct = Math.log(f / tone.freqs[i]) / Math.LN2;
+                        var oct = Math.log(f / tonePage.freqs[i]) / Math.LN2;
                         g += Number(b[i] || 0) * Math.exp(-(oct * oct) / (2 * 0.42));
                     }
-                    var bass = tone.a.eqBass / 100 * 8, w = [0.25, 1, 1, 0.5];
+                    var bass = tonePage.a.eqBass / 100 * 8, w = [0.25, 1, 1, 0.5];
                     for (var k = 0; k < 4; k++) {
-                        var o2 = Math.log(f / tone.freqs[k]) / Math.LN2;
+                        var o2 = Math.log(f / tonePage.freqs[k]) / Math.LN2;
                         g += bass * w[k] * Math.exp(-(o2 * o2) / (2 * 0.42));
                     }
                     return Math.max(-24, Math.min(24, g));
@@ -125,8 +125,8 @@ Item {
                     id: cv
                     anchors.fill: parent
                     renderStrategy: Canvas.Cooperative
-                    property var bands: tone.a.eqBands
-                    property real bass: tone.a.eqBass
+                    property var bands: tonePage.a.eqBands
+                    property real bass: tonePage.a.eqBass
                     onBandsChanged: requestPaint()
                     onBassChanged: requestPaint()
                     onWidthChanged: requestPaint()
@@ -186,8 +186,8 @@ Item {
                     Item {
                         id: h
                         required property int index
-                        readonly property real db: Number(tone.a.eqBands[h.index] || 0)
-                        x: curve.xOf(tone.freqs[h.index]) - 14
+                        readonly property real db: Number(tonePage.a.eqBands[h.index] || 0)
+                        x: curve.xOf(tonePage.freqs[h.index]) - 14
                         y: 0
                         width: 28; height: curve.height
                         Rectangle {
@@ -217,7 +217,7 @@ Item {
                             anchors.bottom: parent.bottom
                             textFormat: Text.PlainText
                             visible: h.index !== 2 || curve.width >= 420           // 80 and 125 would touch
-                            text: tone.a.eqLabels[h.index] || ""
+                            text: tonePage.a.eqLabels[h.index] || ""
                             color: hHov.hovered ? Theme.swaTextValue : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         HoverHandler { id: hHov; cursorShape: Qt.SizeVerCursor }
@@ -225,13 +225,13 @@ Item {
                             id: hMouse
                             anchors.fill: parent
                             preventStealing: true
-                            enabled: tone.a.eqEnabled
+                            enabled: tonePage.a.eqEnabled
                             function dbFromY(py) { return Math.max(-12, Math.min(12, curve.span - 2 * curve.span * (py - 8) / Math.max(1, curve.ph))); }
                             onPressedChanged: curve.held = pressed
-                            onPressed: function (m) { tone.a.setBand(h.index, dbFromY(m.y)); }
-                            onPositionChanged: function (m) { if (pressed) tone.a.setBand(h.index, dbFromY(m.y)); }
-                            onDoubleClicked: tone.a.setBand(h.index, 0)
-                            onWheel: function (w) { tone.a.setBand(h.index, h.db + (w.angleDelta.y > 0 ? 0.5 : -0.5)); }
+                            onPressed: function (m) { tonePage.a.setBand(h.index, dbFromY(m.y)); }
+                            onPositionChanged: function (m) { if (pressed) tonePage.a.setBand(h.index, dbFromY(m.y)); }
+                            onDoubleClicked: tonePage.a.setBand(h.index, 0)
+                            onWheel: function (w) { tonePage.a.setBand(h.index, h.db + (w.angleDelta.y > 0 ? 0.5 : -0.5)); }
                         }
                     }
                 }
@@ -245,13 +245,13 @@ Item {
                 SetSlider {
                     Layout.fillWidth: true; Layout.minimumWidth: Theme.mxBleed ? 120 : -1
                     from: 0; to: 100; snap: 1
-                    value: tone.a.eqBass
+                    value: tonePage.a.eqBass
                     format: function (v) { return Math.round(v) + "%"; }
-                    onMoved: function (v) { tone.a.setBass(v); }
+                    onMoved: function (v) { tonePage.a.setBass(v); }
                 }
                 Text {
                     textFormat: Text.PlainText
-                    text: qsTr("Protected · headroom −%1 dB · limiter at −1 dBFS").arg(tone.a.eqHeadroom.toFixed(1))
+                    text: qsTr("Protected · headroom −%1 dB · limiter at −1 dBFS").arg(tonePage.a.eqHeadroom.toFixed(1))
                     color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                     Layout.fillWidth: Theme.mxBleed; Layout.maximumWidth: Theme.mxBleed ? implicitWidth + 1 : Number.POSITIVE_INFINITY      // at 200 % it takes a second line instead of the slider's room
                     wrapMode: Theme.mxBleed ? Text.WordWrap : Text.NoWrap
@@ -261,15 +261,15 @@ Item {
 
         // ══ right column ══
         GridLayout {
-            Layout.preferredWidth: tone.slim ? tone.width : Math.round(360 * tone.a.ui)
-            Layout.maximumWidth: tone.slim ? tone.width : Math.round(360 * tone.a.ui)
-            Layout.fillHeight: !tone.slim
-            columns: tone.slim ? 2 : 1
+            Layout.preferredWidth: tonePage.slim ? tonePage.width : Math.round(360 * tonePage.a.ui)
+            Layout.maximumWidth: tonePage.slim ? tonePage.width : Math.round(360 * tonePage.a.ui)
+            Layout.fillHeight: !tonePage.slim
+            columns: tonePage.slim ? 2 : 1
             columnSpacing: Theme.s5; rowSpacing: Theme.s5
 
             Card {
                 Layout.fillWidth: true
-                Layout.fillHeight: tone.slim
+                Layout.fillHeight: tonePage.slim
                 Layout.preferredWidth: 1
                 title: qsTr("Playback")
                 GridLayout {
@@ -284,24 +284,24 @@ Item {
                         compact: true
                         icon: "headphones"
                         mark: {
-                            if (tone.a.device === "auto" || !tone.a.device) return qsTr("System output (keeps EQ)");
-                            for (var i = 0; i < tone.a.devices.length; i++) if (tone.a.devices[i].name === tone.a.device) return tone.a.devices[i].description || tone.a.device;
-                            return tone.a.device;
+                            if (tonePage.a.device === "auto" || !tonePage.a.device) return qsTr("System output (keeps EQ)");
+                            for (var i = 0; i < tonePage.a.devices.length; i++) if (tonePage.a.devices[i].name === tonePage.a.device) return tonePage.a.devices[i].description || tonePage.a.device;
+                            return tonePage.a.device;
                         }
-                        onTapped: { var g = outPick.mapToItem(null, 0, outPick.height); tone.a.deviceMenu(g.x, g.y); }
+                        onTapped: { var g = outPick.mapToItem(null, 0, outPick.height); tonePage.a.deviceMenu(g.x, g.y); }
                     }
                     Text { text: qsTr("Volume levelling"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     AppSeg {
                         small: true
                         options: [{ value: "no", label: qsTr("Off") }, { value: "track", label: qsTr("Track") }, { value: "album", label: qsTr("Album") }]
-                        value: tone.a.viaIpc ? (tone.a.ipc.replaygain || "no") : (tone.a.prefs.replaygain || "no")
-                        onSelected: function (v) { tone.a.ctl(["replaygain", v]); tone.a.prefs = Object.assign({}, tone.a.prefs, { replaygain: v }); }
+                        value: tonePage.a.viaIpc ? (tonePage.a.ipc.replaygain || "no") : (tonePage.a.prefs.replaygain || "no")
+                        onSelected: function (v) { tonePage.a.ctl(["replaygain", v]); tonePage.a.prefs = Object.assign({}, tonePage.a.prefs, { replaygain: v }); }
                     }
                     Text { text: qsTr("Gapless"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     RowLayout {
                         SetSwitch {
-                            checked: tone.a.viaIpc ? (tone.a.ipc.gapless !== "no") : (tone.a.prefs.gapless !== false)
-                            onToggled: function (v) { tone.a.ctl(["gapless", v ? "on" : "off"]); tone.a.prefs = Object.assign({}, tone.a.prefs, { gapless: v }); }
+                            checked: tonePage.a.viaIpc ? (tonePage.a.ipc.gapless !== "no") : (tonePage.a.prefs.gapless !== false)
+                            onToggled: function (v) { tonePage.a.ctl(["gapless", v ? "on" : "off"]); tonePage.a.prefs = Object.assign({}, tonePage.a.prefs, { gapless: v }); }
                         }
                         Text { text: qsTr("no pause between songs"); color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
@@ -309,10 +309,10 @@ Item {
                     AppSeg {
                         Layout.columnSpan: 2
                         small: true
-                        readonly property real cur: tone.a.viaIpc ? Number(tone.a.ipc.speed || 1) : Number(tone.a.prefs.speed || 1)
+                        readonly property real cur: tonePage.a.viaIpc ? Number(tonePage.a.ipc.speed || 1) : Number(tonePage.a.prefs.speed || 1)
                         options: [{ value: 0.75, label: "0.75×" }, { value: 1, label: "1×" }, { value: 1.25, label: "1.25×" }, { value: 1.5, label: "1.5×" }, { value: 2, label: "2×" }]
                         value: cur
-                        onSelected: function (v) { tone.a.setSpeed(v); tone.a.prefs = Object.assign({}, tone.a.prefs, { speed: v }); }
+                        onSelected: function (v) { tonePage.a.setSpeed(v); tonePage.a.prefs = Object.assign({}, tonePage.a.prefs, { speed: v }); }
                     }
                 }
                 Text {
@@ -328,10 +328,10 @@ Item {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 1
                 title: qsTr("Presets")
-                note: tone.a.eqPreset === "Custom" ? qsTr("Own setting") : tone.a.eqPreset
-                readonly property var all: tone.mainPresets.concat(tone.a.eqPresets.filter(function (n) { return tone.mainPresets.indexOf(n) < 0; }))
+                note: tonePage.a.eqPreset === "Custom" ? qsTr("Own setting") : tonePage.a.eqPreset
+                readonly property var all: tonePage.mainPresets.concat(tonePage.a.eqPresets.filter(function (n) { return tonePage.mainPresets.indexOf(n) < 0; }))
                 // two in a row where the card is tall enough for that, else as many as go into the width; the rows share the card evenly
-                readonly property bool pairs: !tone.slim && presetCard.height - presetCard.head - Theme.s5 - (tone.system.length ? 150 : 0) >= Math.ceil(presetCard.all.length / 2) * 32
+                readonly property bool pairs: !tonePage.slim && presetCard.height - presetCard.head - Theme.s5 - (tonePage.system.length ? 150 : 0) >= Math.ceil(presetCard.all.length / 2) * 32
                 readonly property var rows: {
                     var out = [], row = [], w = 0, room = presetCard.width - 2 * Theme.s5;
                     for (var i = 0; i < presetCard.all.length; i++) {
@@ -371,29 +371,29 @@ Item {
                                     }
                                 }
                             }
-                            AppCap { visible: tone.system.length > 0; ruled: true; Layout.fillWidth: true; label: qsTr("Easy Effects") }
+                            AppCap { visible: tonePage.system.length > 0; ruled: true; Layout.fillWidth: true; label: qsTr("Easy Effects") }
                             Text {
-                                visible: tone.system.length > 0
+                                visible: tonePage.system.length > 0
                                 Layout.fillWidth: true
                                 textFormat: Text.PlainText
-                                text: tone.a.eeRunning ? qsTr("Presets for all sound. Loading one takes the place of this page's equalizer until you change it here.") : qsTr("Presets for all sound. Easy Effects is not running.")
+                                text: tonePage.a.eeRunning ? qsTr("Presets for all sound. Loading one takes the place of this page's equalizer until you change it here.") : qsTr("Presets for all sound. Easy Effects is not running.")
                                 color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                             }
                             ListView {
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
-                                visible: tone.system.length > 0
+                                visible: tonePage.system.length > 0
                                 Layout.minimumHeight: contentHeight
                                 interactive: false
                                 clip: true
                                 spacing: 2
-                                model: tone.system
+                                model: tonePage.system
                                 delegate: Item {
                                     id: pr
                                     required property var modelData
                                     width: ListView.view.width
                                     height: 40
-                                    readonly property bool active: tone.a.eeActive === pr.modelData.name
+                                    readonly property bool active: tonePage.a.eeActive === pr.modelData.name
                                     HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: prHov.hovered }
                                     SetGlyph { mx: Theme.mx; x: Theme.s2; anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.locked ? "lock" : (pr.modelData.ours ? "sound" : "doc"); size: 14; color: pr.modelData.locked ? Theme.swaWeaveGlow : Theme.swaTextSoft }
                                     Column {
@@ -414,10 +414,10 @@ Item {
                                         anchors.right: parent.right
                                         anchors.verticalCenter: parent.verticalCenter
                                         compact: true
-                                        visible: tone.a.eeRunning
+                                        visible: tonePage.a.eeRunning
                                         mark: pr.active ? qsTr("Loaded") : qsTr("Load")
                                         on: pr.active
-                                        onTapped: pr.modelData.ours ? tone.a.writeEq(false) : tone.a.loadSystemPreset(pr.modelData.name)
+                                        onTapped: pr.modelData.ours ? tonePage.a.writeEq(false) : tonePage.a.loadSystemPreset(pr.modelData.name)
                                     }
                                     HoverHandler { id: prHov }
                                 }

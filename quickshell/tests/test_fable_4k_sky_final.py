@@ -34,6 +34,15 @@ Two changes, and what each part below proves about them:
                `_dyeUp` run by node over real panels; nothing stays nothing and everything stays finite on a grown
                grid.
 
+THE SCALE THIS FILE HOLDS THE GROUND TO (T-0190, T-0200, T-0194). This file was written against the velvet scale of
+12-18 (blue over red at every stop) and failed when T-0190 (12-24) made the scale the 2.0 look's black, plum and wine:
+its copy of the scale, `LADDER`, was the velvet text, and three checks followed the BLUE channel as the strongest one
+(levels 1 to 12, the 8-bit cliff at 9, the slow slope), which is red in the 2.0 scale. T-0200 gave it the 2.0 text
+and turned those checks to red. Since T-0194 the 2.0 scale is also held as COLOUR, on the GPU, from what the pack
+writes (class Ground, the two checks named "2.0"): every stop is the stop the owner settled, at no brightness is
+blue over red or green over blue, and under the wine stop nothing is brighter than the velvet stop it replaced. The
+text check alone passes for any scale that is copied into both files.
+
 A grid that grew by a factor that is not a power of two (the bar's 5/3) has a mip chain that does not line up with
 the tuned one, level for level: a real field's two pictures cannot be equal pixel for pixel there, with or without
 this ticket (measured: both about 10% apart in the mean, the new one nearer). So a real field is held to equality
@@ -80,7 +89,7 @@ PLUM_ABI = {"block": "buf binding=0 set=0 size=72",
             "members": "qt_Matrix:mat4@0+64 qt_Opacity:float@64+4 lift:float@68+4",
             "samplers": "source:sampler2D@1"}
 
-# The plum scale: every stop and every threshold, as they were before this ticket.
+# The plum scale: every stop and every threshold, as T-0099 left them in everything but the colours.
 # T-0190 (12-24): the scale of the 2.0 look, plum and wine with red level with or ahead of blue. The strongest channel
 # is red now, so the checks below that follow the strongest channel read red.
 LADDER = """    if      (l < 0.031) p = mix(vec3(0.0),        hx(6,2,5),      l / 0.031);
@@ -93,6 +102,20 @@ LADDER = """    if      (l < 0.031) p = mix(vec3(0.0),        hx(6,2,5),      l 
     else if (l < 0.569) p = mix(hx(70,16,46),     hx(112,24,72), (l - 0.361) / 0.208);
     else if (l < 0.80)  p = mix(hx(112,24,72),   hx(202,122,160),(l - 0.569) / 0.231);
     else                p = mix(hx(202,122,160),  vec3(1.0),      (l - 0.80) / 0.20);"""
+
+
+# The same scale as numbers: (where on the brightness axis, red, green, blue), read out of LADDER itself so the two
+# cannot drift apart. The first row is black at 0, the last is white at 1.
+def stops(ladder):
+    rows = [(0.0, 0.0, 0.0, 0.0)]
+    for m in re.finditer(r"\(l < ([0-9.]+)\)\s+p = mix\([^,]+(?:\([^)]*\))?,\s*hx\((\d+),(\d+),(\d+)\)", ladder):
+        rows.append((float(m.group(1)),) + tuple(float(m.group(k)) for k in (2, 3, 4)))
+    return rows + [(1.0, 255.0, 255.0, 255.0)]
+
+
+STOPS = stops(LADDER)
+# the velvet scale T-0190 replaced (ship 8ffa5bed), for the "black leads" check: no 2.0 stop is brighter than its own
+VELVET = [(6, 0, 8), (16, 1, 20), (25, 1, 31), (28, 1, 34), (33, 1, 39), (37, 7, 45), (76, 12, 92), (123, 36, 145)]
 
 
 def read(*parts):
@@ -306,6 +329,64 @@ class Ground(Gpu):
         self.assertEqual(sorted(red & set(range(1, 7))), [], "the old cliff: black, then nothing until red 7")
         self.assertIn(0, red)
         self.assertGreaterEqual(min(red - {0}), 7)
+
+    def grey(self, levels):
+        """An opaque grey layer, one column a brightness: for a grey the shader's own brightness IS the grey."""
+        np = self.np
+        l = np.asarray(levels, np.float32)
+        d = np.zeros((self.H, l.size, 4), np.float32)
+        d[..., 0] = d[..., 1] = d[..., 2] = l[None, :]
+        d[..., 3] = 1.0
+        return d
+
+    def test_the_stops_written_are_the_2_0_scale(self):
+        np = self.np
+        self.assertEqual(len(STOPS), 11, "black, the nine stops of the scale, white")
+        self.assertEqual(STOPS[1][1:], (6.0, 2.0, 5.0))
+        self.assertEqual(STOPS[8][1:], (112.0, 24.0, 72.0), "the wine, where the velvet scale had #7b2491")
+        self.assertEqual(STOPS[9][1:], (202.0, 122.0, 160.0))
+        at = [st[0] for st in STOPS[1:-1]]
+        # lift 1: the brightness axis as measured. Each column's mean is free of the one level of dither.
+        out = self.draw(self.grey(at), eight=False, lift=1.0)[..., :3].mean(axis=0) * 255.0
+        for (where, r, g, b), got in zip(STOPS[1:-1], out):
+            with self.subTest(stop=(r, g, b), at=where):
+                self.assertLess(float(np.abs(got - np.array([r, g, b])).max()), 0.75,
+                                "at %.3f the ground is %s, the scale says %s" % (where, np.round(got, 1).tolist(), (r, g, b)))
+        # and the shipped lift (1.8) only moves WHERE on the axis a layer lands, not the colours: the same stops
+        out = self.draw(self.grey([w ** 1.8 for w in at]), eight=False, lift=1.8)[..., :3].mean(axis=0) * 255.0
+        checked = 0
+        for (where, r, g, b), got in zip(STOPS[1:-1], out):
+            with self.subTest(stop=(r, g, b), lifted=True):
+                if where ** 1.8 < 1.0 / 255.0:
+                    # under one level of the layer the toe holds the ground black (test_what_was_black_is_black):
+                    # the first stop is reached only by a layer finer than 8 bits
+                    self.assertEqual(float(got.max()), 0.0)
+                    continue
+                self.assertLess(float(np.abs(got - np.array([r, g, b])).max()), 1.5)
+                checked += 1
+        self.assertEqual(checked, 8)
+
+    def test_the_whole_scale_is_black_plum_and_wine_2_0(self):
+        np = self.np
+        x = np.linspace(1.0 / 255.0, 1.0, self.W, dtype=np.float32)
+        for lift in (1.0, 1.8):
+            with self.subTest(lift=lift):
+                out = self.draw(self.grey(x), eight=False, lift=lift)[..., :3].mean(axis=0) * 255.0
+                r, g, b = out[:, 0], out[:, 1], out[:, 2]
+                self.assertGreaterEqual(float((r - b).min()), -0.3, "no purple: blue is never over red (the velvet scale's fault)")
+                self.assertGreaterEqual(float((b - g).min()), -0.3, "no green or teal: green is never over blue")
+                self.assertGreater(float((np.diff(r) >= -0.3).mean()), 0.999, "and it only gets lighter")
+                wine = x ** (1.0 / lift) <= 0.569
+                self.assertLessEqual(float(out[wine].max()), 112.0 + 0.5, "up to the wine stop red leads and stops at 112")
+                dark = x ** (1.0 / lift) <= 0.176
+                self.assertLessEqual(float(out[dark].max()), 34.0 + 0.5, "the glass body's part of the scale stays under 34: black leads")
+                self.assertGreater(float((r - g)[wine & (x > 0.05)].min()), 3.0, "it is a colour, not a grey")
+        for (_, r, g, b), (vr, vg, vb) in zip(STOPS[1:9], VELVET):
+            self.assertLessEqual(max(r, g, b), max(vr, vg, vb), "no 2.0 stop is brighter than the velvet stop it replaced")
+            self.assertGreaterEqual(r, b, "red level with or ahead of blue at every stop")
+            self.assertGreater(vb, vr, "(and the velvet stops had blue ahead, so this check can fail)")
+        # the same check DOES fail on a velvet stop: blue over red by more than the margin
+        self.assertLess(min(vr - vb for vr, _, vb in VELVET), -0.3)
 
     def test_what_was_black_is_black(self):
         np = self.np

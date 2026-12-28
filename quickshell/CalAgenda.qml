@@ -25,6 +25,7 @@ Item {
     property string emptyTitle: qsTr("Nothing here.")
     property string emptyHint: ""
     property string tomorrowIso: ""
+    property string lostLine: ""            // T-0276: said under the list when days in it were not read ("" = all were)
     property string dimBefore: ""           // rows on days before this are dimmed (search shows the past too)
 
     signal eventTapped(var ev)               // one click: choose it
@@ -56,6 +57,14 @@ Item {
             return qsTr("from %1").arg(CL.timeLabel(CL.minutesOf(ev.start), ag.ap));
         }
         return CL.spanLabel(CL.minutesOf(ev.start), CL.minutesOf(ev.endTime), ag.ap);
+    }
+
+    // how long a timed event of one day is: "45 min", "1 h 30 min"; "" for the others
+    function lengthOf(ev) {
+        var a = CL.minutesOf(ev.start), b = CL.minutesOf(ev.endTime);
+        if (ev.allDay || (ev.spanDays || 1) > 1 || !(a >= 0) || !(b > a)) return "";
+        var m = b - a;
+        return m < 60 ? qsTr("%1 min").arg(m) : m % 60 ? qsTr("%1 h %2 min").arg(Math.floor(m / 60)).arg(m % 60) : qsTr("%1 h").arg(m / 60);
     }
 
     Flickable {
@@ -144,6 +153,7 @@ Item {
                             readonly property color c: ag.colourOf(row.modelData)
                             readonly property bool done: !!row.modelData.done
                             readonly property bool note: row.modelData.source === "holiday"
+                            readonly property bool wide: Theme.mxBleed && !row.note && row.width >= 620
                             property bool lit: false         // the hand has been on this card: it has its light
                             width: grp.width
                             height: row.note ? 32 : Theme.gramRowBase
@@ -206,7 +216,7 @@ Item {
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: when.x + when.width + Theme.s4
-                                width: parent.width - x - tag.width - 2 * Theme.s5
+                                width: (row.wide ? facts.x : parent.width - tag.width - Theme.s5) - x - Theme.s5
                                 spacing: 1
                                 Text {
                                     width: parent.width
@@ -226,7 +236,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: {
                                         var bits = [];
-                                        if (row.modelData.location) bits.push(row.modelData.location);
+                                        if (row.modelData.location && !row.wide) bits.push(row.modelData.location);
                                         if (row.modelData.source === "reminders") bits.push(qsTr("Reminder"));
                                         else if (row.modelData.category && row.modelData.category !== "General"
                                                  && row.modelData.category !== row.modelData.calName) bits.push(row.modelData.category);
@@ -238,6 +248,34 @@ Item {
                                     color: Theme.swaTextLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            // T-0265: in a wide window the middle of the row says where, how long and what was noted
+                            Column {
+                                id: facts
+                                visible: row.wide
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: Math.round(parent.width * 0.52)
+                                width: parent.width - x - tag.width - 2 * Theme.s5
+                                spacing: 1
+                                Text {
+                                    width: parent.width
+                                    renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
+                                    text: row.modelData.location || ag.lengthOf(row.modelData)
+                                    color: Theme.swaTextSoft
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    visible: text.length > 0
+                                    width: parent.width
+                                    renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
+                                    text: [row.modelData.location ? ag.lengthOf(row.modelData) : "", String(row.modelData.notes || "").split("\n")[0]].filter(Boolean).join("  ·  ")
+                                    color: Theme.swaTextLabel
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                                     elide: Text.ElideRight
                                 }
                             }
@@ -274,6 +312,17 @@ Item {
                         }
                     }
                 }
+            }
+            Text {
+                visible: text !== ""
+                width: parent.width - 2 * Theme.s4; x: Theme.s4
+                topPadding: Theme.s5
+                renderType: Theme.textCrisp
+                textFormat: Text.PlainText
+                text: ag.lostLine
+                color: Theme.swaTextSoft
+                font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                wrapMode: Text.WordWrap
             }
         }
     }

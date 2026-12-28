@@ -448,12 +448,12 @@ def part_calendar(d, ag):
     print("== 4c. Calendar: today and the month")
     src = d.src
     hero = d.block("heroDate")
-    ok(has(hero, r"id: heroNum") and has(hero, r"text: String\(win\.selDay\)") and has(hero, r"font\.pixelSize: Theme\.tDisplay \+ Theme\.s4") and has(hero, r'Qt\.formatDate\(heroDate\.day, "dddd"\)') and has(hero, r'Qt\.formatDate\(heroDate\.day, "MMMM yyyy"\)'),
+    ok(has(hero, r"id: heroNum") and has(hero, r"text: String\(win\.selDay\)") and has(hero, r"font\.pixelSize: heroDate\.big \? Theme\.tDisplay \* 2 \+ Theme\.s6 : Theme\.tDisplay \+ Theme\.s4") and has(hero, r'Qt\.formatDate\(heroDate\.day, "dddd"\)') and has(hero, r'Qt\.formatDate\(heroDate\.day, "MMMM yyyy"\)'),
        "the hero date: the day's number large, its weekday and month beside it")
     clock = d.block("heroClock")
     ok(has(clock, r"visible: heroDate\.today") and has(clock, r"text: CL\.timeLabel\(win\.now\.getHours\(\) \* 60 \+ win\.now\.getMinutes\(\), win\.use12h\)") and has(clock, r'heroDate\.byDay \? "sun" : "moon"')
        and has(d.block("heroToday"), r"visible: heroDate\.today") and has(d.block("heroToday"), r'qsTr\("Today"\)'), "today it says so and carries the live time in the chosen clock, with the sun by day and the moon by night")
-    ok(has(clock, r"anchors\.right: parent\.right") and has(d.block("heroDay"), r"width: parent\.width - \(heroClock\.visible \? heroClock\.width \+ Theme\.s3 : 0\)") and has(d.block("heroDay"), r"elide: Text\.ElideRight")
+    ok(has(clock, r"x: heroDate\.big \? 0 : parent\.width - width") and has(d.block("heroDay"), r"width: parent\.width - \(heroClock\.visible && !heroDate\.big \? heroClock\.width \+ Theme\.s3 : 0\)") and has(d.block("heroDay"), r"elide: Text\.ElideRight")
        and has(d.block("heroMonth"), r"width: Math\.min\(implicitWidth, heroMonth\.width - \(heroToday\.visible \? heroToday\.width \+ heroMonth\.spacing : 0\)\)") and len(re.findall(r"elide: Text\.ElideRight", hero)) == 2,
        "every line of the hero is held to the day panel's width: a long weekday, month or time is shortened, never cut off by the edge")
     ok(has(src, r"property var now: new Date\(\)") and has(src, r"win\.now = n;"), "the time it shows is the window's own clock, which keeps running")

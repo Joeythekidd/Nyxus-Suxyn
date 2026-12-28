@@ -208,7 +208,11 @@ Singleton {
     // Master switch — Settings → Appearance → Follow music. Off = no cava,
     // still rims. Living-paint OFF must NOT mute the borders: the 08-09
     // ruling kept Hyprland rims pulsing when the swirl Frame was on hold.
-    property bool enabled: beat._alive && Prefs.swirlMusic
+    // T-0297: and off while every screen is off. Nobody sees a beat then, and the engine's 94 frames a second were the
+    // largest thing the shell did all night while a browser played. The TV visualizer is a screen of its own: while it
+    // listens (`_tvListening`) the feed goes on. The music itself never comes through here.
+    property bool enabled: beat._alive && Prefs.swirlMusic && !beat._screensRest
+    readonly property bool _screensRest: beat._alive && !beat._tvListening && PowerState.allScreensOff
 
     // ── beat detection state ─────────────────────────────────────────
     // Spectral-flux onset detector: previous frame per band, plus the flux's
@@ -542,7 +546,7 @@ Singleton {
         id: engineRestart
         interval: 40
         onTriggered: {
-            if (beat.enabled)
+            if (beat.enabled && beat.haveAudioCandidate && !engineProc.running)
                 engineProc.running = true;
         }
     }
@@ -647,11 +651,13 @@ Singleton {
     // 2026-12-01: the forwarder below ran whenever the beat was enabled, so every frame was
     // JSON.stringify'd on the QML thread and piped to a sender that nobody was listening to
     // (udp/46781 had no listener on the Alienware). It now runs only while something listens;
-    // a TV visualizer that starts later is picked up within 10 s.
+    // a TV visualizer that starts later is picked up within 10 s while a screen is on.
+    // `tvProbe` pauses while all screens are dark (and while away), and wakes as soon as a
+    // screen or TV output lights up.
     property bool _tvListening: false
     Timer {
         interval: 10000; repeat: true; triggeredOnStart: true
-        running: beat.enabled && !AwayWatch.away     // nothing plays then, so there is nothing to send a TV
+        running: beat.enabled && !AwayWatch.away     // pauses while all screens are dark or away; wakes when a screen/TV lights up
         onTriggered: if (!tvProbe.running) tvProbe.running = true
     }
     Process {
@@ -736,8 +742,16 @@ Singleton {
             beat.locked = false;
             beat.bpm = 0;
             beat.spectrum = [];
-            if (beat._engineIdling)
+            if (beat._engineIdling) {
+                beat._engineIdling = false;
+                // PRP-0533: if beat.enabled turned back on before the old engine
+                // finished exiting, restart it cleanly instead of staying on cava.
+                if (beat.enabled && beat.haveAudioCandidate) {
+                    beat._engineBackoffMs = 2000;
+                    engineRestart.restart();
+                }
                 return;   // asleep on purpose: not a death, nothing to report
+            }
             if (!beat._engineStopLogged) {   // once per outage, not once per retry
                 beat._engineStopLogged = true;
                 console.warn("[Beat] audio engine stopped");
@@ -771,7 +785,32 @@ Singleton {
             if (!engineProc.running && beat.haveAudioCandidate)   // only run while something plays
                 engineProc.running = true;
         } else {
-            engineProc.running = false;
+            engineRestart.stop();
+            if (engineProc.running) {
+                beat._engineIdling = true;   // asked for: not a death, do not log it
+                engineProc.running = false;
+            }
+            // The last levels must not stay behind: without the engine `hot` is worked out from them, and every reader
+            // would go on drawing a song that nobody hears any more.
+            if (beat._screensRest && beat.spectrum.length > 0)
+                spectrumOut.start();
+            beat._zeroReactiveState(true);
+        }
+    }
+    // The bar's graph lets go of its last picture a tenth at a time, once for each empty spectrum it is given, and its
+    // 13 ms clock runs until nothing is left. One empty spectrum left that clock running for as long as the screens were
+    // off (measured: 77 ticks a second). So it is given as many as it needs, in the dark, 3 s in all, and then nothing.
+    Timer {
+        id: spectrumOut
+        property int left: 0
+        interval: 40
+        repeat: true
+        onRunningChanged: if (running) left = 80
+        onTriggered: {
+            if (beat.enabled || --left <= 0)
+                stop();
+            else
+                beat.spectrum = [];
         }
     }
 
@@ -795,6 +834,7 @@ Singleton {
         engineRestart.stop();
         engineIdle.stop();
         engineRetry.stop();
+        spectrumOut.stop();
         if (tap.running)
             beat._tapStopping = true;
         tap.running = false;
@@ -804,7 +844,9 @@ Singleton {
     }
 
     function _engineFrame(line) {
-        if (!line || line.length < 2)
+        // Frames that were still in the pipe when the feed was switched off: they would bring the levels back, and
+        // with no engine to follow them they would stay (T-0297).
+        if (!beat.enabled || !line || line.length < 2)
             return;
         let s;
         try {
@@ -921,7 +963,7 @@ Singleton {
     }
 
     function _frame(line) {
-        if (!beat.haveAudioCandidate)
+        if (!beat.enabled || !beat.haveAudioCandidate)
             return;
         // one raw ascii frame: "12;340;…;0;" — 12 bars, 0..1000
         const parts = line.split(";");

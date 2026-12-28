@@ -43,21 +43,56 @@ AppWindow {
     // A calendar is { id, name, colour (a palette SLOT), visible, count }. An event carries its
     // calendar's id; one with none belongs to the default calendar, so a calendar file written
     // before calendars existed shows exactly as it did.
-    property var calendars: [{ id: "my", name: qsTr("My calendar"), colour: "teal", visible: true, count: 0 }]
+    property var calendars: [{ id: "my", name: qsTr("My calendar"), colour: "teal", visible: true, count: null }]          // count null = not known (never read, or not readable now)
     property var prefs: ({ weekStart: "mon", colourBy: "auto", weekNums: false, dayStartHour: 7, hideDone: false,
                            tz2: "", holidays: true, defaultAlert: -1, defaultLen: 60, lastView: "month" })
     property var zone: ({ name: "", abbr: "" })     // this machine's time zone (from the helper)
     property var tz2: ({})                          // the second zone beside the hours: { name, abbr, offset, city }
     property var upcoming: []                       // what is next, from now (the day panel's list)
+    property bool upRead: false                     // it has been read
     property var yearCounts: ({})                   // year view: events per day
     property int yearMax: 1
+    property int yearRead: 0                 // the year yearCounts is about; 0 = none read yet
+    property string yearFault: ""
     property var catOff: ({})                // categories switched off in the rail
     property var found: []                   // search results (the whole file, not the month on screen)
     property bool searching: false
     property bool searchBusy: false
     property bool searchCut: false
-    property string loadedA: ""              // the days win.events covers
+    property string searchFault: ""          // why the last search brought no answer
+    property string loadedA: ""              // the days asked for (what the view on screen needs)
     property string loadedB: ""
+    // T-0276: WHAT IS KNOWN. win.events covers readA..readB; a day outside them is unread, never free. `readFault` is why the last
+    // read brought nothing ("" = it did); what was read before it stays on show.
+    property string readA: ""
+    property string readB: ""
+    property string readFault: ""
+    property double readAt: 0
+    readonly property var stageDays: win.viewRange()          // the days the view on screen draws
+    readonly property bool stageKnown: win.known(win.stageDays[0]) && win.known(win.stageDays[1])
+    readonly property bool unread: !win.stageKnown && (win.readA === "" || win.readFault !== "" || rangeAsk.slow)
+    readonly property bool dayUnread: !win.known(win.selIso)
+    function known(iso) { return win.readA !== "" && iso >= win.readA && iso <= win.readB; }
+    // an unread day that has to be called one: the reading of it failed, takes longer than a glance, or was never asked for.
+    // (Until then an unread day draws nothing and says nothing: no 0, no "nothing on this day".)
+    function lost(iso) { return win.loadedA !== "" && !win.known(iso) && (!rangeAsk.open || rangeAsk.slow); }
+    function lostMonth(y, m) { return win.lost(win.iso(y, m, 1)) || win.lost(win.iso(y, m, win.daysInMonth(y, m))); }
+    readonly property bool yearUnread: win.yearRead !== win.selYear
+    readonly property var lostSubs: win.calendars.filter(function (c) { return !!c.unread; })          // calendars whose events are missing
+    // "~/.config/nyxus/agenda.json can not be read (Permission denied)": the first sentence of a longer reason
+    function reasonOf(j) {
+        var t = String((j && j.error) || qsTr("The calendar helper did not answer."));
+        var k = t.search(/\. [A-Z]/);
+        return k > 0 ? t.substring(0, k) : t.replace(/\.$/, "");
+    }
+    readonly property string stageFault: win.readFault !== ""
+        ? (win.stageKnown ? qsTr("Your events could not be read again. These are from %1").arg(Qt.formatTime(new Date(win.readAt), Prefs.timeFmt))
+                          : qsTr("Your events could not be read, so these days are not empty")) + "  ·  " + win.readFault
+        : win.lostSubs.length > 0 ? qsTr("The events of “%1” are missing here").arg(win.lostSubs[0].name) + "  ·  " + win.reasonOf({ error: win.lostSubs[0].unread }) : ""
+    function readAgain() {
+        if (win.readFault !== "") { win.refresh(); if (win.view === "year") win.loadYear(); }
+        else for (var i = 0; i < win.lostSubs.length; i++) win.refreshSub(win.lostSubs[i].id);
+    }
     property var viewBeforeSearch: ""
     // "auto" follows the locale (Qt: 1 = Monday ... 7 = Sunday, JS: 0 = Sunday); the default stays "mon"
     readonly property int weekStart: win.prefs.weekStart === "auto" ? (Qt.locale().firstDayOfWeek === 7 ? 0 : 1)
@@ -221,17 +256,28 @@ AppWindow {
         return [win.iso(start.getFullYear(), start.getMonth(), start.getDate()),
                 win.iso(end.getFullYear(), end.getMonth(), end.getDate())];
     }
-    // The days each view needs. Month: the 6x7 (or 5x7) grid. Week: its days and a week either side, so
-    // paging a week does not wait on the helper. Day: three days. Agenda: three months ahead.
-    function needRange() {
-        function addDays(y, m, d, n) { var x = new Date(y, m, d + n); return win.iso(x.getFullYear(), x.getMonth(), x.getDate()); }
-        if (win.view === "week") {
-            var w = win.weekDays;
-            return [addDays(w[0].y, w[0].m, w[0].d, -7), addDays(w[6].y, w[6].m, w[6].d, 7)];
-        }
-        if (win.view === "day") return [addDays(win.selYear, win.selMonth, win.selDay, -3), addDays(win.selYear, win.selMonth, win.selDay, 3)];
-        if (win.view === "agenda") return [addDays(win.selYear, win.selMonth, win.selDay, -1), addDays(win.selYear, win.selMonth, win.selDay, 92)];
+    function dayAfter(y, m, d, n) { var x = new Date(y, m, d + n); return win.iso(x.getFullYear(), x.getMonth(), x.getDate()); }
+    // The days each view DRAWS. Month (and the day panel beside the year): the 6x7 (or 5x7) grid. Agenda: three months ahead.
+    function viewRange() {
+        if (win.view === "week") return [win.weekDays[0].iso, win.weekDays[6].iso];
+        if (win.view === "day") return [win.selIso, win.selIso];
+        if (win.view === "agenda") return [win.selIso, win.dayAfter(win.selYear, win.selMonth, win.selDay, 91)];
         return win.padRange();
+    }
+    // The days that are READ for it: those, a week either side of a week (so paging one does not wait on the helper) and three
+    // days either side of a day; and every other day the window says something about: the chosen day with its week (it can stand
+    // in another month than the one on screen) and the small months' dots. What is more than a year away is left out, and is
+    // then called unread.
+    readonly property int farthest: 400
+    function needRange() {
+        var r = win.viewRange(), w = win.weekDays;
+        function span(a, b) { return (new Date(b + "T12:00") - new Date(a + "T12:00")) / 86400000; }
+        function add(a, b) { var x = a < r[0] ? a : r[0], y = b > r[1] ? b : r[1]; if (span(x, y) <= win.farthest) r = [x, y]; }
+        if (win.view === "week") add(win.dayAfter(w[0].y, w[0].m, w[0].d, -7), win.dayAfter(w[6].y, w[6].m, w[6].d, 7));
+        else if (win.view === "day") add(win.dayAfter(win.selYear, win.selMonth, win.selDay, -3), win.dayAfter(win.selYear, win.selMonth, win.selDay, 3));
+        add(w[0].iso, w[6].iso);
+        [mini, miniNext].forEach(function (m) { if (m === mini || m.visible) add(win.iso(m.viewYear, m.viewMonth, 1), win.iso(m.viewYear, m.viewMonth, win.daysInMonth(m.viewYear, m.viewMonth))); });
+        return r;
     }
     // asked for three times in one go when the window opens (open, visible, the opener): read once, when they are all through
     // (settings-freeze-1212: it was three rounds of helpers, the first two killed or thrown away)
@@ -239,9 +285,7 @@ AppWindow {
     function _refreshNow() {
         var r = win.needRange();
         win.loadedA = r[0]; win.loadedB = r[1];
-        rangeProc.command = ["python3", win.io(), "range", r[0], r[1]];
-        rangeProc.running = false;
-        rangeProc.running = true;
+        rangeAsk.put(["python3", win.io(), "range", r[0], r[1]], r);
         win.loadUpcoming();
         if (win.view === "year") win.loadYear();
     }
@@ -251,7 +295,7 @@ AppWindow {
         win.job(["range", win.iso(a.getFullYear(), a.getMonth(), a.getDate()), win.iso(b.getFullYear(), b.getMonth(), b.getDate()), "visible"], function (j) {
             if (!j || !j.ok) return;
             var nowHm = win.hm(new Date().getHours(), new Date().getMinutes()), out = [], seen = {};
-            for (var i = 0; i < j.events.length && out.length < 6; i++) {
+            for (var i = 0; i < j.events.length && out.length < 18; i++) {
                 var e = j.events[i];
                 if (e.iso === win.todayIso && !e.allDay && !e.banded && (e.endTime || e.start) < nowHm) continue;   // over already
                 if (win.catOff[e.category || "General"] || (win.prefs.hideDone && e.done)) continue;
@@ -260,24 +304,17 @@ AppWindow {
                 seen[key] = true;
                 out.push(e);
             }
+            win.upRead = true;
             win.upcoming = out;
         });
     }
     // the year view's heat: events per day over the whole year on screen
-    function loadYear() {
-        var y = win.selYear;
-        win.job(["counts", y + "-01-01", y + "-12-31"], function (j) {
-            if (!j || !j.ok) return;
-            var mx = 1;
-            for (var k in j.days) mx = Math.max(mx, j.days[k]);
-            win.yearCounts = j.days; win.yearMax = Math.min(mx, 6);
-        });
-    }
+    function loadYear() { yearAsk.put(["python3", win.io(), "counts", win.selYear + "-01-01", win.selYear + "-12-31"], win.selYear); }
     onSelYearChanged: if (win.view === "year") win.loadYear()
     // reload only when the view has walked out of what is already loaded
     function ensureLoaded() {
         var r = win.needRange();
-        if (!win.loadedA.length || r[0] < win.loadedA || r[1] > win.loadedB) win.refresh();
+        if (!win.loadedA.length || win.readFault !== "" || r[0] < win.loadedA || r[1] > win.loadedB) win.refresh();
     }
     onViewChanged: {
         if (win.view !== "month") { win.viewYear = win.selYear; win.viewMonth = win.selMonth; }
@@ -372,24 +409,30 @@ AppWindow {
         }
         return n;
     }
-    // events per category among the visible CALENDARS (the category filter itself must not zero its own count)
-    function categoryCount(cat) {
-        var n = 0;
+    // events per category among the visible CALENDARS (the category filter itself must not zero its own count), on the days the
+    // view draws. While those are being read the last counts stand: half of a month is no count.
+    readonly property var catNow: {
+        if (!win.stageKnown) return null;
+        var n = {}, a = win.stageDays[0], b = win.stageDays[1];
         for (var i = 0; i < win.events.length; i++) {
             var e = win.events[i];
-            if (e.calHidden) continue;
+            if (e.calHidden || e.iso < a || e.iso > b) continue;
             var c = e.source === "reminders" ? "General" : (e.category || "General");
-            if (c === cat) n++;
+            n[c] = (n[c] || 0) + 1;
         }
         return n;
     }
-    // hours of timed events booked on a day, e.g. "3.5" — what "how busy am I" is
+    property var catHeld: ({})
+    onCatNowChanged: if (win.catNow) win.catHeld = win.catNow
+    function categoryCount(cat) { return win.catHeld[cat] || 0; }
+    // hours of timed events booked on a day, e.g. "3.5" — what "how busy am I" is. Two at the same hour take that hour once.
     function bookedHours(y, m, d) {
-        var min = 0, ev = win.eventsOn(y, m, d);
-        for (var i = 0; i < ev.length; i++) {
-            if (ev[i].allDay) continue;
-            var sp = CL.spanOf(ev[i], 30);
-            if (sp) min += sp.e - sp.s;
+        var min = 0, upto = 0, ev = win.eventsOn(y, m, d);
+        var sp = ev.map(function (e) { return e.allDay ? null : CL.spanOf(e, 30); }).filter(function (x) { return x !== null; });
+        sp.sort(function (a, b) { return a.s - b.s; });
+        for (var i = 0; i < sp.length; i++) {
+            min += Math.max(0, sp[i].e - Math.max(sp[i].s, upto));
+            upto = Math.max(upto, sp[i].e);
         }
         return min === 0 ? "" : (Math.round(min / 6) / 10).toString();
     }
@@ -402,7 +445,10 @@ AppWindow {
     readonly property var upcomingElse: win.upcoming.filter(function (e) { return e.iso !== win.selIso; })
     // "5 in 7 days  ·  9 this month": the two counts the summary strip carried, beside the rail's "Upcoming"
     readonly property string aheadLine: {
-        var a = win.aheadCount(7), m = win.monthCount(), bits = [];
+        var t = win.now, bits = [];
+        // counted off the days that were read: a count over days that were not would be too small
+        var a = win.known(win.todayIso) && win.known(CA.isoOf(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 7))) ? win.aheadCount(7) : 0;
+        var m = win.known(win.iso(win.viewYear, win.viewMonth, 1)) && win.known(win.iso(win.viewYear, win.viewMonth, win.daysInMonth(win.viewYear, win.viewMonth))) ? win.monthCount() : 0;
         if (a > 0) bits.push(qsTr("%1 in 7 days").arg(a));
         if (m > 0) bits.push(qsTr("%1 this month").arg(m));
         return bits.join("  ·  ");
@@ -410,6 +456,8 @@ AppWindow {
     // T-0218: how much the view on screen holds, for the end of its frame's line
     readonly property string stageNote: {
         if (win.searching) return "";                 // the results count themselves, in words, inside
+        if (win.view === "year" ? win.yearUnread : !win.stageKnown)
+            return (win.view === "year" ? win.yearFault : win.readFault) !== "" ? qsTr("not read") : (win.view === "year" ? yearAsk.slow : rangeAsk.slow) ? qsTr("reading…") : "";
         var n = 0;
         if (win.view === "month") n = win.monthCount();
         else if (win.view === "year") { for (var k in win.yearCounts) n += win.yearCounts[k]; }
@@ -430,12 +478,51 @@ AppWindow {
         return (n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)) + (hrs > 0 ? "  ·  " + qsTr("%1 h booked").arg(Math.round(hrs * 10) / 10) : "");
     }
     // the hours booked on each day of the chosen day's week, for the drawing at the foot of the Day card
-    readonly property var weekHours: win.weekDays.map(function (d) { return Number(win.bookedHours(d.y, d.m, d.d)); })
+    // (null = that day was not read, which is not 0)
+    readonly property var weekHours: win.weekDays.map(function (d) { return win.known(d.iso) ? Number(win.bookedHours(d.y, d.m, d.d)) : null; })
+    // T-0265: how full the days on screen are, one figure a day, for the thin line in the toolbar: the month's or the week's booked
+    // hours; the year's events, a month at a time (its store holds counts); the agenda's events, day by day, three months on.
+    // A day that was not read has no figure (null): the line is not drawn there.
+    readonly property var loadLine: {
+        var out = { v: [], now: -1, sel: -1 }, i, d;
+        if (win.view === "month") {
+            for (i = 1; i <= win.daysInMonth(win.viewYear, win.viewMonth); i++) out.v.push(win.known(win.iso(win.viewYear, win.viewMonth, i)) ? Number(win.bookedHours(win.viewYear, win.viewMonth, i)) : null);
+            if (win.now.getFullYear() === win.viewYear && win.now.getMonth() === win.viewMonth) out.now = win.now.getDate() - 1;
+            if (win.selYear === win.viewYear && win.selMonth === win.viewMonth) out.sel = win.selDay - 1;
+        } else if (win.view === "week") {
+            for (i = 0; i < 7; i++) { out.v.push(win.weekHours[i]); if (win.weekDays[i].iso === win.todayIso) out.now = i; if (win.weekDays[i].iso === win.selIso) out.sel = i; }
+        } else if (win.view === "year") {
+            out.v = win.yearUnread || yearGrid.year !== win.selYear ? [] : yearGrid.months;
+            if (win.now.getFullYear() === win.selYear) out.now = win.now.getMonth();
+            out.sel = win.selMonth;
+        } else if (win.view === "agenda") {
+            var at = {};
+            for (i = 0; i < 92; i++) { d = new Date(win.selYear, win.selMonth, win.selDay + i); d = win.iso(d.getFullYear(), d.getMonth(), d.getDate()); at[d] = i; out.v.push(win.known(d) ? 0 : null); }
+            for (i = 0; i < win.vis.length; i++) if (at[win.vis[i].iso] !== undefined && win.known(win.vis[i].iso)) out.v[at[win.vis[i].iso]]++;
+            out.now = at[win.todayIso] === undefined ? -1 : at[win.todayIso];
+        }
+        return out;
+    }
+    // the chosen day's timed events with their place in the drawing of the day: overlapping ones one over the other
+    readonly property var daySpans: CL.layoutDay(CL.splitDay(win.selEvents(), win.selIso).timed, 30).map(function (r) {
+        return { s: r.s, e: r.e, lane: r.col, lanes: r.cols, color: win.colourOf(r.ev), over: win.selIso < win.todayIso || CA.stateOf(r.ev, win.now.getTime()) === "past" };
+    })
+    // "week 52  ·  day 360": where the chosen day stands in its year, for the end of the Day card's line
+    readonly property string dayPlace: qsTr("week %1").arg(win.isoWeek(win.selYear, win.selMonth, win.selDay)) + "  ·  "
+        + qsTr("day %1").arg(Math.round((Date.UTC(win.selYear, win.selMonth, win.selDay) - Date.UTC(win.selYear, 0, 0)) / 86400000))
+    // a length of time as figures with their small units: 92 -> 1 h 32 min
+    function spanParts(mins) {
+        if (mins < 60) return [{ n: mins, u: qsTr("min") }];
+        if (mins < 1440) return [{ n: Math.floor(mins / 60), u: qsTr("h") }].concat(mins % 60 ? [{ n: mins % 60, u: qsTr("min") }] : []);
+        var d = Math.round(mins / 1440);
+        return [{ n: d, u: d === 1 ? qsTr("day") : qsTr("days") }];
+    }
     // ── craft v2: what is next, against the clock ────────────────────────
     // Today and tomorrow off the store the grids draw (so a reminder counts too), and the look-ahead list for the days
     // after. CA.nextUp only reads times, so an event found in both is still one event.
     readonly property var nextEvent: {
         var t = new Date(win.now.getFullYear(), win.now.getMonth(), win.now.getDate() + 1);
+        if (!win.upRead && !(win.known(win.todayIso) && win.known(win.tomorrowIso()))) return null;          // something unread may come before it
         return CA.nextUp(win.eventsOn(win.now.getFullYear(), win.now.getMonth(), win.now.getDate())
                             .concat(win.eventsOn(t.getFullYear(), t.getMonth(), t.getDate())).concat(win.upcoming), win.now.getTime());
     }
@@ -464,6 +551,7 @@ AppWindow {
     }
     // the one line under the chosen day in the rail: how many, how long
     function daySummary() {
+        if (win.dayUnread) return "";
         var sel = win.selEvents(), bits = [];
         bits.push(sel.length === 0 ? qsTr("Nothing on this day") : sel.length === 1 ? qsTr("1 event on this day") : qsTr("%1 events on this day").arg(sel.length));
         var hrs = win.bookedHours(win.selYear, win.selMonth, win.selDay);
@@ -692,6 +780,7 @@ AppWindow {
     // ── PRINT (shared sheet): what is on screen, as a page: the month grid, the week, the day or the agenda ──
     function printDayRec(y, m, d, withLabel, inMonth) {
         var evs = win.eventsOn(y, m, d), out = [];
+        if (!win.known(win.iso(y, m, d))) out.push({ time: "", title: qsTr("not read"), where: "", note: "" });          // on paper too: unread is not empty
         for (var i = 0; i < evs.length; i++) {
             var ev = evs[i];
             out.push({ time: ev.allDay ? "" : String(win.rowTime(ev)).replace(/\s+\(.*$/, ""), title: String(ev.title || ""),
@@ -852,7 +941,7 @@ AppWindow {
         win.job(["quick", t, win.selIso, "", JSON.stringify({ ap: win.use12h })], function (j) {
             if (win.quickText.trim() !== mine) return;
             win.quickOk = !!(j && j.ok);
-            win.quickPreview = j ? (j.ok ? j.summary : (j.error || "")) : "";
+            win.quickPreview = j && j.ok ? j.summary : (j && j.error) || qsTr("The calendar helper did not answer.");
         });
     }
     function commitQuick() {
@@ -869,7 +958,7 @@ AppWindow {
                 if (j.due) win.pickIso(String(j.due).substring(0, 10));
                 win.refresh();
                 win.syncAlerts();
-            } else win.quickPreview = (j && j.error) || qsTr("Could not add it.");
+            } else { win.quickOk = false; win.quickPreview = win.whyNot(j, qsTr("It may not be in your calendar.")); if (!j) win.refresh(); }
         });
     }
     function openQuick() { win.quickText = ""; win.quickPreview = ""; win.quickOpen = true; }
@@ -918,7 +1007,7 @@ AppWindow {
                 win.offerUndo(mode === "one" ? qsTr("Deleted this day of “%1”").arg(ev.title) : qsTr("Deleted “%1”").arg(ev.title), { agenda: j.undo });
                 var gone = j.removed_ids || [];
                 for (var i = 0; i < gone.length; i++) Reminders.removeByRef(gone[i]);   // its alerts go with it
-            } else win.tell(qsTr("Could not delete"), ((j && j.error) || qsTr("No answer from the calendar helper.")) + " " + qsTr("The event is still on your calendar."), null);
+            } else win.tell(qsTr("Could not delete"), ((j && j.error) || qsTr("The calendar helper did not answer.")) + " " + qsTr("The event is still on your calendar."), null);
             win.refresh();
             win.syncAlerts();
         });
@@ -939,11 +1028,17 @@ AppWindow {
         win.undoText = text; win.undoData = data; undoTimer.restart();
     }
     function performUndo() {
-        var d = win.undoData;
+        var d = win.undoData, what = win.undoText;
         if (!d) return;
         win.undoData = null; win.undoText = ""; undoTimer.stop();
         if (d.agenda) {
-            win.job(["restore", JSON.stringify(d.agenda)], function () { win.refresh(); win.syncAlerts(); });
+            win.job(["restore", JSON.stringify(d.agenda)], function (j) {
+                if (!j || !j.ok) {
+                    win.tell(qsTr("Could not undo"), win.whyNot(j, qsTr("The change is still there.")), null);
+                    if (!win.undoData) win.offerUndo(what, d);          // it can be tried again
+                }
+                win.refresh(); win.syncAlerts();
+            });
         } else if (d.reminder) {
             var r = d.reminder;
             if (Reminders.get(r.id)) Reminders.update(r.id, { ts: r.ts, text: r.text, recur: r.recur, done: r.done, days: r.days });
@@ -966,21 +1061,34 @@ AppWindow {
     function syncAlerts() { CalSync.syncAlerts(); }
     readonly property int alertChanges: CalSync.alertChanges
     // A plain message the person must see (a failed save, a damaged file).
+    property var tells: []                   // a message that came while a question was open waits for its answer
     function tell(title, body, onOk) {
+        if (ask.shown) { win.tells = win.tells.concat([[title, body, onOk]]); return; }
         ask.show({ title: title, body: body, choices: onOk ? [{ id: "ok", label: qsTr("Got it") }] : [],
                    defaultId: onOk ? "ok" : "", cancelLabel: onOk ? qsTr("Remind me later") : qsTr("OK") },
                  function (id) { if (id === "ok" && onOk) onOk(); });
     }
+    function tellNext() {
+        if (ask.shown || win.tells.length === 0) return;
+        var t = win.tells[0];
+        win.tells = win.tells.slice(1);
+        win.tell(t[0], t[1], t[2]);
+    }
+    // why a change was not made: the helper's own words, or that it said nothing and what that means here
+    function whyNot(j, still) { return (j && j.error) || qsTr("The calendar helper did not answer.") + " " + still; }
+    // a change made in passing (a calendar shown, a preference): what is on screen goes back to what is stored, and it is said
+    function notSaved(j) { win.tell(qsTr("Could not save"), win.whyNot(j, qsTr("Nothing was changed.")), null); }
+    property string noticed: ""
     function showNotices(list) {
         if (!list || !list.length || ask.shown) return;
         var paths = [], txt = [];
         for (var i = 0; i < list.length; i++) { paths.push(list[i].file); txt.push(list[i].text); }
+        if (win.noticed === paths.join("\n")) return;       // said already since the window was opened: not again at every read
+        win.noticed = paths.join("\n");
         var closed = paths.filter(function (p) { return p.indexOf(".unreadable-") >= 0; }).length;
         win.tell(closed === 0 ? qsTr("A saved file was damaged") : closed === paths.length ? qsTr("A saved file could not be read")
                  : qsTr("Some saved files were damaged or could not be read"), txt.join("\n\n"), function () {
-            ackProc.command = ["python3", win.io(), "ack-notices"].concat(paths);
-            ackProc.running = false;
-            ackProc.running = true;
+            win.job(["ack-notices"].concat(paths), null);
         });
     }
 
@@ -1372,8 +1480,8 @@ AppWindow {
                 win.offerUndo(p.id ? (p.scope === "one" ? qsTr("This day changed") : qsTr("Event saved")) : qsTr("Event added"), { agenda: j.undo });
                 win.refresh();
                 win.syncAlerts();
-            } else if (fromDialog) win.edError = (j && j.error) || qsTr("Could not save.");
-            else { win.tell(qsTr("Could not save"), (j && j.error) || qsTr("The event is as it was."), null); win.refresh(); }
+            } else if (fromDialog) { win.edError = win.whyNot(j, qsTr("Look whether the event is there before you save it again.")); if (!j) win.refresh(); }
+            else { win.tell(qsTr("Could not save"), win.whyNot(j, qsTr("The event is as it was.")), null); win.refresh(); }
         });
     }
     // which occurrences a change to a series is for
@@ -1403,19 +1511,25 @@ AppWindow {
     function importIcs(path) {
         var p = String(path || "").trim();
         if (!p.length) return;
-        icsProc.command = ["python3", win.io(), "import-ics", p];
-        icsProc.running = false;
-        icsProc.running = true;
+        win.job(["import-ics", p], function (j) {
+            win.importMsg = j && j.ok ? qsTr("Imported %1, skipped %2").arg(j.added).arg(j.skipped) : win.whyNot(j, qsTr("Look which events are there before you import it again."));
+            if (!j || !j.ok) win.tell(qsTr("Could not import"), win.importMsg, null);
+            win.refresh();
+        });
     }
 
     // ══ THE HELPER, ONE CALL AT A TIME ═══════════════════════════════════
     // job(["cal-save", json], function (reply) { ... })  runs calendar-io.py and hands back its JSON
-    // (null when it said nothing parseable). One short-lived Process per call, so two calls never
-    // share a result and nothing has to be declared per command.
+    // (null when it said nothing parseable, was not there, or did not answer in time: every job ends, T-0276).
+    // One short-lived HelperAsk per call, so two calls never share a result and nothing has to be declared per command.
+    property int patience: 30000             // the helper itself waits up to 10 s for a file another program is writing
+    property int patienceNet: 150000         // and longer when a server has to answer
     function job(args, cb) {
+        var verb = String(args[0]), net = verb === "sub-add" || verb === "sub-set" || verb === "sub-refresh"
+            || (["save", "delete", "restore", "quick", "import-ics", "cal-delete"].indexOf(verb) >= 0
+                && win.calendars.some(function (c) { return !!c.sub && !!c.sub.account && !!c.sub.writable; }));
         win.jobsOn++;
-        var p = jobC.createObject(win, { command: ["python3", win.io()].concat(args), cb: cb || null });
-        p.running = true;
+        (jobC.createObject(win, { limit: net ? win.patienceNet : win.patience }) as HelperAsk).put(["python3", win.io()].concat(args), cb || null);
     }
     function home() { return Quickshell.env("HOME") || ""; }
 
@@ -1432,7 +1546,7 @@ AppWindow {
         if (c && c.sub) { win.openSub(id); return; }
         win.calEditId = c ? c.id : "";
         win.calName = c ? c.name : "";
-        win.calEditCount = c ? c.count : 0;
+        win.calEditCount = c && c.count ? c.count : 0;
         win.calMuted = c ? !!c.muted : false;
         // a new calendar starts on the first colour no calendar uses yet
         var slot = c ? c.colour : "azure";
@@ -1457,37 +1571,36 @@ AppWindow {
             else win.calError = (j && j.error) || qsTr("Could not save the calendar.");
         });
     }
-    function setCalVisible(id, on) {
-        var m = {}; m[id] = on;
-        win.job(["cal-show", JSON.stringify(m)], function () { win.refresh(); });
-        // answer at once; the helper's reply only confirms it
-        var next = [];
-        for (var i = 0; i < win.calendars.length; i++) {
-            var c = win.calendars[i];
-            next.push({ id: c.id, name: c.name, colour: c.colour, count: c.count, visible: c.id === id ? on : c.visible });
-        }
-        win.calendars = next;
-        win.events = win.events.map(function (e) {
-            if (e.calendar !== id) return e;
-            var o = {}; for (var k in e) o[k] = e[k]; o.calHidden = !on; return o;
+    // which calendars are shown (id -> true/false; one that is not in `m` stays as it is), on screen only
+    function drawShown(m) {
+        win.calendars = win.calendars.map(function (c) { return m[c.id] === undefined ? c : Object.assign({}, c, { visible: m[c.id] }); });
+        win.events = win.events.map(function (e) { return m[e.calendar] === undefined ? e : Object.assign({}, e, { calHidden: !m[e.calendar] }); });
+    }
+    function saveShown(m) {
+        var was = {};
+        win.calendars.forEach(function (c) { if (m[c.id] !== undefined) was[c.id] = c.visible; });
+        win.drawShown(m);                    // at once; the helper's reply only confirms it
+        win.job(["cal-show", JSON.stringify(m)], function (j) {
+            if (!j || !j.ok) { win.drawShown(was); win.notSaved(j); }
+            win.refresh();
         });
     }
-    function showOnly(id) {
-        var m = {};
-        for (var i = 0; i < win.calendars.length; i++) m[win.calendars[i].id] = win.calendars[i].id === id;
-        win.job(["cal-show", JSON.stringify(m)], function () { win.refresh(); });
-    }
-    function showAllCalendars() {
-        var m = {};
-        for (var i = 0; i < win.calendars.length; i++) m[win.calendars[i].id] = true;
-        win.job(["cal-show", JSON.stringify(m)], function () { win.refresh(); });
+    function setCalVisible(id, on) { var m = {}; m[id] = on; win.saveShown(m); }
+    function showOnly(id) { var m = {}; win.calendars.forEach(function (c) { m[c.id] = c.id === id; }); win.saveShown(m); }
+    function showAllCalendars() { var m = {}; win.calendars.forEach(function (c) { m[c.id] = true; }); win.saveShown(m); }
+    function setMuted(id, on) {
+        win.job(["cal-save", JSON.stringify({ id: id, muted: on })], function (j) {
+            if (!j || !j.ok) win.notSaved(j);
+            win.refresh(); win.syncAlerts();
+        });
     }
     function askDeleteCalendar(id) {
         var c = win.calOf(id);
         if (!c || id === "my") return;
-        var n = c.count;
+        var n = c.count;                     // null = not known: then it is asked as for a calendar that holds events
         ask.show({ title: qsTr("Delete the calendar “%1”?").arg(c.name),
                    body: n === 0 ? qsTr("It has no events.")
+                       : n === null || n === undefined ? qsTr("How many events it holds could not be read. Keep them by moving them to My calendar, or delete them with it.")
                        : qsTr("It holds %1. Keep them by moving them to My calendar, or delete them with it.").arg(n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)),
                    choices: n === 0 ? [{ id: "move", label: qsTr("Delete the calendar"), danger: true }]
                           : [{ id: "move", label: qsTr("Move events to My calendar, then delete"), danger: false },
@@ -1502,7 +1615,7 @@ AppWindow {
                              win.calSheet = false;
                              win.refresh();
                              win.syncAlerts();
-                         } else win.tell(qsTr("Could not delete"), (j && j.error) || qsTr("The calendar is still there."), null);
+                         } else win.tell(qsTr("Could not delete"), win.whyNot(j, qsTr("The calendar is still there.")), null);
                      });
                  });
     }
@@ -1530,6 +1643,7 @@ AppWindow {
         var sb = c && c.sub ? c.sub : null;
         if (!sb) return "";
         var last = win.subWhen(sb.last);
+        if (c.unread) return c.unread;
         if (sb.account && !sb.error)
             return (last ? qsTr("Synced %1").arg(last) : qsTr("Not synced yet")) + "  ·  " + (sb.writable ? qsTr("changes here go to the server") : qsTr("read-only on the server"));
         if (sb.error)
@@ -1546,7 +1660,7 @@ AppWindow {
         win.subErr = "";
         win.subBusy = false;
         win.subStatus = c ? win.subStatusOf(c) : "";
-        win.subStatusBad = !!(c && c.sub && c.sub.error);
+        win.subStatusBad = !!(c && c.sub && (c.sub.error || c.unread));
         var slot = c ? c.colour : "azure";
         if (!c) {
             for (var i = 0; i < win.slots.length; i++) {
@@ -1570,7 +1684,7 @@ AppWindow {
         win.job([op, JSON.stringify(p)], function (j) {
             win.subBusy = false;
             if (j && j.ok) { win.subSheet = false; win.refresh(); }
-            else win.subErr = (j && j.error) || qsTr("Could not subscribe.");
+            else win.subErr = win.whyNot(j, qsTr("Nothing was changed."));
         });
     }
     function refreshSub(id) {
@@ -1580,10 +1694,11 @@ AppWindow {
             if (win.subSheet && r) {
                 Qt.callLater(function () {
                     var c = win.calOf(win.subEditId);
-                    win.subStatus = win.subStatusOf(c); win.subStatusBad = !!(c && c.sub && c.sub.error);
+                    win.subStatus = win.subStatusOf(c); win.subStatusBad = !!(c && c.sub && (c.sub.error || c.unread));
                 });
             }
-            if (r && !r.ok) win.tell(qsTr("Could not update “%1”").arg(r.name), r.error + (r.kept ? "\n\n" + qsTr("The last copy is still shown.") : ""), null);
+            if (!r) win.tell(qsTr("Could not update"), win.whyNot(j, qsTr("The last copy is still shown.")), null);
+            else if (!r.ok) win.tell(qsTr("Could not update “%1”").arg(r.name), r.error + (r.kept ? "\n\n" + qsTr("The last copy is still shown.") : ""), null);
         });
     }
     function askUnsub(id) {
@@ -1598,7 +1713,7 @@ AppWindow {
                      if (choice !== "go") return;
                      win.job(["sub-remove", id], function (j) {
                          if (j && j.ok) { win.subSheet = false; win.refresh(); }
-                         else win.tell(qsTr("Could not unsubscribe"), (j && j.error) || qsTr("The calendar is still there."), null);
+                         else win.tell(qsTr("Could not unsubscribe"), win.whyNot(j, qsTr("The calendar is still there.")), null);
                      });
                  });
     }
@@ -1624,7 +1739,7 @@ AppWindow {
             rows.push({ label: qsTr("Refresh now"), icon: "refresh", action: function () { win.refreshSub(id); } });
             if (c.sub.account) {                      // a CalDAV account's calendar: synced both ways when the server allows
                 rows.push({ label: c.muted ? qsTr("Turn alerts on") : qsTr("Mute alerts"), icon: "bell",
-                            action: function () { win.job(["cal-save", JSON.stringify({ id: id, muted: !c.muted })], function () { win.refresh(); win.syncAlerts(); }); } });
+                            action: function () { win.setMuted(id, !c.muted); } });
                 rows.push({ label: qsTr("Rename or recolour…"), icon: "pen", action: function () { win.openSub(id); } });
                 rows.push({ label: qsTr("Export as .ics…"), icon: "share", action: function () { win.openExport("calendar", id, c.name); } });
                 rows.push({ label: qsTr("Account settings…"), icon: "user", action: function () { Bus.openSettings("online"); } });
@@ -1641,7 +1756,7 @@ AppWindow {
             return rows;
         }
         rows.push({ label: c.muted ? qsTr("Turn alerts on") : qsTr("Mute alerts"), icon: "bell",
-                    action: function () { win.job(["cal-save", JSON.stringify({ id: id, muted: !c.muted })], function () { win.refresh(); win.syncAlerts(); }); } });
+                    action: function () { win.setMuted(id, !c.muted); } });
         rows.push({ label: qsTr("Rename or recolour…"), icon: "pen", action: function () { win.openCalEdit(id); } });
         rows.push({ label: qsTr("Export as .ics…"), icon: "share", action: function () { win.openExport("calendar", id, c.name); } });
         if (id !== "my") {
@@ -1660,6 +1775,7 @@ AppWindow {
         var c = win.calOf(cid);
         win.job(["save", JSON.stringify({ id: ev.id, calendar: cid })], function (j) {
             if (j && j.ok) win.offerUndo(qsTr("Moved to %1").arg(c ? c.name : ""), { agenda: j.undo });
+            else win.tell(qsTr("Could not move it"), win.whyNot(j, qsTr("The event is in the calendar it was in.")), null);
             win.refresh(); win.syncAlerts();
         });
     }
@@ -1667,7 +1783,7 @@ AppWindow {
     function quickToEditor() {
         var t = win.quickText.trim();
         win.job(["quick", t, win.selIso], function (j) {
-            if (!j || !j.ok) return;
+            if (!j || !j.ok) { win.quickOk = false; win.quickPreview = (j && j.error) || qsTr("The calendar helper did not answer."); return; }
             var p = j.payload, d = win.isoParts(p.date);
             win.quickOpen = false;
             win.pickDay(d[0], d[1], d[2]);
@@ -1692,16 +1808,25 @@ AppWindow {
     }
     function catsAllOn() { for (var k in win.catOff) if (win.catOff[k]) return false; return true; }
     function savePrefs(p) {
-        var o = {}; for (var k in win.prefs) o[k] = win.prefs[k];
-        for (var q in p) o[q] = p[q];
-        win.prefs = o;
-        win.job(["prefs", JSON.stringify(p)], null);
+        var was = win.prefs;
+        win.prefs = Object.assign({}, was, p);
+        win.job(["prefs", JSON.stringify(p)], function (j) {
+            if (j && j.ok) return;
+            var back = {};                   // not stored, so not shown as stored (what was changed again since stays)
+            for (var k in p) if (win.prefs[k] === p[k]) back[k] = was[k];
+            win.prefs = Object.assign({}, win.prefs, back);
+            // the view the window reopens on is kept in passing at every change of view: said once, not each time
+            if (p.lastView !== undefined) { if (win.viewTold) return; win.viewTold = true; }
+            win.notSaved(j);
+        });
     }
+    property bool viewTold: false
 
     // ══ SEARCH — the whole file, not the month on screen ══════════════════
     Timer { id: searchDebounce; interval: 220; onTriggered: win.runSearch() }
     onQueryChanged: {
         var q = win.query.trim();
+        win.searchFault = "";
         if (!q.length) { win.searching = false; win.found = []; win.searchBusy = false; return; }
         win.searching = true;
         win.searchBusy = true;
@@ -1711,10 +1836,14 @@ AppWindow {
         var q = win.query.trim();
         if (!q.length) return;
         var mine = q;
+        win.searchBusy = true; win.searchFault = "";
         win.job(["search", q], function (j) {
             if (win.query.trim() !== mine) return;           // a newer query is already on its way
             win.searchBusy = false;
-            if (j && j.ok) { win.found = j.events || []; win.searchCut = !!j.truncated; }
+            var good = !!j && j.ok && Array.isArray(j.events);
+            win.searchFault = good ? "" : win.reasonOf(j);
+            win.found = good ? j.events : [];                // the results of an older question are not an answer to this one
+            win.searchCut = good && !!j.truncated;
         });
     }
     function clearSearch() { searchField.text = ""; win.query = ""; win.takeKeys(); }
@@ -1784,7 +1913,9 @@ AppWindow {
         var mine = JSON.stringify(win.exOpts());
         win.job(["export-preview", mine], function (j) {
             if (mine !== JSON.stringify(win.exOpts())) return;
-            if (j && j.ok) { win.exCount = j.count; win.exWho = (j.calendars || []).join(", "); }
+            win.exCount = j && j.ok ? j.count : -1;
+            win.exWho = j && j.ok ? (j.calendars || []).join(", ") : "";
+            if (win.exCount < 0) win.exErr = win.whyNot(j, qsTr("How many events there are is not known."));
         });
     }
     function doExport(overwrite) {
@@ -1800,7 +1931,7 @@ AppWindow {
                 win.exPath = j.path;
                 win.exMsg = j.count === 1 ? qsTr("Saved 1 event to %1").arg(j.path) : qsTr("Saved %1 events to %2").arg(j.count).arg(j.path);
             } else if (j && j.exists) { win.exExists = true; win.exErr = qsTr("%1 is already there.").arg(String(j.path || "").split("/").pop()); }
-            else win.exErr = (j && j.error) || qsTr("Could not save the file.");
+            else win.exErr = win.whyNot(j, qsTr("Look whether the file is there."));
         });
     }
 
@@ -1829,7 +1960,7 @@ AppWindow {
             if (j && j.ok) {
                 win.imPrev = j; win.imErr = j.count === 0 ? qsTr("No events were found in that file. Is it a calendar (.ics) file?") : "";
                 if (j.calname && win.imTarget === "my") win.imTarget = "new";
-            } else { win.imPrev = null; win.imErr = (j && j.error) || qsTr("That file could not be read."); }
+            } else { win.imPrev = null; win.imErr = win.whyNot(j, qsTr("That file was not read.")); }
         });
     }
     function doImport() {
@@ -1845,7 +1976,7 @@ AppWindow {
                             + (j.created ? "  " + qsTr("New calendar: %1.").arg(j.created) : "");
                 win.refresh();
                 win.syncAlerts();
-            } else win.imErr = (j && j.error) || qsTr("Import failed.");
+            } else { win.imErr = win.whyNot(j, qsTr("Look which events are there before you import it again.")); if (!j) win.refresh(); }
         });
     }
 
@@ -1854,7 +1985,7 @@ AppWindow {
     property bool keysSheet: false
     readonly property bool sheetOpen: win.subSheet || win.calSheet || win.exOpen || win.imOpen || win.prefSheet || win.keysSheet || win.quickOpen
 
-    onOpenChanged: if (open) { win.refresh(); Qt.callLater(win.takeKeys); }
+    onOpenChanged: if (open) { win.noticed = ""; win.refresh(); Qt.callLater(win.takeKeys); }
     // (The alerts are put right at start-up by CalSync, whether or not this window is ever opened.)
     onVisibleChanged: {
         if (visible) { win.refresh(); Qt.callLater(win.takeKeys); win.refreshDue(); }
@@ -1961,69 +2092,62 @@ AppWindow {
         }
         function calendarsList(): string {
             var o = [];
-            for (var i = 0; i < win.calendars.length; i++) o.push(win.calendars[i].name + (win.calendars[i].visible ? "" : " (hidden)") + " " + win.calendars[i].count);
+            for (var i = 0; i < win.calendars.length; i++) o.push(win.calendars[i].name + (win.calendars[i].visible ? "" : " (hidden)") + " " + win.countText(win.calendars[i].count));
             return o.join(" / ");
         }
     }
 
-    Process {
-        id: rangeProc
-        running: false
-        command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    win.events = j.events || [];
-                    if (j.calendars && j.calendars.length) win.calendars = j.calendars;
-                    if (j.prefs) win.prefs = j.prefs;
-                    if (j.zone) win.zone = j.zone;
-                    win.tz2 = j.tz2 || ({});
-                    if (!win.viewRestored) {            // the window reopens on the view it was left on
-                        win.viewRestored = true;
-                        var lv = String((j.prefs || {}).lastView || "month");
-                        if (lv !== win.view && ["month", "week", "day", "agenda", "year"].indexOf(lv) >= 0) win.view = lv;
-                    }
-                    win.showNotices(j.notices);
-                } catch (e) { }
+    HelperAsk {
+        id: rangeAsk
+        limit: win.patience
+        onAnswered: function (text, about) {
+            var j = null;
+            try { j = JSON.parse(text); } catch (e) { j = null; }
+            var good = !!j && j.ok === true && Array.isArray(j.events);
+            win.readFault = good ? "" : win.reasonOf(j);
+            if (good) { win.events = j.events; win.readA = about[0]; win.readB = about[1]; win.readAt = Date.now(); }
+            if (!j) return;
+            if (j.calendars && j.calendars.length) win.calendars = j.calendars;
+            if (j.prefs) win.prefs = j.prefs;
+            if (j.zone) win.zone = j.zone;
+            if (good) win.tz2 = j.tz2 || ({});
+            if (!win.viewRestored && j.prefs) {            // the window reopens on the view it was left on
+                win.viewRestored = true;
+                var lv = String(j.prefs.lastView || "month");
+                if (lv !== win.view && ["month", "week", "day", "agenda", "year"].indexOf(lv) >= 0) win.view = lv;
             }
+            win.showNotices(j.notices);
         }
     }
-    // one short-lived helper call (see job())
+    HelperAsk {
+        id: yearAsk
+        limit: win.patience
+        onAnswered: function (text, y) {
+            if (y !== win.selYear) return;                     // another year is on screen by now
+            var j = null;
+            try { j = JSON.parse(text); } catch (e) { j = null; }
+            win.yearFault = j && j.ok === true && j.days && typeof j.days === "object" ? "" : win.reasonOf(j);
+            if (win.yearFault !== "") return;
+            win.yearRead = y;
+            var mx = 1;
+            for (var k in j.days) mx = Math.max(mx, j.days[k]);
+            win.yearCounts = j.days; win.yearMax = Math.min(mx, 6);
+        }
+    }
+    // one short-lived helper call (see job()); `about` is who wants to know
     Component {
         id: jobC
-        Process {
+        HelperAsk {
             id: jp
-            property var cb: null
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    var j = null;
-                    try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
-                    var f = jp.cb;
-                    jp.cb = null;
-                    win.jobsOn--;
-                    if (f) f(j);
-                    Qt.callLater(jp.destroy);
-                }
+            onAnswered: function (text, cb) {
+                var j = null;
+                try { j = JSON.parse(text); } catch (e) { j = null; }
+                win.jobsOn--;
+                if (cb) cb(j);
+                Qt.callLater(jp.destroy);
             }
         }
     }
-    Process {
-        id: icsProc
-        running: false
-        command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    win.importMsg = j.ok ? qsTr("Imported %1, skipped %2").arg(j.added).arg(j.skipped)
-                                         : (j.error || qsTr("Import failed."));
-                } catch (e) { win.importMsg = qsTr("Import failed."); }
-                win.refresh();
-            }
-        }
-    }
-    Process { id: ackProc; running: false; command: ["python3", win.io(), "range", "2026-01-01", "2026-01-31"] }
     // "Copy details": the text goes to the clipboard through wl-copy (the shell's own clipboard path)
     Process { id: copyProc; running: false; command: ["true"] }
 
@@ -2045,11 +2169,13 @@ AppWindow {
     // ── the rail's rows ─────────────────────────────────────────────────
     // one calendar: a colour box that is also its show/hide switch, its name, how many events it holds, and
     // a "more" mark on hover (the same menu a right-click opens)
+    function countText(n) { return n === null || n === undefined ? "–" : String(n); }          // a dash is not a nought
     component CalRow: Item {
         id: cr
         required property var modelData
         readonly property color c: win.slotColour(cr.modelData.colour)
         readonly property bool on: !!cr.modelData.visible
+        readonly property bool lost: !!cr.modelData.unread || (!!cr.modelData.sub && !!cr.modelData.sub.error)          // it could not be updated, or read
         Layout.fillWidth: true
         implicitHeight: 30
         HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: crHov.hovered; pressed: crTap.pressed }
@@ -2089,13 +2215,13 @@ AppWindow {
             LookIcons.Art {
                 id: crArt
                 visible: crArt.drawn && !crHov.hovered
-                size: 14; name: cr.modelData.sub && !cr.modelData.sub.error ? "nyxus-calendar" : ""
+                size: 14; name: cr.modelData.sub && !cr.lost ? "nyxus-calendar" : ""
                 Layout.alignment: Qt.AlignVCenter
             }
             SetGlyph { mx: Theme.mx
                 visible: !!cr.modelData.sub && !crHov.hovered && !crArt.drawn
-                name: cr.modelData.sub && cr.modelData.sub.error ? "warn" : "globe"; size: 12
-                color: cr.modelData.sub && cr.modelData.sub.error ? Theme.swaWarnMi : Theme.swaTextLabel
+                name: cr.lost ? "warn" : "globe"; size: 12
+                color: cr.lost ? Theme.swaWarnMi : Theme.swaTextLabel
                 Layout.alignment: Qt.AlignVCenter
             }
             SetGlyph { mx: Theme.mx
@@ -2107,7 +2233,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 visible: !crHov.hovered
                 textFormat: Text.PlainText
-                text: String(cr.modelData.count)
+                text: win.countText(cr.modelData.count)
                 color: Theme.swaTextSoft           // a count is read, also when it is 0: the body tier, not the label's (T-0187)
                 font.family: Theme.swaNum
                 font.pixelSize: Theme.tLabel
@@ -2169,7 +2295,7 @@ AppWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
-                text: String(win.categoryCount(kr.modelData))
+                text: win.unread ? "–" : String(win.categoryCount(kr.modelData))
                 color: Theme.swaTextSoft
                 font.family: Theme.swaNum
                 font.pixelSize: Theme.tCaption
@@ -2179,9 +2305,12 @@ AppWindow {
         HoverHandler { id: krHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: win.toggleCategory(kr.modelData) }
         TapHandler { acceptedButtons: Qt.RightButton
-            onTapped: Menu.openAtPointer([{ label: qsTr("Show only %1").arg(kr.modelData), icon: "eye", action: function () {
-                var o = {}; for (var i = 0; i < win.cats.length; i++) if (win.cats[i] !== kr.modelData) o[win.cats[i]] = true; win.catOff = o; } },
-                { label: qsTr("Show every category"), icon: "layers", action: function () { win.catOff = ({}); } }], null, kr.modelData, 0, 0) }
+            onTapped: win.openCategoryMenu(kr.modelData) }
+    }
+    function openCategoryMenu(cat) {
+        Menu.openAtPointer([{ label: qsTr("Show only %1").arg(cat), icon: "eye", action: function () {
+            var o = {}; for (var i = 0; i < win.cats.length; i++) if (win.cats[i] !== cat) o[win.cats[i]] = true; win.catOff = o; } },
+            { label: qsTr("Show every category"), icon: "layers", action: function () { win.catOff = ({}); } }], null, cat, 0, 0);
     }
     // a colour slot, as a swatch you can choose
     component Swatch: Item {
@@ -2344,6 +2473,11 @@ AppWindow {
         }
     }
 
+    // the second line of an event in the month: its time, and where
+    function pillLine(ev, roomy) {          // the place only where the day is wide enough for it
+        var t = (ev.spanDays || 1) > 1 ? qsTr("%1 days").arg(ev.spanDays) : ev.allDay || !ev.start ? qsTr("All day") : CL.timeLabel(CL.minutesOf(ev.start), win.use12h);
+        return ev.location && roomy ? t + "  ·  " + ev.location : t;
+    }
     // ── what a row says under its title: time · place · calendar · rule ──
     function rowLine(ev, withDate) {
         var bits = [];
@@ -2408,16 +2542,30 @@ AppWindow {
 
         // ── APP KIT · the toolbar ────────────────────────────────────────
         AppBar {
+            id: planBar
             Layout.fillWidth: true
-            Ghost { icon: "prev"; onTapped: win.shift(-1) }
-            Ghost { icon: "next"; onTapped: win.shift(1) }
-            Ghost { mark: qsTr("Today"); on: win.isToday(win.selYear, win.selMonth, win.selDay); onTapped: { win.goToday(); win.takeKeys(); } }
+            // ROOM FOR THE MOON (T-0319): the sky behind the corner (AppWindow) shows between the views and the buttons, as it
+            // does between the tools of Files. The room is what the bar has left when every word in it is whole (the month by
+            // its short name); under 100 px it is no room, and there is none.
+            readonly property real skyRoom: {
+                if (!win.skyOn) return 0;
+                const lead = goPrev.implicitWidth + goNext.implicitWidth + goToday.implicitWidth + (1 + 2 * Theme.s2) + Math.ceil(rangeLeast.advanceWidth) + 2
+                             + (wkChip.visible ? wkChip.implicitWidth + Theme.s4 : 0) + (loadHost.on ? 120 + 2 * Theme.s6 + Theme.s4 : 0) + 4 * Theme.s4;
+                const tail = views.implicitWidth + (1 + 2 * Theme.s2) + goMenu.implicitWidth + goNew.implicitWidth + 4 * Theme.s4;
+                const left = planBar.width - 2 * Theme.s5 - Theme.s6 - lead - tail;
+                return left < 100 ? 0 : Math.min(148, Math.floor(left));
+            }
+            TextMetrics { id: rangeLeast; font: rangeTitle.font; text: rangeTitle.text.split("\u009C").pop() }
+            Ghost { id: goPrev; icon: "prev"; onTapped: win.shift(-1) }
+            Ghost { id: goNext; icon: "next"; onTapped: win.shift(1) }
+            Ghost { id: goToday; mark: qsTr("Today"); on: win.isToday(win.selYear, win.selMonth, win.selDay); onTapped: { win.goToday(); win.takeKeys(); } }
             AppDiv {}
             Text {
+                id: rangeTitle
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: true
-                Layout.maximumWidth: 300
+                Layout.maximumWidth: loadHost.on ? Math.min(300, Math.ceil(implicitWidth) + 1) : 300          // T-0265: beside the line it takes what it needs, no more
                 textFormat: Text.PlainText
                 text: win.view === "year" ? String(win.selYear)
                       : Theme.mxBleed && win.view === "month" ? win.rangeText + "\u009C" + Qt.locale().toString(new Date(win.viewYear, win.viewMonth, 1), "MMM yyyy")   // the short name steps in before an ellipsis would
@@ -2429,7 +2577,7 @@ AppWindow {
                 elide: Text.ElideRight
             }
             // which week this is (ISO), always: a calendar that cannot say the week number is missing a feature
-            Rectangle { property color swaInk: Theme.swaFill(Theme.swaIcePrime, 0.12); SwaPool {}
+            Rectangle { id: wkChip; property color swaInk: Theme.swaFill(Theme.swaIcePrime, 0.12); SwaPool {}
                 visible: win.view === "month"
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: wkTxt.implicitWidth + 2 * Theme.s3; implicitHeight: 22; radius: 11
@@ -2446,8 +2594,38 @@ AppWindow {
                     font.features: ({ "tnum": 1 })
                 }
             }
+            // T-0265: how full the days on screen are, in the room between the month's name and the views
+            Item {
+                id: loadHost
+                readonly property bool on: Theme.mxBleed && !win.searching && win.width >= 1180 && win.loadLine.v.some(function (x) { return x > 0; })
+                visible: loadHost.on
+                Layout.alignment: Qt.AlignVCenter
+                Layout.fillWidth: true
+                Layout.minimumWidth: 120
+                // the bar gives its left group no more than it asks for: the window less the buttons, the title and the views (840 with their gaps)
+                Layout.preferredWidth: Math.max(120, Math.min(760, win.width - 840 - (planBar.skyRoom > 0 ? planBar.skyRoom + Theme.s4 : 0) - rangeTitle.implicitWidth - (win.view === "month" ? 56 : 0)))
+                Layout.maximumWidth: 760
+                Layout.leftMargin: Theme.s6; Layout.rightMargin: Theme.s6
+                implicitHeight: 34
+                Accessible.role: Accessible.StaticText
+                Accessible.name: loadCap.label
+                AppCap {
+                    id: loadCap
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: loadHost.width >= 220
+                    label: win.view === "month" || win.view === "week" ? qsTr("Hours a day") : win.view === "year" ? qsTr("Events a month") : qsTr("Events a day")
+                }
+                CalTrend {
+                    anchors.left: loadCap.visible ? loadCap.right : parent.left; anchors.leftMargin: loadCap.visible ? Theme.s5 : 0
+                    anchors.right: parent.right
+                    height: parent.height
+                    values: win.loadLine.v; now: win.loadLine.now; sel: win.loadLine.sel
+                }
+            }
             trailing: [
                 AppSeg {
+                    id: views
+                    tight: win.skyOn && win.width < 1320
                     options: [{ value: "day", label: qsTr("Day") }, { value: "week", label: qsTr("Week") },
                               { value: "month", label: qsTr("Month") }, { value: "year", label: qsTr("Year") },
                               { value: "agenda", label: qsTr("Agenda") }]
@@ -2455,8 +2633,9 @@ AppWindow {
                     onSelected: function (v) { win.view = v; win.takeKeys(); }
                 },
                 AppDiv {},
-                Ghost { icon: "menu"; onTapped: Menu.openAtPointer(win.moreMenu(), null, qsTr("Calendar"), 0, 0) },
-                Ghost { icon: "plus"; mark: qsTr("New"); on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: win.openNew() }
+                Item { visible: planBar.skyRoom > 0; implicitWidth: planBar.skyRoom; implicitHeight: 1 },
+                Ghost { id: goMenu; icon: "menu"; onTapped: Menu.openAtPointer(win.moreMenu(), null, qsTr("Calendar"), 0, 0) },
+                Ghost { id: goNew; icon: "plus"; mark: qsTr("New"); on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: win.openNew() }
             ]
         }
 
@@ -2470,6 +2649,9 @@ AppWindow {
             AppRail {
                 id: rail
                 narrow: win.width < 1100
+                // T-0265: where the rail has the height, every category is a line with its share of what is on screen
+                readonly property bool catRows: Theme.mxBleed && win.height >= 780
+                readonly property int catMost: rail.catRows ? Math.max(1, Math.max.apply(null, win.cats.map(win.categoryCount))) : 1
                 // a rail longer than the window runs out softly at its foot instead of being cut there
                 readonly property Flickable flick: rail.children.length > 0 ? rail.children[0] as Flickable : null
                 readonly property bool more: rail.flick !== null && rail.flick.contentHeight - rail.flick.contentY - rail.flick.height > 1
@@ -2523,6 +2705,8 @@ AppWindow {
                     rangeB: win.view === "week" ? win.weekDays[6].iso : ""
                     showWeeks: !!win.prefs.weekNums
                     marks: win.dayCount
+                    note: win.lostMonth(mini.viewYear, mini.viewMonth) ? qsTr("not read") : ""
+                    onPaged: win.ensureLoaded()
                     onPicked: function (y, m, d) { win.pickDay(y, m, d); if (win.view === "year" || win.searching) { win.clearSearch(); win.view = "month"; } win.takeKeys(); }
                     onDoublePicked: function (y, m, d) { win.pickDay(y, m, d); win.view = "day"; }
                     onTitleTapped: win.view = win.view === "year" ? "month" : "year"
@@ -2532,18 +2716,43 @@ AppWindow {
                         function onSelYearChanged() { mini.viewYear = win.selYear; mini.viewMonth = win.selMonth; }
                     }
                 }
+                // T-0265: a tall window has the room for the month after it too
+                CalMiniMonth {
+                    id: miniNext
+                    visible: Theme.mxBleed && win.height >= 1020
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.s2
+                    Layout.rightMargin: Theme.s2
+                    implicitHeight: miniNext.headH + miniNext.dowH + 6 * miniNext.cellH + 2
+                    showNav: false
+                    viewYear: mini.viewMonth === 11 ? mini.viewYear + 1 : mini.viewYear
+                    viewMonth: (mini.viewMonth + 1) % 12
+                    weekStart: win.weekStart
+                    todayIso: win.todayIso
+                    selIso: win.selIso
+                    rangeA: mini.rangeA; rangeB: mini.rangeB
+                    showWeeks: mini.showWeeks
+                    marks: win.dayCount
+                    note: miniNext.visible && win.lostMonth(miniNext.viewYear, miniNext.viewMonth) ? qsTr("not read") : ""
+                    onVisibleChanged: if (miniNext.visible && win.loadedA !== "") win.ensureLoaded()
+                    onPicked: function (y, m, d) { mini.picked(y, m, d); }
+                    onDoublePicked: function (y, m, d) { mini.doublePicked(y, m, d); }
+                    onTitleTapped: win.pickDay(miniNext.viewYear, miniNext.viewMonth, 1)
+                }
                 AppNav { cap: qsTr("My calendars") }
                 Repeater { model: win.calendars; delegate: CalRow {} }
                 AppNav { icon: "plus"; label: qsTr("New calendar"); onTapped: win.openCalEdit("") }
                 AppNav { icon: "globe"; label: qsTr("Subscribe…"); onTapped: win.openSub("") }
                 AppNav { cap: qsTr("Categories") }
                 Flow {
+                    visible: !rail.catRows
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s4
                     Layout.rightMargin: Theme.s2
                     spacing: Theme.s2
-                    Repeater { model: win.cats; delegate: CatChip {} }
+                    Repeater { model: rail.catRows ? [] : win.cats; delegate: CatChip {} }
                 }
+                Repeater { model: rail.catRows ? win.cats : []; delegate: CatRow {} }
                 AppNav { visible: !win.catsAllOn(); icon: "eye"; label: qsTr("Show every category"); onTapped: win.catOff = ({}) }
             }
 
@@ -2555,7 +2764,7 @@ AppWindow {
                 // T-0218: under the black glass the view stands in the Board's frame, its name and how much it holds in the line.
                 // `padX` and `padTop` are the room the line takes; the other looks keep the whole centre
                 readonly property int padX: stage.on ? Theme.s3 : 0
-                readonly property int padTop: stage.on ? stage.inset + Theme.s2 : 0
+                readonly property int padTop: (stage.on ? stage.inset + Theme.s2 : 0) + (stageFail.visible ? stageFail.height + Theme.s3 : 0)
                 BoardFrame {
                     id: stage
                     anchors.fill: parent
@@ -2564,6 +2773,18 @@ AppWindow {
                          : win.view === "year" ? qsTr("Year") : win.view === "agenda" ? qsTr("Agenda") : qsTr("Month")
                     note: win.stageNote
                     noteColor: Theme.swaTextSoft
+                }
+                // T-0276: what could not be read, over the view: the days under it are unread, not empty
+                SetFailStrip {
+                    id: stageFail
+                    visible: line !== ""
+                    lines: 3
+                    x: midHost.padX; y: stage.on ? stage.inset + Theme.s2 : 0
+                    width: midHost.width - 2 * midHost.padX; height: implicitHeight
+                    line: win.searching && win.readFault !== "" ? "" : win.view === "year" && win.yearFault !== "" && win.readFault === "" && !win.searching
+                          ? qsTr("The year %1 could not be read").arg(win.selYear) + "  ·  " + win.yearFault : win.stageFault
+                    busy: win.readFault !== "" && rangeAsk.open
+                    onRetry: if (win.readFault === "" && win.yearFault !== "" && win.view === "year") win.loadYear(); else win.readAgain()
                 }
 
                 // MONTH
@@ -2664,6 +2885,7 @@ AppWindow {
                                     readonly property bool rest: cell.dt.getDay() === 0 || cell.dt.getDay() === 6
                                     readonly property bool dropHere: win.dragTargetIso === cell.ciso
                                     readonly property var dayEv: win.eventsOn(cy, cm, cd)
+                                    readonly property bool lost: win.lost(cell.ciso)
                                     readonly property var notes: win.notesOn(cy, cm, cd)
                                     readonly property bool weekFirst: cell.index % 7 === 0
                                     // the day's names (a holiday, a day of note) stand on lines of their own under the number and take the
@@ -2675,10 +2897,15 @@ AppWindow {
                                     readonly property int pillY: CL.pillTop(cell.noteMax > 0 ? cell.noteTop + dayNote.height : 0)
                                     readonly property int room: cell.width < CL.CELL.minW ? 0 : CL.pillRoom(cell.height, cell.pillY)
                                     readonly property int nShow: cell.dayEv.length > cell.room ? Math.max(0, cell.room - 1) : cell.dayEv.length
+                                    // T-0265: a day with the room for it gives each event a second line (its time and place), so the title has the
+                                    // whole width; a full day keeps one line each
+                                    readonly property bool two: Theme.mxBleed && cell.dayEv.length > 0 && cell.width >= 84 && cell.nShow === cell.dayEv.length
+                                        && cell.pillY + cell.dayEv.length * CL.CELL.pillH2 + CL.CELL.foot + 2 <= cell.height
+                                    readonly property int step: cell.two ? CL.CELL.pillH2 : CL.CELL.pillH
                                     Accessible.role: Accessible.Button
                                     Accessible.name: Qt.locale().toString(cell.dt, "dddd d MMMM yyyy")
                                         + (cell.isToday ? ", " + qsTr("today") : "")
-                                        + (cell.dayEv.length > 0 ? ", " + qsTr("%n event(s)", "", cell.dayEv.length) : "")
+                                        + (cell.lost ? ", " + qsTr("not read") : cell.dayEv.length > 0 ? ", " + qsTr("%n event(s)", "", cell.dayEv.length) : "")
                                         + (cell.inMonth ? "" : ", " + qsTr("outside this month"))
                                     Accessible.focusable: true
                                     Accessible.selectable: true
@@ -2735,16 +2962,24 @@ AppWindow {
                                             PathLine { x: 0; y: 0 }
                                         }
                                     }
+                                    // T-0265: the weeks stand on hairlines, as the Board's sections do
+                                    Rectangle {
+                                        visible: Theme.mxBleed
+                                        x: cell.weekFirst ? 0 : -monthGrid.columnSpacing; y: -Math.round(monthGrid.rowSpacing / 2); z: -1
+                                        width: cell.width - x; height: 1
+                                        color: Theme.soften(Theme.wineLine, Theme.highContrast ? 0.5 : 0.55)
+                                    }
                                     SwaMark { on: cell.isSel; hover: cellHov.hovered; side: "top"; inset: 8 }
                                     // the centerpiece (t0102). Today wears a ring of the look's light round its date, with a fainter one
                                     // outside it: found at a glance in any month, and still a number, not a box.
                                     Rectangle {
                                         id: todayRing
                                         visible: cell.isToday
+                                        z: Theme.mxBleed ? 2 : 0          // over the shade of the first event under it
                                         x: dnum.x - Theme.s3; y: dnum.y - Theme.s1
                                         width: Math.max(dnum.width + 2 * Theme.s3, height); height: dnum.height + 2 * Theme.s1
                                         radius: height / 2; antialiasing: true
-                                        color: "transparent"
+                                        color: Theme.mxBleed ? Theme.swaIcePrime : "transparent"          // T-0265: the white disc of the desktop's calendar
                                         border.width: Theme.hair; border.color: Theme.swaAccInk
                                         Rectangle {
                                             anchors.fill: parent; anchors.margins: -Theme.s1 - 1
@@ -2774,11 +3009,13 @@ AppWindow {
                                     }
                                     Text {
                                         id: dnum
+                                        z: todayRing.z
                                         renderType: Theme.textCrisp
                                         x: Theme.s4; y: Theme.s3
                                         textFormat: Text.PlainText
                                         text: cell.cd === 1 ? win.monthShort[cell.cm] + " 1" : cell.cd
-                                        color: cell.inMonth ? (cell.rest && !cell.isToday ? Theme.swaTextSoft : Theme.swaTextValue)
+                                        color: cell.isToday && Theme.mxBleed ? Theme.swaVoid
+                                             : cell.inMonth ? (cell.rest && !cell.isToday ? Theme.swaTextSoft : Theme.swaTextValue)
                                                             : Theme.swaTextLabel
                                         opacity: cell.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
                                         font.family: Theme.swaNum
@@ -2806,6 +3043,20 @@ AppWindow {
                                         wrapMode: Text.Wrap
                                         maximumLineCount: Math.max(1, cell.noteMax)
                                         elide: Text.ElideRight
+                                    }
+                                    // T-0276: a day that was not read is not a free one: a dash stands where its events would
+                                    // (in a low cell with a day's name there is no line left: it stands beside the number)
+                                    Text {
+                                        id: lostDash
+                                        readonly property bool under: cell.pillY + height <= cell.height
+                                        visible: cell.lost && cell.dayEv.length === 0
+                                        z: 1
+                                        x: lostDash.under ? dnum.x : dnum.x + dnum.width + Theme.s5; y: lostDash.under ? cell.pillY : dnum.y + dnum.baselineOffset - baselineOffset
+                                        renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
+                                        text: "–"
+                                        color: Theme.swaTextLabel
+                                        font.family: Theme.swaNum; font.pixelSize: Theme.tLabel
                                     }
                                     // too small for pills: the colours of the first three events, as dots
                                     Row {
@@ -2852,9 +3103,9 @@ AppWindow {
                                                 Accessible.focusable: true
                                                 Accessible.onPressAction: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); }
                                                 x: pill.inL ? -2 : 3
-                                                y: pill.index * 18
+                                                y: pill.index * cell.step
                                                 width: cell.width - x - (pill.inR ? -2 : 3)
-                                                height: 16
+                                                height: cell.step - 2
                                                 opacity: pill.dragged ? 0.35 : 1
                                                 // one rounded shape whose continuing ends run out past a clip: square there, no
                                                 // second layer of colour (two translucent layers would mark every day boundary)
@@ -2871,19 +3122,31 @@ AppWindow {
                                                 }
                                                 Rectangle { visible: !pill.inL; x: 0; y: 3; width: 3; height: parent.height - 6; radius: 1.5; color: pill.c }
                                                 Text {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: pill.inL ? 4 : 6; anchors.rightMargin: 2
+                                                    visible: cell.two && text !== ""
+                                                    x: pill.inL ? 4 : 7; y: 15
+                                                    width: parent.width - x - 2
+                                                    renderType: Theme.textCrisp
+                                                    textFormat: Text.PlainText
+                                                    text: pill.inL && !cell.weekFirst ? "" : win.pillLine(pill.ev, cell.width >= 140)
+                                                    color: Theme.swaTextSoft
+                                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
+                                                    font.pixelSize: Theme.tMicro
+                                                    elide: Text.ElideRight
+                                                }
+                                                Text {
+                                                    x: pill.inL ? 4 : cell.two ? 7 : 6; width: parent.width - x - 2; height: 16
                                                     verticalAlignment: Text.AlignVCenter
                                                     renderType: Theme.textCrisp
                                                     // a span says its name where it starts and at each week's start; the rest is the bar
                                                     textFormat: Text.PlainText
                                                     text: pill.inL && !cell.weekFirst ? ""
-                                                        : (!pill.ev.allDay && !pill.ev.banded && pill.ev.start && cell.width > 100 && !pill.inL ? pill.ev.start + " " : "")
+                                                        : (!cell.two && !pill.ev.allDay && !pill.ev.banded && pill.ev.start && cell.width > 100 && !pill.inL
+                                                           ? (Theme.mxBleed ? CL.timeLabel(CL.minutesOf(pill.ev.start), win.use12h).replace(/:00 (AM|PM)$/, " $1") : pill.ev.start) + " " : "")
                                                           + (pill.ev.source === "reminders" ? "⏰ " : "") + pill.ev.title
                                                     color: pill.ev.done ? Theme.swaTextLabel : Theme.swaTextValue
                                                     font.family: Theme.fUi
                                                     font.pixelSize: Theme.tCaption
-                                                    font.weight: pill.span || pill.ev.allDay ? Font.DemiBold : Font.Normal
+                                                    font.weight: pill.span || pill.ev.allDay || cell.two ? Font.DemiBold : Font.Normal
                                                     font.strikeout: !!pill.ev.done
                                                     elide: Text.ElideRight
                                                 }
@@ -2910,7 +3173,7 @@ AppWindow {
                                         // what did not fit: "+3 more" as the last row (opens the day)
                                         Text {
                                             visible: cell.dayEv.length > cell.nShow
-                                            x: Theme.s3 + 2; y: cell.nShow * 18
+                                            x: Theme.s3 + 2; y: cell.nShow * cell.step
                                             height: 16
                                             verticalAlignment: Text.AlignVCenter
                                             renderType: Theme.textCrisp
@@ -2928,7 +3191,7 @@ AppWindow {
                                     // brighter in four steps. An empty day has none, so a free week is a dark row
                                     Rectangle {
                                         id: loadBar
-                                        readonly property int lv: CA.loadLevel(cell.dayEv.length)
+                                        readonly property int lv: win.known(cell.ciso) ? CA.loadLevel(cell.dayEv.length) : 0
                                         visible: lv > 0 && cell.room > 0
                                         x: 6; y: cell.height - 3
                                         width: Math.round((cell.width - 12) * lv / 4); height: 2; radius: 1
@@ -2974,6 +3237,7 @@ AppWindow {
                     canMove: win.canMoveTimed
                     canMoveDay: win.canMove
                     notesOf: win.notesOnIso
+                    lostOf: win.lost
                     weekLabel: qsTr("W%1").arg(win.isoWeek(win.selYear, win.selMonth, win.selDay))
                     tz2Abbr: win.tz2.abbr || ""
                     tz2Offset: win.tz2.offset || 0
@@ -3019,7 +3283,7 @@ AppWindow {
                     // and drawn two months per frame: all twelve in one frame held the next one up for 80 ms each time the year came back
                     property int shown: 0
                     FrameAnimation { running: yearGrid.visible && yearGrid.shown < 12; onTriggered: yearGrid.shown += 2 }
-                    Connections { target: midHost; function onWidthChanged() { Qt.callLater(yearGrid.fit); } function onHeightChanged() { Qt.callLater(yearGrid.fit); } }
+                    Connections { target: midHost; function onWidthChanged() { Qt.callLater(yearGrid.fit); } function onHeightChanged() { Qt.callLater(yearGrid.fit); } function onPadTopChanged() { Qt.callLater(yearGrid.fit); } }
                     visible: win.view === "year" && !win.searching
                     property int built: 0
                     // what the twelve months show. It follows the calendar only while the year is on screen: hidden, every step to
@@ -3028,6 +3292,11 @@ AppWindow {
                     property string day: ""
                     property var counts: ({})
                     property int most: 1
+                    readonly property var months: {          // T-0265: how many events each month of it has
+                        var out = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+                        for (var k in yearGrid.counts) if (k.slice(0, 5) === yearGrid.year + "-") out[Number(k.slice(5, 7)) - 1] += yearGrid.counts[k];
+                        return out;
+                    }
                     readonly property bool follow: yearGrid.visible
                     Binding { target: yearGrid; property: "year"; value: win.selYear; when: yearGrid.follow; restoreMode: Binding.RestoreNone }
                     Binding { target: yearGrid; property: "day"; value: win.selIso; when: yearGrid.follow; restoreMode: Binding.RestoreNone }
@@ -3069,6 +3338,9 @@ AppWindow {
                             viewMonth: ym.index
                             showNav: false
                             titleBig: true
+                            fill: Theme.mxBleed
+                            note: win.yearUnread || yearGrid.year !== win.selYear ? (win.yearFault !== "" ? qsTr("not read") : yearAsk.slow ? qsTr("reading…") : "")
+                                : Theme.mxBleed && yearGrid.months[ym.index] > 0 ? (yearGrid.months[ym.index] === 1 ? qsTr("1 event") : qsTr("%1 events").arg(yearGrid.months[ym.index])) : ""
                             weekStart: win.weekStart
                             todayIso: win.todayIso
                             selIso: yearGrid.day
@@ -3095,7 +3367,8 @@ AppWindow {
                         spacing: Theme.s4
                         AppCap {
                             Layout.fillWidth: true
-                            label: win.searchBusy && win.found.length === 0 ? qsTr("Searching…")
+                            label: win.searchFault !== "" ? qsTr("“%1” was not searched").arg(win.query.trim())
+                                 : win.searchBusy ? qsTr("Searching…")
                                  : win.found.length === 1 ? qsTr("1 result for “%1”").arg(win.query.trim())
                                  : qsTr("%1 results for “%2”").arg(win.found.length).arg(win.query.trim())
                         }
@@ -3119,9 +3392,14 @@ AppWindow {
                         dimBefore: win.searching ? win.todayIso : ""
                         ap: win.use12h
                         colourOf: win.colourOf
-                        emptyTitle: win.searching ? (win.searchBusy ? qsTr("Searching…") : qsTr("No events match."))
+                        lostLine: win.searching || !win.lost(win.stageDays[1]) && !win.lost(win.stageDays[0]) ? ""
+                                : win.lost(win.selIso) ? qsTr("These days were not read. There may be more on them.")
+                                : qsTr("Read up to %1. What comes after that is not known.").arg(Qt.formatDate(new Date(win.readB + "T12:00"), "dddd d MMMM"))
+                        emptyTitle: win.searching ? (win.searchBusy ? qsTr("Searching…") : win.searchFault !== "" ? qsTr("The search did not work.") : qsTr("No events match."))
+                                                  : !win.stageKnown ? (win.readFault !== "" ? qsTr("Your events could not be read.") : rangeAsk.slow ? qsTr("Reading your events…") : "")
                                                   : qsTr("Nothing in the next three months.")
-                        emptyHint: win.searching ? qsTr("Title, place, notes, category and calendar name are searched, hidden calendars included.")
+                        emptyHint: win.searching && win.searchFault !== "" ? win.searchFault + ". " + qsTr("Press Enter in the search field to try again.")
+                                 : !win.searching && !win.stageKnown ? "" : win.searching ? qsTr("Title, place, notes, category and calendar name are searched, hidden calendars included.")
                                                  : qsTr("Press N for a new event, or Q to type one in plain words.")
                         onEventTapped: function (ev) { win.chooseEvent(ev); }
                     onEventOpened: function (ev) { win.openEdit(ev); }
@@ -3137,8 +3415,9 @@ AppWindow {
                 id: dayHost
                 // (T-0218: under the black glass beside the day's hours and the agenda too, whose one column left half the window empty)
                 visible: (win.view === "month" || win.view === "year" || (Theme.mxBleed && win.view !== "week")) && !win.searching && win.width >= 900
-                Layout.preferredWidth: win.width < 1100 ? 222 : 256
-                Layout.maximumWidth: win.width < 1100 ? 222 : 256
+                readonly property int w: win.width < 1100 ? 222 : win.width < 1500 ? 272 : win.width < 1800 ? 320 : 372          // T-0265: it grows with the window
+                Layout.preferredWidth: dayHost.w
+                Layout.maximumWidth: dayHost.w
                 Layout.fillHeight: true
                 // T-0218: the chosen day is one card of the Board's, level with the view beside it
                 BoardFrame {
@@ -3146,6 +3425,8 @@ AppWindow {
                     anchors.fill: parent
                     pool: false
                     title: qsTr("Day")
+                    note: win.dayPlace
+                    noteColor: Theme.swaTextSoft
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -3161,7 +3442,8 @@ AppWindow {
                     Item {
                         id: heroDate
                         Layout.fillWidth: true
-                        implicitHeight: 54
+                        readonly property bool big: Theme.mxBleed && win.width >= 1100          // T-0265: the one figure the window is led by
+                        implicitHeight: heroDate.big ? 86 : 54
                         readonly property var day: new Date(win.selYear, win.selMonth, win.selDay)
                         readonly property bool today: win.isToday(win.selYear, win.selMonth, win.selDay)
                         readonly property bool byDay: win.now.getHours() >= 6 && win.now.getHours() < 18
@@ -3174,13 +3456,15 @@ AppWindow {
                             text: String(win.selDay)
                             color: Theme.swaTextValue
                             font.family: Theme.swaNum; font.features: Theme.swaTnum
-                            font.pixelSize: Theme.tDisplay + Theme.s4
+                            font.pixelSize: heroDate.big ? Theme.tDisplay * 2 + Theme.s6 : Theme.tDisplay + Theme.s4
                             font.weight: Font.Light
+                            y: heroDate.big ? -Theme.s3 : 0
                         }
                         Column {
                             anchors.left: heroNum.right; anchors.leftMargin: Theme.s4
                             anchors.right: parent.right
                             anchors.verticalCenter: heroNum.verticalCenter
+                            anchors.verticalCenterOffset: heroDate.big && heroDate.today ? -Theme.s4 : 0
                             spacing: 1
                             // The weekday, and on today the clock at the panel's right edge. Every line is held to the panel's
                             // width: a long weekday, a long month or a 12-hour time is shortened, it never runs off the edge.
@@ -3189,20 +3473,21 @@ AppWindow {
                                 Text {
                                     id: heroDay
                                     renderType: Theme.textCrisp
-                                    width: parent.width - (heroClock.visible ? heroClock.width + Theme.s3 : 0)
+                                    width: parent.width - (heroClock.visible && !heroDate.big ? heroClock.width + Theme.s3 : 0)
                                     textFormat: Text.PlainText
                                     text: Qt.formatDate(heroDate.day, "dddd")
                                     color: Theme.swaTextValue
                                     font.family: Theme.fUiTitle
-                                    font.pixelSize: Theme.tHead
+                                    font.pixelSize: heroDate.big ? Theme.tHead + Theme.s1 : Theme.tHead
                                     font.weight: Font.DemiBold
                                     elide: Text.ElideRight
                                 }
+                                // beside the weekday, or (the large figure) on a line of its own under the month
                                 Row {
                                     id: heroClock
                                     visible: heroDate.today
-                                    anchors.right: parent.right
-                                    anchors.verticalCenter: heroDay.verticalCenter
+                                    x: heroDate.big ? 0 : parent.width - width
+                                    y: heroDate.big ? heroDay.height + heroMonth.height + Theme.s2 : Math.round((heroDay.height - height) / 2)
                                     spacing: Theme.s2
                                     SetGlyph { mx: Theme.mx; anchors.verticalCenter: parent.verticalCenter; name: heroDate.byDay ? "sun" : "moon"; size: 12; color: Theme.swaAccInk }
                                     Text {
@@ -3259,56 +3544,24 @@ AppWindow {
                         font.pixelSize: Theme.tCaption + 1
                         elide: Text.ElideRight
                     }
-                    // the chosen day as a strip, midnight to midnight: what is taken, what is over, and a needle at now
-                    Item {
+                    // the chosen day as a drawing, midnight to midnight: what is taken, what is over, and a needle at now
+                    CalStrip {
                         id: strip
                         Layout.fillWidth: true
-                        implicitHeight: 26
                         readonly property var day: CA.dayStrip(win.selEvents())
-                        readonly property bool today: win.selIso === win.todayIso
-                        readonly property real at: CA.dayFrac(win.now.getTime())
+                        spans: win.daySpans
+                        lost: win.lost(win.selIso)
+                        today: win.selIso === win.todayIso
+                        at: CA.dayFrac(win.now.getTime())
+                        ap: win.use12h
+                        blockH: win.height >= 960 ? 40 : 26
                         Accessible.role: Accessible.StaticText
-                        Accessible.name: strip.day.booked > 0 ? qsTr("%1 booked").arg(win.spanWords(strip.day.booked)) : qsTr("No timed events")
-                        Rectangle { id: track; y: 6; width: parent.width; height: 6; radius: 3; color: Theme.mxBleed ? Theme.mbTrk : Theme.swaMatteTrackOff }
-                        Rectangle {
-                            visible: strip.today
-                            y: 6; width: Math.round(parent.width * strip.at); height: 6; radius: 3
-                            gradient: Gradient { orientation: Gradient.Horizontal
-                                GradientStop { position: 0; color: Theme.soften(Theme.calTodayPool, 0) }
-                                GradientStop { position: 1; color: Theme.soften(Theme.calTodayPool, 0.95) } }
-                        }
-                        Repeater {
-                            model: strip.day.blocks
-                            Rectangle {
-                                required property var modelData
-                                readonly property bool over: strip.today && modelData.b <= strip.at
-                                x: Math.round(strip.width * modelData.a); y: 6
-                                width: Math.max(3, Math.round(strip.width * (modelData.b - modelData.a))); height: 6; radius: 2
-                                color: Theme.soften(Theme.swaIcePrime, over ? 0.30 : 0.82)
-                            }
-                        }
-                        Item {
-                            visible: strip.today
-                            x: Math.round(strip.width * strip.at)
-                            Rectangle { x: -4; y: 2; width: 8; height: 14; radius: 4; color: Theme.soften(Theme.swaIcePrime, 0.16) }
-                            Rectangle { x: -1; y: 1; width: 2; height: 16; radius: 1; color: Theme.swaIcePrime }
-                        }
-                        Repeater {
-                            model: [6, 12, 18]
-                            Text {
-                                required property int modelData
-                                x: Math.round(strip.width * modelData / 24 - width / 2); y: 15
-                                text: CL.hourLabel(modelData, win.use12h)
-                                textFormat: Text.PlainText
-                                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tMicro
-                                renderType: Theme.textCrisp
-                            }
-                        }
+                        Accessible.name: strip.day.booked > 0 ? qsTr("%1 booked").arg(win.spanWords(strip.day.booked)) : win.dayUnread ? qsTr("not read") : qsTr("No timed events")
                     }
                     // the chosen day in one line: how many, how long (it stood under the headline of the summary strip)
                     Text {
                         id: dayLine
-                        visible: win.selEvents().length > 0
+                        visible: win.selEvents().length > 0 && !win.dayUnread
                         Layout.fillWidth: true
                         Layout.topMargin: -Theme.s1
                         renderType: Theme.textCrisp
@@ -3326,7 +3579,7 @@ AppWindow {
                         id: hero
                         visible: win.nextEvent !== null
                         Layout.fillWidth: true
-                        implicitHeight: Theme.mxBleed ? heroCol.implicitHeight + Theme.s4 + Theme.s3 : 46          // T-0218: the large reading, over its bar
+                        implicitHeight: Theme.mxBleed ? heroCol.implicitHeight + Theme.s5 + Theme.s3 : 46          // T-0218: the large reading, over its bar
                         readonly property bool live: win.nextEvent !== null && win.nextEvent.state === "now"
                         readonly property bool soon: win.nextEvent !== null && win.nextEvent.mins <= 60
                         activeFocusOnTab: true
@@ -3346,16 +3599,47 @@ AppWindow {
                                 GradientStop { position: 1; color: Theme.soften(Theme.calTodayPool, heroHov.hovered ? 0.35 : 0.12) } }
                         }
                         FocusRing { anchors.fill: parent; radius: Theme.mxBleed ? Theme.r1 : height / 2; active: hero.activeFocus }
-                        MbDot { x: Theme.mxBleed ? hero.width - width - Theme.s3 : Theme.s6; y: heroCol.y + (Theme.mxBleed ? Math.round((heroWhen.height - height) / 2) : 5); hollow: !hero.live; tone: "live" }
+                        MbDot { x: Theme.mxBleed ? hero.width - width - Theme.s3 : Theme.s6; y: heroCol.y + 5; hollow: !hero.live; tone: "live" }
                         Column {
                             id: heroCol
-                            anchors.left: parent.left; anchors.leftMargin: Theme.mxBleed ? Theme.s2 : Theme.s6 + 5 + Theme.s3
+                            anchors.left: parent.left; anchors.leftMargin: Theme.mxBleed ? 0 : Theme.s6 + 5 + Theme.s3
                             anchors.right: parent.right; anchors.rightMargin: Theme.s6
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.verticalCenterOffset: Theme.mxBleed ? -Theme.s2 : 0
                             spacing: 1
+                            // T-0265: the time until it (or what is left of it) as the second figure of the card: large and thin, its
+                            // units small beside it
+                            AppCap { visible: Theme.mxBleed; width: parent.width; label: hero.live ? qsTr("Time left") : qsTr("Next in") }
+                            Row {
+                                id: heroFig
+                                visible: Theme.mxBleed
+                                spacing: Theme.s2
+                                Repeater {
+                                    model: win.nextEvent ? win.spanParts(win.nextEvent.mins) : []
+                                    Row {
+                                        id: figPart
+                                        required property var modelData
+                                        spacing: Theme.s1
+                                        Text {
+                                            id: figN
+                                            renderType: Theme.textCrisp; textFormat: Text.PlainText
+                                            text: String(figPart.modelData.n)
+                                            color: Theme.swaTextValue
+                                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.weight: Font.Light; font.pixelSize: Theme.tDisplay
+                                        }
+                                        Text {
+                                            y: figN.baselineOffset - baselineOffset
+                                            renderType: Theme.textCrisp; textFormat: Text.PlainText
+                                            text: figPart.modelData.u + " "
+                                            color: Theme.swaTextSoft
+                                            font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                        }
+                                    }
+                                }
+                            }
                             Text {
                                 id: heroWhen
+                                visible: !Theme.mxBleed
                                 width: parent.width
                                 textFormat: Text.PlainText
                                 text: !win.nextEvent ? "" : hero.live ? qsTr("Now · %1 left").arg(win.spanWords(win.nextEvent.mins)) : qsTr("Next in %1").arg(win.spanWords(win.nextEvent.mins))
@@ -3369,9 +3653,18 @@ AppWindow {
                                 id: heroWhat
                                 width: parent.width
                                 textFormat: Text.PlainText
-                                text: win.nextEvent ? CL.timeLabel(CL.minutesOf(win.nextEvent.ev.start), win.use12h) + "  ·  " + win.nextEvent.ev.title : ""
+                                text: !win.nextEvent ? "" : (Theme.mxBleed ? "" : CL.timeLabel(CL.minutesOf(win.nextEvent.ev.start), win.use12h) + "  ·  ") + win.nextEvent.ev.title
                                 color: Theme.swaTextValue
                                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                elide: Text.ElideRight; renderType: Theme.textCrisp
+                            }
+                            Text {
+                                visible: Theme.mxBleed
+                                width: parent.width
+                                textFormat: Text.PlainText
+                                text: win.nextEvent ? win.rowLine(win.nextEvent.ev, win.nextEvent.ev.iso !== win.todayIso) : ""
+                                color: Theme.swaTextSoft
+                                font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight; renderType: Theme.textCrisp
                             }
                         }
@@ -3440,12 +3733,13 @@ AppWindow {
                                 model: win.selEvents()
                                 delegate: DayRow {}
                             }
-                            EmptyArt { visible: Theme.mxBleed && win.selEvents().length === 0; anchors.horizontalCenter: parent.horizontalCenter; name: "clock"; size: 120 }
+                            EmptyArt { visible: Theme.mxBleed && win.selEvents().length === 0 && !win.dayUnread; anchors.horizontalCenter: parent.horizontalCenter; name: "clock"; size: 120 }
                             Text {
                                 renderType: Theme.textCrisp
-                                visible: win.selEvents().length === 0
+                                visible: win.dayUnread ? win.lost(win.selIso) : win.selEvents().length === 0
                                 width: parent.width
-                                text: qsTr("Nothing on this day. Double-click it, press N, or type above.")
+                                text: !win.dayUnread ? qsTr("Nothing on this day. Double-click it, press N, or type above.")
+                                    : win.readFault !== "" ? qsTr("This day could not be read.") : rangeAsk.slow ? qsTr("Reading this day…") : qsTr("This day was not read. Choose it in the small month.")
                                 color: Theme.swaTextLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
@@ -3547,6 +3841,7 @@ AppWindow {
                         implicitHeight: weekCap.height + Theme.s3 + weekCard.barH + Theme.s1 + Theme.typePx(14)
                         readonly property int barH: 40
                         readonly property real most: Math.max(1, Math.max.apply(null, win.weekHours))
+                        readonly property bool known: win.known(win.weekDays[0].iso) && win.known(win.weekDays[6].iso)
                         readonly property real total: Math.round(win.weekHours.reduce(function (a, b) { return a + b; }, 0) * 10) / 10
                         Accessible.role: Accessible.StaticText
                         Accessible.name: weekCap.label + ", " + weekSum.text
@@ -3557,7 +3852,7 @@ AppWindow {
                             anchors.right: parent.right; anchors.verticalCenter: weekCap.verticalCenter
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
-                            text: weekCard.total > 0 ? qsTr("%1 h booked").arg(weekCard.total) : qsTr("No timed events")
+                            text: !weekCard.known ? (win.lost(win.weekDays[0].iso) || win.lost(win.weekDays[6].iso) ? qsTr("not read") : "") : weekCard.total > 0 ? qsTr("%1 h booked").arg(weekCard.total) : qsTr("No timed events")
                             color: Theme.swaTextSoft
                             font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tCaption
@@ -3568,13 +3863,23 @@ AppWindow {
                                 id: wkCol
                                 required property int index
                                 readonly property var day: win.weekDays[wkCol.index]
-                                readonly property real hrs: win.weekHours[wkCol.index]
+                                readonly property bool known: win.weekHours[wkCol.index] !== null
+                                readonly property real hrs: wkCol.known ? win.weekHours[wkCol.index] : 0
                                 readonly property bool sel: wkCol.day.iso === win.selIso
                                 x: Math.round(wkCol.index * weekCard.width / 7); y: weekCap.height + Theme.s3
                                 width: Math.round(weekCard.width / 7); height: weekCard.barH
                                 Rectangle {
+                                    visible: wkCol.known
                                     anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
                                     width: Theme.s4; height: 2; radius: 1; color: Theme.mbTrk
+                                }
+                                Text {
+                                    visible: win.lost(wkCol.day.iso)
+                                    anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
+                                    renderType: Theme.textCrisp; textFormat: Text.PlainText
+                                    text: "–"
+                                    color: Theme.swaTextLabel
+                                    font.family: Theme.swaNum; font.pixelSize: Theme.tLabel
                                 }
                                 Rectangle {
                                     visible: wkCol.hrs > 0
@@ -4381,7 +4686,7 @@ AppWindow {
 
     property alias askSheet: ask             // the question sheet, for the harness test (CalDeepTest)
     AskSheet { id: ask; anchors.fill: parent; z: 90
-        onShownChanged: if (!ask.shown && win.dlg) editor.forceActiveFocus() }
+        onShownChanged: if (!ask.shown) { if (win.dlg) editor.forceActiveFocus(); if (win.tells.length > 0) Qt.callLater(win.tellNext); } }
     PrintSheet { id: prn; anchors.fill: parent; z: 91
         onPrinted: function (m) { Quickshell.execDetached(["notify-send", "-a", "Calendar", qsTr("Print"), m]); win.takeKeys(); }
         onCancelled: win.restoreKeys() }
@@ -4395,4 +4700,56 @@ AppWindow {
     FootMask { id: dayMask; parent: dayFlick; width: dayFlick.width; height: dayFlick.height }
     FirstFrame { slot: midHost; open: win.open }
     FirstFrame { slot: dayHost; open: win.open }
+    // T-0265: one category as a line: its dot, its name, how many events, and under them its share of the fullest one
+    component CatRow: Item {
+        id: ct
+        required property var modelData
+        readonly property bool on: !win.catOff[ct.modelData]
+        readonly property int n: win.categoryCount(ct.modelData)
+        Layout.fillWidth: true
+        implicitHeight: 27
+        Accessible.role: Accessible.CheckBox
+        Accessible.name: ct.modelData + ", " + (win.unread ? qsTr("not read") : ct.n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(ct.n))
+        Accessible.checked: ct.on
+        Accessible.onPressAction: win.toggleCategory(ct.modelData)
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: ctHov.hovered; pressed: ctTap.pressed }
+        Rectangle {
+            id: ctDot
+            x: Theme.s5 + 4; y: 8
+            width: 7; height: 7; radius: 3.5; antialiasing: true
+            color: ct.on ? Theme.swaCalCategoryColor(ct.modelData) : "transparent"
+            border.width: ct.on ? 0 : Theme.hair; border.color: Theme.swaTextLabel
+        }
+        Text {
+            anchors.left: parent.left; anchors.leftMargin: Theme.s5 + 16 + Theme.s4
+            anchors.right: ctN.left; anchors.rightMargin: Theme.s3
+            y: Math.round(ctDot.y + ctDot.height / 2 - height / 2)
+            renderType: Theme.textCrisp
+            textFormat: Text.PlainText
+            text: ct.modelData
+            color: ct.on ? Theme.swaTextValue : Theme.swaTextLabel
+            font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.strikeout: !ct.on
+            elide: Text.ElideRight
+        }
+        Text {
+            id: ctN
+            anchors.right: parent.right; anchors.rightMargin: Theme.s4
+            y: Math.round(ctDot.y + ctDot.height / 2 - height / 2)
+            renderType: Theme.textCrisp
+            textFormat: Text.PlainText
+            text: win.unread ? "–" : String(ct.n)
+            color: Theme.swaTextSoft
+            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
+        }
+        MbBar {
+            anchors.left: parent.left; anchors.leftMargin: Theme.s5 + 16 + Theme.s4
+            anchors.right: parent.right; anchors.rightMargin: Theme.s4
+            anchors.bottom: parent.bottom; anchors.bottomMargin: 2
+            opacity: ct.on ? 1 : 0.4
+            value: win.unread ? 0 : ct.n / rail.catMost
+        }
+        HoverHandler { id: ctHov; cursorShape: Qt.PointingHandCursor }
+        TapHandler { id: ctTap; onTapped: win.toggleCategory(ct.modelData) }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.openCategoryMenu(ct.modelData) }
+    }
 }

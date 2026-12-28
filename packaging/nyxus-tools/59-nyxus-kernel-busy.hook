@@ -1,0 +1,13 @@
+# Nyxus Suxyn: before 60-mkinitcpio-remove.hook takes a kernel out of /boot, mark it for the boot menu (T-0301).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+
+[Action]
+Description = Marking the kernel that is being replaced...
+When = PreTransaction
+Exec = /usr/local/libexec/nyxus-kernel-guard before
+NeedsTargets

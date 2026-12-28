@@ -53,6 +53,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import "appkit/CornerArtPlaces.js" as CornerArtPlaces
 
 FloatingWindow {
     id: win
@@ -381,6 +382,31 @@ FloatingWindow {
     // Safe: the alias target declares no children of its own.
     default property alias content: contentSlot.data
 
+    // ── THE SKY BEHIND THE CORNER (T-0317) ──────────────────────────
+    // A still ASCII picture of the night sky behind the top of the window (AppCornerArt.qml): the owner's "art in the
+    // corner that sits behind the rest". Some windows have one and each has its OWN, in its own place and size; the
+    // working windows (the editor, mail, pictures, video, screenshots, the clipboard) have none. Settings is not an
+    // AppWindow: its rooms and pages have their own, and the constellation stands at the foot of its index (Settings.qml).
+    //   sky        the picture of this window, by its icon: a row of appkit/CornerArtPlaces.js WINDOWS (T-0319: in the
+    //              window's upper right corner, as large as the moon in Files, down to skyDown). What the app draws in front of
+    //              it is found by the picture itself, so an app has nothing to say. An app sets `sky: null` for none.
+    //   Files      is the measure the others are held to, and keeps its own numbers: { piece, side, w (how wide the picture's
+    //              ground is), x, y, r (the middle of the piece on that ground and its radius), seed, stars }, and says itself
+    //   skyFloor   how far down the window the picture may show (Files: down to its cards),
+    //   skyCovers  what stands in front of it there, and
+    //   skyKey     something that changes when one of `skyCovers` has moved.
+    // Settings > Appearance has no switch for it yet; `sky_art` in settings.json (SettingsStore) turns all of them off.
+    readonly property var skyOf: ({
+        "nyxus-files":      { piece: "crescent",  side: "right", w: 630, x: 452, y: 146, r: 144, seed: 3, stars: 0.968 }
+    })
+    property var sky: win.skyOf[win.iconName] || CornerArtPlaces.WINDOWS[win.iconName] || null
+    readonly property int skyDown: 192               // a window's picture ends here, above most of what the app shows
+    property real skyFloor: 0
+    property var skyCovers: []
+    property string skyKey: ""
+    readonly property bool skyOn: !!win.sky && SettingsStore.value("sky_art", true) !== false && !Theme.highContrast      // (an app may leave it room: none where none is drawn)
+    readonly property Item skyItem: skyArt          // for tests: what was painted, and that it takes no pointer
+
     // Do not assign `open` here — that would break a binding to Bus.
     signal dismissed()
     function dismiss() { win.dismissed() }
@@ -475,6 +501,8 @@ FloatingWindow {
 
     // ── chrome ───────────────────────────────────────────────────────
     ColumnLayout {
+        id: chrome
+        z: 1                         // over the sky (declared after this, so no child of the window changes its place)
         // B7: the window's own title is the QWindow title; the content pane says what app it is
         Accessible.role: Accessible.Pane
         Accessible.name: win.titleText
@@ -534,6 +562,7 @@ FloatingWindow {
                 // T-0171: the mark of a window is its app's own icon, the same picture as on the bar and in Start. The white
                 // line glyph stays for Magma, for "White app icons" and for an app the theme does not draw. Same 26 px slot.
                 Item {
+                    id: markBox
                     visible: Theme.mxBleed && win.iconName.length > 0
                     Layout.preferredWidth: 22; Layout.preferredHeight: 22
                     Layout.leftMargin: 2; Layout.rightMargin: 2
@@ -547,7 +576,7 @@ FloatingWindow {
                         color: Theme.swaW
                     }
                 }
-                Loader { active: win.iconName.length > 0 && !Theme.mxBleed; visible: active; Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.alignment: Qt.AlignVCenter
+                Loader { id: markPlate; active: win.iconName.length > 0 && !Theme.mxBleed; visible: active; Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.alignment: Qt.AlignVCenter
                     sourceComponent: SetAppIcon {
                         icon: win.iconName
                         name: win.titleText
@@ -594,6 +623,7 @@ FloatingWindow {
                     }
 
                     Text {
+                        id: subTtl
                         visible: win.subtitleText.length > 0
                         anchors.baseline: ttl.baseline
                         width: Math.max(0, Math.min(implicitWidth, parent.width - ttl.width - Theme.s3))
@@ -801,5 +831,29 @@ FloatingWindow {
                 }
             }
         }
+    }
+
+    // ── the sky behind the corner (T-0317): under the chrome and the content, over the glass ─────────────────────────
+    // Declared LAST on purpose: the wear of the pools is seeded from a thing's place among its parent's children
+    // (MbPool._plant), and a new child before the chrome would have moved the chrome and with it every seed in every app.
+    AppCornerArt {
+        id: skyArt
+        readonly property var s: win.skyOn ? win.sky : null
+        readonly property bool own: !!skyArt.s && skyArt.s.r !== undefined      // a row with numbers of its own (Files)
+        place: skyArt.s && !skyArt.own ? skyArt.s : null
+        over: skyArt.place ? chrome : null                 // the title bar and all that the app shows
+        piece: skyArt.own ? skyArt.s.piece : ""
+        pieceX: skyArt.own ? skyArt.s.x : 0
+        pieceY: skyArt.own ? skyArt.s.y : 0
+        pieceR: skyArt.own ? skyArt.s.r : 0
+        seed: skyArt.own && skyArt.s.seed ? skyArt.s.seed : 0
+        stars: skyArt.own && skyArt.s.stars ? skyArt.s.stars : 0.975
+        width: skyArt.s ? Math.min(skyArt.own ? skyArt.s.w : 520, win.width - Theme.s2) : 0
+        height: skyArt.own ? Math.max(0, Math.max(win.headerH + win.edge, win.skyFloor) - Theme.s1) : Math.min(win.skyDown - Theme.s1, win.height - Theme.s2)
+        y: Theme.s1
+        x: win.width - skyArt.width - Theme.s1
+        covers: skyArt.own ? [markBox, markPlate, ttl, subTtl, helpBtn, minBtn, maxBtn, closeBtn].concat(win.skyCovers) : []
+        // the title bar's own things move with the window's width and with what the title says
+        coverKey: !skyArt.own ? "" : [win.width, ttl.width, subTtl.width, subTtl.visible, helpBtn.visible, win.skyKey].join("/")
     }
 }

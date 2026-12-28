@@ -170,7 +170,7 @@ class CalendarMonthCell(unittest.TestCase):
 class CalendarCounts(unittest.TestCase):
     def test_a_count_in_the_rail_is_as_bright_as_body_text_also_at_zero(self):
         s = read("CalendarApp.qml")
-        for text in ("text: String(cr.modelData.count)", "text: String(win.categoryCount(kr.modelData))"):
+        for text in ("text: win.countText(cr.modelData.count)", 'text: win.unread ? "–" : String(win.categoryCount(kr.modelData))'):
             i = s.index(text)
             self.assertRegex(s[i:i + 200], r"\n\s+color: Theme\.swaTextSoft\b", text + ": the count stood in the label's fainter tier")
 
@@ -294,7 +294,8 @@ class CalendarListFoot(unittest.TestCase):
     def test_the_grid_keeps_its_width(self):
         s = self.src
         day = s[s.index("id: dayHost"):s.index("id: heroDate")]
-        self.assertIn("Layout.preferredWidth: win.width < 1100 ? 222 : 256", day)
+        self.assertIn("readonly property int w: win.width < 1100 ? 222 : win.width < 1500 ? 272 : win.width < 1800 ? 320 : 372", day)          # T-0265: it grows with the window
+        self.assertIn("Layout.preferredWidth: dayHost.w", day)
         self.assertNotIn("panelPad", s, "the panel slots were dropped (the owner keeps the layered glass as it is)")
 
 

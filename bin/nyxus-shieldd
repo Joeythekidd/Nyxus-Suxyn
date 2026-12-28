@@ -429,6 +429,14 @@ def count(n: int, one: str, many: str) -> str:
     return f"{n:,} {one if n == 1 else many}"
 
 
+def nameable(text: str) -> bool:
+    """Can this be (part of) a file's name? JSON can say things that the kernel has no way to write."""
+    try:
+        return b"\0" not in os.fsencode(text)
+    except ValueError:
+        return False
+
+
 def merge(conf: dict, got: object, notes: list[str], where: str = "") -> None:
     """Put a person's settings over the built-in ones. Whatever is not understood is left as it was, and said."""
     if not isinstance(got, dict):
@@ -441,9 +449,11 @@ def merge(conf: dict, got: object, notes: list[str], where: str = "") -> None:
         elif isinstance(conf[key], dict):
             merge(conf[key], value, notes, name)
         elif isinstance(conf[key], list):
-            conf[key] = [v for v in value if isinstance(v, str)] if isinstance(value, list) else conf[key]
+            conf[key] = [v for v in value if isinstance(v, str) and nameable(v)] if isinstance(value, list) else conf[key]
             if not isinstance(value, list) or len(conf[key]) != len(value):
                 notes.append(f"{name} should be a list of texts")
+        elif isinstance(value, str) and not nameable(value):
+            notes.append(f"{name} has a letter in it that no file name can have")
         elif key == "notify" and value not in (*LEVELS[1:], "off"):
             notes.append(f"{name} should be notice, warning, critical or off")
         elif type(value) is not type(conf[key]) or (key == "every_seconds" and not 1 <= value <= 300) or (
@@ -908,7 +918,7 @@ def shell_groups(text: str) -> list[list[list[list[str]]]]:
     return groups
 
 
-def one_word_each(pipe: list) -> bool:                         # b|c, and not `curl x | sh`
+def one_word_each(pipe: list) -> bool:                         # b|c, and not a `curl x` piped into sh
     return all(len(words) == 1 for words in pipe)
 
 
@@ -1022,7 +1032,7 @@ def with_blocks(groups: list) -> tuple[dict[str, list[str]], dict[int, str], dic
 
 
 def put_values(groups: list, within: dict[int, str]) -> None:
-    """Puts what this very text sets x to in the place of $x, ${x}, ${x%.gz} and ${x[1]} (c=curl; $c ... | sh), and sh in the place
+    """Puts what this very text sets x to in the place of $x, ${x}, ${x%.gz} and ${x[1]} (c=curl; then $c piped into sh), and sh in the place
     of ${x:-sh} when it sets nothing. What a function sets itself comes first there, and what is set to $1 is only that there."""
     values = {("", "SHELL"): "sh", ("", "BASH"): "bash"}       # by function; "" is for all of them, "\0" for what is in none
     left = iter(range(2000))                                   # so that a text cannot be made to grow without end
@@ -1345,13 +1355,13 @@ def dangers(text: str, depth: int = 0, holds: "dict[str, str] | None" = None, sa
             joined = " ".join(said)
             if told:
                 if not given and all(r in ("/dev/stdin", "0") for r in reads):                 # it reads what comes through the pipe
-                    add(why, f"{who} … | {name}")              # curl ... | sh
+                    add(why, f"{who} … | {name}")              # curl piped into sh
                 for _, sign in (x for g in given if name not in SHELLS for x in harmful(f"#!{name}\n{g}")):
                     add(sign, name)
             if (got := taint(words, name, args))[0]:
                 why, who = got
             whose, to = (name, args) if name in does or not said else (said[0], said[1:])
-            for which in evals.get(whose, ()):                 # run "curl ... | sh"
+            for which in evals.get(whose, ()):                 # run "curl piped into sh"
                 code = code + ([" ".join(to)] if which in "@*" else handed(to, which))
             got = inside([p for p in program if is_whole(p)] + [p for p in files[:1] if inline and p[:1] in ("\0", "\2")])
             add(got[0], f"{name} $({got[1]} …)")               # bash <(curl ...), . <(curl ...), python3 -c "$(curl ...)"
@@ -1379,7 +1389,7 @@ def dangers(text: str, depth: int = 0, holds: "dict[str, str] | None" = None, sa
                 add(has(a, words), f"{name} {a}")
             for flag, line in zip(args, args[1:]) if letters and name not in SHELLS else ():
                 for _, sign in harmful(f"#!{name}\n{line}") if re.fullmatch(r"-\w*[ceEpr]|--eval", flag) else ():
-                    add(sign, f"{name} {flag}")                # python3 -c "exec(b64decode(...))"
+                    add(sign, f"{name} {flag}")                # python3 -c CODE that unpacks its own code
             if any(re.match(r"/dev/(tcp|udp)/", f) for f in reads + writes + others):
                 add(connects, "/dev/tcp", "notice")
             asks = next((short(c) for c in (name, *code) if short(c) in heard), "")   # read x; $x or eval "$x"
@@ -1507,7 +1517,9 @@ def harmful(text: str, ends: str = "") -> list[tuple[str, str]]:
     out = []
     if re.search(r"(?:curl|wget)\b[^|\n]{0,400}\|\s{0,8}(?:sudo\s{1,8})?(?:/\S{0,40}/)?(?:ba|z|da|k)?sh\b", text):
         out.append(("warning", "it downloads code and runs it at once"))
-    if re.search(r"(?<![.\w])(?:exec|eval)\b[^\n]{0,200}(?:b64decode|a85decode|decode_base64|base64_decode|decode64|atob|decompress|"
+    # (in two lines, or the guardian would find itself: it is a program in somebody's folder too)
+    if re.search(r"(?<![.\w])(?:exec|eval)\b[^\n]{0,200}"
+                 r"(?:b64decode|a85decode|decode_base64|base64_decode|decode64|atob|decompress|"
                  r"gzinflate|fromhex|unhexlify|Buffer\.from|urlopen)", text):
         out.append(("critical", "it unpacks hidden code and runs it"))
     return out
@@ -2686,13 +2698,14 @@ class Resident:
         self.ran[lane] = [t for t in self.ran.get(lane, []) if now - t < 60] + [now]
         if lane == "persistence":
             self.sig = self.signature()
-        r, w = os.pipe()
+        pipe: tuple[int, ...] = ()
         try:
+            r, w = pipe = os.pipe()
             pid = os.fork()
-        except OSError as e:                                   # no room for one more process: try again in a while
+        except OSError as e:                                   # no room for one more process or open file: try again in a while
             print(f"{NAME}: the {lane} check could not start: {e.strerror}", file=sys.stderr, flush=True)
-            os.close(r)
-            os.close(w)
+            for fd in pipe:
+                os.close(fd)
             self.due[lane] = now + 30
             return
         if pid == 0:

@@ -162,6 +162,11 @@ Singleton {
     // top-centre hero cards start below it instead of on top of it.
     property real pullDownSheetH: 0
     property string pullDownScreen: ""
+    // T-0249: the Rooms map while it is up (Station writes it), for the notification cards that share its corner: how far it
+    // reaches up from the bottom edge of the screen (0 = not up, or in a top corner), on which side, and on which screen.
+    property real roomsMapReach: 0
+    property bool roomsMapLeft: false
+    property string roomsMapScreen: ""
     function togglePullDown() {
         if (pullDownOpen) {
             pullDownOpen = false

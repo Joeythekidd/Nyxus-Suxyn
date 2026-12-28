@@ -65,10 +65,10 @@ ALL_PKGS=(nyxus-keyring nyxus-tools nyxus-settings-defaults nyxus-apps nyxus-she
 UPSTREAM_PKGS=" quickshell "
 declare -A PATHS=(
   [nyxus-keyring]="packaging/keys bin/nyxus-update libexec/nyxus-updater-helper packaging/nyxus-keyring"
-  [nyxus-tools]="bin libexec polkit/actions iso-builder/profile/airootfs/usr/local/bin/nyxus-snapshots-private iso-builder/profile/airootfs/usr/local/bin/nyxus-hibernate-hold iso-builder/profile/airootfs/usr/share/libalpm/hooks packaging/nyxus-tools"
+  [nyxus-tools]="bin libexec polkit/actions iso-builder/profile/airootfs/usr/local/bin/nyxus-snapshots-private iso-builder/profile/airootfs/usr/local/bin/nyxus-hibernate-hold iso-builder/profile/airootfs/usr/share/libalpm/hooks iso-builder/profile/airootfs/etc/tmpfiles.d/nyxus-greeter.conf packaging/nyxus-tools"
   [nyxus-settings-defaults]="skel/nyxus systemd/user systemd/user-preset polkit/rules.d iso-builder/profile/airootfs/etc/tmpfiles.d/nyxus-shadow.conf libexec/nyxus-shadow-repair packaging/nyxus-settings-defaults"
   [nyxus-apps]="opt/nyxus packaging/nyxus-apps"
-  [nyxus-shell]="quickshell chromium/theme chromium/newtab packaging/nyxus-shell"
+  [nyxus-shell]="quickshell chromium/theme chromium/newtab scripts/install-greeter.sh hypr/walls/suxyn-nebula-veil-bg.png hypr/walls/suxyn-nebula-veil-fg.png hypr/walls/suxyn-magma-world-bg.png hypr/walls/suxyn-magma-world-fg.png boot/plymouth/nyxus-earth packaging/nyxus-shell"
   [nyxus-wallpapers]="hypr/walls packaging/nyxus-wallpapers"
   [nyxus-look]="icons sounds/nyxus fonts/nyxus quickshell/fonts/OFL.txt packaging/nyxus-look"
   [nyxus-desktop-defaults]="hypr :(exclude)hypr/walls gtk-3.0 gtk-4.0 qt5ct qt6ct ghostty rofi wlogout dunst swaync alacritty kitty cava btop applications portals iso-builder/profile/airootfs/etc/skel iso-builder/profile/airootfs/etc/xdg/mimeapps.list iso-builder/profile/airootfs/etc/environment.d packaging/nyxus-desktop-defaults"
@@ -100,7 +100,7 @@ done
 for p in "${ONLY[@]}"; do [[ -n "${PATHS[$p]:-}" ]] || die "unknown package ${p}"; done
 
 # pdftotext, pdfinfo and pdffonts (package poppler) read the PDFs in the scan.
-for c in git makepkg repo-add gpg python3 sha256sum bsdtar pacman zstd id getent uname realpath pdftotext pdfinfo pdffonts; do
+for c in git makepkg rsync repo-add gpg python3 sha256sum bsdtar pacman zstd id getent uname realpath pdftotext pdfinfo pdffonts; do
   command -v "${c}" >/dev/null 2>&1 || die "${c} is not installed"
 done
 

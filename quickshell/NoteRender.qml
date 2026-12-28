@@ -164,7 +164,7 @@ Item {
                         width: blk.width
                         readonly property bool done: blk.b.done
                         readonly property int lvl: blk.b.due !== "" ? NM.dueLevel(blk.b.due, r.now) : 0
-                        readonly property color chipInk: tk.lvl === 2 ? Theme.swaDangerMi : (tk.lvl === 1 ? Theme.swaWarnMi : Theme.swaTextSoft)
+                        readonly property color chipInk: tk.lvl === 2 ? Theme.swaDangerMi : (tk.lvl === 1 ? (Theme.mxBleed ? Theme.swaTextValue : Theme.swaWarnMi) : Theme.swaTextSoft)
                         height: Math.max(taskText.implicitHeight, Theme.s8) + Theme.s1
                         readonly property real pad: blk.b.indent * Theme.s7
 
@@ -179,6 +179,12 @@ Item {
                             color: tk.done ? Theme.swaAccInk : Theme.soften(Theme.swaTextValue, boxHov.hovered ? Theme.aWash : Theme.aFaint)
                             border.width: Theme.hair
                             border.color: tk.done ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaTextValue, Theme.aRim + 0.2)
+                            Rectangle {          // T-0264: an open box is its outline here too, as on the Tasks page
+                                visible: Theme.mxBleed && !tk.done
+                                anchors.fill: parent; radius: parent.radius; antialiasing: true; color: "transparent"
+                                border.width: Theme.hair
+                                border.color: Theme.mbA(boxHov.hovered || Theme.highContrast ? 0.9 : 0.5)
+                            }
                             SetGlyph { mx: Theme.mx
                                 anchors.centerIn: parent
                                 visible: tk.done

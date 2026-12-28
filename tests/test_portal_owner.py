@@ -1,5 +1,5 @@
 """python3 tests/test_portal_owner.py — nyxus-portal-watch stays quiet while the shell owns the sign-in notice."""
-import importlib.machinery, importlib.util, os, subprocess, sys, tempfile, unittest
+import importlib.machinery, importlib.util, os, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parent.parent / "bin" / "nyxus-portal-watch"
@@ -31,9 +31,22 @@ class Owner(unittest.TestCase):
     def marker(self, text):
         (self.t / "nyxus" / "portal-owner").write_text(text)
 
+    def _wait_cmdline(self, pid, *needles, timeout=2.0):
+        want = [n.encode() for n in needles]
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                cmd = Path(f"/proc/{pid}/cmdline").read_bytes()
+                if all(w in cmd for w in want):
+                    return
+            except OSError:
+                pass
+            time.sleep(0.01)
+
     def watcher(self, *args):
         p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", *args])
         self.procs.append(p)
+        self._wait_cmdline(p.pid, "time.sleep(60)", *args)
         return p
 
     def test_no_marker(self):
@@ -59,7 +72,7 @@ class Owner(unittest.TestCase):
     def test_orphaned_stream_does_not_count(self):
         """Q-034c repro: the shell is SIGKILLed, its stream lives on (no pdeathsig) re-parented: the
         stale marker must not silence the system notice."""
-        import signal, time
+        import signal
         feed = self.t / "child.pid"
         shell = subprocess.Popen([sys.executable, "-c",
             "import subprocess, sys\n"
@@ -71,6 +84,7 @@ class Owner(unittest.TestCase):
                 break
             time.sleep(0.1)
         child = int(feed.read_text())
+        self._wait_cmdline(child, "/x/net-io.py", "portal", "stream")
         self.marker("%d %d" % (child, shell.pid))
         self.assertTrue(self.pw.shell_owns_portal())
         shell.send_signal(signal.SIGKILL)

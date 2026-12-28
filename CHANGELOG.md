@@ -2,7 +2,52 @@
 
 Newest first. How a release is made: [`docs/RELEASING.md`](docs/RELEASING.md).
 
-## 2.0.0 <!-- release:date -->(2026-12-26)<!-- /release:date -->
+## 2.1.0 <!-- release:date -->(2026-12-28)<!-- /release:date -->
+
+What it has that 2.0.0 does not.
+
+**Known fault:** on laptops with Intel graphics, System Monitor can show the graphics chip busier than it is. The repair is ready
+and comes as an update.
+
+### Licence
+
+- Nyxus Suxyn's own code, and the artwork released with 2.0.0, stay under `GPL-3.0-or-later`.
+- First-party artwork new since 2.0.0, such as the six 4K character wallpapers, is all rights reserved
+  (`LicenseRef-Nyxus-Artwork`). `LICENSE` names the files.
+- The names "Nyxus" and "Nyxus Suxyn" and their logos are not licensed: a fork needs a name and a logo of its own.
+  Third-party components keep their own licences.
+
+### Security hardening
+
+- **Encrypt system** now starts ticked by default in the installer; you can still untick it during install.
+- The server installer's `--tpm2` option requires a TPM2 PIN by default (`--tpm2-with-pin=yes`), allowing PIN-free
+  unlock only when Secure Boot is verified on.
+- The Shield guardian (`nyxus-shieldd`) ships with its user systemd unit and preset so it starts automatically at
+  sign-in.
+- Nine kernel hardening sysctls (`99-nyxus-hardening.conf`) and an early-sorting key-only SSH configuration
+  (`10-nyxus-keyonly.conf`, disallowing password and root sign-in) are baked into the image.
+
+### Boot, recovery and performance
+
+- Power-cut-safe kernel updates: automatic recovery and a GRUB boot-menu guard (packaged in `nyxus-tools`) detect a
+  cut-off kernel update and fall back to a working kernel or restore point instead of leaving an unbootable system.
+- Hidden GRUB boot menu with a 1-second timeout (`GRUB_TIMEOUT_STYLE=hidden`, `GRUB_TIMEOUT=1`) so normal starts go
+  straight to the Nyxus splash; press or hold **Esc** to open the menu.
+- Hardware-only initramfs generation: installed `mkinitcpio` presets omit the explicit `-c` override so `conf.d`
+  drop-ins apply and only this computer's drivers are packed into the start-up image for faster boot.
+
+### Look and terminal
+
+- Cosmic ASCII scene and an optional pinned header in Terminal (`Settings > Terminal > Header`), plus cosmic corner art
+  behind Nyxus app windows and twenty Settings pages.
+- Six wallpapers drawn in characters, all in 4K.
+- The smoke in the bar looks the same and is less work for the graphics chip.
+
+### Sound
+
+- New presets for the 10-band equalizer, automatic headroom and a peak limiter.
+
+## 2.0.0 (2026-12-26)
 
 What it has that 1.0.0 does not. The short version is [`docs/V2-HIGHLIGHTS.md`](docs/V2-HIGHLIGHTS.md). From 1.0.0 you can update:
 [`docs/UPGRADING.md`](docs/UPGRADING.md).

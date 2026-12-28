@@ -20,8 +20,10 @@ What this guards (each line below is one or more checks):
      Their marker, plain and in hex, is the new one. The About window's credit is the public one, and the licence it
      names is the GNU GPL 3.0 or later, not that marker (T-0061).
   4. The header marker has one spelling in the whole tree.
-  5. The licence strings agree with LICENSE (GPL-3.0-or-later): CONTRIBUTING.md, the six Nyxus PKGBUILDs, and no
-     "All Rights Reserved" header left in a shipped file.
+  5. The licence strings agree with LICENSE (GPL-3.0-or-later; T-0325: artwork new since 2.0.0 is all rights reserved):
+     CONTRIBUTING.md, the nine Nyxus PKGBUILDs, and no "All Rights Reserved" header left in a shipped file. Nor
+     does any tracked file still carry the private licence the code had for a while after 2.0.0 (VER-0723). What is not the owner's to change is as it was: the notices of third-party code in LICENSE, word for word,
+     the other licences of the packages that carry somebody's fonts or shaders, and the packages of other people's programs.
   6. The cava shader whose licence is unclear is out of cava/shaders/ (the folder the image build copies whole), is
      kept unchanged under archive/hold-licences/ with its way back written beside it, and nothing that builds an
      image or a package reads that folder.
@@ -37,6 +39,7 @@ import hashlib
 import os
 import pwd
 import re
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -57,6 +60,14 @@ INTERNAL = ("AUDIT.md", "HEAD_AGENT_BRIEF.md", "HEAD_REPORT.md", "LEDGER.md", "M
 CREDIT = "Joseph Anthony"
 MARKER = "NYX-J5W-2026-ANTHONY-LOCKED"
 OLD_CREDIT = "Joseph S. (" + "Joeythekidd)"
+SPDX = "GPL-3.0-or-later"
+ART = "LicenseRef-Nyxus-Artwork"
+WITHDRAWN = "LicenseRef-Nyxus-" + "Proprietary"  # the code's licence from T-0320 until T-0325
+WITHDRAWN_HEADER = re.compile(rf"^\W*SPDX-License-Identifier:.*{WITHDRAWN}", re.M | re.I)
+NOTICES_SHA256 = "18293b85c9e716235ca03504de4e9a5afec8c1986f7aa0b94c2320fa23851b40"  # "Third-party code" to the end of LICENSE, as in version 2.0
+PACKAGE_LICENCES = {**{n: [SPDX] for n in ("nyxus-apps", "nyxus-keyring", "nyxus-media", "nyxus-settings-defaults", "nyxus-shell", "nyxus-tools")},
+                    "nyxus-wallpapers": [SPDX, ART], "nyxus-desktop-defaults": [SPDX, "MIT"], "nyxus-look": [SPDX, "OFL-1.1", "Apache-2.0"],
+                    "nyxus-hyprland056": ["BSD-3-Clause"], "quickshell": ["LGPL-3.0-only"]}
 HELD = "eye_of_phi.frag"
 HELD_SHA256 = "6c8cdc5f402dd03b30fbf608892b93583cbc79cb7b11dc1d3c5fca85a71a50ab"  # the file as it was in cava/shaders/ at 8863d1e8
 
@@ -135,6 +146,12 @@ ROUTER = re.compile(r"\b(?:SpectrumSetup|MySpectrumWiFi|NETGEAR|Linksys|TP-Link|
 
 def find_place(text: str, rel: str) -> bool:
     return bool(LABELLED.search(text)) or (rel.startswith(("iso-builder/", "scripts/")) and bool(PAIR.search(text)))
+
+
+def names_withdrawn(text: str, rel: str) -> bool:
+    """The withdrawn licence as a file's own header, in any file; anywhere at all in one that is not a document or a test."""
+    talks = rel.startswith(("docs/", "tests/")) or rel.endswith(".md")
+    return bool(WITHDRAWN_HEADER.search(text)) or (not talks and WITHDRAWN.lower() in text.lower())
 
 
 def private_list() -> re.Pattern[str] | None:
@@ -260,14 +277,27 @@ def main() -> int:
 
     # 5. The licence strings agree with LICENSE.
     licence = (REPO / "LICENSE").read_text(encoding="utf-8")
+    said = re.sub(r"\s+", " ", licence)
     holder = re.search(r"^Copyright \(C\) \d{4} (.+)$", licence, flags=re.M)
-    check("GNU GENERAL PUBLIC LICENSE" in licence and "Version 3, 29 June 2007" in licence and bool(holder) and holder.group(1) == CREDIT,
+    check("GNU GENERAL PUBLIC LICENSE" in licence and "Version 3, 29 June 2007" in licence and bool(holder) and holder.group(1) == CREDIT
+          and re.findall(r"^SPDX-License-Identifier: (.+)$", licence, flags=re.M) == [SPDX],
           "LICENSE is the GNU GPL version 3, and its copyright line carries the public credit", holder.group(1) if holder else "no copyright line")
+    check(f"Reserved artwork ({ART}) Copyright (C) 2026 {CREDIT}. All rights reserved." in said and "stays under the GNU General Public License" in said,
+          "LICENSE reserves the artwork that is new since 2.0.0, and says that what 2.0.0 released stays under the GPL")
+    at = licence.find("Third-party code\n\nSome files")
+    check(at > 0 and hashlib.sha256(licence[at:].encode("utf-8")).hexdigest() == NOTICES_SHA256,
+          "the notices of third-party code in LICENSE are those of version 2.0, word for word")
+    check(all(w in said for w in ("Trademark & Brand Notice", "7537 EEED 1D9F CC21 0A36 B386 6E39 E1D8 D3AE 8D40", "It grants no right to the names and logos as marks: they are not licensed.",
+                                "give it a name and a logo of its own", "Third-party files that are in this repository keep their own licences.")),
+          "LICENSE keeps the notice on the names and logos, and other people's licences")
     contributing = re.sub(r"\s+", " ", (REPO / "CONTRIBUTING.md").read_text(encoding="utf-8"))
-    check("`GPL-3.0-or-later`" in contributing and "MIT license" not in contributing, "CONTRIBUTING.md: contributions are under GPL-3.0-or-later, as LICENSE says")
-    ours = ("nyxus-apps", "nyxus-keyring", "nyxus-media", "nyxus-settings-defaults", "nyxus-shell", "nyxus-tools")
-    lines = {n: re.findall(r"^license=.*$", (REPO / "packaging" / n / "PKGBUILD").read_text(encoding="utf-8"), flags=re.M) for n in ours}
-    check(all(v == ["license=('GPL-3.0-or-later')"] for v in lines.values()), "the six Nyxus packages declare GPL-3.0-or-later (packaging/common.sh installs LICENSE into each)", str(lines))
+    check(f"`{SPDX}`" in contributing and f"`{ART}`" in contributing and "MIT license" not in contributing and "are not licensed" in contributing,
+          "CONTRIBUTING.md: contributions are under GPL-3.0-or-later, and the new artwork and the names are not, as LICENSE says")
+    ours = tuple(n for n, v in PACKAGE_LICENCES.items() if v[0] == SPDX)
+    texts = {p.parent.name: p.read_text(encoding="utf-8") for p in sorted((REPO / "packaging").glob("*/PKGBUILD"))}
+    tags = {n: [shlex.split(m, comments=True) for m in re.findall(r"^license=\(([^)]*)\)", t, flags=re.M)] for n, t in texts.items()}
+    check(tags == {n: [v] for n, v in PACKAGE_LICENCES.items()}, "every package names its licence: the nine of this project GPL-3.0-or-later (the wallpapers also the reserved artwork), and other people's work the licence its authors gave it", str(tags))
+    check(len(ours) == 9 and all(re.search(r"^\s*nyxus_license$", texts.get(n, ""), flags=re.M) for n in ours), "each of the nine installs LICENSE")
     arr = []
     for f in public:
         rel = str(f.relative_to(REPO))
@@ -280,6 +310,13 @@ def main() -> int:
         except (UnicodeDecodeError, OSError):
             continue
     check(not arr, 'no shipped file carries an "All Rights Reserved" header, which LICENSE would contradict', "; ".join(arr))
+    head = f"SPDX-License-Identifier: {WITHDRAWN}\n"
+    cases = {("# " + head, "iso-builder/x.sh"): True, ("// " + head, "tests/x.qml"): True, ("<!-- " + head, "docs/x.md"): True, (f"license=('{WITHDRAWN}')", "packaging/x/PKGBUILD"): True,
+             (f'assertNotIn("{WITHDRAWN}", lic)', "tests/x.py"): False, (f"It said `{WITHDRAWN}`.", "docs/x.md"): False, (f"# SPDX-License-Identifier: {SPDX}\n", "iso-builder/x.sh"): False}
+    check(all(names_withdrawn(*c) == want for c, want in cases.items()), "the scan finds the withdrawn private licence in a header or a package, and passes a document or a test that speaks of it")
+    # Every tracked file, the never-published folders too: a file can move from there into the product, header and all.
+    stray = [str(f.relative_to(REPO)) for f in files if names_withdrawn(f.read_bytes().decode("utf-8", "replace"), str(f.relative_to(REPO)))]
+    check(not stray, f"no file in the repository still carries {WITHDRAWN}, which LICENSE would contradict", "; ".join(stray))
 
     # 6. The held shader.
     cava = sorted(p.name for p in (REPO / "cava" / "shaders").iterdir())

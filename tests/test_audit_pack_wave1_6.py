@@ -964,7 +964,7 @@ Item {
         ops = ops.concat([{ op: a[0], arg: a[1], input: p.got }]);
         p.stdout.text = JSON.stringify(r); p.stdout.streamFinished(); p.running = false; p.exited(0, 0);
     }
-    Connections { target: Quickshell; function onBegan(p) { if (p.command[0] === "python3") Qt.callLater(root.answer, p); } }
+    Connections { target: Quickshell; function onBegan(p) { if (p.command[0] === "python3") Qt.callLater(function () { root.answer(p); }); } }     // a function of its own for each: callLater runs the same one only once, and the editor has two helpers
     function did(op) { return ops.filter(function (o) { return o.op === op; }); }
     function rnd(n) { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; }
     function lines(n, at) { var o = []; for (var i = 0; i < n; i++) o.push(at === undefined ? "    let value_" + i + " = compute(alpha, [beta, " + i + "]); // note" : at); return o.join("\n"); }

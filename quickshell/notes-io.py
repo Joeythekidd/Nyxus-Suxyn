@@ -6,6 +6,7 @@ glass window refuses the body until unlock strips it.
 """
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import json
 import errno
@@ -141,9 +142,66 @@ def cmd_create_book(name: str) -> None:
     json.dump({"ok": True, "book": name}, sys.stdout)
 
 
+def _free_names(d: Path, stem: str, ext: str):
+    n = 0
+    while True:
+        yield d / (f"{stem}{ext}" if n == 0 else f"{stem}-{n}{ext}")
+        n += 1
+
+
+def _publish(d: Path, stem: str, ext: str, text: str, only: bool = False) -> Path:
+    """TEXT as a new note in D: whole or not at all (T-0269: a full disk left an empty file that then counted as the note),
+    and never onto a name that is there or appears meanwhile. `only`: under this very name, FileExistsError when it is
+    taken; else under the first free one. OSError: nothing is left behind."""
+    tmp = d / f".{stem}{ext}.tmp{os.getpid()}-{time.monotonic_ns()}"
+    try:
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666), "wb") as fh:
+            fh.write(text.encode("utf-8"))
+            fh.flush()
+            os.fsync(fh.fileno())
+        for p in _free_names(d, stem, ext):
+            try:
+                _to_new_name(tmp, p)
+                return p
+            except FileExistsError:
+                if only:
+                    raise
+    finally:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+
+
+def _to_new_name(src: Path, dst: Path) -> None:
+    """src becomes dst. FileExistsError, and nothing changed, when there is a dst: also one that appears at the same moment."""
+    try:
+        os.link(src, dst, follow_symlinks=False)
+    except FileExistsError:
+        raise
+    except OSError as e:
+        if e.errno not in _NOLINK_ERRNOS:
+            raise
+        if os.path.lexists(dst):                 # a drive without second names (FAT), or another drive: look, then move
+            raise FileExistsError(errno.EEXIST, "it is there already", str(dst)) from None
+        try:
+            shutil.move(str(src), str(dst))
+        except OSError:
+            if src.exists():                     # half a copy is no note
+                with contextlib.suppress(OSError):
+                    dst.unlink()
+            raise
+        return
+    try:
+        os.unlink(src)
+    except OSError:
+        os.unlink(dst)                           # it stays where it was, once
+        raise
+
+
 def cmd_create(book: str = DEFAULT_BOOK, name: str = "", text: str = "") -> None:
     """A new note. With a NAME that already exists nothing is created or overwritten: the
-    existing note's path is printed (the Journal's "today" note is opened, not replaced)."""
+    existing note's path is printed (the Journal's "today" note is opened, not replaced). One with nothing at all in it
+    (a full disk left such files) gets the text it should have begun with."""
+    text = text if text else "Untitled\n\n"
     ROOT.mkdir(parents=True, exist_ok=True)
     d = _book_dir(book)
     d.mkdir(parents=True, exist_ok=True)
@@ -152,17 +210,23 @@ def cmd_create(book: str = DEFAULT_BOOK, name: str = "", text: str = "") -> None
         if "." not in safe:
             safe += ".txt"
         p = d / safe
-        if p.exists():
-            print(p.as_posix())
-            return
+        try:
+            if not os.path.lexists(p):
+                _publish(d, p.stem, p.suffix, text, only=True)
+        except FileExistsError:                  # made at the same moment: that one
+            pass
+        except OSError as e:
+            sys.exit(f"the note could not be made: {e.strerror or e}")
+        with _safe.locked(p):
+            if p.is_file() and p.stat().st_size == 0:
+                err = _safe.write_text(p, text, keep_bak=False)
+                if err:
+                    sys.exit(err)
     else:
-        stamp = time.strftime("note-%Y%m%d-%H%M%S")
-        p = d / f"{stamp}.txt"
-        n = 0
-        while p.exists():
-            n += 1
-            p = d / f"{stamp}-{n}.txt"
-    p.write_text(text if text else "Untitled\n\n", encoding="utf-8")
+        try:
+            p = _publish(d, time.strftime("note-%Y%m%d-%H%M%S"), ".txt", text)
+        except OSError as e:
+            sys.exit(f"the note could not be made: {e.strerror or e}")
     print(p.as_posix())
 
 
@@ -187,17 +251,14 @@ def cmd_import(src: str, book: str = DEFAULT_BOOK) -> None:
     ROOT.mkdir(parents=True, exist_ok=True)
     d = _book_dir(book)
     d.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("note-%Y%m%d-%H%M%S")
-    p = d / f"{stamp}.txt"
-    n = 0
-    while p.exists():
-        n += 1
-        p = d / f"{stamp}-{n}.txt"
     first = text.lstrip().split("\n", 1)[0].strip()
     # a note's title is its first line: a file that starts with a blank or a very long line gets its name
     if not first or len(first) > 80:
         text = f.stem + "\n\n" + text
-    p.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
+    try:
+        p = _publish(d, time.strftime("note-%Y%m%d-%H%M%S"), ".txt", text if text.endswith("\n") else text + "\n")
+    except OSError as e:
+        sys.exit(f"the note could not be made: {e.strerror or e}")
     print(p.as_posix())
 
 
@@ -237,61 +298,52 @@ def _clear_note_drafts(note: str) -> None:
         pass
 
 
-def _backup_quiet(p: Path) -> None:
+def _backup(p: Path) -> str:
+    """The note as it is, into the folder of backups: whole, or the copy that is there stays. "" or why not."""
     try:
-        import shutil
-        BAK.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(p, BAK / (str(p.relative_to(ROOT.resolve())).replace("/", "__") + ".bak"))
-    except (OSError, ValueError):
-        pass
+        b = BAK / (str(p.relative_to(ROOT.resolve())).replace("/", "__") + ".bak")
+        st = p.stat()
+        err = _safe.write_bytes(b, p.read_bytes(), keep_bak=False, mode=st.st_mode & 0o777)
+        if not err:
+            os.utime(b, ns=(st.st_atime_ns, st.st_mtime_ns))
+        return err
+    except (OSError, ValueError) as e:
+        return str(e)
 
 
 def cmd_backup(path: str) -> None:
     """Keep one previous copy of a note (taken when it is opened), outside the notes folder."""
-    p = _inside(path)
-    try:
-        rel = p.relative_to(ROOT.resolve())
-        BAK.mkdir(parents=True, exist_ok=True)
-        import shutil
-        shutil.copy2(p, BAK / (str(rel).replace("/", "__") + ".bak"))
-        json.dump({"ok": True}, sys.stdout)
-    except (OSError, ValueError) as e:
-        json.dump({"ok": False, "error": str(e)}, sys.stdout)
+    err = _backup(_inside(path))
+    json.dump({"ok": False, "error": err} if err else {"ok": True}, sys.stdout)
 
 
-def _lock_write(p: Path, text: str, locked: bool) -> None:
-    err = _safe.write_text(p, text, keep_bak=False)          # atomic, never a half-written note
+def _lock_write(p: Path, raw: bytes, locked: bool) -> None:
+    err = _safe.write_bytes(p, raw, keep_bak=False)          # atomic, never a half-written note
     if err:
         json.dump({"ok": False, "error": err, "locked": not locked}, sys.stdout)
     else:
         json.dump({"ok": True, "locked": locked, "path": str(p)}, sys.stdout)
 
 
-def cmd_lock(path: str) -> None:
-    p = _inside(path)
-    try:
-        text = p.read_text(encoding="utf-8", errors="replace")
-    except OSError as e:
-        json.dump({"ok": False, "error": str(e), "locked": False}, sys.stdout)
-        return
-    if text.startswith(LOCK):
-        json.dump({"ok": True, "locked": True, "path": str(p)}, sys.stdout)
-        return
-    _backup_quiet(p)
-    _lock_write(p, LOCK + text, True)
+def cmd_lock(path: str, on: bool = True) -> None:
+    """The mark goes before the note's own bytes, or away again; none of them is changed, whatever encoding they are in."""
+    p, mark = _inside(path), LOCK.encode()
+    with _safe.locked(p):
+        try:
+            raw = p.read_bytes()
+        except OSError as e:
+            json.dump({"ok": False, "error": str(e), "locked": not on}, sys.stdout)
+            return
+        if raw.startswith(mark) == on:
+            json.dump({"ok": True, "locked": on, "path": str(p)}, sys.stdout)
+            return
+        if on:
+            _backup(p)
+        _lock_write(p, mark + raw if on else raw[len(mark):], on)
 
 
 def cmd_unlock(path: str) -> None:
-    p = _inside(path)
-    try:
-        text = p.read_text(encoding="utf-8", errors="replace")
-    except OSError as e:
-        json.dump({"ok": False, "error": str(e), "locked": True}, sys.stdout)
-        return
-    if not text.startswith(LOCK):
-        json.dump({"ok": True, "locked": False, "path": str(p)}, sys.stdout)
-        return
-    _lock_write(p, text[len(LOCK):], False)
+    cmd_lock(path, False)
 
 
 def cmd_find(path: str, query: str) -> None:
@@ -348,6 +400,8 @@ def _is_note_file(p: Path) -> bool:
 def cmd_index() -> None:
     """Every note WITH its text (capped), so the window can search, tag, link and count in one pass."""
     ROOT.mkdir(parents=True, exist_ok=True)
+    with os.scandir(ROOT):                       # rglob says "no notes" for a folder it may not read: this says why (T-0269)
+        pass
     pinned = (_meta_read().get("pinned") or {})
     items = []
     for p in ROOT.rglob("*"):
@@ -381,16 +435,17 @@ def cmd_index() -> None:
 def cmd_pin(path: str, val: str = "") -> None:
     p = _inside(path)
     rel = _rel(p)
-    meta = _meta_read()
-    pins = dict(meta.get("pinned") or {})
-    on = (val not in ("0", "off", "false")) if val else not pins.get(rel)
-    if on:
-        pins[rel] = True
-    else:
-        pins.pop(rel, None)
-    meta["v"] = 1
-    meta["pinned"] = pins
-    err = _safe.write_json(ROOT / META, meta, indent=1)
+    with _safe.locked(ROOT / META):
+        meta = _meta_read()
+        pins = dict(meta.get("pinned") or {})
+        on = (val not in ("0", "off", "false")) if val else not pins.get(rel)
+        if on:
+            pins[rel] = True
+        else:
+            pins.pop(rel, None)
+        meta["v"] = 1
+        meta["pinned"] = pins
+        err = _safe.write_json(ROOT / META, meta, indent=1)
     json.dump({"ok": not err, "pinned": on != bool(err), **({"error": err} if err else {})}, sys.stdout)
     if err:
         sys.stdout.flush()
@@ -398,7 +453,9 @@ def cmd_pin(path: str, val: str = "") -> None:
 
 
 def cmd_move(path: str, book: str) -> None:
-    """Move a note into another folder. Never overwrites: a name clash gets -1, -2 ... The pin moves with it."""
+    """Move a note into another folder. Never overwrites: a name clash gets -1, -2 ... The pin moves with it.
+    Under the note's own lock, as every change to it is: a line added at the same moment is in the note before it goes, or
+    finds no note there; it never writes the old one back beside the moved one (T-0269). The pins' lock comes after it, not inside."""
     p = _inside(path)
     d = _book_dir(book)
     err = ""
@@ -407,24 +464,28 @@ def cmd_move(path: str, book: str) -> None:
         if d.resolve() == p.parent.resolve():
             json.dump({"ok": True, "path": str(p)}, sys.stdout)
             return
-        dest = d / p.name
-        n = 0
-        while dest.exists():
-            n += 1
-            dest = d / f"{p.stem}-{n}{p.suffix}"
         old_rel = _rel(p)
-        shutil.move(str(p), str(dest))
-        meta = _meta_read()
-        err = _safe.unreadable(ROOT / META)                 # was it pinned? Nobody can tell now
-        pins = dict(meta.get("pinned") or {})
-        if pins.pop(old_rel, None):
-            pins[dest.resolve().relative_to(ROOT.resolve()).as_posix()] = True
-            meta["v"], meta["pinned"] = 1, pins
-            err = _safe.write_json(ROOT / META, meta, indent=1)
+        with _safe.locked(p):
+            for dest in _free_names(d, p.stem, p.suffix):
+                try:
+                    _to_new_name(p, dest)
+                    break
+                except FileExistsError:
+                    continue
+        with _safe.locked(ROOT / META):
+            meta = _meta_read()
+            err = _safe.unreadable(ROOT / META)             # was it pinned? Nobody can tell now
+            pins = dict(meta.get("pinned") or {})
+            if pins.pop(old_rel, None):
+                pins[dest.resolve().relative_to(ROOT.resolve()).as_posix()] = True
+                meta["v"], meta["pinned"] = 1, pins
+                err = _safe.write_json(ROOT / META, meta, indent=1)
         json.dump({"ok": True, "path": str(dest), **({"error": err} if err else {})}, sys.stdout)
         if err:
             sys.stdout.flush()
             _safe.tell("Notes", "The note was moved, but if it was pinned, its pin was not: " + err)
+    except FileNotFoundError:
+        json.dump({"ok": False, "error": "the note is not there any more: it was moved or deleted meanwhile"}, sys.stdout)
     except OSError as e:
         json.dump({"ok": False, "error": str(e)}, sys.stdout)
 
@@ -434,42 +495,49 @@ def _arg(s: str) -> str:
     return urllib.parse.unquote(s)
 
 
+def _change(path: str, fn) -> None:
+    """Read, change, save, under one lock: what somebody else adds meanwhile is not lost. fn(the lines, what stands
+    between them) changes the lines, or says why not. Every other byte of the note stays as it was, its line ends too."""
+    p, err, more = _inside(path), "", {}
+    with _safe.locked(p):
+        try:
+            text = p.read_bytes().decode("utf-8")
+            if text.startswith(LOCK):
+                err = "the note is locked"
+            else:
+                bits = re.split(r"(\r\n|\r|\n)", text)
+                lines, ends = bits[::2], bits[1::2]
+                more = fn(lines, ends) or {}
+                err = more.pop("error", "")
+            if not err:
+                _backup(p)
+                err = _safe.write_bytes(p, "".join(x for z in zip(lines, ends + [""]) for x in z).encode("utf-8"), keep_bak=False)
+        except (OSError, UnicodeDecodeError) as e:
+            err = str(e)
+    json.dump({"ok": not err, **({"error": err} if err else {}), **more}, sys.stdout)
+
+
 def cmd_patch(path: str, line: str, expect_arg: str, new_arg: str) -> None:
     """Replace ONE line of a note, only if it still reads what the caller saw (another window or a sync may
-    have changed it). Every other byte of the note is left exactly as it was."""
-    p = _inside(path)
-    try:
-        text = p.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as e:
-        json.dump({"ok": False, "error": str(e)}, sys.stdout)
-        return
-    if text.startswith(LOCK):
-        json.dump({"ok": False, "error": "the note is locked"}, sys.stdout)
-        return
-    lines = text.split("\n")
+    have changed it)."""
     i = int(line)
-    if i < 0 or i >= len(lines) or lines[i] != _arg(expect_arg):
-        json.dump({"ok": False, "error": "that line changed since it was read; nothing was written", "stale": True}, sys.stdout)
-        return
-    lines[i] = _arg(new_arg)
-    _backup_quiet(p)
-    err = _safe.write_text(p, "\n".join(lines), keep_bak=False)
-    json.dump({"ok": not err, **({"error": err} if err else {})}, sys.stdout)
+
+    def fn(lines, ends):
+        if i < 0 or i >= len(lines) or lines[i] != _arg(expect_arg).rstrip("\r"):
+            return {"error": "that line changed since it was read; nothing was written", "stale": True}
+        lines[i] = _arg(new_arg).rstrip("\r")
+    _change(path, fn)
 
 
 def cmd_append(path: str, line_arg: str) -> None:
-    p = _inside(path)
-    try:
-        text = p.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as e:
-        json.dump({"ok": False, "error": str(e)}, sys.stdout)
-        return
-    if text.startswith(LOCK):
-        json.dump({"ok": False, "error": "the note is locked"}, sys.stdout)
-        return
-    _backup_quiet(p)
-    err = _safe.write_text(p, text + ("" if text.endswith("\n") or not text else "\n") + _arg(line_arg) + "\n", keep_bak=False)
-    json.dump({"ok": not err, **({"error": err} if err else {})}, sys.stdout)
+    def fn(lines, ends):
+        end = ends[-1] if ends else "\n"
+        if lines[-1]:                            # the last line has no end yet
+            lines.append("")
+            ends.append(end)
+        lines[-1:] = [_arg(line_arg), ""]
+        ends.append(end)
+    _change(path, fn)
 
 
 def cmd_due() -> None:
@@ -1208,14 +1276,17 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
         return
     title = _title_snip(p)[0]
     d = Path(dest).expanduser() if dest else _export_dir()
+    made = None
     try:
         d.mkdir(parents=True, exist_ok=True)
         slug = re.sub(r"[^A-Za-z0-9._-]+", "-", title).strip("-.")[:60] or p.stem
-        out = d / f"{slug}.{fmt}"
-        n = 0
-        while out.exists():
-            n += 1
-            out = d / f"{slug}-{n}.{fmt}"
+        for out in _free_names(d, slug, f".{fmt}"):
+            try:
+                out.open("xb").close()                     # the name is ours: two exports at once do not share one
+                made = out
+                break
+            except FileExistsError:
+                continue
         pics = [m for m in (IMG_LINE.match(x) for x in text.split("\n")) if m]
         files = [m for m in (FILE_LINE.match(x) for x in text.split("\n")) if m and _media_rel(m.group(2))]
         if fmt == "md":
@@ -1272,6 +1343,9 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
         json.dump({"ok": True, "path": str(out), "bytes": out.stat().st_size, "left_out": left,
                    "pictures": len(pics), "files": len(files)}, sys.stdout)
     except OSError as e:
+        if made:
+            with contextlib.suppress(OSError):
+                made.unlink()                              # half an export is not one
         json.dump({"ok": False, "error": str(e)}, sys.stdout)
 
 

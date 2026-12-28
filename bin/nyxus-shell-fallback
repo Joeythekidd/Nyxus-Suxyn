@@ -58,7 +58,12 @@ SIGNAL_WORDS = {
     137: "was killed (out of memory or forced)",
     139: "crashed (memory fault)",
     143: "was stopped",
+    255: "could not start (a shell file could not be loaded)",
 }
+
+# Linux signals are 1..64 (SIGRTMAX = 64); shells report a signal exit as 128 + sig.
+# Exit status 255 (e.g. a QML load failure) and codes above 192 are ordinary exit statuses, not signals.
+MAX_SIGNAL_RC = 128 + 64
 
 
 def default_state_file():
@@ -105,9 +110,12 @@ def reason_line(st):
     rc, ran, streak = _int(st, "rc"), _int(st, "ran"), _int(st, "streak")
     if not st:
         return "The desktop shell is not running."
-    what = SIGNAL_WORDS.get(rc, "exited with code %d" % rc)
-    if rc > 128 and rc not in SIGNAL_WORDS:
-        what = "ended on signal %d" % (rc - 128)
+    what = SIGNAL_WORDS.get(rc)
+    if what is None:
+        if 129 <= rc <= MAX_SIGNAL_RC:
+            what = "ended on signal %d" % (rc - 128)
+        else:
+            what = "exited with code %d" % rc
     tries = " %s in a row" % plural(streak, "time") if streak > 1 else ""
     if ran < 1:
         after = "less than a second"

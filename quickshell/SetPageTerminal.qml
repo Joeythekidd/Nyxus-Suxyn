@@ -47,13 +47,20 @@ SetPage {
     readonly property int vScroll: Math.round(SettingsStore.numberValue("term_scrollback", 10000))
     readonly property string vCopy: String(SettingsStore.value("term_copy_on_select", "primary"))
     readonly property bool vConfirm: SettingsStore.value("term_confirm_close", false) === true
+    readonly property string vScene: String(SettingsStore.value("term_scene", "stars"))
+    readonly property string vHeader: String(SettingsStore.value("term_header", "start"))
+    // T-0317: "ready" the scene files are in this account; "missing" they are not (an account of before them); "own"
+    // the account's own Ghostty config names a shader of its own, which is left as it is
+    property string sceneState: "ready"
+    // the header is pinned only where a scene of ours draws it: false while "Pinned at the top" is chosen says it could not be
+    property bool headerPinned: false
     readonly property string vDefault: String(SettingsStore.value("term_default_profile", "default"))
 
     readonly property var snapshot: ({
         term_font: page.vFont, term_font_size: page.vSize, term_opacity: page.vOpacity,
         term_padding: page.vPadding, term_cursor: page.vCursor, term_cursor_blink: page.vBlink,
         term_tab_bar: page.vTabBar, term_new_tab: page.vNewTab, term_scrollback: page.vScroll,
-        term_copy_on_select: page.vCopy, term_confirm_close: page.vConfirm,
+        term_copy_on_select: page.vCopy, term_confirm_close: page.vConfirm, term_scene: page.vScene, term_header: page.vHeader,
         term_default_profile: page.vDefault
     })
     readonly property string sig: JSON.stringify(page.snapshot)
@@ -111,6 +118,8 @@ SetPage {
                 page.profiles = v.profiles || [];
                 page.running = v.running || 0;
                 page.baseOpacity = v.base_opacity || 88;
+                page.sceneState = String(v.scene || "ready");
+                page.headerPinned = v.header_pinned === true;
                 page.probed = true;
                 page.appliedSig = page.sig;
                 page.quietApply = true;
@@ -126,12 +135,20 @@ SetPage {
             onStreamFinished: {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                var quiet = page.quietApply && v && v.ok && v.valid !== false;
+                // a user.conf written by hand was taken into own.conf just now: that is said, also when the page only opened
+                var kept = !!(v && v.ok && String(v.kept || "") !== "");
+                // or it said only what this page decides: then it is replaced, and the copy of it is named
+                var copied = v && v.ok ? String(v.copied || "").split("/").pop() : "";
+                var quiet = page.quietApply && v && v.ok && v.valid !== false && !kept && copied === "";
                 page.quietApply = false;
                 if (quiet) { page.appliedSig = page.sig; return; }
                 page.lastFailed = !(v && v.ok && v.valid !== false);
                 page.lastNote = v && v.ok && v.valid === false
                     ? qsTr("The terminal refused part of it: %1").arg(String((v.problems || [])[0] || ""))
+                    : kept
+                    ? qsTr("Your own lines from user.conf are kept in own.conf, and the whole file is copied beside it.")
+                    : copied !== ""
+                    ? qsTr("These settings replaced your own user.conf, which is kept beside it as %1.").arg(copied)
                     : v && v.ok
                     ? (v.reloaded > 0 ? qsTr("Applied to %1 open terminal(s).").arg(v.reloaded)
                                       : qsTr("Saved. New terminals use it."))
@@ -570,6 +587,41 @@ SetPage {
                           { value: "off", label: qsTr("Off") }]
             }
         }
+        // T-0317: the planet and stars in characters behind the text. A picture over the terminal: never selected,
+        // copied or kept in the scrollback. "Still" is drawn only when the text changes; the shooting stars keep the
+        // window you type in drawing (about a sixth of one processor core, measured), and no other window.
+        SetRow {
+            icon: "moon"
+            title: qsTr("Scene behind the text")
+            sub: page.sceneState === "own" ? qsTr("Your own shader in the Ghostty config is in use")
+               : page.sceneState === "missing" ? qsTr("The scene is not in this account yet")
+               : qsTr("A planet and stars in characters. Never copied with the text. Still uses no power at rest.")
+            SetChoice {
+                key: "term_scene"
+                defaultValue: "stars"
+                enabled: page.sceneState === "ready"
+                options: [{ value: "stars", label: qsTr("Shooting stars") }, { value: "still", label: qsTr("Still") },
+                          { value: "off", label: qsTr("Off") }]
+            }
+        }
+        // THE HEADER (T-0317; the owner, 2026-12-28: "this part always stays at the top and never moves but everything
+        // else is still free to scroll"). Pinned = the scene draws the swirl, the name and the line in a band above the
+        // text, and the text starts under it: nothing scrolls into the band, nothing in it is selected or copied, and
+        // the numbers stay one printed line. It is the scene's own picture, so without the scene the header is printed
+        // at the start as before, and the row says so. A window that is open keeps the band it was opened with.
+        SetRow {
+            icon: "term"
+            title: qsTr("Header")
+            sub: page.vHeader === "pinned" && !page.headerPinned && page.probed
+                 ? qsTr("Pinned at the top needs the scene behind the text")
+                 : qsTr("The swirl, the name and the line. Pinned stays at the top while the text scrolls under it. New windows only.")
+            SetChoice {
+                key: "term_header"
+                defaultValue: "start"
+                options: [{ value: "start", label: qsTr("At the start") }, { value: "pinned", label: qsTr("Pinned at the top") },
+                          { value: "off", label: qsTr("Off") }]
+            }
+        }
     }
 
     SetCard {
@@ -893,6 +945,6 @@ SetPage {
         what: qsTr("Terminal")
         keys: ["term_font", "term_font_size", "term_opacity", "term_padding", "term_cursor",
                "term_cursor_blink", "term_tab_bar", "term_new_tab", "term_scrollback",
-               "term_copy_on_select", "term_confirm_close", "term_default_profile"]
+               "term_copy_on_select", "term_confirm_close", "term_scene", "term_header", "term_default_profile"]
     }
 }

@@ -94,6 +94,39 @@ def host_builtins():
 def strip_qml(src):
     """Blank comments (keep offsets/lines); return (code_without_strings, code_with_strings)."""
     n = len(src)
+    regex_kw = {
+        "return", "case", "throw", "typeof", "void", "delete",
+        "in", "instanceof", "new", "of", "yield", "await", "else", "do",
+    }
+    cond_kw = {"if", "while", "for", "with"}
+
+    def scan_regex(start):
+        j = start + 1
+        in_class = False
+        while j < n:
+            ch = src[j]
+            if ch in "\r\n":
+                return None
+            if ch == "\\":
+                if j + 1 >= n or src[j + 1] in "\r\n":
+                    return None
+                j += 2
+                continue
+            if ch == "[":
+                in_class = True
+                j += 1
+                continue
+            if ch == "]" and in_class:
+                in_class = False
+                j += 1
+                continue
+            if ch == "/" and not in_class:
+                j += 1
+                while j < n and src[j].isalpha():
+                    j += 1
+                return j
+            j += 1
+        return None
 
     def scan_template(start):
         s_parts = ["`"]
@@ -131,10 +164,16 @@ def strip_qml(src):
     def scan_range(i, stop_brace=False):
         out_s, out_no = [], []
         brace_depth = 1 if stop_brace else 0
-        # walk once so `//` inside strings, quotes inside comments, and multi-line backticks are handled accurately
+        regex_ok = True
+        prev_was_dot = False
+        last_ident = ""
+        paren_stack = []
+        # walk once so comments, regex literals, strings, and multi-line backticks are handled accurately
         while i < n:
             c = src[i]
-            if src.startswith("//", i):
+            if c in " \t\r\n":
+                out_s.append(c); out_no.append(c); i += 1
+            elif src.startswith("//", i):
                 j = src.find("\n", i)
                 j = n if j < 0 else j
                 sp = " " * (j - i)
@@ -144,6 +183,16 @@ def strip_qml(src):
                 j = n if j < 0 else j + 2
                 bl = re.sub(r"[^\n]", " ", src[i:j])
                 out_s.append(bl); out_no.append(bl); i = j
+            elif c == "/" and regex_ok:
+                end_r = scan_regex(i)
+                if end_r is not None:
+                    blank = "/" + " " * max(0, end_r - i - 2) + "/"
+                    out_s.append(blank); out_no.append(blank)
+                    i = end_r
+                    regex_ok = False; prev_was_dot = False; last_ident = ""
+                else:
+                    out_s.append(c); out_no.append(c); i += 1
+                    regex_ok = True; prev_was_dot = False; last_ident = ""
             elif c in "\"'":
                 j = i + 1
                 while j < n and src[j] != c:
@@ -160,6 +209,7 @@ def strip_qml(src):
                     i = j + 1
                 else:
                     out_s.append(c); out_no.append(c); i += 1
+                regex_ok = False; prev_was_dot = False; last_ident = ""
             elif c == "`":
                 res = scan_template(i)
                 if res is not None:
@@ -167,22 +217,105 @@ def strip_qml(src):
                     out_s.append(ts); out_no.append(tno); i = end_t
                 else:
                     out_s.append(c); out_no.append(c); i += 1
-            elif stop_brace and c == "{":
-                brace_depth += 1
+                regex_ok = False; prev_was_dot = False; last_ident = ""
+            elif c.isalpha() or c in "_$":
+                j = i + 1
+                while j < n and (src[j].isalnum() or src[j] in "_$"):
+                    j += 1
+                word = src[i:j]
+                out_s.append(word); out_no.append(word); i = j
+                regex_ok = (not prev_was_dot) and (word in regex_kw)
+                last_ident = "" if prev_was_dot else word
+                prev_was_dot = False
+            elif c.isdigit():
+                j = i + 1
+                while j < n and (src[j].isalnum() or src[j] == "_"):
+                    j += 1
+                num = src[i:j]
+                out_s.append(num); out_no.append(num); i = j
+                regex_ok = False; prev_was_dot = False; last_ident = ""
+            elif c == ".":
                 out_s.append(c); out_no.append(c); i += 1
-            elif stop_brace and c == "}":
-                brace_depth -= 1
-                if brace_depth == 0:
-                    return i + 1, "".join(out_s), "".join(out_no)
+                regex_ok = False; prev_was_dot = True; last_ident = ""
+            elif c == "(":
                 out_s.append(c); out_no.append(c); i += 1
+                paren_stack.append(last_ident in cond_kw)
+                regex_ok = True; prev_was_dot = False; last_ident = ""
+            elif c == ")":
+                out_s.append(c); out_no.append(c); i += 1
+                regex_ok = paren_stack.pop() if paren_stack else False
+                prev_was_dot = False; last_ident = ""
+            elif c == "[":
+                out_s.append(c); out_no.append(c); i += 1
+                regex_ok = True; prev_was_dot = False; last_ident = ""
+            elif c == "]":
+                out_s.append(c); out_no.append(c); i += 1
+                regex_ok = False; prev_was_dot = False; last_ident = ""
+            elif c == "{":
+                if stop_brace:
+                    brace_depth += 1
+                out_s.append(c); out_no.append(c); i += 1
+                regex_ok = True; prev_was_dot = False; last_ident = ""
+            elif c == "}":
+                if stop_brace:
+                    brace_depth -= 1
+                    if brace_depth == 0:
+                        return i + 1, "".join(out_s), "".join(out_no)
+                out_s.append(c); out_no.append(c); i += 1
+                regex_ok = True; prev_was_dot = False; last_ident = ""
+            elif src.startswith("++", i) or src.startswith("--", i):
+                tok = src[i:i + 2]
+                out_s.append(tok); out_no.append(tok); i += 2
+                prev_was_dot = False; last_ident = ""
             else:
                 out_s.append(c); out_no.append(c); i += 1
+                regex_ok = True; prev_was_dot = False; last_ident = ""
         if stop_brace:
             return None
         return i, "".join(out_s), "".join(out_no)
 
     _, with_strings, no_strings = scan_range(0, stop_brace=False)
     return no_strings, with_strings
+
+
+def js_locals(code):
+    """Collect JS local variable names declared with var/let/const (including comma-separated declarators)."""
+    out = set()
+    n = len(code)
+    for m in re.finditer(r"\b(?:var|let|const)\b", code):
+        i = m.end()
+        depth = 0
+        expect_name = True
+        while i < n:
+            c = code[i]
+            if c in " \t":
+                i += 1
+            elif c in "\r\n;" and depth == 0:
+                break
+            elif c in "([{":
+                depth += 1
+                expect_name = False
+                i += 1
+            elif c in ")]}":
+                if depth == 0:
+                    break
+                depth -= 1
+                i += 1
+            elif depth == 0 and c == ",":
+                expect_name = True
+                i += 1
+            elif depth == 0 and expect_name and (c.isalpha() or c in "_$"):
+                j = i + 1
+                while j < n and (code[j].isalnum() or code[j] in "_$"):
+                    j += 1
+                out.add(code[i:j])
+                expect_name = False
+                i = j
+            else:
+                if depth == 0:
+                    expect_name = False
+                i += 1
+    return out
 
 
 def strip_hash_comments(src):
@@ -509,7 +642,9 @@ def main():
         if is_qml:
             ids = set(re.findall(r"\bid\s*:\s*([A-Za-z_]\w*)", code))
             aliases = set(re.findall(r"(?m)^\s*import\s+\S+(?:\s+[\d.]+)?\s+as\s+(\w+)", src))
-            known = avail | builtins | ids | aliases | JS_GLOBALS | set(re.findall(r"\b(?:property|required property)\s+\w+\s+([A-Za-z_]\w*)", code))
+            known = (avail | builtins | ids | aliases | JS_GLOBALS
+                     | set(re.findall(r"\b(?:property|required property)\s+\w+\s+([A-Za-z_]\w*)", code))
+                     | js_locals(code))
             for ln, line in enumerate(code.split("\n"), 1):
                 if re.match(r"\s*(import|pragma)\b", line):
                     continue

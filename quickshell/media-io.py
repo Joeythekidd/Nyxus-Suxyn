@@ -9,6 +9,7 @@ import json
 import os
 import re
 import socket
+import stat
 import subprocess
 import time
 import sys
@@ -22,6 +23,7 @@ from nyxus_safe import log_exc  # noqa: E402
 LIB = Path.home() / ".local/share/nyxus/media/library.json"
 CFG = Path.home() / ".config/nyxus/media.json"
 AWAY = LIB.with_name("library-away.json")
+FIRST_READ = LIB.with_name("library-first")     # there while the library is read for the first time
 MIX_DIR = Path.home() / ".local/share/nyxus/media/mixes"
 KEEPS = str(Path.home() / "Music/NYXUS Keeps")
 CACHE = Path.home() / ".cache/nyxus"
@@ -547,6 +549,40 @@ def _load_cfg() -> dict:
     return _safe.read_json(CFG, validate=_is_dict, look=True)[0] or {}
 
 
+def _json_of(path: Path) -> dict:
+    """What Media wrote for itself ({} when there is nothing of use). A byte that is no text spoils one name, not the library."""
+    try:
+        d = json.loads(path.read_bytes().decode("utf-8", "replace"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, RecursionError) as e:
+        log_exc(f"media {path.name}", e)
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _music_dir() -> Path:
+    """The person's own music folder: "Musik", "Música", ... in a home that was made in another language."""
+    home = Path.home()
+    try:
+        text = (Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs").read_text(errors="replace")
+        said = re.findall(r'^\s*XDG_MUSIC_DIR="([^"]*)"', text, re.M)
+    except OSError:
+        said = []
+    p = Path(said[-1].replace("$HOME", str(home), 1)) if said else home / "Music"
+    if not p.is_absolute() or p == home or (os.path.lexists(home / "Music") and not os.path.lexists(p)):
+        return home / "Music"               # the home itself stands for "none"
+    return p
+
+
+def _wanted(cfg: dict) -> list[str]:
+    """The music folders that are asked for, there or not."""
+    raw, home = cfg.get("folders"), str(Path.home() / "Music")
+    out = [str(Path(p).expanduser()) for p in raw if isinstance(p, str) and p] if isinstance(raw, list) else []
+    # ~/Music that was only ever the default, in a home that has another name for it
+    return [str(_music_dir()) if p == home and not os.path.lexists(p) else p for p in out] or [str(_music_dir())]
+
+
 def _save_cfg(cfg: dict) -> str:
     """"" or why it was not saved; told as a notification too, for most of these answers are not read."""
     err = _safe.write_json(CFG, cfg, indent=2, validate=_is_dict)
@@ -878,11 +914,8 @@ def _itunes_artist_genre(name: str, timeout: float = 10.0) -> str:
 
 
 def _artist_genres() -> dict:
-    try:
-        d = json.loads(ARTIST_GENRE.read_text())
-        return d if isinstance(d, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
+    d = _json_of(ARTIST_GENRE)
+    return d if isinstance(d, dict) else {}
 
 
 def _save_artist_genres(d: dict) -> None:
@@ -1128,34 +1161,36 @@ AUDIO_EXT = {
 
 
 def _folders(cfg: dict) -> list[Path]:
-    raw = cfg.get("folders")
-    if isinstance(raw, list) and raw:
-        out = [Path(p).expanduser() for p in raw if p]
-    else:
-        out = [Path.home() / "Music"]
-    return [p for p in out if p.is_dir()]
+    return [Path(p) for p in _wanted(cfg) if os.path.isdir(p)]
 
 
-def _folders_away(cfg: dict) -> bool:
+def _folders_away(cfg: dict, lib: dict | None = None) -> bool:
     """None of the music folders is there, but there were some: chosen ones, or ~/Music with songs Media knew, or as a link that
-    leads nowhere (an outside drive). False for somebody who never had a ~/Music. Asked after the scan: that is what files the lost songs."""
+    leads nowhere (an outside drive). False for somebody who never had a ~/Music. Asked after the scan: that is what files the lost
+    songs; before it they still stand in `lib`."""
     if _folders(cfg):
         return False
     if [p for p in cfg.get("folders") or [] if p]:
         return True
-    d = Path.home() / "Music"
-    return d.is_symlink() or any(k.startswith(f"{d}/") for k in _away())
+    d = _music_dir()
+    return d.is_symlink() or any(k.startswith(f"{d}/") for k in (*(lib or ()), *_away()))
 
 
-def _walk_audio(folders: list[Path]) -> list[Path]:
-    found: list[Path] = []
+def _walk_audio(folders: list[Path]):
+    """Every music file in the folders with its stat(), as they are found. A pipe or a device that is called like a song is
+    none: to read it would wait for ever."""
     for root in folders:
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if not d.startswith(".")]
             for name in filenames:
                 if os.path.splitext(name)[1].lower() in AUDIO_EXT:
-                    found.append(Path(dirpath) / name)
-    return found
+                    path = Path(dirpath) / name
+                    try:
+                        st = path.stat()
+                    except OSError:
+                        continue
+                    if stat.S_ISREG(st.st_mode):
+                        yield path, st
 
 
 def _meta_from_path(path: Path, st: os.stat_result) -> dict:
@@ -1175,7 +1210,7 @@ def _meta_from_path(path: Path, st: os.stat_result) -> dict:
     if len(parts) >= 3:
         rec["album"] = parts[-2]
         rec["artist"] = parts[-3]
-        if rec["artist"] in ("Music", "NYXUS Keeps"):
+        if rec["artist"] in ("Music", "NYXUS Keeps", _music_dir().name):
             rec["artist"] = ""
     if path.suffix.lower() == ".flac":
         tags = _flac_tags(path)
@@ -1263,32 +1298,36 @@ def _probe(path: Path, timeout: float = 12.0) -> dict:
         return {}
 
 
-def _scan_library(cfg: dict) -> dict:
-    """Incremental walk of the configured folders into library.json.
+def _scan_library(cfg: dict, tell=None) -> dict:
+    """Incremental walk of the configured folders into library.json. `tell(n, kept)` hears how many songs it has gone through,
+    and whether what was read of them was just written: a first reading takes minutes, and it goes on where it was broken off.
 
     Tape keeps dropping FLACs into NYXUS Keeps; Media used to only *read*
     the cache GTK last wrote, so the count froze while the tape ran.
     """
-    lib: dict = {}
-    try:
-        lib = json.loads(LIB.read_text())
-    except (OSError, json.JSONDecodeError):
-        lib = {}
-    if not isinstance(lib, dict):
-        lib = {}
-    files = _walk_audio(_folders(cfg))
+    lib = _json_of(LIB)
     dirty = False
-    live = {}
-    fresh = set()
-    first_scan = not lib
+    live: dict = {}
+    fresh: set = set()
+    first_scan = not lib or FIRST_READ.exists()
     away: dict | None = None
     now = int(time.time())
-    for path in files:
-        key = str(path)
+    wrote = time.monotonic()
+    if first_scan:
         try:
-            st = path.stat()
-        except OSError:
-            continue
+            LIB.parent.mkdir(parents=True, exist_ok=True)
+            FIRST_READ.touch()
+        except OSError as e:
+            log_exc("media first reading", e)
+    for path, st in _walk_audio(_folders(cfg)):
+        key = str(path)
+        if tell and live:
+            kept = len(fresh) > 0 and time.monotonic() - wrote > 45
+            if kept:
+                _write_library({**lib, **live}, fresh)
+                fresh.clear()
+                wrote = time.monotonic()
+            tell(len(live), kept)
         ent = lib.get(key)
         if not (isinstance(ent, dict)
                 and ent.get("mtime") == int(st.st_mtime)
@@ -1322,35 +1361,36 @@ def _scan_library(cfg: dict) -> dict:
         dirty = True
         _away_keep(gone, away)
     if dirty:
-        LIB.parent.mkdir(parents=True, exist_ok=True)
-        with _LibLock():
-            # enrich may have written since we read: keep its newer records
-            # for every file this scan did not re-read itself.
-            try:
-                cur = json.loads(LIB.read_text())
-            except (OSError, json.JSONDecodeError):
-                cur = {}
-            if isinstance(cur, dict):
-                for k, ent in live.items():
-                    c = cur.get(k)
-                    if (k not in fresh and isinstance(c, dict)
-                            and c.get("mtime") == ent.get("mtime")
-                            and c.get("size") == ent.get("size")
-                            and c.get("artv") == ent.get("artv")):
-                        live[k] = c
-            tmp = LIB.with_name(f"library.{os.getpid()}.tmp")
-            tmp.write_text(json.dumps(live))
-            tmp.replace(LIB)
+        _write_library(live, fresh)
+    if first_scan:
+        try:
+            FIRST_READ.unlink(missing_ok=True)
+        except OSError as e:
+            log_exc("media first reading", e)
     return live
+
+
+def _write_library(live: dict, fresh: set) -> None:
+    LIB.parent.mkdir(parents=True, exist_ok=True)
+    with _LibLock():
+        # enrich may have written since we read: keep its newer records
+        # for every file this scan did not re-read itself.
+        cur = _json_of(LIB)
+        for k, ent in live.items():
+            c = cur.get(k)
+            if (k not in fresh and isinstance(c, dict)
+                    and c.get("mtime") == ent.get("mtime")
+                    and c.get("size") == ent.get("size")
+                    and c.get("artv") == ent.get("artv")):
+                live[k] = c
+        tmp = LIB.with_name(f"library.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(live))
+        tmp.replace(LIB)
 
 
 def _away() -> dict:
     """What Media knew of songs that are not there now. Without it a drive that was away once had to be read all over again."""
-    try:
-        d = json.loads(AWAY.read_text())
-    except (OSError, ValueError):
-        return {}
-    return d if isinstance(d, dict) else {}
+    return _json_of(AWAY)
 
 
 def _away_keep(gone: dict, had: dict | None) -> None:
@@ -1406,10 +1446,7 @@ def cmd_enrich() -> None:
     except OSError:
         json.dump({"ok": True, "busy": True}, sys.stdout)
         return
-    try:
-        lib = json.loads(LIB.read_text())
-    except (OSError, json.JSONDecodeError):
-        lib = {}
+    lib = _json_of(LIB)
     todo = [k for k, e in lib.items() if _needs_enrich(e)]
     waiting = len(todo)
     given = [int(x) for x in sys.argv[2:4] if x.isdigit()]
@@ -1431,10 +1468,7 @@ def cmd_enrich() -> None:
             return
         _disk_class("2")                            # whoever wants the library now must not wait for an idle disk
         with _LibLock():
-            try:
-                cur = json.loads(LIB.read_text())
-            except (OSError, json.JSONDecodeError):
-                cur = {}
+            cur = _json_of(LIB)
             for k, upd in batch.items():
                 c = cur.get(k)
                 if isinstance(c, dict) and c.get("mtime") == upd["mtime"]:
@@ -1692,8 +1726,8 @@ def cmd_played() -> None:
     eof = len(sys.argv) > 4 and sys.argv[4] == "eof"
     dur = 0.0
     try:
-        dur = float((json.loads(LIB.read_text()).get(path) or {}).get("duration") or 0)
-    except (OSError, json.JSONDecodeError, AttributeError):
+        dur = float((_json_of(LIB).get(path) or {}).get("duration") or 0)
+    except (TypeError, ValueError, AttributeError):
         dur = 0.0
     counted = eof or secs >= 240 or (dur > 0 and secs >= dur * 0.5) or (dur <= 0 and secs >= 60)
     skipped = not counted and secs < 30
@@ -1716,7 +1750,7 @@ def cmd_played() -> None:
 
 def _history(limit: int = 400) -> list:
     try:
-        lines = HISTORY.read_text(encoding="utf-8").splitlines()
+        lines = HISTORY.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return []
     out = []
@@ -1726,7 +1760,10 @@ def _history(limit: int = 400) -> list:
         except ValueError:
             continue
         if isinstance(j, dict) and j.get("path"):
-            out.append({"t": int(j.get("t") or 0), "path": str(j["path"])})
+            try:
+                out.append({"t": int(j.get("t") or 0), "path": str(j["path"])})
+            except (TypeError, ValueError, OverflowError):
+                continue
         if len(out) >= limit:
             break
     return out
@@ -1810,9 +1847,30 @@ def cmd_heard() -> None:
 def cmd_history_clear() -> None:
     """Clears the listening history and the play counts (asked first by the UI).
     The old history is kept beside it as history.jsonl.<date>, not erased."""
+    with _Locked("stats"):
+        st = _stats_held(change=True)
+        changed = False
+        for k, ent in list(st.items()):
+            if k == "__taken" or not isinstance(ent, dict):
+                continue
+            if "plays" in ent or "last" in ent:
+                ent.pop("plays", None)
+                ent.pop("last", None)
+                changed = True
+                if not any(v for v in ent.values()):
+                    st.pop(k, None)
+        if changed:
+            err = _safe.write_json(STATS, st, validate=_is_dict)      # keeps the last good one as .bak
+            if err:
+                raise _NotKept(err[:1].upper() + err[1:] + ".")
     with _Locked("history"):
         if HISTORY.exists():
             HISTORY.replace(HISTORY.with_name(f"history.jsonl.{time.strftime('%Y%m%d-%H%M%S')}"))
+    with _Locked("mixes"):
+        try:
+            (DATA / "mixes-today.json").unlink()
+        except FileNotFoundError:
+            pass
     json.dump({"ok": True}, sys.stdout)
 
 
@@ -2118,7 +2176,7 @@ def cmd_folders() -> None:
     """folders add PATH | folders remove PATH | folders reset"""
     op = sys.argv[2] if len(sys.argv) > 2 else ""
     cfg = _load_cfg()
-    cur = [str(p) for p in (cfg.get("folders") or [])] or [str(Path.home() / "Music")]
+    cur = _wanted(cfg)
     if op == "add" and len(sys.argv) > 3:
         p = str(Path(sys.argv[3]).expanduser())
         if not Path(p).is_dir():
@@ -2128,10 +2186,10 @@ def cmd_folders() -> None:
     elif op == "remove" and len(sys.argv) > 3:
         cur = [p for p in cur if p != sys.argv[3]]
     elif op == "reset":
-        cur = [str(Path.home() / "Music")]
+        cur = [str(_music_dir())]
     else:
         return json.dump({"ok": False, "error": "unknown folders command"}, sys.stdout)
-    cfg["folders"] = cur or [str(Path.home() / "Music")]
+    cfg["folders"] = cur or [str(_music_dir())]
     err = _save_cfg(cfg)
     json.dump({"ok": False, "error": err} if err else {"ok": True, "folders": cfg["folders"]}, sys.stdout)
 
@@ -2281,10 +2339,7 @@ def _auto_mixes_on(cfg: dict, argv: list | None = None) -> bool:
     for a in (sys.argv[2:] if argv is None else argv):
         if a.startswith("--auto-mixes="):
             return a.split("=", 1)[1].strip().lower() not in ("off", "false", "0", "no")
-    try:
-        v = json.loads(SETTINGS.read_text()).get("app_media_auto_mixes")
-    except (OSError, json.JSONDecodeError, AttributeError):
-        v = None
+    v = _json_of(SETTINGS).get("app_media_auto_mixes")
     if isinstance(v, bool):
         return v
     return bool(cfg.get("auto_mixes", True))
@@ -2324,16 +2379,49 @@ def _brained(what: str, *args):
         return None
 
 
+def cmd_look() -> None:
+    """look: goes through the music folders and brings library.json up to date, one at a time. It says how far it is while it does,
+    a line at a time: {"read": N}, with "kept" when what was read so far can be listed; at the end {"ok", "changed", "songs"}."""
+    CACHE.mkdir(parents=True, exist_ok=True)
+    fh = open(CACHE / "media-look.lock", "a")
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX)     # another one is at it: its work is as good
+        print(json.dumps({"ok": True, "changed": True, "songs": len(_json_of(LIB))}), flush=True)
+        return
+    said = 0.0
+
+    def tell(n: int, kept: bool) -> None:
+        nonlocal said
+        if kept or time.monotonic() - said > 0.25:
+            said = time.monotonic()
+            print(json.dumps({"read": n, **({"kept": True} if kept else {})}), flush=True)
+
+    def stamp():
+        try:
+            st = LIB.stat()
+            return st.st_ino, st.st_mtime_ns
+        except OSError:
+            return None
+    was = stamp()
+    try:
+        lib = _scan_library(_load_cfg(), tell)
+    except OSError as e:
+        log_exc("media look", e)
+        print(json.dumps({"ok": False, "error": f"The library could not be written: {e.strerror or e}."}), flush=True)
+        return
+    print(json.dumps({"ok": True, "changed": stamp() != was, "songs": len(lib)}), flush=True)
+
+
 def cmd_list() -> None:
-    """list [names] [--parts [have=SIG]]: everything at once. `names`: with artist and title as they were read from the file names."""
+    """list [names] [--known] [--parts [have=SIG]]: everything at once. `names`: with artist and title as they were read from the
+    file names. `--known`: the library as it was read last, no folder is looked into (`look` does that)."""
     cfg = _load_cfg()
-    lib = _scan_library(cfg)
+    lib = _json_of(LIB) if "--known" in sys.argv[2:] else _scan_library(cfg)
     auto = _auto_mixes_on(cfg)
     gcache = {}
-    try:
-        gcache = json.loads(GENRE_CACHE.read_text())
-    except (OSError, json.JSONDecodeError):
-        gcache = {}
+    gcache = _json_of(GENRE_CACHE)
     if not isinstance(gcache, dict):
         gcache = {}
     stats = _stats()
@@ -2486,8 +2574,9 @@ def cmd_list() -> None:
         "history": hist,
         "radio": _radio_rows(),
         "folders": [str(p) for p in _folders(cfg)],      # those that are there; folderCfg names all of them
-        "away": _folders_away(cfg),
-        "folderCfg": [str(p) for p in (cfg.get("folders") or [])] or [str(Path.home() / "Music")],
+        "away": _folders_away(cfg, lib),
+        "folderCfg": _wanted(cfg),
+        "ownFolder": str(_music_dir()),
         "albumCount": len(albums),
         "trackCount": len(tracks),
         "genreCount": len(genres),
@@ -2804,39 +2893,50 @@ def _mpv_cmd(cmd: list) -> bool:
         return False
 
 
-def _kill_stale_players() -> None:
-    """Stop every mpv bound to our IPC socket. Unlinking the socket does not
-    kill them — that is how a pile of headless players kept audio going with
-    no window (owner, third time)."""
-    marker = str(SOCK)
-    me = os.getpid()
+def _own_players() -> list[int]:
+    """Every mpv that was started for our socket, whether it still answers there or not."""
+    want, out = f"--input-ipc-server={SOCK}", []
     for ent in os.listdir("/proc"):
-        if not ent.isdigit():
-            continue
-        pid = int(ent)
-        if pid == me:
+        if not ent.isdigit() or int(ent) == os.getpid():
             continue
         try:
-            raw = Path(f"/proc/{pid}/cmdline").read_bytes()
+            argv = Path(f"/proc/{ent}/cmdline").read_bytes().decode("utf-8", "surrogateescape").split("\0")
+            dead = Path(f"/proc/{ent}/stat").read_text(errors="replace").rpartition(")")[2].split()[:1] == ["Z"]
         except OSError:
             continue
-        cmd = raw.replace(b"\0", b" ").decode("utf-8", "replace")
-        if "mpv" in cmd and marker in cmd:
+        if want in argv and not dead and any(Path(x).name == "mpv" for x in argv[:3]):
+            out.append(int(ent))
+    return out
+
+
+def _kill_stale_players(but: int = 0) -> None:
+    """Stop every mpv bound to our IPC socket (`but`: except this one). Unlinking the socket does not
+    kill them — that is how a pile of headless players kept audio going with
+    no window (owner, third time).
+    It is over when they are gone, not when they were asked to go: one that hangs (its drive went away) went on beside the new
+    player, and one that ended late took the socket of the new player with it."""
+    for sig, wait in ((15, 1.5), (9, 1.5)):
+        left = [p for p in _own_players() if p != but]
+        for pid in left:
             try:
-                os.kill(pid, 15)
+                os.kill(pid, sig)
             except OSError:
                 pass
-    try:
-        SOCK.unlink()
-    except OSError:
-        pass
+        end = time.monotonic() + wait
+        while left and time.monotonic() < end:
+            time.sleep(0.03)
+            left = [p for p in _own_players() if p != but]
+        if not left:
+            break
+    if not but:
+        try:
+            SOCK.unlink()
+        except OSError:
+            pass
 
 
 def cmd_care() -> None:
-    try:
-        lib = json.loads(LIB.read_text())
-    except (OSError, json.JSONDecodeError):
-        lib = {}
+    lib = _json_of(LIB)
     # app/media 2026-11-30: library.json is {path: record} (since _scan_library
     # was written). This read `lib["tracks"]`, which never exists, so Care
     # reported "0 songs · 0 kept · 0 missing" on every library.
@@ -2906,11 +3006,17 @@ def _bridge_alive() -> bool:
     return pid > 0 and _pid_alive(pid, "media-mpris.py")
 
 
-def _start_bridge() -> bool:
+def _start_bridge(new: bool = False) -> bool:
     """The MPRIS face of this player, so the bar, the flyout, the lock screen
     and the media keys can see and drive it. One per player; it exits by
     itself when mpv goes away."""
-    if os.environ.get("NYXUS_MEDIA_NO_MPRIS") or not BRIDGE.is_file() or _bridge_alive():
+    if os.environ.get("NYXUS_MEDIA_NO_MPRIS") or not BRIDGE.is_file():
+        return False
+    for _ in range(40 if new else 0):       # the one of the player before is on its way out: it does not speak for this one
+        if not _bridge_alive():
+            break
+        time.sleep(0.05)
+    if _bridge_alive():
         return False
     subprocess.Popen([sys.executable, "-I", str(BRIDGE), str(SOCK)],
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -2923,11 +3029,13 @@ def _seek_when_ready(pos: float, wait: float = 4.0) -> None:
     while time.time() - t0 < wait:
         r = _mpv_ask([["get_property", "duration"]])
         if r and r.get(0):
-            _mpv_cmd(["seek", pos, "absolute"])
+            if pos < float(r[0]) - 2:          # a song that was heard to its end starts again
+                _mpv_cmd(["seek", pos, "absolute"])
             return
         time.sleep(0.15)
 
 
+NO_ANSWER = "The player does not answer. Try again in a moment."
 PLAY_WAIT = 5.0       # seconds: a player that has not answered by then hangs
 PLAY_LOCK = CACHE / "media-play.lock"
 
@@ -2987,7 +3095,7 @@ def _play_in_player(start: int) -> str | None:
         ask("set_property", "pause", False)
         return ""
     except (TimeoutError, BlockingIOError):
-        return "The player does not answer. Try again in a moment."
+        return NO_ANSWER
     except ValueError:
         return "The player could not play this list."
     except OSError:                           # not there, or it ended just now
@@ -3006,12 +3114,25 @@ def _last_session() -> dict:
 def cmd_play() -> None:
     raw = sys.argv[2] if len(sys.argv) > 2 else sys.stdin.read()
     req = json.loads(raw)
+    said = ""
     if req.get("resume"):
         ses = _last_session()
-        req["paths"] = ses.get("paths") or []
-        req["start"] = ses.get("index") or 0
+        req["paths"] = [str(p) for p in (ses.get("paths") or []) if p]
+        req["start"] = max(0, min(int(ses.get("index") or 0), len(req["paths"]) - 1))
         req["pos"] = ses.get("pos") or 0
         req["shuffle"] = False
+        way = int(req.get("step") or 0)           # 1: Next was pressed while no player runs, -1: Previous
+        if way and req["paths"]:
+            req["pos"] = 0
+            req["start"] += way
+            if req["start"] < 0:
+                req["start"], said = 0, FIRST_SONG
+            elif req["start"] >= len(req["paths"]):
+                more, why = _more_songs(req["paths"])
+                if not more:
+                    json.dump({"ok": True, "said": why}, sys.stdout)
+                    return
+                req["paths"] += more
     else:
         _brained("note_source", req.get("source"))
     paths = [str(p) for p in (req.get("paths") or []) if p]
@@ -3021,6 +3142,10 @@ def cmd_play() -> None:
         json.dump({"ok": False, "error": "nothing to play"}, sys.stdout)
         return
     start = max(0, min(start, len(paths) - 1))
+    near = paths[start:start + 60] + paths[:60]
+    if not any(_there(p) or os.path.isdir(os.path.dirname(p)) for p in near):        # the drive, not a song: the queue at hand stays
+        json.dump({"ok": False, "error": _not_there(paths[start:] + paths[:start])}, sys.stdout)
+        return
     if req.get("shuffle") and len(paths) > 1:
         import random
         head = paths[start]
@@ -3051,13 +3176,16 @@ def cmd_play() -> None:
         json.dump({"ok": False, "error": why}, sys.stdout)
         return
     if why is not None:
+        pid = (_mpv_ask([["get_property", "pid"]]) or {}).get(0)
+        if isinstance(pid, int) and pid in _own_players():
+            _kill_stale_players(but=pid)              # one that lost its socket to this one
         lock_fh.close()
         if not ee_live:
             _apply_eq_to_mpv(enabled, bands, plan)
         if pos > 1:
             _seek_when_ready(pos)
         _start_bridge()
-        json.dump({"ok": True, "n": len(paths), "via": "ipc"}, sys.stdout)
+        json.dump({"ok": True, "n": len(paths), "via": "ipc", **({"said": said} if said else {})}, sys.stdout)
         return
     _kill_stale_players()
     cfg = _load_cfg()
@@ -3074,7 +3202,7 @@ def cmd_play() -> None:
         f"--gapless-audio={'yes' if cfg.get('gapless', True) else 'no'}",
         "--prefetch-playlist=yes",
         f"--replaygain={rg if rg in ('track', 'album') else 'no'}",
-        f"--volume={max(0, min(VOL_MAX, int(cfg.get('volume') or 80)))}",
+        f"--volume={_volume(cfg)}",
         f"--speed={_clampf(cfg.get('speed') or 1, 0.5, 2.0, 1.0):g}",
         f"--input-ipc-server={SOCK}",
         f"--playlist-start={start}",
@@ -3088,17 +3216,25 @@ def cmd_play() -> None:
         argv.insert(-1, f"--af={af}")
     if os.environ.get("NYXUS_MEDIA_AO"):          # tests: "null" so nothing is ever played out loud
         argv.insert(1, "--ao=" + os.environ["NYXUS_MEDIA_AO"])
-    subprocess.Popen(
-        argv,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=True,
-        env=os.environ.copy(),
-    )
-    for _ in range(30):                     # the bridge needs the socket to exist
-        if SOCK.exists():
+    try:
+        player = subprocess.Popen(
+            argv,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            env=os.environ.copy(),
+        )
+    except OSError as e:
+        log_exc("media player", e)
+        json.dump({"ok": False, "error": "The player (mpv) could not be started."}, sys.stdout)
+        return
+    for _ in range(200):                    # the bridge needs the socket to exist; and a choice made before it does would start a second player
+        if SOCK.exists() or player.poll() is not None:
             break
         time.sleep(0.05)
+    if player.poll() is not None and not SOCK.exists():
+        json.dump({"ok": False, "error": "The player (mpv) ended as soon as it was started."}, sys.stdout)
+        return
     for _ in range(40 if SOCK.exists() else 0):     # and the next choice writes PLAYLIST anew: this one has to be read by then
         r = _mpv_ask([["get_property", "playlist/0/filename"]])
         if r and r.get(0) != str(PLAYLIST):
@@ -3107,14 +3243,156 @@ def cmd_play() -> None:
     lock_fh.close()
     if pos > 1:
         _seek_when_ready(pos)
-    _start_bridge()
-    json.dump({"ok": True, "n": len(paths), "via": "mpv"}, sys.stdout)
+    _start_bridge(new=True)
+    json.dump({"ok": True, "n": len(paths), "via": "mpv", **({"said": said} if said else {})}, sys.stdout)
 
 
 def cmd_stop() -> None:
     _mpv_cmd(["stop"])
-    _kill_stale_players()
+    with _Locked("play"):
+        _kill_stale_players()
     json.dump({"ok": True}, sys.stdout)
+
+
+# ── the two ends of the queue (T-0279) ──────────────────────────────────────
+# Every way to Next and Previous ends here: the window calls `ctl next`, and media-mpris.py (the bar, the media keys, the lock
+# screen) does too, as soon as the player itself has nothing to go to. A press that does nothing says why.
+GO_ON = 25                              # so many songs are put behind the last one
+LAST_SONG = "That was the last song."
+FIRST_SONG = "That is the first song."
+NOT_PLAYING = "Nothing is playing yet. Start a song first."
+
+
+def _volume(cfg: dict) -> int:
+    """The volume the next player opens with. The player before 2.0 wrote a share (0.85), which is not 0 %."""
+    v = cfg.get("volume")
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or not v > 0:
+        return 80
+    if isinstance(v, float) and v <= 1:
+        v = v * 100
+    return max(1, min(VOL_MAX, int(round(v))))
+
+
+def _switch(key: str, default: bool) -> bool:
+    """A switch of Settings."""
+    v = (_safe.read_json(SETTINGS, validate=_is_dict, look=True)[0] or {}).get(key)
+    return v if isinstance(v, bool) else default
+
+
+def _is_stream(p) -> bool:
+    return "://" in str(p)
+
+
+def _there(p: str) -> bool:
+    return _is_stream(p) or os.path.isfile(p)
+
+
+def _not_there(paths: list[str]) -> str:
+    """Why none of these songs can be played: their files are gone, or everything that was on that drive is."""
+    p = paths[0]
+    if os.path.isdir(os.path.dirname(p)):
+        return f"“{Path(p).stem}” is not there any more." if len(set(paths)) == 1 else "These songs are not there any more."
+    return "The music is not there. Is its drive plugged in?"
+
+
+def _more_songs(queue: list[str]) -> tuple[list[str], str]:
+    """What plays after the last song of `queue`: more of the library, what is like that song first, nothing twice.
+    ([], the word to say) when there is nothing, or when it is switched off (Settings, Media, "Keep playing")."""
+    if not _switch("app_media_keep_playing", True):
+        return [], LAST_SONG
+    have = set(queue)
+    line = _brained("go_on", queue[-1] if queue else "", have, 8 * GO_ON)
+    if not line:                        # nothing is worked out yet, or there are only short pieces and recordings: any of them will do
+        import random
+        line = [p for p in _read_json(LIB, {}) if p not in have]
+        random.shuffle(line)
+    out = []
+    for p in line[:40 * GO_ON]:
+        if _there(p):
+            out.append(p)
+            if len(out) == GO_ON:
+                break
+    if out or not line:
+        return out, "" if out else LAST_SONG
+    return [], LAST_SONG if os.path.isdir(os.path.dirname(line[0])) else LAST_SONG + " The rest of your music is not there. Is its drive plugged in?"
+
+
+def _place(count: int) -> tuple[int, float]:
+    """Where the queue of a player that came to rest stands: the song that was heard last, and how far (0 when it was heard to its end)."""
+    ses = _last_session()
+    i = ses.get("index")
+    if not isinstance(i, int) or not 0 <= i < count or len(ses.get("paths") or []) != count:
+        return max(0, count - 1), 0.0
+    return i, _clampf(ses.get("pos"), 0, 1e9)
+
+
+def _go(way: str) -> dict:
+    """next · prev · play (the queue has ended: its song once more) · on (the last song has just ended by itself)"""
+    if way == "next":
+        did: dict = {}
+        if _mpv_ask([["playlist-next", "weak"]], errors=did) is None:
+            return {"ok": False, "error": NOT_PLAYING}
+        if did.get(0) == "success":
+            return {"ok": True}
+        if not did:
+            return {"ok": False, "error": NO_ANSWER}
+    with _Locked("play"):
+        props = ["playlist-pos", "playlist", "idle-active", "loop-playlist", "user-data/nyxus/hold"]
+        did = {}
+        # another press may have been here while this one waited
+        r = _mpv_ask(([["playlist-next", "weak"]] if way == "next" else [["get_property", "pid"]]) + [["get_property", p] for p in props], 6.0, did)
+        if r is None:
+            return {"ok": False, "error": NOT_PLAYING}
+        if way == "next" and did.get(0) == "success":
+            return {"ok": True}
+        if len(r) < 6 or not isinstance(r[2], list):
+            return {"ok": False, "error": NO_ANSWER}
+        queue = [str(e.get("filename") or "") for e in r[2] if isinstance(e, dict)]
+        n, at, idle = len(queue), r[1] if isinstance(r[1], int) else -1, r[3] is True
+        if not n:
+            return {"ok": False, "error": NOT_PLAYING}
+        if way in ("play", "prev") and (idle or at < 0):
+            i, pos = _place(n)
+            if not _there(queue[i]):
+                return {"ok": False, "error": _not_there([queue[i]])}
+            _mpv_ask([["playlist-play-index", i], ["set_property", "pause", False]])
+            if way == "play" and pos > 1:
+                _seek_when_ready(pos)
+            return {"ok": True}
+        if way == "play":
+            _mpv_ask([["set_property", "pause", False]])
+            return {"ok": True}
+        if way == "prev":
+            back = list(range(at - 1, -1, -1)) + (list(range(n - 1, at, -1)) if r[4] in ("inf", "yes", True) else [])
+            i = next((i for i in back[:400] if _there(queue[i])), None)
+            if i is not None:             # by its place: after `playlist-prev` mpv goes on backwards at the next file that is gone
+                _mpv_ask([["playlist-play-index", i]])
+                return {"ok": True}
+            _mpv_ask([["seek", 0, "absolute"]])
+            return {"ok": True, "said": FIRST_SONG if not back else "The songs before this one are not there any more."}
+        if way == "on" and (not idle or r[5] is True):
+            return {"ok": True}           # something plays already, or the sleep timer waits for this end
+        if way == "on" and _is_stream(queue[-1]):
+            return {"ok": True, "said": "The station has ended, or the connection to it was lost."}
+        if way == "on" and not _switch("app_media_keep_playing", True):
+            return {"ok": True}           # it ends where the person wants it to end; the window says it
+        more, why = _more_songs(queue)
+        if not more:
+            return {"ok": True, "said": why}
+        did = {}
+        _mpv_ask([["loadfile", p, "append"] for p in more] + [["playlist-play-index", n]], 3.0, did)
+        if did.get(len(more)) != "success":
+            return {"ok": False, "error": "The player could not go on. Try again in a moment."}
+        return {"ok": True, "more": len(more)}
+
+
+def _word(text: str) -> None:
+    """A short word on the screen, for a press that no window answers. The next one takes its place."""
+    try:
+        subprocess.Popen(["notify-send", "-a", "Media", "-i", "nyxus-media", "-t", "4000", "-h", "string:x-canonical-private-synchronous:nyxus-media",
+                          "Media", text], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError as e:
+        log_exc("media word", e)
 
 
 def cmd_auto(on: bool) -> None:
@@ -3479,9 +3757,10 @@ AUDIO_EXT = {".mp3", ".flac", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", "
 VOL_MAX = 100          # never above 100: the Deep Bass chain keeps its headroom
 
 
-def _mpv_ask(cmds: list[list], wait: float = 1.0) -> dict | None:
+def _mpv_ask(cmds: list[list], wait: float = 1.0, errors: dict | None = None) -> dict | None:
     """Send several commands on one connection, return {index: data} or None if no player. After `wait` seconds what has not
-    been answered is missing from it (None is an answer: the player does not know)."""
+    been answered is missing from it (None is an answer: the player does not know). `errors` gets the player's word on each:
+    "success", or why not."""
     try:
         s = socket.socket(socket.AF_UNIX)
         s.settimeout(max(0.8, wait))
@@ -3511,6 +3790,8 @@ def _mpv_ask(cmds: list[list], wait: float = 1.0) -> dict | None:
                 rid = m.get("request_id")
                 if isinstance(rid, int) and 1 <= rid <= len(cmds):
                     out[rid - 1] = m.get("data") if m.get("error") == "success" else None
+                    if errors is not None:
+                        errors[rid - 1] = str(m.get("error"))
     finally:
         s.close()
     return out
@@ -3568,7 +3849,7 @@ def cmd_status() -> None:
         if busy:
             json.dump({"alive": True, "busy": True}, sys.stdout)
             return
-    if r is None:
+    if r is None or (r.get(12) is True and not r.get(6)):      # no player, or one that was stopped and has no queue
         # Nothing playing: say what the last session was, so the window can
         # offer to pick up where it left off (Apple Music / Spotify do).
         ses = _last_session()
@@ -3590,6 +3871,9 @@ def cmd_status() -> None:
     md = g(10) if isinstance(g(10), dict) else {}
     lp, lf = g(7), g(8)
     loop = "one" if lf in (True, "inf", "yes") else ("all" if lp in ("inf", "yes", True) else "off")
+    if g(12) is True:                       # the queue came to its end: what "play" starts now
+        i, at = _place(int(g(6) or 0))
+        extra["session"] = {"count": int(g(6) or 0), "index": i, "pos": at, "path": str((_mpv_ask([["get_property", f"playlist/{i}/filename"]]) or {}).get(0) or "")}
     json.dump({
         "alive": True, "paused": g(0) is True, "pos": g(1) or 0, "dur": g(2) or 0,
         "volume": g(3) if g(3) is not None else 100, "mute": g(4) is True,
@@ -3605,12 +3889,22 @@ def cmd_status() -> None:
 def cmd_ctl() -> None:
     """ctl <op> [arg...]: toggle play pause next prev seek-abs S seek-rel S volume N mute
     shuffle on|off loop off|one|all play-index N remove-index N... move N N append PATH...
-    N is a row of the queue, or N@ID (see _queue_places)."""
+    hold on|off (the queue ends where it ends: a sleep timer waits for it)
+    N is a row of the queue, or N@ID (see _queue_places). `tell` at the end of next, prev, play, toggle, on: what there is to
+    say comes as a notification, for a press that no window answers."""
     a = sys.argv[2:]
     if not a:
         json.dump({"ok": False, "error": "no command"}, sys.stdout)
         return
     op, rest = a[0], a[1:]
+    if op in ("toggle", "play") and (_mpv_ask([["get_property", "idle-active"]]) or {}).get(0) is True:
+        op = "again"
+    if op in ("next", "prev", "on", "again"):
+        out = _go("play" if op == "again" else op)
+        if rest[-1:] == ["tell"] and (out.get("said") or out.get("error")):
+            _word(out.get("said") or out["error"])
+        json.dump(out, sys.stdout)
+        return
     cmds: list[list] = []
     try:
         if op == "toggle":
@@ -3619,10 +3913,6 @@ def cmd_ctl() -> None:
             cmds = [["set_property", "pause", False]]
         elif op == "pause":
             cmds = [["set_property", "pause", True]]
-        elif op == "next":
-            cmds = [["playlist-next", "weak"]]
-        elif op == "prev":
-            cmds = [["playlist-prev", "weak"]]
         elif op == "seek-abs":
             cmds = [["seek", max(0.0, float(rest[0])), "absolute"]]
         elif op == "seek-rel":
@@ -3634,7 +3924,10 @@ def cmd_ctl() -> None:
         elif op == "mute":
             cmds = [["cycle", "mute"]]
         elif op == "shuffle":
-            cmds = [["playlist-shuffle"]] if (rest[:1] == ["on"]) else [["playlist-unshuffle"]]
+            cmds = [["playlist-unshuffle"]]
+            if rest[:1] == ["on"]:                  # the song that plays goes to the top, or all that land before it are never heard
+                r = _mpv_ask([["playlist-shuffle"], ["get_property", "playlist-pos"]])
+                cmds = [["playlist-move", r[1], 0]] if r and isinstance(r.get(1), int) and r[1] > 0 else [["get_property", "pid"]]
             cfg = _load_cfg(); cfg["shuffle"] = rest[:1] == ["on"]; _save_cfg(cfg)   # MPRIS Shuffle reads this
         elif op == "loop":
             m = rest[0] if rest else "off"
@@ -3687,6 +3980,8 @@ def cmd_ctl() -> None:
             on = rest[:1] != ["off"]
             cmds = [["set_property", "gapless-audio", "yes" if on else "no"]]
             cfg = _load_cfg(); cfg["gapless"] = on; _save_cfg(cfg)
+        elif op == "hold":
+            cmds = [["set_property", "user-data/nyxus/hold", rest[:1] == ["on"]]]
         elif op == "mute-set":
             cmds = [["set_property", "mute", rest[:1] == ["on"]]]
     except (IndexError, ValueError):
@@ -3702,7 +3997,7 @@ def cmd_ctl() -> None:
         if op in ("speed", "device", "replaygain", "gapless", "volume", "shuffle"):
             json.dump({"ok": True, "saved": True}, sys.stdout)
         else:
-            json.dump({"ok": False, "error": "Nothing is playing yet. Start a song first."}, sys.stdout)
+            json.dump({"ok": False, "error": NOT_PLAYING}, sys.stdout)
     else:
         json.dump({"ok": True}, sys.stdout)
 
@@ -3711,7 +4006,7 @@ def cmd_prefs() -> None:
     cfg = _load_cfg()
     json.dump({"speed": _clampf(cfg.get("speed") or 1, 0.5, 2.0, 1.0), "device": cfg.get("device") or "auto",
                "replaygain": cfg.get("replaygain") or "no", "gapless": cfg.get("gapless", True) is not False,
-               "volume": int(cfg.get("volume") or 80), "shuffle": bool(cfg.get("shuffle"))}, sys.stdout)
+               "volume": _volume(cfg), "shuffle": bool(cfg.get("shuffle"))}, sys.stdout)
 
 
 def cmd_devices() -> None:
@@ -3807,7 +4102,7 @@ def cmd_scan() -> None:
 def cmd_pick() -> None:
     """pick files|folder: a file chooser (zenity). Returns the chosen paths."""
     kind = sys.argv[2] if len(sys.argv) > 2 else "files"
-    start = str(Path.home() / "Music") + "/"
+    start = str(_music_dir()) + "/"
     if kind == "folder":
         cmd = ["zenity", "--file-selection", "--directory", "--title=Add a music folder", "--filename=" + start]
     elif kind == "library":
@@ -3852,6 +4147,8 @@ if __name__ == "__main__":
         cmd_play()
     elif op == "stop":
         cmd_stop()
+    elif op == "look":
+        cmd_look()
     elif op == "status":
         cmd_status()
     elif op == "ctl":
@@ -3886,7 +4183,7 @@ if __name__ == "__main__":
     elif op == "heard":
         cmd_heard()
     elif op == "history-clear":
-        cmd_history_clear()
+        _kept(cmd_history_clear)
     elif op == "pl":
         cmd_pl()
     elif op == "smart":

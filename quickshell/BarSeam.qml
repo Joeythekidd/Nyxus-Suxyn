@@ -347,6 +347,35 @@ PanelWindow {
     // returns intact. Note this only moves ICE: MAGMA already took the colour
     // branch above (`Theme.lookMagma ? "paint"`), so that look is unchanged.
     property bool occluder: false
+    // T-0327: is the smoke the only thing moving in this window? Tiles under the pointer, the Start button, the bar's
+    // turn, music, lyrics and the paint's own fade all animate on the panel's frames, so while one of them can move, and
+    // for a second after, every frame is drawn as before.
+    readonly property bool barMoves: BarGeo.hover >= 0 || BarGeo.sigilLit || BarGeo.reveal < 1 || BarGeo.flipAngle > 0
+        || Beat.hot || Bus.barMusicUp || fogMusic.busy || seam.musicMix > 0 || paint.opacity !== seam.paintRest
+    property bool barStill: false
+    onBarMovesChanged: if (seam.barMoves) { stillTimer.stop(); seam.barStill = false; } else stillTimer.restart()
+    Timer { id: stillTimer; interval: 1000; running: true; onTriggered: seam.barStill = !seam.barMoves }
+    // The panel's frames, counted in a window of one clear pixel in the bar's corner while this window draws the steps only.
+    // It takes no input and is not opened on a panel where every frame is a step (60 Hz). Nothing draws it unless the paint
+    // asks, so it costs nothing while the bar moves, is held or is off. On the Top layer: a change on the Bottom one tells
+    // Hyprland to blur its cached background again.
+    // qmllint disable uncreatable-type
+    PanelWindow {
+        // qmllint enable uncreatable-type
+        id: frameClock
+        screen: seam.screen
+        visible: seam.visible && Prefs.swirlEnabled && seam.airOpen && paint._vs && paint._vsPeriod > 0 && paint._vsN >= 2
+        anchors { left: true; bottom: true }
+        implicitWidth: 1; implicitHeight: 1
+        exclusionMode: ExclusionMode.Ignore
+        exclusiveZone: 0
+        color: "transparent"
+        WlrLayershell.layer: WlrLayer.Top
+        WlrLayershell.namespace: "nyxus-bar-clock"
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+        mask: Region {}
+        Item { id: clockPixel; anchors.fill: parent }
+    }
     // T-0185 (the owner, 2026-12-24: "mostly black then with the other two colors added", "more black with little of ther
     // other two colors"): under theme_bleed the smoke is shown BLACK, with one thin contour in the Control Board's wine and
     // one in the layered glass's plum (Theme.sbThread*, where the why is written). The display's black-shadow branch does
@@ -684,10 +713,26 @@ PanelWindow {
         // The widget column is a Bottom-layer window UNDER this one, so fog in the air would wash its bottom
         // cards: the fog is cleared (soft-edged) where the cards are and returns below their bottom edge.
         layer.enabled: seam.edgeDissolve > 0 || seam.colHole
-        layer.effect: EdgeDissolve {
-            fadePx: seam.edgeDissolve > 0 ? (seam.airOpen ? seam.openFade : seam.edgeDissolve) : 0
-            holeOn: seam.colHole
-            hole: seam.colHoleRect
+        // T-0327: the item hangs `paintH / 2 - barLift` px off the bottom of the screen, and the layer shaded those rows
+        // on every step (84 of 294). It holds the rows on the screen only; the solver's field is not touched. Only where
+        // both heights are whole device pixels, so that each row lands on the texel it always landed on.
+        readonly property real shownH: {
+            const h = height - (Theme.paintH / 2 - seam.barLift), d = seam.devicePixelRatio;
+            const whole = v => Math.abs(v * d - Math.round(v * d)) < 0.001;
+            return h > 0 && whole(h) && whole(height) ? h : height;
+        }
+        readonly property real fadeTop: seam.edgeDissolve > 0 ? (seam.airOpen ? seam.openFade : seam.edgeDissolve) : 0
+        layer.sourceRect: Qt.rect(0, 0, width, shownH)
+        layer.effect: Item {
+            id: shown
+            property var source
+            EdgeDissolve {
+                width: shown.width; height: paint.shownH        // the item is given the paint's own size, the layer is this high
+                source: shown.source
+                fadePx: paint.fadeTop
+                holeOn: seam.colHole
+                hole: seam.colHoleRect
+            }
         }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         anchors.bottomMargin: -(Theme.paintH / 2 - seam.barLift)
@@ -1086,6 +1131,11 @@ PanelWindow {
         maxStepHz: Theme.qualityCfg.bar_hz          // 72 on the full tier
         // aw-swirl-lag: step on the panel's own frames, every N = round(panel Hz / 72) (Swirl § THE VSYNC CADENCE)
         vsyncCadence: SettingsStore.stringValue("bar_fog_cadence", "vsync") !== "timer"
+        // T-0327: no frames between two steps while the smoke is the only thing moving in this window (Swirl § NO FRAMES
+        // BETWEEN THE STEPS AT REST). The steps themselves are the same.
+        updatesWindow: seam
+        clockItem: clockPixel
+        atRest: seam.barStill
         // ── BLACK (BARSWIRL, owner order 2026-08-29) ────────────────────
         // "just black." Pinned to WIP-880's shadow treatment — the swirl is
         // pure black, #000000, read entirely as an OCCLUDER of the faint
@@ -1772,7 +1822,7 @@ PanelWindow {
     ShaderEffect {
         id: paintMirror
         x: paint.x; y: paint.y
-        width: paint.width; height: paint.height
+        width: paint.width; height: paint.shownH             // what the layer holds
         visible: false
         property var source: paint.layer.enabled ? paint : paintStub
     }
@@ -1841,6 +1891,7 @@ PanelWindow {
                 hold: { held: w.fogHeld, why: Rule.heldWhy(w.locked, w.fullscreenOver, w.musicFaded,
                                                            Prefs.barFogAwayPause, AwayWatch.away),
                         awayPause: Prefs.barFogAwayPause, away: AwayWatch.away, steps: p._stepCount,
+                        still: w.barStill, resting: p._restOn, clockFrames: p._clkN, clockBad: p._clkBad,
                         time: p.time, stalled: p._stalled },
                 sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
                        hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }

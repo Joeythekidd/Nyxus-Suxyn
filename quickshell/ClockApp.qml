@@ -1557,17 +1557,18 @@ AppWindow {
                                 id: cityCol
                                 width: parent.width
                                 spacing: Theme.s2
+                                // steady count model so Compare slider ticks update bindings in place instead of destroying/recreating Canvas delegates
                                 Repeater {
-                                    model: win.cities
+                                    model: win.cities.length
                                     delegate: Item {
                                         id: cy
-                                        required property var modelData
                                         required property int index
+                                        readonly property var c: (cy.index >= 0 && cy.index < win.cities.length) ? win.cities[cy.index] : null
                                         width: cityCol.width
                                         height: win.cityH
                                         z: win.dragFrom === cy.index ? 10 : 0
                                         Accessible.role: Accessible.ListItem
-                                        Accessible.name: cy.modelData.city + ", " + cy.modelData.time + ", " + cy.modelData.sky + ", " + cy.modelData.rel + ", " + cy.modelData.diff
+                                        Accessible.name: cy.c ? (cy.c.city + ", " + cy.c.time + ", " + cy.c.sky + ", " + cy.c.rel + ", " + cy.c.diff) : ""
                                         readonly property bool dragging: win.dragFrom === cy.index
                                         Item {
                                             width: parent.width; height: parent.height
@@ -1580,7 +1581,7 @@ AppWindow {
                                             // grip
                                             SetGlyph { mx: Theme.mx; x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "grid"; size: 12; color: Theme.swaTextLabel; opacity: cyHov.hovered ? 1 : 0.35 }
                                             // day / night
-                                            SkyDot { x: Theme.s7 + 1; anchors.verticalCenter: parent.verticalCenter; minutes: cy.modelData.h * 60 + cy.modelData.m }
+                                            SkyDot { x: Theme.s7 + 1; anchors.verticalCenter: parent.verticalCenter; minutes: cy.c ? (cy.c.h * 60 + cy.c.m) : 720 }
                                             ColumnLayout {
                                                 x: Theme.s7 + 34; anchors.verticalCenter: parent.verticalCenter
                                                 width: parent.width * win.bandK
@@ -1588,13 +1589,13 @@ AppWindow {
                                                 Text {
                                                     renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
                                                     textFormat: Text.PlainText
-                                                    text: cy.modelData.city; color: Theme.swaTextValue
+                                                    text: cy.c ? cy.c.city : ""; color: Theme.swaTextValue
                                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
                                                 }
                                                 Small {
                                                     Layout.fillWidth: true
-                                                    text: cy.modelData.sky + " · " + cy.modelData.rel + " · " + cy.modelData.diff + " · " + (cy.modelData.abbr || cy.modelData.utcLabel)
-                                                          + (cy.modelData.city !== cy.modelData.real ? " · " + cy.modelData.real : "")
+                                                    text: cy.c ? (cy.c.sky + " · " + cy.c.rel + " · " + cy.c.diff + " · " + (cy.c.abbr || cy.c.utcLabel)
+                                                          + (cy.c.city !== cy.c.real ? " · " + cy.c.real : "")) : ""
                                                 }
                                             }
                                             // the city's day: night shading, the hour it is now
@@ -1609,7 +1610,7 @@ AppWindow {
                                                     visible: Theme.mxBleed
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     width: parent.width; height: 14
-                                                    offsetMin: cy.modelData.utc - win.localOff
+                                                    offsetMin: cy.c ? (cy.c.utc - win.localOff) : 0
                                                     at: win.planAt
                                                 }
                                                 Rectangle { visible: !Theme.mxBleed; property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.06); SwaPool {} anchors.fill: parent; radius: 5; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.06); border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aRule) }
@@ -1617,22 +1618,22 @@ AppWindow {
                                                 Rectangle { visible: !Theme.mxBleed; x: 1 + (parent.width - 2) * 20 / 24; y: 1; height: parent.height - 2; width: (parent.width - 2) * 4 / 24; radius: 4; color: Theme.soften(Theme.swaVoid, 0.55) }
                                                 Rectangle {
                                                     visible: !Theme.mxBleed
-                                                    x: Math.round((parent.width - 4) * cy.modelData.frac); y: -3
+                                                    x: Math.round((parent.width - 4) * (cy.c ? cy.c.frac : 0)); y: -3
                                                     width: 4; height: parent.height + 6; radius: 2
-                                                    color: cy.modelData.night ? (Theme.mx ? Theme.swaMxT2 : Theme.lookLayer[3]) : Theme.swaWeaveGlow
+                                                    color: (cy.c && cy.c.night) ? (Theme.mx ? Theme.swaMxT2 : Theme.lookLayer[3]) : Theme.swaWeaveGlow
                                                 }
                                             }
                                             Big {
                                                 anchors.right: parent.right; anchors.rightMargin: Theme.s5
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 px: 28
-                                                text: cy.modelData.time
-                                                color: cy.modelData.night ? Theme.swaTextSoft : win.compareMin !== 0 ? Theme.swaIcePrime : Theme.swaTextValue      // a city asleep reads quieter
+                                                text: cy.c ? cy.c.time : ""
+                                                color: (cy.c && cy.c.night) ? Theme.swaTextSoft : win.compareMin !== 0 ? Theme.swaIcePrime : Theme.swaTextValue      // a city asleep reads quieter
                                             }
                                         }
                                         HoverHandler { id: cyHov; cursorShape: win.dragFrom >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
                                         TapHandler { onTapped: { win.worldSel = cy.index; win.takeKeys(); } }
-                                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.cityMenu(cy.modelData, cy.index) }
+                                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (cy.c) win.cityMenu(cy.c, cy.index) }
                                         DragHandler {
                                             target: null
                                             yAxis.enabled: true; xAxis.enabled: false

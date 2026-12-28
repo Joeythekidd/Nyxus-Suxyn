@@ -37,6 +37,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -85,7 +86,7 @@ MAGMA_ICON_FORBIDDEN = {
     "#7a63f0", "#aa6ece", "#d765a2", "#ae206c",
 }
 
-SCRATCH = REPO / ".check-theme-switch-work"
+SCRATCH: Path = Path()
 
 
 def rel(path: Path) -> str:
@@ -105,10 +106,6 @@ def reset_scratch(path: Path) -> Path:
 
 def remove_scratch(path: Path) -> None:
     shutil.rmtree(path, ignore_errors=True)
-    try:
-        SCRATCH.rmdir()
-    except OSError:
-        pass
 
 
 class Report:
@@ -322,15 +319,14 @@ def check_runtime_flip(report: Report, prefs: str) -> None:
         report.fail("gtk", "Prefs.applyHyprLook embedded shell is not valid sh: " + syntax.stderr.strip())
         return
 
-    if SCRATCH.exists():
-        shutil.rmtree(SCRATCH)
+    sandbox = reset_scratch(SCRATCH / "gtk")
     try:
-        stubbin = SCRATCH / "bin"
-        home = SCRATCH / "home"
+        stubbin = sandbox / "bin"
+        home = sandbox / "home"
         stubbin.mkdir(parents=True)
         for name in ("hyprctl", "gsettings"):
             write_stub(stubbin, name)
-        log = SCRATCH / "calls.log"
+        log = sandbox / "calls.log"
 
         for look in ("ice", "magma"):
             if home.exists():
@@ -380,8 +376,7 @@ def check_runtime_flip(report: Report, prefs: str) -> None:
         if not report.failed:
             report.ok("gtk", "fake HOME flip wrote ICE and MAGMA GTK payloads")
     finally:
-        if SCRATCH.exists():
-            shutil.rmtree(SCRATCH)
+        remove_scratch(sandbox)
 
 
 def check_terminal(report: Report) -> None:
@@ -627,20 +622,25 @@ def check_greeter(report: Report) -> None:
 
 
 def main() -> int:
+    global SCRATCH
     ap = argparse.ArgumentParser(description="Check ICE/MAGMA look propagation.")
     ap.add_argument("--quiet", action="store_true", help="print failures only")
     args = ap.parse_args()
 
-    report = Report(quiet=args.quiet)
-    check_shell(report)
-    check_gtk(report)
-    check_terminal(report)
-    check_icons(report)
-    check_greeter(report)
+    SCRATCH = Path(tempfile.mkdtemp(prefix="nyxus-check-theme-switch-"))
+    try:
+        report = Report(quiet=args.quiet)
+        check_shell(report)
+        check_gtk(report)
+        check_terminal(report)
+        check_icons(report)
+        check_greeter(report)
 
-    if not args.quiet:
-        print("  theme switch check — %s" % ("FAILED" if report.failed else "all good"))
-    return 1 if report.failed else 0
+        if not args.quiet:
+            print("  theme switch check — %s" % ("FAILED" if report.failed else "all good"))
+        return 1 if report.failed else 0
+    finally:
+        shutil.rmtree(SCRATCH, ignore_errors=True)
 
 
 if __name__ == "__main__":

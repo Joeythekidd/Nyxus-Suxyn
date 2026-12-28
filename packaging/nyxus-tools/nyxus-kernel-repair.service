@@ -1,0 +1,17 @@
+[Unit]
+Description=Nyxus Suxyn: put back a kernel whose update was cut off
+# nyxus-tools-repair finishes the other packages of a cut-off update first: only one can install at a time
+After=local-fs.target dbus.service polkit.service network.target nyxus-tools-repair.service
+
+[Service]
+Type=exec
+# Nothing marked = it ends at once. No time limit: the graphics driver is built again, which takes minutes.
+ExecStart=/usr/local/libexec/nyxus-kernel-guard repair
+# The guard makes this folder when there is something to repair; here it goes away, also when the repair was stopped or fell over
+ExecStopPost=/usr/bin/rm -df -- /run/nyxus-kernel-repair
+# Only the updater is asked to stop. A signal to pacman itself would be one more cut-off update.
+KillMode=mixed
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

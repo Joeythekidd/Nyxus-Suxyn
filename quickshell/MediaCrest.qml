@@ -137,7 +137,8 @@ PanelWindow {
     Timer {
         interval: 500
         repeat: true
-        running: root.shown && MediaSource.playing
+        triggeredOnStart: true
+        running: root.shown && MediaSource.playing && !PowerState.allScreensOff
         onTriggered: root.tick++
     }
 

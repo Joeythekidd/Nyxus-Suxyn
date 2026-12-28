@@ -37,7 +37,8 @@ AppWindow {
     titleText: qsTr("Media")
     iconName: "nyxus-media"
     subtitleText: win.loaded
-                  ? ML.many(win.lib.trackCount, qsTr("1 song"), qsTr("%1 songs")) + (win.lib.totalSec > 0 ? "  ·  " + ML.fmtLong(win.lib.totalSec) : "")
+                  ? !win.tracks.length && win.lookWords.length ? win.lookWords : win.lib.away === true ? qsTr("Your music folder is not there")
+                  : ML.many(win.lib.trackCount, qsTr("1 song"), qsTr("%1 songs")) + (win.lookWords.length ? "  ·  " + win.lookWords : win.lib.totalSec > 0 ? "  ·  " + ML.fmtLong(win.lib.totalSec) : "")
                   : qsTr("Library")
     open: Bus.mediaOpen && !win.mini
     onDismissed: Bus.mediaOpen = false
@@ -56,7 +57,7 @@ AppWindow {
     property var lib: ({})
     property bool loaded: false
     property bool loadTried: false        // the first scan has answered (even with an error): the "Reading…" state ends
-    readonly property bool shown: win.loaded || win.loadTried
+    readonly property bool shown: (win.loaded || win.loadTried) && !(win.looking && !win.tracks.length)      // nothing known yet: it is being read
     property bool loading: false
     property var byPath: ({})
     readonly property var tracks: win.lib.tracks || []
@@ -102,7 +103,7 @@ AppWindow {
     }
     property int jobsOn: 0
     // AppSlot: the mini player, a job still going, or a song loaded in our own player (playing, or paused with its queue)
-    readonly property bool keepAlive: win.mini || win.jobsOn > 0 || win.enriching || win.viaIpc || win.isPlaying
+    readonly property bool keepAlive: win.mini || win.jobsOn > 0 || win.looking || win.enriching || win.viaIpc || win.isPlaying
     function run(args, cb, input) { win.jobsOn++; jobComp.createObject(win, { command: ["python3", win.io()].concat(args), cb: cb || null, input: input || "" }); }
     // Jobs that must not overtake each other stand in line: "player" is what goes into the play queue, "marks" is hearts and
     // stars. The next one starts when the one before it has answered. `then` may make jobs of that answer: they go first.
@@ -140,7 +141,7 @@ AppWindow {
     property bool working: false
     property string workedKey: ""
     function workOut() {
-        if (!win.loaded || win.working || win.enriching || workLater.running) return;       // when the lengths are in, it is listed again
+        if (!win.loaded || win.working || win.looking || win.enriching || workLater.running) return;       // when the lengths are in, it is listed again
         var key = [win.lib.trackCount, win.lib.totalSec, (win.lib.folders || []).join("|"), win.autoMixesKey, new Date(win.nowTs * 1000).toDateString()].join(" ");
         if (key === win.workedKey) return;
         win.working = true;
@@ -152,13 +153,55 @@ AppWindow {
         });
     }
     Timer { id: workLater; interval: 4000; onTriggered: win.workOut() }
+    // THE LIBRARY AS IT WAS READ LAST IS THERE AT ONCE (T-0279), and the folders are gone through behind it: 33,000 songs on a
+    // slow drive took three and a half minutes, with "0 songs" on the page for as long. refresh() lists what is known, look()
+    // brings that up to date; it says how far it is, and what it found is listed when there was something new.
+    property bool looking: false
+    property int lookedAt: 0               // so many songs so far
+    property bool lookAgain: false
+    property var lookSaid: null            // its last word: null when it broke off
+    readonly property string lookWords: !win.looking ? "" : win.lookedAt > 0 ? qsTr("Reading your music: %1").arg(ML.many(win.lookedAt, qsTr("1 song"), qsTr("%1 songs"))) : qsTr("Reading your music")
+    function look() {
+        if (win.loaded && win.away) { win.lookLater = true; return; }      // hidden: when somebody can see it (`seen`)
+        if (win.looking) { win.lookAgain = true; return; }
+        win.lookedAt = 0;
+        win.lookSaid = null;
+        win.looking = true;
+        lookIn.running = true;
+    }
+    property bool lookLater: false
+    Process {
+        id: lookIn
+        property bool slotIgnore: false
+        command: ["python3", win.io(), "look"]
+        stdout: SplitParser {
+            onRead: function (line) {
+                var j = null;
+                try { j = JSON.parse(line); } catch (e) { return; }
+                if (j.read !== undefined) { win.lookedAt = j.read; if (j.kept) win.refresh(); }
+                else win.lookSaid = j;
+            }
+        }
+        onRunningChanged: if (!lookIn.running && win.looking) win._looked(win.lookSaid)
+    }
+    function _looked(j) {
+        win.looking = false;
+        if (!j || !j.ok) win.say(j && j.error ? String(j.error) : qsTr("Your music folders could not be read to the end. This is the library as it was."));
+        if (win.lookAgain) { win.lookAgain = false; win.look(); return; }
+        if (!win.loaded || (j && j.changed)) { win.refresh(); return; }
+        win.enrich(win.lib.pending || 0);
+        win.careToo();
+        win.workOut();
+    }
+    function listAndLook() { if (win.loaded) lookSoon.restart(); else { win.refresh(); win.look(); } }
+    function rescan() { win.say(qsTr("Looking through your music folders…")); win.look(); }
     function refresh() {
         if (win.loading) { win.reloadAgain = true; return; }
         win.loading = true;
         var from = win.marksWritten;
         // hidden: it is listed when somebody can see it (`seen`)
         if (win.loaded && win.away) { win.loading = false; win.listLater = true; return; }
-        var ask = ["list", "names"].concat(win.mixWords());
+        var ask = ["list", "names", "--known"].concat(win.mixWords());
         win.run(win.inParts ? ask.concat("--parts", "have=" + win.listSig) : ask, function (j) {
             if (j && j.parts) { win.parting = { from: from, sig: String(j.sig || "") }; partsIn.command = ["cat", String(j.parts)]; partsIn.running = true; return; }
             win.loading = false;
@@ -352,19 +395,22 @@ AppWindow {
         return s.value[0].out;
     }
 
-    // Can anybody see it? Minimised, or on another desktop, Qt still calls the window visible.
+    // Can anybody see it? Minimised, on another desktop, or with every screen off (T-0297), Qt still calls the window visible.
     property bool away: win.awayHidden
     readonly property bool awayHidden: {
+        if (PowerState.allScreensOff) return true;
         var h = win.hyprTop;
         if (!h || !h.workspace) return false;
         var n = String(h.workspace.name || "");
         return n.indexOf("special:minimized") === 0 || (h.workspace.active === false && n.indexOf("special") !== 0);
     }
-    readonly property bool seen: (win.visible && !win.away) || miniWin.visible
+    readonly property bool seen: (win.visible && !win.away) || (miniWin.visible && !PowerState.allScreensOff)
+    readonly property bool anyUp: win.visible || miniWin.visible        // a sleep timer needs the clock whichever of the two is up
     onSeenChanged: {
         if (!win.seen) return;
         win.pollNow();
         if (win.listLater) { win.listLater = false; win.refresh(); }
+        if (win.lookLater) { win.lookLater = false; win.look(); }
     }
 
     // Hearts, stars or play counts that were damaged and set aside: said once, until the person has seen it.
@@ -383,7 +429,7 @@ AppWindow {
     property int stuckAt: -1
     property double readSince: 0
     function enrich(pending) {
-        if (!(pending > 0) || win.enriching || moreSoon.running || pending === win.stuckAt) return;
+        if (!(pending > 0) || win.looking || win.enriching || moreSoon.running || pending === win.stuckAt) return;
         win.readSince = Date.now();
         win._more();
     }
@@ -402,6 +448,7 @@ AppWindow {
     function refreshCare() { var n = ++win.careAsked; win.run(["care"], function (j) { if (n === win.careAsked) win.care = j || ({}); }); }      // the last one asked counts
     function careToo() { if (win.page === "care" || win.page === "sources") win.refreshCare(); }        // after every listing: its figures stand beside the songs
     Timer { id: refreshSoon; interval: 450; onTriggered: win.refresh() }
+    Timer { id: lookSoon; interval: 450; onTriggered: win.look() }
 
     // Hearts and stars: drawn at once, written in the background, and put into the library at hand. It is not listed again for
     // them: at 10,000 songs that walked every folder and then held the whole shell for a second and a half.
@@ -422,7 +469,8 @@ AppWindow {
         return o;
     }
     function _mark(paths, patch, args) {
-        var k = { n: ++win.markN, paths: paths, patch: patch }, left = 0, bad = false;
+        var k = { n: ++win.markN, paths: paths, patch: patch }, left = 0, bad = false, told = false;
+        var was = paths.map(function (p) { var t = win.byPath[p] || { path: p }; return { loved: win.lovedOf(t), rating: win.ratingOf(t) }; });
         win.marks.push(k);
         win.listSig = "";                      // what we show is no longer what was listed
         win.over = win._put([k], win.byPath, win.over);
@@ -433,10 +481,22 @@ AppWindow {
             left++;
             win.runInLine("marks", args.concat(part), function (j) {
                 if (!j || !j.ok) bad = true;
-                if (j && j.error) win.say(String(j.error));
+                if (j && j.error) { told = true; win.say(String(j.error)); }
                 if (--left) return;
                 win.marksWritten = k.n;
-                if (bad) win.refresh();        // not written: show what is
+                if (!bad) return;
+                // not written: taken back at once, whether or not a listing can be had, then what is on the disk is shown
+                win.marks = win.marks.filter(function (x) { return x !== k; });
+                paths.forEach(function (p, i) {
+                    var back = {};
+                    for (var key in patch) if (!win.marks.some(function (x) { return x.n > k.n && x.patch[key] !== undefined && x.paths.indexOf(p) >= 0; })) back[key] = was[i][key];
+                    win.over = win._put([{ paths: [p], patch: back }], win.byPath, win.over);
+                });
+                if (patch[win.songsSort] !== undefined) win.dealt++;
+                if (win.curTable && patch[win.curTable.sortKey] !== undefined) win.handed++;
+                win.marks.forEach(function (x) { x.asked = false; });
+                if (!told) win.say(patch.rating !== undefined ? qsTr("The stars could not be saved.") : qsTr("That could not be saved. Your liked songs are as they were."));
+                win.refresh();
             });
         });
     }
@@ -796,6 +856,10 @@ AppWindow {
         win.qSig = songs || win.qSig === q.queueSig ? String(q.queueSig || "") : "";      // not the ones we have: ask for them all
     }
     readonly property int qIndex: win.viaIpc ? (win.ipc.index || 0) : (win.hasSession ? (win.ipc.session.index || 0) : -1)
+    // Another player tells what it plays and nothing of what comes after it (MPRIS has no word for that): say so, not "empty".
+    readonly property string elsewhere: win.otherSource ? MediaSource.sourceLabel : ""
+    readonly property string elsewhereTitle: qsTr("Playing in %1").arg(win.elsewhere)
+    readonly property string elsewhereBody: qsTr("What comes next is decided there. Play something from your library, and Up Next shows it here.")
     readonly property var upNext: win.qrows.slice(Math.max(0, win.qIndex + 1))
     readonly property real upNextSec: {
         var s = 0, next = win.upNext;
@@ -811,7 +875,7 @@ AppWindow {
         id: statTimer
         // Hidden, only what plays is asked about, and rarely: a sleep timer needs the clock. What else starts or stops is heard
         // from the session bus (below).
-        running: win.seen || (win.visible && (win.viaIpc && win.isPlaying || win.sleepMode !== ""))
+        running: win.seen || (win.anyUp && (win.viaIpc && win.isPlaying || win.sleepMode !== ""))
         interval: win.sleepMode !== "" || (win.seen && win.viaIpc && win.isPlaying) ? 1000 : (win.seen ? 3000 : 10000)
         repeat: true; triggeredOnStart: true
         onTriggered: win.pollNow(true)
@@ -821,7 +885,7 @@ AppWindow {
         function onPlayingChanged() { if (win.visible || miniWin.visible) win.pollNow(); }
         function onHasPlayerChanged() { if (win.visible || miniWin.visible) win.pollNow(); }
     }
-    Timer { interval: 250; running: win.isPlaying && (win.seen || (win.visible && win.sleepMode !== "")); repeat: true; onTriggered: win.posTick = Date.now() }
+    Timer { interval: 250; running: win.isPlaying && (win.seen || (win.anyUp && win.sleepMode !== "")); repeat: true; onTriggered: win.posTick = Date.now() }
     property bool polling: false
     property bool bridgeChecked: false
     // `light`: the timer asks. The whole queue is looked through once in 15 times then, or when its length has changed.
@@ -860,6 +924,8 @@ AppWindow {
         }
         if (j.alive) win.bridgeChecked = true;
         var was = win.curPath;
+        // the last song has just ended, and it is to end there
+        if (win.viaIpc && !win.ipc.paused && j.alive && j.idle && j.count > 0 && !win.keepPlaying && win.sleepMode === "") win.say(qsTr("That was the last song."));
         win.takeQueue(j);
         win.ipc = j;
         win.posBase = Number(j.pos || 0);
@@ -867,13 +933,49 @@ AppWindow {
         if (j.alive && j.volume !== undefined) win.cfgVolume = Number(j.volume);
         if (win.curPath !== was) win.loadLyrics();
     }
-    function ctl(args, after) {
-        win.run(["ctl"].concat(args), function (j) {
-            if (j && j.ok === false && j.error) win.say(String(j.error));
-            if (after) after(j);
-            win.pollNow();
+    // Cap concurrent ctl helper processes and coalesce waiting commands by op so a held key or blocked lock
+    // never spawns unbounded python3 helpers while guaranteeing the latest command runs when a slot frees.
+    property int ctlInFlight: 0
+    readonly property int ctlMaxInFlight: 3
+    property var ctlQueue: []
+    function _ctlKey(args) {
+        var op = args && args.length ? String(args[0]) : "";
+        if (op === "seek-abs" || op === "seek") return "seek";
+        if (op === "vol" || op === "volume") return "volume";
+        return op;
+    }
+    function _ctlStart(item) {
+        win.ctlInFlight++;
+        win.run(["ctl"].concat(item.args), function (j) {
+            win.ctlInFlight = Math.max(0, win.ctlInFlight - 1);
+            try {
+                win.sayOf(j);
+                if (item.after) item.after(j);
+                win.pollNow();
+            } finally {
+                win._ctlPump();
+            }
         });
     }
+    function _ctlPump() {
+        while (win.ctlInFlight < win.ctlMaxInFlight && win.ctlQueue.length > 0) {
+            win._ctlStart(win.ctlQueue.shift());
+        }
+    }
+    function ctl(args, after) {
+        var item = { key: win._ctlKey(args), args: Array.prototype.slice.call(args || []), after: after || null };
+        if (win.ctlInFlight < win.ctlMaxInFlight) {
+            win._ctlStart(item);
+            return;
+        }
+        var q = win.ctlQueue;
+        for (var i = 0; i < q.length; i++) {
+            if (q[i].key === item.key) { q.splice(i, 1); break; }
+        }
+        q.push(item);
+    }
+    // what the helper has to say about a press: why it could not, or that this was the last song
+    function sayOf(j) { if (j && (j.said || j.ok === false && j.error)) win.say(String(j.said || j.error)); }
 
     // What names songs by their place in the queue waits for what is changing the queue already. By then they may stand
     // somewhere else than in the list they were chosen from (`was`; the one on screen when it is left out): the player is
@@ -947,6 +1049,7 @@ AppWindow {
         // on stdin: as an argument, a queue of some 1,500 songs is too long and the helper does not even start
         win.runInLine("player", ["play"], function (j) {
             if (!j || j.ok === false) win.say(String((j && j.error) || qsTr("Could not play that.")));
+            else win.sayOf(j);
             win.bridgeChecked = true;
             win.pollNow();
         }, JSON.stringify({ paths: paths, start: start || 0, shuffle: shuf === undefined ? win.shuffle : shuf }));
@@ -971,8 +1074,13 @@ AppWindow {
     function playCollection(kind, it, shuf) {
         win.playPaths(it.paths || [], 0, !!shuf, kind === "album" ? it.title : (it.name || ""));
     }
-    function resume() {
-        win.runInLine("player", ["play", JSON.stringify({ resume: true })], function () { win.pollNow(); });
+    // the queue as it was left; `step`: 1 the song after that, -1 the one before
+    function resume(step) {
+        win.runInLine("player", ["play", JSON.stringify({ resume: true, step: step || 0 })], function (j) {
+            if (!j) win.say(qsTr("Could not play that."));
+            win.sayOf(j);
+            win.pollNow();
+        });
     }
     function playNext(paths) {
         paths = win.list(paths);
@@ -1051,16 +1159,23 @@ AppWindow {
         if (win.otherSource) { MediaSource.togglePlaying(); return; }
         if (win.hasSession) { win.resume(); return; }
         if (win.tracks.length) win.playPaths(win.songsRows.map(function (t) { return t.path; }), 0, true);
+        else win.say(qsTr("There is no music to play yet."));
     }
+    // No press is without an answer. At the ends of the queue the helper knows what to do, for every way to press it: it goes on
+    // with more of the library (the switch "Keep playing"), or it says that this was the last song.
     function next() {
-        if (win.viaIpc) win.ctl(["next"]);
-        else if (win.otherSource) MediaSource.next();
+        if (win.otherSource) { if (MediaSource.canGoNext) MediaSource.next(); else win.say(qsTr("%1 has nothing to go on to.").arg(MediaSource.sourceLabel)); }
+        else if (win.hasSession && !win.ipc.alive) win.resume(1);
+        else win.ctl(["next"]);
     }
     function prev() {
         // Like every desktop player: past three seconds, back to the start.
-        if (win.viaIpc) { if (win.posSec > 3) win.seekTo(0); else win.ctl(["prev"]); }
-        else if (win.otherSource) MediaSource.previous();
+        if (win.otherSource) { if (MediaSource.canGoPrevious) MediaSource.previous(); else win.say(qsTr("%1 has nothing to go back to.").arg(MediaSource.sourceLabel)); }
+        else if (win.viaIpc && win.posSec > 3) win.seekTo(0);
+        else if (win.hasSession && !win.ipc.alive) win.resume(-1);
+        else win.ctl(["prev"]);
     }
+    readonly property bool keepPlaying: SettingsStore.boolValue("app_media_keep_playing", true)
     function seekTo(sec) {
         if (win.viaIpc) {
             win.ctl(["seek-abs", String(Math.max(0, sec))]);
@@ -1121,11 +1236,15 @@ AppWindow {
         win.sleepMode = mode;
         win.sleepAt = mode === "time" ? Date.now() + minutes * 60000 : 0;
         win.sleepTrack = mode === "track" ? win.curPath : "";
+        win.holdEnd(mode === "track" || mode === "queue");
         win.say(mode === "" ? qsTr("Sleep timer off")
               : mode === "time" ? qsTr("Music stops in %1 min").arg(minutes)
               : mode === "track" ? qsTr("Music stops after this song") : qsTr("Music stops when Up Next ends"));
     }
+    // the music does not go on by itself after the last song while somebody wants to fall asleep to it
+    function holdEnd(on) { win.run(["ctl", "hold", on ? "on" : "off"]); }
     function sleepNow() {
+        win.holdEnd(false);
         win.ctl(["pause"]);
         if (win.fadeFrom >= 0) { var v = win.fadeFrom; win.fadeFrom = -1; Qt.callLater(function () { win.ctl(["volume", String(v)]); }); }
         win.sleepMode = "";
@@ -1145,11 +1264,12 @@ AppWindow {
                 if (win.sleepLeft <= 0) win.sleepNow();
             } else if (win.sleepMode === "track") {
                 win.sleepLeft = Math.max(0, win.lenSec - win.posSec);
-                if (win.curPath !== win.sleepTrack || (win.sleepLeft < 1.2 && win.lenSec > 0)) win.sleepNow();
+                if (win.ipc.idle === true || win.curPath !== win.sleepTrack || (win.sleepLeft < 1.2 && win.lenSec > 0)) win.sleepNow();
             } else if (win.sleepMode === "queue") {
                 win.sleepLeft = win.queueLeft;
                 // by the count: the helper names the first 800 songs of a queue, and a longer one does not end there
-                if ((win.viaIpc ? win.qIndex + 1 >= win.ipc.count : win.upNext.length === 0) && win.lenSec > 0 && win.lenSec - win.posSec < 1.2) win.sleepNow();
+                if (win.ipc.idle === true) win.sleepNow();
+                else if ((win.viaIpc ? win.qIndex + 1 >= win.ipc.count : win.upNext.length === 0) && win.lenSec > 0 && win.lenSec - win.posSec < 1.2) win.sleepNow();
             }
         }
     }
@@ -1425,12 +1545,13 @@ AppWindow {
             sheets.askName(qsTr("Save as a playlist"), head.title, function (nm) { win.plCreate(nm, own, true); }); } }, { separator: true }] : [];
         if (win.fwdStack.length) first.unshift({ label: qsTr("Forward"), icon: "chev", hint: "Alt+→", action: function () { win.forward(); } }, { separator: true });
         win.menuAt(gx, gy, qsTr("Media"), first.concat([
-            { label: qsTr("Rescan the library"), icon: "refresh", hint: "F5", action: function () { win.refresh(); win.say(qsTr("Looking through your music folders…")); } },
+            { label: qsTr("Rescan the library"), icon: "refresh", hint: "F5", action: function () { win.rescan(); } },
             { label: qsTr("Library folders & players…"), icon: "folder", action: function () { win.go("sources"); } },
             { label: qsTr("Library care"), icon: "heart", action: function () { win.go("care"); } },
             { label: qsTr("Equalizer"), icon: "sound", action: function () { win.go("sound"); } },
             { separator: true },
             { label: qsTr("Spectrum on Now Playing"), icon: "sound", items: [spectrum("bars", qsTr("Bars under the cover")), spectrum("ring", qsTr("Ring round the record")), spectrum("off", qsTr("Off"))] },
+            { label: qsTr("Keep playing after the last song"), check: win.keepPlaying, action: function () { SettingsStore.setValue("app_media_keep_playing", !win.keepPlaying); } },
             { label: qsTr("Automatic mixes"), check: win.autoMixes, action: function () { win.setAutoMixes(!win.autoMixes); } },
             { label: qsTr("Mini player"), icon: "window", hint: "Ctrl+M", action: function () { win.setMini(true); } },
             { label: qsTr("Clear listening history…"), icon: "history", action: function () { win.clearHistory(); } },
@@ -1463,7 +1584,7 @@ AppWindow {
     }
     function addFolderPath(dir) {
         win.run(["folders", "add", dir], function (r) {
-            if (r && r.ok) { win.say(qsTr("Added %1 to the library").arg(dir)); win.refresh(); }
+            if (r && r.ok) { win.say(qsTr("Added %1 to the library").arg(dir)); win.look(); }
             else if (r) win.say(String(r.error || ""));
         });
     }
@@ -1476,8 +1597,8 @@ AppWindow {
     // Only stops Media listing the folder; nothing on disk changes. Undo puts it back.
     function removeFolder(path) {
         win.run(["folders", "remove", path], function () {
-            win.refresh();
-            win.say(qsTr("The library no longer lists %1").arg(path), function () { win.run(["folders", "add", path], function () { win.refresh(); }); });
+            win.look();
+            win.say(qsTr("The library no longer lists %1").arg(path), function () { win.run(["folders", "add", path], function () { win.look(); }); });
         });
     }
     function showPaths(paths, title) { head.field.text = String(title || ""); win.setQuery(String(title || "")); }
@@ -1499,7 +1620,7 @@ AppWindow {
     }
     function clearHistory() {
         ask.show({ title: qsTr("Clear your listening history?"),
-                   body: qsTr("Recently Played starts empty. Play counts and ratings stay. The old history is kept in a dated file beside it, not erased."),
+                   body: qsTr("Recently Played and play counts start empty. Hearts and ratings stay. The old history is kept in a dated file beside it, not erased."),
                    choices: [{ id: "go", label: qsTr("Clear history"), danger: true }], defaultId: "", cancelLabel: qsTr("Keep it") },
                  function (id) { if (id === "go") win.run(["history-clear"], function () { win.refresh(); win.say(qsTr("History cleared")); }); });
     }
@@ -1526,6 +1647,8 @@ AppWindow {
     // ══ SOUND (EQ: the protected chain, unchanged in behaviour) ═════════════
     property bool eqEnabled: true
     property string eqPreset: "Deep Bass"
+    property string eqSure: "Deep Bass"         // the name of the curve that is on the page
+    property string eqAsked: ""
     property real eqBass: 0
     property real eqHeadroom: 0
     property var eqBands: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -1548,7 +1671,7 @@ AppWindow {
             if (!j) { win._heard({ heard: { state: "lost" } }); return; }
             win.eqFailed = "";                                                             // what is on the page now is what is saved
             win.eqEnabled = j.enabled !== false;
-            win.eqPreset = j.preset || "Deep Bass";
+            win.eqPreset = win.eqSure = j.preset || "Deep Bass";
             if (j.bands && j.bands.length === 10) win.eqBands = j.bands;
             if (j.bass !== undefined) win.eqBass = Number(j.bass);
             if (j.headroom !== undefined) win.eqHeadroom = Number(j.headroom);
@@ -1589,17 +1712,24 @@ AppWindow {
         win.eqWantPreset = false;
         win.eqDirty = false;
         win.eqBusy = true;
+        if (ap) win.eqAsked = win.eqPreset;
         win.run(["eq-set", JSON.stringify({ enabled: win.eqEnabled, preset: win.eqPreset, bands: win.eqBands,
                                              bass: Math.round(win.eqBass), applyPreset: !!ap })], function (j) {
             win.eqBusy = false;
             win.eqFailed = !j ? "silent" : j.error || j.ok === false ? (j.applied ? "loose" : "unsaved") : "";
+            // pressed again meanwhile: what is on the page is newer than this answer, and it goes out next
+            var newer = win.eqDirty || eqDebounce.running;
             if (!j) win._heard({ heard: { state: "lost" } });
+            if (!j && ap && !newer) {             // no answer at all: the curve is the old one, and so is its name
+                win.eqPreset = win.eqSure;
+                win.say(qsTr("“%1” could not be applied. The sound is as it was.").arg(win.eqAsked));
+            }
             if (j) {
                 if (j.headroom !== undefined) win.eqHeadroom = Number(j.headroom);
-                if (j.applyPreset) {
+                if (j.applyPreset && !newer) {
                     if (j.bass !== undefined) win.eqBass = Number(j.bass);
                     if (j.bands && j.bands.length === 10) win.eqBands = j.bands;
-                    if (j.preset) win.eqPreset = j.preset;
+                    if (j.preset) win.eqPreset = win.eqSure = j.preset;
                 }
                 win.eeActive = "";
             }
@@ -1614,7 +1744,7 @@ AppWindow {
         var nx = win.eqBands.slice();
         nx[i] = Math.max(-12, Math.min(12, Math.round(db * 2) / 2));
         win.eqBands = nx;
-        win.eqPreset = "Custom";
+        win.eqPreset = win.eqSure = "Custom";
         eqDebounce.restart();
     }
     function loadDevices() { win.run(["devices"], function (j) { if (j && j.ok) { win.devices = j.devices || []; win.device = j.current || "auto"; } }); }
@@ -1706,7 +1836,7 @@ AppWindow {
         if (k === Qt.Key_L && win.curTrack && !win.curTrack.stream) { win.love([win.curPath], !win.lovedOf(win.curTrack)); return true; }
         if (k === Qt.Key_Plus || k === Qt.Key_Equal) { win.setVolume(win.volume + 5); return true; }
         if (k === Qt.Key_Minus) { win.setVolume(win.volume - 5); return true; }
-        if (k === Qt.Key_F5) { win.refresh(); return true; }
+        if (k === Qt.Key_F5) { win.rescan(); return true; }
         if (k === Qt.Key_Slash) { win.focusSearch(); return true; }
         if (k === Qt.Key_F1 || k === Qt.Key_Question) { sheets.showKeys(); return true; }
         if (k === Qt.Key_Escape) {
@@ -1718,8 +1848,8 @@ AppWindow {
     }
 
     // ══ OPEN / IPC ══════════════════════════════════════════════════════════
-    onOpenChanged: if (open) { win._place(); if (!win.loaded) win.refresh(); else refreshSoon.restart(); win.pollNow(); win.loadPrefs(); }
-    Component.onCompleted: { slot.parent.Layout.margins = 0; slot.parent.clip = false; slot.parent.z = -1; if (win.open) { win._place(); win.refresh(); } }
+    onOpenChanged: if (open) { win._place(); win.listAndLook(); win.pollNow(); win.loadPrefs(); }
+    Component.onCompleted: { slot.parent.Layout.margins = 0; slot.parent.clip = false; slot.parent.z = -1; if (win.open) { win._place(); win.listAndLook(); } }
     property string nowTab: "next"
 
     function _raiseFull() {
@@ -1745,12 +1875,12 @@ AppWindow {
         enabled: false
         target: "media"
         function ready(): string { return "ready"; }
-        function engage(): string { win._raiseFull(); win.refresh(); return "media"; }
+        function engage(): string { win._raiseFull(); lookSoon.restart(); return "media"; }
         function at(key: string): string {
             win.mini = false;
             Bus.mediaOpen = true;
             if (key && key.length) win.go(key === "tone" ? "sound" : key);
-            win.refresh();
+            lookSoon.restart();
             return key || "media";
         }
         function dismiss(): string { Bus.mediaOpen = false; win.mini = false; return "hidden"; }
@@ -1841,7 +1971,7 @@ AppWindow {
                     anchors.centerIn: parent
                     spacing: Theme.s5
                     MediaCover { anchors.horizontalCenter: parent.horizontalCenter; width: 120; height: 120; title: qsTr("Your music"); words: false }
-                    Text { text: qsTr("Reading your music library…"); color: Theme.swaT1; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
+                    Text { anchors.horizontalCenter: parent.horizontalCenter; textFormat: Text.PlainText; text: win.lookWords.length ? win.lookWords : qsTr("Reading your music"); color: Theme.swaT1; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                 }
             }
             MediaHead { id: head; width: parent.width; app: win }

@@ -3,11 +3,21 @@
 # The live image ships PRESETS=('archiso'). After unpackfs that would make
 # `mkinitcpio -P` rebuild a live initramfs on disk. Calamares
 # shellprocess@initramfs runs this BEFORE mkinitcpio -P.
+#
+# NO ALL_config / default_config / fallback_config in these presets (PRP-0557).
+# A preset that names a config file makes mkinitcpio run with -c, and with -c it
+# does not read /etc/mkinitcpio.conf.d at all, even when the file named is the
+# usual /etc/mkinitcpio.conf. 20-nyxus-hardware.conf (the MODULES of THIS
+# machine) and 10-nyxus-plymouth.conf then had no effect, and every install
+# loaded all the graphics drivers of the common set: an Intel laptop spent
+# 5.7 s of a start on amdgpu (measured in a virtual machine). Arch's own preset
+# leaves the line out for the same reason.
+# The fallback image reads the same files. `-S autodetect` makes it carry every
+# driver the kms hook knows, so a disk that moves to another machine still starts.
 set -u
 PRESET=/etc/mkinitcpio.d/linux.preset
 cat > "${PRESET}" <<'EOF'
 # mkinitcpio preset file for the 'linux' package on an installed Nyxus Suxyn system.
-ALL_config="/etc/mkinitcpio.conf"
 ALL_kver="/boot/vmlinuz-linux"
 PRESETS=('default' 'fallback')
 default_image="/boot/initramfs-linux.img"
@@ -24,7 +34,6 @@ if compgen -G '/usr/lib/modules/*/pkgbase' >/dev/null \
    && grep -qx 'linux-lts' /usr/lib/modules/*/pkgbase 2>/dev/null; then
   cat > /etc/mkinitcpio.d/linux-lts.preset <<'LTSEOF'
 # mkinitcpio preset file for the 'linux-lts' fallback kernel on an installed Nyxus Suxyn system.
-ALL_config="/etc/mkinitcpio.conf"
 ALL_kver="/boot/vmlinuz-linux-lts"
 PRESETS=('default' 'fallback')
 default_image="/boot/initramfs-linux-lts.img"

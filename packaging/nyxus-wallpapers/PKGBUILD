@@ -18,7 +18,8 @@ pkgrel=1
 pkgdesc='Nyxus OS wallpapers in /usr/share/backgrounds/nyxus'
 arch=(any)
 url='https://github.com/Joeythekidd/Nyxus-Suxyn'
-license=('GPL-3.0-or-later')
+# LicenseRef-Nyxus-Artwork: the six nyxus-ascii-* pictures, new after 2.0.0, all rights reserved. LICENSE names them.
+license=('GPL-3.0-or-later' 'LicenseRef-Nyxus-Artwork')
 changelog=nyxus-wallpapers.changelog
 source=(nyxus-src.tar)
 sha256sums=(SKIP)

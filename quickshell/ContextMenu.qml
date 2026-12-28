@@ -207,10 +207,16 @@ PanelWindow {
     // ── dismissal ────────────────────────────────────────────────────
     // Anywhere outside the cards. Accepts every button: right-clicking the
     // desktop while a menu is open should close this one, not stack a second.
+    // PRP-0491: accept the press so the closing click is swallowed, and close
+    // on release/cancel so the input mask stays mapped until the button is up
+    // (dropping the mask mid-press lost the release and ate the next click).
     MouseArea {
+        id: dismissArea
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onPressed: Menu.close()
+        onPressed: function (mouse) { mouse.accepted = true; }
+        onReleased: Menu.close()
+        onCanceled: Menu.close()
     }
 
     // ── keyboard ─────────────────────────────────────────────────────

@@ -64,4 +64,60 @@ ok(run("recent")["recent"][0]["path"] == str(nf), "save adds to recent")
 run("addrecent", str(p)); rr = run("recent")["recent"]; ok(rr[0]["path"] == str(p) and len([x for x in rr if x["path"] == str(p)]) == 1, "recent dedupe + front")
 run("forget", str(p)); ok(all(x["path"] != str(p) for x in run("recent")["recent"]), "forget recent")
 run("clearrecent"); ok(run("recent")["recent"] == [], "clear recent")
+# T-0247: a text that comes cut off (the shell ended in the middle of handing it over) is written nowhere
+w = d / "whole.txt"; w.write_text("whole\n"); m = run("open", str(w))["mtime"]
+r = run("save", str(w), json.dumps({"mtime": m, "len": 20}), stdin="who"); ok(not r["ok"] and w.read_text() == "whole\n", "a cut-off text is not saved")
+run("backup", "t2", "6", stdin="kept ✓"); r = run("backup", "t2", "6", stdin="kep"); ok(not r["ok"] and run("restore", "t2")["text"] == "kept ✓", "a cut-off copy leaves the last good one")
+r = run("save", str(w), json.dumps({"mtime": m, "len": len("a🌿b\n") + 1}), stdin="a🌿b\n"); ok(r["ok"] and w.read_text() == "a🌿b\n", "the length counts as the window counts (a leaf is two)")
+# T-0247: which version of the file a save is meant for
+r = run("save", str(w), json.dumps({"mtime": 0, "check": True}), stdin="x\n"); ok(r.get("conflict") and r.get("mtime") == run("stat", str(w))["files"][str(w)]["mtime"], "no known version is a conflict, with the disk's own")
+r = run("save", str(w), json.dumps({"mtime": m, "check": True, "absent": True}), stdin="x\n"); ok(r.get("conflict") and w.read_text() == "a🌿b\n", "'save again' where the file is back is a conflict")
+w.unlink(); r = run("save", str(w), json.dumps({"mtime": m, "check": True, "absent": True}), stdin="x\n"); ok(r["ok"] and w.read_text() == "x\n", "'save again' where it is gone saves")
+# T-0247: what can not be read is never "gone" or "none"
+ok("t2" in run("session").get("kept", []) and "t1" not in run("session").get("kept", []), "the session names the live copies")
+run("backup", "t3", stdin=""); r = run("orphans"); ok([x["id"] for x in r["orphans"]] == ["t2"] and r.get("unread") == [], "an empty copy is nothing to bring back")
+bd = base / "state/nyxus/editor/buffers"; (bd / "t2.txt").chmod(0); r = run("orphans"); ok(r.get("unread") == ["t2"] and not r["orphans"], "a copy that can not be read is named")
+bd.chmod(0); r = run("restore", "t2"); ok(not r["ok"] and not r.get("gone"), "a closed folder is not 'no longer kept'")
+ok(not run("orphans")["ok"] and run("session").get("keptBad") is True, "... nor 'nothing there'"); bd.chmod(0o700); (bd / "t2.txt").chmod(0o600)
+sj = base / "state/nyxus/editor/session.json"; sj.chmod(0); r = run("session"); ok(r.get("note") and r.get("unread") is True, "a session that is closed to us is not a damaged one"); sj.chmod(0o600)
+shut = d / "shut"; shut.mkdir(); (shut / "f.txt").write_text("f\n"); shut.chmod(0); r = run("stat", str(shut / "f.txt"))["files"][str(shut / "f.txt")]; ok(not r["exists"] and r.get("unread"), "a file in a closed folder is not 'deleted'")
+r = run("save", str(shut / "f.txt"), json.dumps({"mtime": 5, "check": True}), stdin="x\n"); ok(not r["ok"] and not r.get("gone"), "... also when saving"); shut.chmod(0o700)
+# PRP-0501: saving through a symlink updates the target atomically and preserves the symlink
+real_dir = d / "dotfiles"; real_dir.mkdir()
+real_f = real_dir / "config.conf"; real_f.write_text("old config\n"); os.chmod(real_f, 0o750)
+link_f = d / "linked.conf"; os.symlink(real_f, link_f)
+r = run("open", str(link_f)); ok(r["ok"] and r["text"] == "old config\n", "symlink open reads target")
+r2 = run("save", str(link_f), json.dumps({"mtime": r["mtime"]}), stdin="new config\n")
+ok(r2["ok"] and r2["path"] == str(link_f) and r2["name"] == "linked.conf", "symlink save reports link path/name")
+ok(link_f.is_symlink() and os.readlink(link_f) == str(real_f), "symlink stays a symlink after save")
+ok(real_f.read_text() == "new config\n", "symlink target gets the saved text")
+ok((real_f.stat().st_mode & 0o777) == 0o750, "symlink target permissions kept")
+# chained relative symlink
+rel_link = d / "rel.conf"; os.symlink("linked.conf", rel_link)
+r = run("open", str(rel_link))
+r2 = run("save", str(rel_link), json.dumps({"mtime": r["mtime"]}), stdin="via chain\n")
+ok(r2["ok"] and rel_link.is_symlink() and link_f.is_symlink() and real_f.read_text() == "via chain\n", "chained relative symlink preserves links and updates target")
+# conflict check still applies through symlink
+time.sleep(0.02); real_f.write_text("external\n")
+os.utime(real_f, ns=(r2["mtime"] * 1000 + 5_000_000_000, r2["mtime"] * 1000 + 5_000_000_000))
+r3 = run("save", str(link_f), json.dumps({"mtime": r2["mtime"]}), stdin="stale\n")
+ok(not r3["ok"] and r3.get("conflict") and link_f.is_symlink() and real_f.read_text() == "external\n", "symlink save detects target conflict")
+# read-only symlink target refused
+os.chmod(real_f, 0o444); r = run("open", str(link_f))
+r2 = run("save", str(link_f), json.dumps({"mtime": r["mtime"]}), stdin="denied\n")
+ok(not r2["ok"] and "permission" in r2["error"] and link_f.is_symlink() and real_f.read_text() == "external\n", "read-only symlink target refused")
+os.chmod(real_f, 0o644)
+# dangling symlink: refused, target not created, link not clobbered
+escape_t = d / "never-created" / "escape.txt"
+dangling = d / "dangling.txt"; os.symlink(escape_t, dangling)
+r = run("save", str(dangling), "{}", stdin="trap\n")
+ok(not r["ok"] and dangling.is_symlink() and not escape_t.exists() and not escape_t.parent.exists(), "dangling symlink refused without creating target")
+# symlink to directory and symlink loop refused
+dir_link = d / "dirlink"; os.symlink(real_dir, dir_link)
+r = run("save", str(dir_link), "{}", stdin="x\n")
+ok(not r["ok"] and dir_link.is_symlink(), "symlink to folder refused")
+loop_a, loop_b = d / "loop_a.txt", d / "loop_b.txt"
+os.symlink(loop_b, loop_a); os.symlink(loop_a, loop_b)
+r = run("save", str(loop_a), "{}", stdin="x\n")
+ok(not r["ok"] and loop_a.is_symlink(), "symlink loop refused")
 print(("editor-io: %d/%d FAILED" % (fails, n)) if fails else ("editor-io: %d checks PASS" % n)); sys.exit(1 if fails else 0)

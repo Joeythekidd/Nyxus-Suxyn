@@ -6,8 +6,11 @@ pragma Singleton
 //
 //   level     "full"   somebody is there, on mains, no power saver
 //             "calm"   on battery, or the power-saver profile is chosen (plugged in or not)
-//             "rest"   the session is locked, or nobody is there and nothing is playing
+//             "rest"   the session is locked, or nobody is there and nothing is playing, or every screen is off
 //   idle      AwayWatch.away: five minutes with no input AND no media playing. A film or a song keeps the desk awake.
+//   allScreensOff   every screen is powered off (T-0297): nothing drawn can be seen, whatever plays. Off at once when any
+//             screen wakes, and never true on a guess (Sys.qml works it out). For what is only drawn: music, alarms,
+//             timers and notices do not ask it.
 //   maxHz     the most steps a second any small ambient thing (sky, drift, clock hand) may take now
 //   ambientActive   decoration may move at all: "full", and Reduce motion is off
 //
@@ -22,7 +25,7 @@ pragma Singleton
 // `rectCovered(...)` for a piece of it. The windows are WinCtl's list, which follows compositor events: no poll, no
 // process, no timer here. With no Hyprland the list is empty and nothing is ever "covered".
 //
-// Every input is an event (UPower, power-profiles-daemon, ext-idle-notify, MPRIS). Nothing in this file ticks.
+// Every input is an event (UPower, power-profiles-daemon, ext-idle-notify, MPRIS) or Sys's answer. Nothing in this file ticks.
 import Quickshell
 import QtQuick
 
@@ -38,8 +41,9 @@ Singleton {
     readonly property bool saving: Sys.ambientSaving          // onBattery || powerSaver: the shell's one rule (Sys.qml)
     readonly property bool mediaPlaying: AwayWatch.audible
     readonly property bool idle: AwayWatch.away
+    readonly property bool allScreensOff: Sys.allScreensOff === true
 
-    readonly property string level: (power.locked || power.idle) ? "rest" : power.saving ? "calm" : "full"
+    readonly property string level: (power.locked || power.idle || power.allScreensOff) ? "rest" : power.saving ? "calm" : "full"
     readonly property bool ambientActive: power.level === "full" && !Prefs.reducedMotion
     readonly property int maxHz: power.level === "rest" ? 0 : power.ambientActive ? power.skyHz : 1
 

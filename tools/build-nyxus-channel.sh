@@ -140,6 +140,10 @@ done
 BUILDROOT="$(mktemp -d)"
 # The chroot takes a few GB: /var/tmp is on the disk, /tmp usually in memory.
 CHROOT="$(mktemp -d "${TMPDIR:-/var/tmp}/nyxus-channel-chroot.XXXXXX")"
+# makechrootpkg -U nyxbuild runs makepkg --verifysource --config "${CHROOT}/build/etc/makepkg.conf"
+# as nyxbuild and needs traverse/read access on CHROOT; CHROOT stays owned by root so nyxbuild
+# cannot write to CHROOT, out-*, or *.SRCINFO.
+chmod 755 "${CHROOT}"
 cleanup() {
     rm -rf -- "${BUILDROOT}"
     # never remove through something that is still mounted in there

@@ -171,7 +171,8 @@ AppWindow {
     }
     readonly property string timeLeft: {
         var w = win.isBook ? win.words : win.pages * 280;
-        return w > 0 ? win.fmtMinutes(w * (1 - win.progress) / 230) : "";
+        var over = win.progress >= 0.999 || (win.isBook && flowView.atFoot);
+        return w > 0 && !over ? win.fmtMinutes(w * (1 - win.progress) / 230) : "";          // at the end nothing is left, not "1 min"
     }
     readonly property string whereText: {
         if (win.isPdf) return qsTr("Page %1 of %2").arg(win.page).arg(win.pages);
@@ -1689,6 +1690,7 @@ AppWindow {
                     stats: win.shelfStats
                     fresh: win.countIn("new")
                     total: win.books.length
+                    spell: win.fmtMinutes
                     heroLeft: {          // the same measure as "Words read": a page is about 280 words, a minute about 230
                         var b = win.heroBook, n = b ? (b.words || (b.pages || 0) * 280) * (1 - Math.min(1, b.progress || 0)) : 0;
                         return n > 0 ? win.fmtMinutes(n / 230) : "";

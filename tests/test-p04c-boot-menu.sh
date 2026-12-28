@@ -6,7 +6,9 @@
 #      "gate 13s20" was meant to pin.
 #   2. The hook can run: busybox init (`udev`, no `systemd`), and grub-btrfs (which ships the hook) + btrfs-progs
 #      are in the ISO package list, so mkinitcpio on the target finds it.
-#   3. grubcfg.conf asks for a visible menu: GRUB_TIMEOUT_STYLE "menu", GRUB_TIMEOUT >= 1, no GRUB_HIDDEN_TIMEOUT*.
+#   3. grubcfg.conf keeps the menu out of sight in a normal start (PRP-0550): GRUB_TIMEOUT_STYLE "hidden", GRUB_TIMEOUT 1
+#      (never 0: Esc would have no moment to count), no GRUB_HIDDEN_TIMEOUT*. RECOVERY.md and the user guide say how to
+#      open it, and nothing in them still promises a menu that shows by itself on a new installation.
 #   4. Nothing in the profile ships a GRUB script that blanks the console (color_normal=black/black, the
 #      Alienware-local 01_nyxus_quiet) and the recovery generator 41_nyxus_recovery is shipped executable.
 #   5. The FDE and hibernate wiring still compose with the new tail: nyxus-fde-wire --selftest against the shipped
@@ -73,12 +75,18 @@ else
   echo "note  host has no grub-btrfs installed: upstream hook shape not re-checked here"
 fi
 
-# ── 3. visible menu on installs ─────────────────────────────────────────────────────────────────────────────────
+# ── 3. hidden menu on installs ──────────────────────────────────────────────────────────────────────────────────
 defaults=$(sed -n '/^defaults:/,/^[^[:space:]#]/p' "$GRUBCFG")
 style=$(sed -n -E 's/^[[:space:]]+GRUB_TIMEOUT_STYLE:[[:space:]]*"?([a-z]+)"?.*/\1/p' <<<"$defaults")
 tmo=$(sed -n -E 's/^[[:space:]]+GRUB_TIMEOUT:[[:space:]]*"?([0-9]+)"?.*/\1/p' <<<"$defaults")
-[[ "$style" == menu ]] && ok "grubcfg.conf: GRUB_TIMEOUT_STYLE menu" || bad "grubcfg.conf: GRUB_TIMEOUT_STYLE is '${style:-unset}' (want menu)"
-[[ -n "$tmo" && "$tmo" -ge 1 ]] && ok "grubcfg.conf: GRUB_TIMEOUT $tmo s" || bad "grubcfg.conf: GRUB_TIMEOUT '${tmo:-unset}' (want >= 1)"
+[[ "$style" == hidden ]] && ok "grubcfg.conf: GRUB_TIMEOUT_STYLE hidden" || bad "grubcfg.conf: GRUB_TIMEOUT_STYLE is '${style:-unset}' (want hidden)"
+[[ "$tmo" == 1 ]] && ok "grubcfg.conf: GRUB_TIMEOUT 1 s (Esc still opens the menu)" || bad "grubcfg.conf: GRUB_TIMEOUT '${tmo:-unset}' (want 1)"
+[[ "$(grep -cE '^[[:space:]]+GRUB_TIMEOUT(_STYLE)?:' "$GRUBCFG")" == 2 ]] && ok "grubcfg.conf: each of the two keys is there once" || bad "grubcfg.conf: a timeout key is there twice"
+for f in "$P/usr/share/doc/nyxus/RECOVERY.md" "$SRC/docs/USER-GUIDE.md"; do
+  t=$(tr -s ' \n' ' ' < "$f")
+  [[ "$t" == *"stays out of sight"* && "$t" == *"**Esc** once"* ]] && ok "${f##*/}: says that Esc opens the menu" || bad "${f##*/}: does not say how to open the hidden menu"
+  [[ "$t" != *"shows by itself for 5 seconds"* && "$t" == *"installed from the 2.0 image shows the menu for"* ]] && ok "${f##*/}: a menu that shows by itself is only said of the 2.0 image" || bad "${f##*/}: still promises a visible menu on a new installation"
+done
 grep -qE '^[[:space:]]+GRUB_HIDDEN_TIMEOUT' <<<"$defaults" && bad "grubcfg.conf: GRUB_HIDDEN_TIMEOUT* set (overrides the style)" || ok "grubcfg.conf: no GRUB_HIDDEN_TIMEOUT*"
 grep -qE '^overwrite:[[:space:]]*true' "$GRUBCFG" && ok "grubcfg.conf: overwrite: true (defaults are the whole /etc/default/grub policy)" || bad "grubcfg.conf: overwrite is not true — a stale hidden style could survive"
 

@@ -315,6 +315,14 @@ PanelWindow {
     readonly property color icePrimary:     Theme.litState[5]
     readonly property color iceHairline:    Theme.seamInk
 
+    // T-0295: a backup, a restore or an update that is running is named as soon as the menu is open. Log out, Restart and
+    // Shut down then ask about it in the session-end card (SessionEnd.qml: Wait, Stop it, or go anyway), which also knows
+    // the jobs that this shell did not start. Only if that flow is not there does the menu ask by itself: a second press.
+    readonly property var longJobs: UpdateWatch.activeJobs
+    readonly property string jobsLine: root.longJobs.length === 0 ? ""
+        : qsTr("Running now: %1").arg(root.longJobs.map(function (j) { return String((j.meta || {}).title || qsTr("Working")); }).join(" · "))
+    readonly property var sessionEnds: ["logout", "restart", "shutdown", "firmware"]
+
     // One press on the action `id`. A danger action arms on its first press and runs on a
     // second, SEPARATE press (MenuModel.confirmStep); anything else runs at once.
     function run(id) {
@@ -323,6 +331,8 @@ PanelWindow {
         // would refuse anyway (`now` re-checks).
         if (!a || (root.shownIndex(a.id) < 0 && !(a.id === "firmware" && root.fwOk)))
             return;
+        if (!Bus.sessionEndAlive && root.longJobs.length > 0 && root.sessionEnds.indexOf(a.id) >= 0)
+            a = Object.assign({}, a, { confirm: true });
         if (MenuModel.needsConfirm(a)) {
             var r = MenuModel.confirmStep(root.pendingId, root.pendingAt, a.id, Date.now(), MenuModel.dblMs(Qt.styleHints));
             if (r.verdict !== "act") {
@@ -622,13 +632,26 @@ PanelWindow {
             textFormat: Text.PlainText
             text: root.pendingAction
                   ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n"
-                    + qsTr("Your session is saved to disk.")
+                    + (root.sessionEnds.indexOf(root.pendingId) >= 0 ? qsTr("What is running now would be cut off.") : qsTr("Your session is saved to disk."))
                   : qsTr("What would you like to do?")
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tTitle
             font.weight: Font.Light
             font.letterSpacing: Theme.trackTitle
             color: Theme.swText
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+        }
+        Text {
+            renderType: Theme.textCrisp
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 520
+            visible: text !== ""
+            textFormat: Text.PlainText
+            text: root.jobsLine
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tBody
+            color: Theme.swWarn
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
         }

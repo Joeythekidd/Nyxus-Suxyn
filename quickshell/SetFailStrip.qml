@@ -11,6 +11,7 @@ Item {
     id: strip
     signal retry()
     property string line: ""
+    property int lines: 1                // T-0276: how many lines the words may take where they do not fit on one
     property bool busy: false            // the next try is under way: the row stays until it has a good answer
 
     implicitHeight: Theme.up4(row.implicitHeight + 2 * Theme.s4)
@@ -43,6 +44,8 @@ Item {
             visible: strip.line !== ""
             textFormat: Text.PlainText
             text: strip.line
+            wrapMode: strip.lines > 1 ? Text.WordWrap : Text.NoWrap
+            maximumLineCount: strip.lines
             elide: Text.ElideRight
             font.family: Theme.fUi
             font.pixelSize: Theme.mxBleed ? Theme.typePx(14) : Theme.tBody

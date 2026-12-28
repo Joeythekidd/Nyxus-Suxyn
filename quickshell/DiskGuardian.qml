@@ -112,6 +112,10 @@ Singleton {
                     : { text: qsTr("Free space"), invoke: function () { dg.openFreeUp(); } },
             { text: qsTr("Snooze 1 day"),  invoke: function () { dg.snooze(d.key, d.level); } }
         ], loud, loud);
+        // PRP-0471: and it is URGENT, said in the same breath as the arrival, like Battery's last warning: that word is what
+        // puts the bar into its critical state. The bar follows the card, so it lets go when the card is closed or taken back.
+        if (loud)
+            Sys.urgent(head, body, "Disk space");
     }
 
     // ── reading ───────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,147 @@
+#!/usr/bin/bash
+# nyxus-kernel-guard before|after|repair -- after a power cut in a kernel update the computer still starts (T-0301, T-0315).
+#   before   (59-nyxus-kernel-busy.hook, the kernels' vmlinuz paths on stdin) marks a kernel before it is taken out of /boot
+#   after    (99-nyxus-kernel-whole.hook) looks at the new kernel and takes its mark away; puts the check of
+#            42_nyxus_kernel_guard into a boot menu that does not have it yet
+#   repair   (nyxus-kernel-repair.service, at every start) puts back what is still marked
+# How it works together: docs/dev/KERNEL-POWERCUT.md and KERNEL-POWERCUT-LAYER2.md. A failure here never stops an update.
+set -u
+PATH=/usr/bin; export PATH
+BUSY=/boot/nyxus-kernel-busy
+AGAIN=/var/lib/nyxus/half-installed/again                    # packages that the repair took out of pacman's list and has not put back
+LIST=/boot/grub/grub-btrfs.cfg POINTS=/boot/grub/nyxus-restore-points.cfg
+MENU=/boot/grub/grub.cfg CHECK=/etc/grub.d/42_nyxus_kernel_guard OURS=/usr/lib/nyxus/42_nyxus_kernel_guard
+RUNNING=/run/nyxus-kernel-repair                            # there while a repair runs: nyxus-selfcheck --notify looks for it
+say() { echo ":: nyxus-tools: $*"; }
+point() { [[ "$(findmnt -no FSTYPE /)" == overlay ]]; }      # started from a restore point: nothing written to / lasts
+repair_below() { # ... then the real system is put right from here: it is mounted beside this one and repairs itself in there
+  local r=/run/nyxus-real dev what at type opts _
+  while read -r what at type opts _; do
+    [[ "$type" == btrfs || "$type" == vfat ]] || continue
+    case "$at" in /) mkdir -p "$r" ;; /boot|/boot/efi|/efi|/var/log|/var/cache/pacman/pkg) [[ -d "$r$at" ]] || continue ;; *) continue ;; esac
+    mount -t "$type" -o "$opts" "$what" "$r${at%/}" || return 1
+  done < <(grep -vE '^[[:space:]]*(#|$)' /etc/fstab | sort -k2,2)
+  mountpoint -q "$r" && { [[ -d "$r$BUSY" && -n "$(ls -A "$r$BUSY")" ]] || [[ -d "$r$AGAIN" ]]; } || return 0
+  mkdir -p "$RUNNING"
+  for dev in proc sys dev run; do mount --rbind "/$dev" "$r/$dev" && mount --make-rslave "$r/$dev"; done
+  SNAP_PAC_SKIP=y chroot "$r" /usr/local/bin/nyxus-update --repair --yes || return 1
+  sync
+  tell "The last update was cut off. It is put right now. Restart the computer to go on with your own system: what you change in the system until then is lost, your files are kept."
+}
+tell() { # the person who is signed in
+  local u h
+  echo "$1"
+  for h in /run/user/[0-9]*; do u="$(id -nu "${h##*/}" 2>/dev/null)" || continue
+    [[ -S "$h/bus" ]] && runuser -u "$u" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=$h/bus" timeout 10 notify-send -u critical -a Nyxus "Restart when you are ready" "$1"
+  done
+  return 0
+}
+made() { # the start-up images of kernel $1, one a line: those its preset makes (a uki is kernel and image in one file)
+  local p="/etc/mkinitcpio.d/$1.preset" w t f
+  if [[ -r "$p" ]]; then
+    for w in $(sed -nE 's/^PRESETS=\(([^)]*)\).*/\1/p' "$p" | tr -d "\"'"); do for t in image uki; do
+      f="$(sed -nE "s/^${w}_${t}=[\"']?([^\"' ]+)[\"']?.*/\1/p" "$p" | tail -n 1)"
+      [[ -z "$f" ]] || echo "$f"
+    done; done
+  elif [[ -x /usr/bin/mkinitcpio ]]; then echo "/boot/initramfs-$1.img"; fi
+}
+whole() { # kernel $1 can start: kernel and start-up images are there, and an image can be read to its end
+  local d k="" f
+  for d in /usr/lib/modules/*/; do [[ -r "${d}pkgbase" && "$(tr -d '[:space:]' < "${d}pkgbase")" == "$1" ]] && k="${d}vmlinuz"; done
+  [[ -n "$k" && -s "$k" && -s "/boot/vmlinuz-$1" ]] || return 1
+  (( $(stat -c %s "/boot/vmlinuz-$1") >= $(stat -c %s "$k") )) || return 1        # signing makes it longer, never shorter
+  while read -r f; do
+    [[ -s "$f" ]] || return 1
+    [[ "$f" == *.efi ]] || lsinitcpio "$f" >/dev/null 2>&1 </dev/null || return 1
+  done < <(made "$1")
+  return 0
+}
+menu() { # Puts the check into the boot menu, once. Only that part goes in and every other line stays as it is: a menu made
+  # anew could lose a line somebody added, or use a command that the GRUB on the disk is too old for.
+  local want work k id
+  # The package keeps it in a folder of its own. In /etc/grub.d a cut-off installation would leave a file with no owner,
+  # and the updater, which may not write over files there, would then refuse every later update.
+  if [[ -d "${CHECK%/*}" && -s "$OURS" ]] && ! cmp -s -- "$OURS" "$CHECK"; then
+    install -m 755 -T -- "$OURS" "${CHECK%/*}/.nyxus-new" && mv -fT -- "${CHECK%/*}/.nyxus-new" "$CHECK" || return 0
+  fi
+  [[ -x "$CHECK" && -f "$MENU" && ! -L "$MENU" && ! -d "$BUSY" ]] || return 0
+  want="$(grep -m 1 -oE '# nyxus-kernel-guard menu [0-9]+' "$CHECK")"
+  [[ -n "$want" ]] && ! grep -qxF -- "$want" "$MENU" || return 0
+  for k in /etc/mkinitcpio.d/*.preset; do
+    k="${k##*/}"; k="${k%.preset}"
+    pacman -Qq "$k" >/dev/null 2>&1 || continue
+    [[ -s "/boot/vmlinuz-$k" ]] || return 0                  # not now
+    while read -r id; do [[ -s "$id" ]] || return 0; done < <(made "$k")
+  done
+  work="$(mktemp -d)" || return 0
+  if ! timeout 300 grub-mkconfig -o "$work/all" >"$work/log" 2>&1 \
+     || ! awk -v f="$CHECK" '$0 == "### BEGIN " f " ###" { on = 1 } on; $0 == "### END " f " ###" { on = 0 }' "$work/all" >"$work/part" \
+     || ! grep -qxF -- "$want" "$work/part"; then
+    say "the check for a cut-off kernel could not be made for the boot menu; the next update tries again"; rm -rf -- "$work"; return 0
+  fi
+  while read -r id; do                                       # it names the lines of the menu: they have to be there
+    grep -qF "'$id'" "$MENU" && continue
+    say "$MENU has other names for its lines than GRUB gives them now, so it is left as it is. To make it anew: nyxus-recover grub"
+    rm -rf -- "$work"; return 0
+  done < <(grep -oE 'gnulinux-([^">]+-)?advanced-[^">]+' "$work/part" | sort -u)
+  # in the place of an older one, or behind the restore points, or behind the kernels
+  awk -v f="$CHECK" -v part="$work/part" '
+    function put(  l) { while ((getline l < part) > 0) print l; close(part); done = 1 }
+    NR == FNR { if ($0 == "### END /etc/grub.d/41_snapshots-btrfs ###") at = $0; else if ($0 == "### END /etc/grub.d/10_linux ###" && !at) at = $0; next }
+    $0 == "### BEGIN " f " ###" { skip = 1 }
+    !skip { print }
+    $0 == "### END " f " ###" { skip = 0 }
+    !skip && $0 == at && !done { print ""; put() }
+    END { exit !done }' "$MENU" "$MENU" >"$work/new" \
+    && grub-script-check "$work/new" >>"$work/log" 2>&1 && grep -qxF -- "$want" "$work/new" \
+    && cp -p -- "$MENU" "$MENU.nyxus-before" \
+    && install -m "$(stat -c %a "$MENU")" -T "$work/new" "$MENU.nyxus-new" && sync && mv -fT -- "$MENU.nyxus-new" "$MENU" && sync \
+    && say "the boot menu now passes over a kernel whose update was cut off" \
+    || say "the check for a cut-off kernel could not be put into $MENU; the next update tries again"
+  rm -rf -- "$work"
+}
+case "${1:-}" in
+  before)
+    ! point || exit 0
+    while read -r t; do
+      [[ -r "/${t%/*}/pkgbase" ]] || continue               # a kernel that was not here before
+      n="$(tr -d '[:space:]' < "/${t%/*}/pkgbase")"
+      [[ "$n" =~ ^[a-z0-9@_+][a-z0-9@._+-]*$ ]] || continue
+      mkdir -p "$BUSY" && : > "$BUSY/$n"
+    done
+    # A copy of the list of restore points, with the one in it that was made a moment ago. grub-btrfs moves its list
+    # away while it writes the new one, which it does right now: a cut in there would leave the boot menu with none.
+    if [[ -d "$BUSY" ]] && [[ -e "$LIST" || -e "$LIST.bkp" ]]; then
+      last="$(find /.snapshots -mindepth 1 -maxdepth 1 -printf '%f\n' 2>/dev/null | grep -xE '[0-9]+' | sort -n | tail -n 1)"
+      for _ in $(seq 30); do
+        if [[ -s "$LIST" && ! -e "$LIST.bkp" ]]; then
+          cp -- "$LIST" "$POINTS.new" && mv -f -- "$POINTS.new" "$POINTS"
+          [[ -n "$last" ]] && ! grep -qF "/$last/snapshot" "$LIST" && systemctl is-active -q grub-btrfsd || break
+        fi
+        sleep 0.5
+      done
+    fi
+    sync ;;                                                  # all of it: the boot menu does not read the disk's journal
+  after)
+    ! point || exit 0
+    sync
+    for f in "$BUSY"/*; do
+      [[ -e "$f" ]] || continue
+      n="${f##*/}"
+      if { [[ ! -e "$AGAIN/$n" ]] && ! pacman -Qq "$n" >/dev/null 2>&1; } || whole "$n"; then rm -f -- "$f"
+      else echo "The kernel $n is not whole. The boot menu starts another one until it is put back: nyxus-update --repair"; fi
+    done
+    [[ ! -d "$BUSY" ]] || rmdir --ignore-fail-on-non-empty "$BUSY"
+    [[ -d "$BUSY" ]] || rm -f -- "$POINTS"
+    menu
+    sync ;;
+  repair)
+    [[ ! -d /run/archiso ]] || exit 0
+    if point; then unshare -m "$0" repair-below; exit; fi
+    [[ -d "$BUSY" && -n "$(ls -A "$BUSY")" ]] || [[ -d "$AGAIN" ]] || exit 0
+    mkdir -p "$RUNNING"
+    exec /usr/local/bin/nyxus-update --repair --yes ;;
+  repair-below) repair_below; exit ;;                        # in mounts of its own, gone when it ends
+  *) echo "usage: nyxus-kernel-guard before|after|repair" >&2; exit 2 ;;
+esac
+exit 0

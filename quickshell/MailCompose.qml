@@ -34,6 +34,8 @@ Item {
     property bool savedOnce: false
     property real savedAt: 0
     property int lastLen: 0
+    property int loads: 0               // which letter this is: an answer for the one before does not land in it
+    property string saveErr: ""         // the last save was refused: said until one works
     // completion
     property var hits: []
     property int hitIdx: 0
@@ -54,10 +56,11 @@ Item {
         cmp.draft = d;
         cmp.rich = d.rich !== undefined ? !!d.rich : cmp.app.prefs.compose !== "plain";
         cmp.showCc = !!(d.cc || d.bcc);
-        cmp.err = "";
+        cmp.err = ""; cmp.saveErr = "";
+        cmp.loads++;
         cmp.followUp = !!d.followUp;
         cmp.spell = []; cmp.spellFor = ""; cmp.hits = [];
-        cmp.savedOnce = !!d.id;
+        cmp.savedOnce = !!d.id && !d.fresh;
         cTo.text = d.to || ""; cCc.text = d.cc || ""; cBcc.text = d.bcc || ""; cSubj.text = d.subject || "";
         body.textFormat = cmp.rich ? TextEdit.RichText : TextEdit.PlainText;
         body.text = cmp.rich ? (d.html && d.html.length ? d.html : ML.textToHtml(d.text || "")) : (d.text || "");
@@ -73,6 +76,7 @@ Item {
     function plainText() { return body.getText(0, body.length).split("\u2029").join("\n").split("\u2028").join("\n"); }
     function read() {
         var d = Object.assign({}, cmp.draft);
+        delete d.fresh;
         d.to = cTo.text; d.cc = cCc.text; d.bcc = cBcc.text; d.subject = cSubj.text;
         d.rich = cmp.rich;
         d.text = cmp.plainText();
@@ -95,11 +99,32 @@ Item {
     function saveNow() {
         if (!cmp.app.composeOn || cmp.isEmpty()) return;
         var d = cmp.read();
-        cmp.app.local.run(["savedraft", JSON.stringify(d)], function (r) {
-            if (!r.ok) return;
-            var x = Object.assign({}, cmp.draft); x.id = r.id; cmp.draft = x;
-            cmp.savedOnce = true; cmp.savedAt = Date.now();
-            cmp.app.loadDrafts();
+        cmp.save(d, null);
+    }
+    function save(d, done) {
+        var no = cmp.loads;
+        cmp.app.write(cmp.app.local, ["savedraft"], d, function (r) {
+            if (no === cmp.loads) {
+                if (r.ok) {
+                    var x = Object.assign({}, cmp.draft); x.id = r.id; cmp.draft = x;
+                    cmp.savedOnce = true; cmp.savedAt = Date.now();
+                    if (cmp.err === cmp.saveErr) cmp.err = "";
+                    cmp.saveErr = "";
+                } else { cmp.saveErr = qsTr("Not saved: %1").arg(r.error); cmp.err = cmp.saveErr; }
+            }
+            if (r.ok) cmp.app.loadDrafts();
+            if (done) done(r);
+        });
+    }
+    // done(answer) once everything that stands in the writer is on the disk, or could not be put there
+    function keep(done) {
+        draftT.stop();
+        var d = cmp.read(), no = cmp.loads;
+        cmp.save(d, function (r) {
+            if (no !== cmp.loads) return;                              // another letter by now
+            var x = cmp.read();
+            if (r.ok && (x.text !== d.text || x.html !== d.html || x.to !== d.to || x.cc !== d.cc || x.bcc !== d.bcc || x.subject !== d.subject || x.attachments.length !== d.attachments.length)) { cmp.keep(done); return; }      // typed on meanwhile
+            done(r);
         });
     }
     function stopTimers() { draftT.stop(); spellT.stop(); }
@@ -371,7 +396,7 @@ Item {
         var ctrl = (ev.modifiers & Qt.ControlModifier) !== 0, shift = (ev.modifiers & Qt.ShiftModifier) !== 0;
         if (ctrl && (ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter)) { cmp.sendNow(); return true; }
         if (ev.key === Qt.Key_Escape) { if (cmp.hits.length) { cmp.hits = []; return true; } cmp.app.closeCompose(true); return true; }
-        if (ctrl && ev.key === Qt.Key_S) { cmp.saveNow(); cmp.app.say(qsTr("Draft saved")); return true; }
+        if (ctrl && ev.key === Qt.Key_S) { if (!cmp.isEmpty()) cmp.keep(function (r) { cmp.app.say(r.ok ? qsTr("Draft saved") : cmp.saveErr); }); return true; }
         if (ctrl && shift && ev.key === Qt.Key_A) { cmp.app.pickAttachments(); return true; }
         if (ctrl && ev.key === Qt.Key_B) { cmp.fmt("b"); return true; }
         if (ctrl && ev.key === Qt.Key_I) { cmp.fmt("i"); return true; }

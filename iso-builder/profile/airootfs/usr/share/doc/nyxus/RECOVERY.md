@@ -5,8 +5,14 @@ One page, kept on every installed system and on the live USB at
 
 The two tools this page keeps pointing at:
 
-- **The boot menu** — it shows by itself for 5 seconds every time the machine
-  starts; press an arrow key to stop the countdown and pick an entry.
+- **The boot menu** — it stays out of sight. To open it, press **Esc** once,
+  right after the maker's logo goes away; with an encrypted disk, right after
+  the passphrase. There is about one second for it, so press early, and restart
+  to try again. (If a `grub>` prompt comes up instead, type `normal` and press
+  Enter.) A computer installed from the 2.0 image shows the menu for 5 seconds
+  by itself. Once the first Nyxus update is in, a power cut during a kernel
+  update needs no menu: the machine starts another kernel, or the newest
+  restore point, without being asked.
   Booting a snapshot from it is safe: the snapshot stays read-only and
   changes go to memory until the next restart.
   **`Nyxus Suxyn (recovery)`** holds three entries:

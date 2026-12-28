@@ -28,6 +28,17 @@ Item {
     property int total: 0
     property string heroLeft: ""         // how long is left in the book in hand
     readonly property bool roomy: Theme.mxBleed && sh.width >= 860 && sh.height >= 500
+    // T-0265: a tall window gives the book in hand more height, and what the covers leave free becomes the library's own
+    // drawing, the shelf of spines (ReaderSpines.qml). It takes only what is left over: the covers keep every row they need.
+    readonly property int stageH: sh.height >= 860 ? 268 : 212
+    readonly property int coverRows: Math.ceil(sh.books.length / Math.max(1, Math.round(grid.width / grid.want)))
+    readonly property real spare: sh.height - (sh.heroUp && sh.roomy ? sh.stageH + Theme.s6 : 0) - shelfHead.height - Theme.s6 - Theme.s4 - sh.coverRows * grid.cellHeight - Theme.s6
+    readonly property bool spinesUp: Theme.mxBleed && sh.view === "grid" && sh.books.length > 0 && sh.width >= 640 && sh.spare >= 190
+    property var spell: null             // minutes -> words, as the window writes them everywhere
+    function minutesOf(b) { return (b.words || (b.pages || 0) * 280) / 230; }          // the measure of "Words read"
+    // the books begun and not finished whose length is known, the least left first, with the minutes each still takes
+    readonly property var begun: sh.books.filter(function (b) { return !b.finished && !b.missing && b.progress > 0.001 && sh.minutesOf(b) > 0; })
+        .map(function (b) { return { b: b, left: Math.max(1, sh.minutesOf(b) * (1 - Math.min(1, b.progress))) }; }).sort(function (x, y) { return x.left - y.left; })
     readonly property bool heroUp: sh.showHero && sh.hero !== null && sh.books.length > 0
     function statOf(i) { var s = sh.stats[i]; return s ? String(s.value) : "—"; }
     signal statTapped(int i)
@@ -180,7 +191,7 @@ Item {
             visible: sh.heroUp && sh.roomy
             Layout.fillWidth: true
             Layout.fillHeight: false
-            Layout.preferredHeight: 212; Layout.maximumHeight: 212
+            Layout.preferredHeight: sh.stageH; Layout.maximumHeight: sh.stageH
             spacing: Theme.s6
             Item {
                 id: inHand
@@ -244,7 +255,7 @@ Item {
                                 text: sh.hero ? String(Math.round(100 * (sh.hero.progress || 0))) : "—"
                                 color: Theme.swaText
                                 font.family: Theme.swaNum; font.features: Theme.swaTnum
-                                font.pixelSize: Theme.typePx(52)
+                                font.pixelSize: sh.stageH > 212 ? Theme.tDisplay * 2 + Theme.s6 : Theme.typePx(52)
                                 font.weight: Theme.swaHeroW(Font.DemiBold)
                                 renderType: Theme.textCrisp
                             }
@@ -329,6 +340,7 @@ Item {
 
         // T-0218: the shelf stands open on the glass, so it carries the Board's rule after its name; the count ends the line
         RowLayout {
+            id: shelfHead
             visible: Theme.mxBleed && sh.books.length > 0
             Layout.fillWidth: true
             Layout.bottomMargin: sh.view === "list" ? -Theme.s2 : -Theme.s4
@@ -349,7 +361,9 @@ Item {
             id: grid
             visible: sh.view === "grid" && sh.books.length > 0
             Layout.fillWidth: true
-            Layout.fillHeight: true
+            Layout.fillHeight: !sh.spinesUp
+            Layout.preferredHeight: sh.spinesUp ? sh.coverRows * grid.cellHeight : 1
+            Layout.minimumHeight: sh.spinesUp ? sh.coverRows * grid.cellHeight : 0
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             readonly property int want: 148
@@ -447,6 +461,90 @@ Item {
             ScrollRail { flick: grid; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
         }
 
+        // ── T-0265: the same books as they would stand on a shelf, by their length ──
+        RowLayout {
+            id: board
+            visible: sh.spinesUp
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 170
+            spacing: Theme.s6
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                HoverHandler { id: boardHov }
+                BoardFrame { id: boardFrame; anchors.fill: parent; title: qsTr("On the shelf"); note: qsTr("As tall as they are long, lit as far as they are read"); lit: boardHov.hovered }
+                ReaderSpines {
+                    anchors.fill: parent
+                    anchors.leftMargin: Theme.s6; anchors.rightMargin: Theme.s6
+                    anchors.topMargin: boardFrame.inset + Theme.s4; anchors.bottomMargin: Theme.s2
+                    books: sh.books
+                    hand: sh.hero ? sh.hero.path : ""
+                    current: sh.current
+                    onPicked: function (i) { sh.focusWanted(); sh.picked(i); }
+                    onOpen: function (b) { sh.open(b); }
+                    onContext: function (b, gx, gy) { sh.context(b, gx, gy); }
+                }
+            }
+            // what the books already begun still ask of you: the sum large, then each of them
+            Item {
+                id: toGo
+                visible: sh.roomy && sh.begun.length > 0 && sh.spell !== null
+                Layout.preferredWidth: Math.round(Math.max(344, stage.width * 0.36)); Layout.maximumWidth: Layout.preferredWidth
+                Layout.fillHeight: true
+                HoverHandler { id: toGoHov }
+                BoardFrame { id: toGoFrame; anchors.fill: parent; title: qsTr("Left to read"); note: sh.begun.length === 1 ? qsTr("1 book") : qsTr("%1 books").arg(sh.begun.length); lit: toGoHov.hovered }
+                Text {
+                    id: toGoSum
+                    x: Theme.s6; y: toGoFrame.inset + Theme.s1
+                    textFormat: Text.PlainText
+                    text: toGo.visible ? sh.spell(sh.begun.reduce(function (n, x) { return n + x.left; }, 0)) : ""
+                    color: Theme.swaText
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
+                    font.pixelSize: Theme.tDisplay
+                    font.weight: Theme.swaHeroW(Font.DemiBold)
+                    renderType: Theme.textCrisp
+                }
+                Column {
+                    id: toGoRows
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+                    anchors.leftMargin: Theme.s6; anchors.rightMargin: Theme.s6; anchors.bottomMargin: Theme.s5
+                    anchors.top: toGoSum.bottom; anchors.topMargin: Theme.s4
+                    readonly property int fits: Math.max(0, Math.floor(height / 34))
+                    readonly property int rowH: toGoRows.fits > 0 ? Math.min(84, Math.floor(height / Math.min(toGoRows.fits, Math.max(1, sh.begun.length)))) : 34
+                    Repeater {
+                        model: toGo.visible ? sh.begun.slice(0, toGoRows.fits) : []
+                        Item {
+                            id: gr
+                            required property var modelData
+                            width: toGoRows.width; height: toGoRows.rowH
+                            Text {
+                                anchors.left: parent.left; anchors.right: grLeft.left; anchors.rightMargin: Theme.s4
+                                y: Math.round((parent.height - 9 - height) / 2)
+                                textFormat: Text.PlainText
+                                text: gr.modelData.b.title
+                                color: Theme.swaTextValue
+                                font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                elide: Text.ElideRight
+                                renderType: Theme.textCrisp
+                            }
+                            Text {
+                                id: grLeft
+                                anchors.right: parent.right
+                                y: Math.round((parent.height - 9 - height) / 2)
+                                textFormat: Text.PlainText
+                                text: sh.spell(gr.modelData.left)
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
+                                renderType: Theme.textCrisp
+                            }
+                            MbBar { anchors.left: parent.left; anchors.right: parent.right; y: Math.round((parent.height + grLeft.height) / 2); height: 3; trackH: 3; meter: true; value: gr.modelData.b.progress }
+                        }
+                    }
+                }
+            }
+        }
+
         // ── the shelf: a list with details ─────────────────────────────────────────────────
         ColumnLayout {
             visible: sh.view === "list" && sh.books.length > 0
@@ -463,13 +561,18 @@ Item {
                 Layout.bottomMargin: Theme.s2
                 spacing: Theme.s4
                 AppCap { Layout.fillWidth: true; Layout.preferredWidth: 1; label: qsTr("Title") }
+                AppCap { visible: list.wide; Layout.preferredWidth: 110; label: qsTr("Length") }
+                AppCap { visible: list.wide; Layout.preferredWidth: 110; label: qsTr("Highlights") }
+                AppCap { visible: list.wide; Layout.preferredWidth: 110; label: qsTr("Bookmarks") }
                 AppCap { Layout.preferredWidth: 56; label: qsTr("Type") }
-                AppCap { Layout.preferredWidth: 110; label: qsTr("Progress") }
+                AppCap { Layout.preferredWidth: list.progressW; label: qsTr("Progress") }
                 AppCap { Layout.preferredWidth: 104; label: qsTr("Last read") }
                 AppCap { Layout.preferredWidth: 64; label: qsTr("Size") }
             }
             ListView {
                 id: list
+                readonly property bool wide: Theme.mxBleed && list.width >= 1100          // T-0265
+                readonly property int progressW: list.wide ? 240 : 110
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -529,6 +632,19 @@ Item {
                                 renderType: Theme.textCrisp
                             }
                         }
+                        Repeater {          // its length, its highlights, its bookmarks; nothing is said of a length nobody knows
+                            model: list.wide ? [sh.spell && sh.minutesOf(lr.modelData) > 0 ? sh.spell(sh.minutesOf(lr.modelData)) : "", lr.modelData.notes > 0 ? String(lr.modelData.notes) : "", lr.modelData.marks > 0 ? String(lr.modelData.marks) : ""] : []
+                            Text {
+                                required property var modelData
+                                Layout.preferredWidth: 110
+                                textFormat: Text.PlainText
+                                text: modelData
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
+                                font.pixelSize: Theme.tLabel
+                                renderType: Theme.textCrisp
+                            }
+                        }
                         Text {
                             Layout.preferredWidth: 56
                             textFormat: Text.PlainText
@@ -539,8 +655,8 @@ Item {
                             renderType: Theme.textCrisp
                         }
                         ColumnLayout {
-                            Layout.preferredWidth: 110
-                            Layout.maximumWidth: 110
+                            Layout.preferredWidth: list.progressW
+                            Layout.maximumWidth: list.progressW
                             Layout.fillWidth: false
                             spacing: 4
                             Text {

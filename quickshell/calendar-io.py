@@ -336,17 +336,43 @@ def cmd_range(a: str, b: str, only_visible: bool = False) -> None:
         rows = [r for r in rows if not r["calHidden"]]
     rows.sort(key=_sort_key)
     notices = _safe.pending_notices([_ag.STORE, Path(rs.store_path()), cl.STORE])
-    n = cl.counts(items, cals)
     json.dump({
         "ok": True,
         "notices": notices,
         "events": rows,
         "categories": [{"id": c, "colour": CAT_COLOUR[c]} for c in CATEGORIES],
-        "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]],
+        "calendars": _with_counts(store["calendars"], cl.counts(items, cals)),
         "prefs": store["prefs"],
         "zone": {"name": local_zone_name(), "abbr": datetime.now().astimezone().tzname() or ""},
         "tz2": tz_info(store["prefs"].get("tz2") or "") if store["prefs"].get("tz2") else {},
     }, sys.stdout)
+
+
+def _with_counts(calendars: list[dict], n: dict | None) -> list[dict]:
+    """The calendars with how many events each holds. One whose events can not be read says why (`unread`) and has no
+    count: None is "not known", 0 is "none". `n` None = no count is known."""
+    return [{**c, "count": None if n is None or c["id"] in _SUB_UNREAD else n.get(c["id"], 0),
+             **({"unread": _SUB_UNREAD[c["id"]]} if c["id"] in _SUB_UNREAD else {})} for c in calendars]
+
+
+def _blind(op: str) -> dict | None:
+    """The answer to a question about the events when the file they are in can not be read now: why, and no events, no
+    days and no count, which would be read as "there are none". None = it can be read, go on.
+    What is known goes along: the calendars (without a count) and the preferences when it is only the events' file."""
+    from nyxus_agenda import STORE as AGENDA
+    if op not in ("range", "counts", "search", "calendars", "export-preview"):
+        return None
+    of_list = _safe.unreadable(cl.STORE)
+    why = of_list or _safe.unreadable(AGENDA)
+    if not why:
+        return None
+    out = {"ok": False, "error": why}
+    if op == "range":
+        if not of_list:
+            store = cl.load()                   # first: a damaged list is set aside here, and the notices name that too
+            out.update(calendars=_with_counts(store["calendars"], None), prefs=store["prefs"])
+        out["notices"] = _safe.pending_notices([AGENDA, Path(rs.store_path()), cl.STORE])
+    return out
 
 
 def cmd_counts(a: str, b: str) -> None:
@@ -658,15 +684,27 @@ def _new_id() -> str:
     return ("sub:%s:new-%s" % (_STORE, uuid.uuid4().hex)) if _STORE else uuid.uuid4().hex
 
 
+#: The subscribed calendars whose copy here could not be read by this command, and why (id -> words).
+_SUB_UNREAD: dict[str, str] = {}
+
+
 def _remote_load(cid: str) -> list[dict]:
-    """The cached events of one subscribed calendar. Only a copy of what the server has: one that is damaged counts as
-    empty, and the next refresh fills it again."""
+    """The cached events of one subscribed calendar. Only a copy of what the server has: one that is damaged gives no
+    events, the next refresh fills it again, and until then _SUB_UNREAD says that they are missing."""
+    _SUB_UNREAD.pop(cid, None)
     try:
-        data = _safe.parse_json(_safe.read_bytes(_sub_path(cid)) or b"{}")
-    except (OSError, ValueError):
+        raw = _safe.read_bytes(_sub_path(cid))
+        data = _safe.parse_json(raw) if raw is not None else {"items": []}
+        if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+            raise ValueError("not a list of events")
+    except OSError as e:
+        _SUB_UNREAD[cid] = "Its copy on this computer can not be read (%s)." % (e.strerror or e)
         return []
-    items = data.get("items") if isinstance(data, dict) else None
-    return [t for t in map(_tidy, items if isinstance(items, list) else []) if t is not None]
+    except ValueError:
+        _SUB_UNREAD[cid] = "Its copy on this computer is damaged. The next update writes it again."
+        return []
+    items = data["items"]
+    return [t for t in map(_tidy, items) if t is not None]
 
 
 def _strip(it: dict) -> dict:
@@ -966,6 +1004,7 @@ def alert_plan(now: datetime | None = None) -> dict:
     items = load_agenda()
     complete = not _ag.LAST_NOTE
     items = items + [i for i in sub_items() if not i.get("readonly")]     # two-way CalDAV events alert too
+    complete = complete and not _SUB_UNREAD                               # an alert stays when its event could not be seen
     cals = cl.by_id(cl.load())
     now = now or datetime.now()
     grace = timedelta(minutes=10)
@@ -1759,7 +1798,10 @@ def sub_items() -> list[dict]:
         if not c.get("sub"):
             continue
         ro = not _writable(c)
-        for it in _remote_load(c["id"]):
+        items = _remote_load(c["id"])
+        if not items and c["sub"].get("last") and c["id"] not in _SUB_UNREAD and not _sub_path(c["id"]).exists():
+            _SUB_UNREAD[c["id"]] = "Its copy on this computer is gone. The next update writes it again."
+        for it in items:
             it["readonly"] = ro                         # a CalDAV calendar the server lets us write is editable here
             out.append(it)
     return out
@@ -2045,9 +2087,9 @@ def _can_not(op: str, args: list[str]) -> str:
 
 def cmd_calendars() -> None:
     store = cl.load()
-    n = cl.counts(all_items(), cl.by_id(store))
+    n = cl.counts(all_items(), cl.by_id(store))           # first: reading the events says which could not be read
     _out({"ok": True, "default": store["default"], "prefs": store["prefs"],
-          "calendars": [{**c, "count": n.get(c["id"], 0)} for c in store["calendars"]]})
+          "calendars": _with_counts(store["calendars"], n)})
 
 
 def cmd_cal_save(payload: str) -> None:
@@ -2102,12 +2144,27 @@ def cmd_set_calendar(eid: str, cid: str) -> None:
     _out({"ok": True, "calendar": cid, "id": r.get("id"), "undo": r.get("undo")} if r.get("ok") else r)
 
 
+def _export_lacks(opts: dict) -> str:
+    """After sub_items(): why an export with these options would leave out a whole calendar that was chosen ("" = it is
+    complete). A file that is short of a calendar and says nothing is found out when it is needed."""
+    if opts.get("event"):
+        return ""
+    chosen = {str(opts["calendar"])} if opts.get("calendar") else {str(c) for c in opts["calendars"]} if opts.get("calendars") else None
+    for c in cl.load()["calendars"]:
+        if c["id"] in _SUB_UNREAD and (c["id"] in chosen if chosen is not None else opts.get("all") or c["visible"]):
+            return "“%s” can not be exported now. %s" % (c["name"], _SUB_UNREAD[c["id"]])
+    return ""
+
+
 def cmd_export(path: str, payload: str = "{}") -> None:
     try:
         opts = json.loads(payload or "{}")
     except (ValueError, TypeError):
         return _out({"ok": False, "error": "bad payload"})
-    _out(cl.export(path, opts if isinstance(opts, dict) else {}, overwrite=bool(opts.get("overwrite")), extra=sub_items()))
+    opts = opts if isinstance(opts, dict) else {}
+    extra = sub_items()
+    lacks = _export_lacks(opts)
+    _out({"ok": False, "error": lacks} if lacks else cl.export(path, opts, overwrite=bool(opts.get("overwrite")), extra=extra))
 
 
 def cmd_export_preview(payload: str = "{}") -> None:
@@ -2116,7 +2173,12 @@ def cmd_export_preview(payload: str = "{}") -> None:
         opts = json.loads(payload or "{}")
     except (ValueError, TypeError):
         return _out({"ok": False, "error": "bad payload"})
-    items, _cals, used, skipped = cl.pick_items(opts if isinstance(opts, dict) else {}, sub_items())
+    opts = opts if isinstance(opts, dict) else {}
+    extra = sub_items()
+    lacks = _export_lacks(opts)
+    if lacks:
+        return _out({"ok": False, "error": lacks})
+    items, _cals, used, skipped = cl.pick_items(opts, extra)
     _out({"ok": True, "count": len(items), "calendars": [c["name"] for c in used], "skipped": len(skipped)})
 
 
@@ -2198,8 +2260,9 @@ if __name__ == "__main__":
     args = sys.argv[2:]
     _QUIET = _unheard(op, args)
     no = _can_not(op, args)
-    if no:
-        _out({"ok": False, "error": no})
+    blind = None if no else _blind(op)
+    if no or blind:
+        _out(blind or {"ok": False, "error": no})
     elif op == "range" and len(args) >= 2:
         cmd_range(args[0], args[1], only_visible=len(args) > 2 and args[2] == "visible")
     elif op == "add" and len(args) >= 2:
@@ -2260,6 +2323,8 @@ if __name__ == "__main__":
         cmd_tzlist()
     elif op == "tz":
         _out({"ok": True, "zone": local_zone_name(), "info": [tz_info(z) for z in args if cl.valid_tz(z)]})
+    elif _blind("range"):
+        _out(_blind("range"))
     else:
         today = date.today()
         start = today.replace(day=1) - timedelta(days=7)

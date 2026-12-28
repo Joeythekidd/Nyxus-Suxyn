@@ -122,6 +122,10 @@ for q in "$dir"/*.qsb; do
                 [ -f "$parent" ] && has_macro "$parent" "$macro" && owned=1 ;;
         esac
     done
+    # swirl_pressure<K>.gather.frag.qsb has no .frag: its source is gen-swirl-pressure.py (see GENERATED below).
+    case "$(basename "$q")" in
+        swirl_pressure[24].gather.frag.qsb) [ -f "$dir/gen-swirl-pressure.py" ] && owned=1 ;;
+    esac
     if [ "$owned" = 0 ]; then
         echo "ORPHAN   $(basename "$q") — compiled, no source, cannot be rebuilt"
         orphan=$((orphan + 1))
@@ -185,6 +189,28 @@ for f in "$dir"/*.frag; do
         has_macro "$f" "$macro" || continue
         one "$f" "${f%.frag}.$sfx.frag.qsb" "${base%.frag}.$sfx.frag" -D "$macro"
     done
+done
+
+# GENERATED (T-0327)
+#
+# The `gather` builds of the pressure passes are GLSL 4.00 only (textureGather), so no .frag of them stands in the
+# folder, where build.sh would compile it for 300 es + 330 and fail. The generator writes the .qsb itself.
+for k in 2 4; do
+    name="swirl_pressure$k.gather.frag"
+    [ -f "$dir/gen-swirl-pressure.py" ] || continue      # (its .qsb would be reported as an orphan above)
+    [ -n "$only" ] && [ "$only" != "swirl_pressure$k" ] && [ "$only.frag" != "$name" ] && continue
+    tmp="$(mktemp)"
+    if ! QSB="$qsb" python3 "$dir/gen-swirl-pressure.py" "$k" gather -o "$tmp"; then
+        echo "FAIL     $name"; failed=$((failed + 1)); rm -f "$tmp"
+    elif cmp -s "$tmp" "$dir/$name.qsb"; then
+        rm -f "$tmp"
+    elif [ "$check" = 1 ]; then
+        echo "STALE    $name — .qsb does not match what gen-swirl-pressure.py $k gather makes"
+        stale=$((stale + 1)); rm -f "$tmp"
+    else
+        chmod 0644 "$tmp"; mv "$tmp" "$dir/$name.qsb"
+        echo "built    $name  [400]"; built=$((built + 1))
+    fi
 done
 
 if [ "$check" = 1 ]; then

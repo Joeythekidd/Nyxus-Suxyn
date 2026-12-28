@@ -108,8 +108,8 @@ do_safe_mode() {
   fi
   if [[ "$(id -u)" -eq 0 ]]; then
     say "The safe-mode desktop needs a normal (non-root) session. Two ways:"
-    say "  · reboot and pick '${GRUB_ENTRY}' → 'Safe-mode desktop' in the"
-    say "    boot menu (it shows for 5 seconds), or"
+    say "  · reboot, press Esc during the 1-second boot window to open the"
+    say "    boot menu, and pick '${GRUB_ENTRY}' → 'Safe-mode desktop', or"
     say "  · from a text console logged in as your user, run: nyxus-recover safe-mode"
     return 0
   fi

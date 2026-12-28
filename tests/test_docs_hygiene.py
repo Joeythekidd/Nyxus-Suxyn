@@ -6,7 +6,8 @@ What this guards:
 
   1. The image. No document says that nobody can download one, and docs/ISO.md and README.md give the same image and the same
      signing key. Its facts are in docs/release.json; tests/test_check_public_pages.py holds the pages to that file.
-  2. The licence. LICENSE, CONTRIBUTING.md and the package files say GPL-3.0-or-later for this project's own work. The two
+  2. The licence. LICENSE, CONTRIBUTING.md and the package files say GPL-3.0-or-later for this project's own work. Artwork new
+     since version 2.0.0 is all rights reserved (T-0325): LICENSE names every such file, and only such files. The two
      packages that hold other people's programs carry those programs' licences, and docs/ASSET-LICENCES.md section J tells
      the truth about each package file: when a tag is completed there, the row that calls it incomplete has to go.
   3. The asset records. A path in the first column of docs/ASSET-LICENCES.md or of the manifest's summary is in the tree,
@@ -41,6 +42,7 @@ import ast
 import base64
 import codecs
 import fnmatch
+import hashlib
 import json
 import os
 import re
@@ -61,13 +63,14 @@ DOCS = ("CONTRIBUTING.md", "SECURITY.md", "docs/ISO.md", "docs/USER-GUIDE.md", "
         "docs/PICTURES.md", "docs/RELEASING.md", "docs/TEST-MATRIX.md")
 CONTACT = "Nyxus.Suxyn@gmail.com"      # the one public address of the project (SECURITY.md)
 GPL = "GPL-3.0-or-later"
+ART = "LicenseRef-Nyxus-Artwork"       # first-party artwork new since version 2.0.0: all rights reserved
 PIN = "opt/hyprland-0.56.2"
 # Folders the public repository does not carry (tests/test_show_page.py and tests/test_t0060_credit.py use the same list).
 PRIVATE = ("personal", "machines", "legacy", "ledger-src", "portals", "archive")
 
 # What each package's own licence tag must be. The pin holds four projects' licences; its tag may still be the short one.
 # These three carry other people's fonts and shaders too (T-0138), so their tag has more than one licence.
-WITH_OTHERS = {"nyxus-wallpapers": set(), "nyxus-look": {"OFL-1.1", "Apache-2.0"}, "nyxus-desktop-defaults": {"MIT"}}
+WITH_OTHERS = {"nyxus-wallpapers": {ART}, "nyxus-look": {"OFL-1.1", "Apache-2.0"}, "nyxus-desktop-defaults": {"MIT"}}
 OWN_PACKAGES = ("nyxus-apps", "nyxus-keyring", "nyxus-media", "nyxus-settings-defaults", "nyxus-shell", "nyxus-tools")
 PIN_PACKAGE = "nyxus-hyprland056"
 PIN_LICENCES = {"BSD-3-Clause", "LGPL-3.0-only", "MIT", GPL}
@@ -205,6 +208,15 @@ def licence_problems(text: str) -> list[str]:
     out = [f"says MIT for our own work: {m.group(0)}" for m in OWN_WORK_MIT.finditer(flat(text))]
     out += [f"header says {m}" for m in re.findall(r"SPDX-License-Identifier: *([^\s`|*]+)", text) if m != GPL]
     return out + ["says GPL-3.0-only, LICENSE says or later" for _ in re.finditer(r"(?<!L)GPL-3\.0-only", text)]
+
+
+PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".wav", ".oga", ".ogg", ".mp3", ".flac", ".webm", ".mp4")
+
+
+def reserved(licence: str) -> dict[str, int]:
+    """The files and patterns under "Reserved artwork" in LICENSE, each with the number of files it stands for."""
+    part = licence.split(f"\nReserved artwork ({ART})\n")[1].split("\n====")[0]
+    return {m[1]: int(m[2] or 1) for m in re.finditer(r"^    (\S+/\S+)(?: \((\d+) files\))?$", part, re.M)}
 
 
 def braces(token: str) -> list[str]:
@@ -461,6 +473,57 @@ class TheLicence(unittest.TestCase):
         self.assertIn(GPL, text)
         self.assertIn("Copyright (C) 2026 Joseph Anthony", text)
 
+    def test_what_is_not_ours_to_change(self):
+        """Other people's notices, the notice on the names, and the GPL's text, in LICENSE and beside it, word for word."""
+        text = read("LICENSE")
+        for words in ("Copyright (c) 2017 Pavel Dobryakov", "Copyright (c) 2014 David Hoskins", "Copyright (c) 2015 Karl Stavestrand",
+                      "Copyright (c) 2022 The libdisplay-info Contributors", "Permission is hereby granted, free of charge", "Trademark & Brand Notice"):
+            self.assertIn(words, text)
+        gpl = read("docs/licences/GPL-3.0.txt")
+        self.assertEqual(hashlib.sha256(gpl.encode()).hexdigest(), "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986")
+        self.assertIn(gpl, text)
+
+    def test_reserved_artwork_is_named(self):
+        listed = reserved(read("LICENSE"))
+        walls = {p.relative_to(REPO).as_posix() for p in (REPO / "hypr/walls").glob("nyxus-ascii-*.png")}
+        self.assertEqual(len(walls), 6)
+        self.assertLessEqual(walls, set(listed))
+        record = read("docs/ASSET-MANIFEST.md").split("## Reserved artwork")[1].split("\n## ")[0]
+        for entry, count in listed.items():
+            with self.subTest(entry):
+                if entry.startswith("archive/") and not (REPO / "archive").is_dir():
+                    continue        # the public repository does not carry that folder
+                found = sorted(REPO.glob(entry))
+                self.assertEqual(len(found), count)
+                self.assertIn(f"`{entry}`", record)
+                if entry.startswith("archive/"):        # the names stand in the archive's own note (tests/test_t0052_wallpaper_set.py)
+                    note = (found[0].parent / "RESTORE.md").read_text(encoding="utf-8")
+                    self.assertEqual([f.name for f in found if f"`{f.name}`" not in note], [])
+
+    def test_reserved_artwork_is_what_the_release_does_not_have(self):
+        """The list against the public releases themselves, by content: nothing on it was released, nothing new is missing from it."""
+        out = {}
+        for tag in ("v1.0.0", "v2.0.0"):
+            run = subprocess.run(["git", "-C", str(REPO), "ls-tree", "-r", "-z", tag], capture_output=True, text=True)
+            if run.returncode:
+                self.skipTest(f"the tag {tag} is not in this copy")
+            out[tag] = [e.split("\t", 1) for e in run.stdout.split("\0") if e]
+        blobs = {meta.split()[2] for entries in out.values() for meta, _ in entries}
+        names = {path for entries in out.values() for _, path in entries}
+        run = subprocess.run(["git", "-C", str(REPO), "ls-files", "-s", "-z"], capture_output=True, text=True, check=True)
+        new = set()
+        for entry in filter(None, run.stdout.split("\0")):
+            meta, path = entry.split("\t", 1)
+            mode, blob, _ = meta.split()
+            # Not ours to reserve: the owner's own overlay is not published, and where the archived icons come from is not known.
+            if mode == "120000" or not path.lower().endswith(PICTURES) or path.startswith(("personal/", "archive/icons-unused-1219/")):
+                continue
+            if path not in names and blob not in blobs:
+                new.add(path)
+        listed = {f.relative_to(REPO).as_posix() for entry in reserved(read("LICENSE")) for f in REPO.glob(entry)}
+        self.assertEqual(sorted(new - listed), [], "new artwork that LICENSE and docs/ASSET-MANIFEST.md do not name under 'Reserved artwork'")
+        self.assertEqual(sorted(listed - new), [], "named as reserved, but it is in a public release and stays GPL")
+
     def test_documents_agree_with_it(self):
         for rel in (*DOCS, SELF):
             with self.subTest(rel):
@@ -670,12 +733,12 @@ class TheHighlights(unittest.TestCase):
         self.assertEqual(sorted(free), ["backlight", "fan", "kbd-led", "platform-profile"])
         self.assertIn("Brightness, keyboard light, power profile and fan need none while you are signed in at the computer.", self.flat)
 
-    def test_nothing_starts_the_guardian(self):
-        """The day something does, the page has to say so."""
+    def test_what_starts_the_guardian(self):
+        """Its unit and the preset, and the page says so."""
         starts = [f for f in tree() if f.startswith(("systemd/", "hypr/", "iso-builder/profile/")) and (REPO / f).is_file()
                   and "nyxus-shieldd" in (REPO / f).read_text(encoding="utf-8", errors="replace")]
-        self.assertEqual(starts, [])
-        self.assertIn("It does not start by itself yet.", self.flat)
+        self.assertEqual(sorted(starts), ["systemd/user-preset/80-nyxus.preset", "systemd/user/nyxus-shieldd.service"])
+        self.assertIn("It starts when you sign in.", self.flat)
 
     def test_no_count_of_findings(self):
         self.assertEqual([m.group(0) for m in RATED.finditer(self.flat)], [])
@@ -794,6 +857,10 @@ class TheChecksCanFail(unittest.TestCase):
         self.assertEqual(package_problems("nyxus-shell", good, rows), [])
         self.assertTrue(package_problems("nyxus-shell", good.replace(GPL, "MIT"), rows))
         self.assertTrue(package_problems("nyxus-shell", good.replace("nyxus_license", ""), rows))
+        walls = "| `packaging/nyxus-apps`, `nyxus-wallpapers` | x | Yes. |\n"
+        self.assertEqual(package_problems("nyxus-wallpapers", f"license=('{GPL}' '{ART}')\nnyxus_license\n", walls), [])
+        self.assertTrue(package_problems("nyxus-wallpapers", good, walls))
+        self.assertTrue(package_problems("nyxus-shell", good.replace(GPL, "custom:Nyxus"), rows))
         self.assertTrue(package_problems("brand-new", good, rows))
         self.assertEqual(package_problems(PIN_PACKAGE, "license=(BSD-3-Clause)", rows), [])
         self.assertTrue(package_problems(PIN_PACKAGE, full, rows), "a completed tag with the old row")
@@ -801,7 +868,7 @@ class TheChecksCanFail(unittest.TestCase):
         self.assertTrue(package_problems(PIN_PACKAGE, "license=(MIT)", rows))
 
     def test_licences(self):
-        for bad in ("| x | MIT (own) |", "Your contributions are licensed under the MIT license", "SPDX-License-Identifier: MIT", "GPL-3.0-only"):
+        for bad in ("| x | MIT (own) |", "Your contributions are licensed under the MIT license", "SPDX-License-Identifier: MIT", "GPL-3.0-only", "SPDX-License-Identifier: LicenseRef-Nyxus-Proprietary"):
             self.assertTrue(licence_problems(bad), bad)
         self.assertEqual(licence_problems("cava is MIT. LGPL-3.0-only. SPDX-License-Identifier: GPL-3.0-or-later"), [])
 

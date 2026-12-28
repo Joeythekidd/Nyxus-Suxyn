@@ -22,4 +22,29 @@ const empty = ctx.build({ snap: null, hist: {}, sys: {} });
 ok(empty.live === false && empty.topCpu.length === 0, "no snapshot: empty top lists, not live (nothing drawn as a 0)");
 ok(ctx.fmtRate(1572864) === "1.5 MB/s" && ctx.fmtKb(2097152) === "2.0 GiB", "formatters");
 ok(ctx.rateTop(70000, 65536) === 75000 || ctx.rateTop(70000, 65536) > 70000 - 1, "rate axis ceiling above the peak");
+
+// PRP-0516 / T-0309: io stall readout caps kernel io some10 by real drive busy % (excluding zram)
+const findStat = (view, prefix) => view.stats.find(s => s.k.indexOf(prefix) === 0);
+const withPsi = (ioSome, devices, cpuSome = 1.2) => ctx.build({
+  snap: Object.assign({}, snap, {
+    disk: Object.assign({}, snap.disk, devices === undefined ? {} : { devices }),
+    psi: { available: true, cpu: { some10: cpuSome }, io: { some10: ioSome } }
+  }),
+  hist: h, sys: sys
+});
+let st = findStat(withPsi(48.7, [{ name: "nvme0n1", busyPct: 0.4 }]), "Stall");
+ok(st && st.k === "Stall cpu\u00b7io" && st.v === "1.2 \u00b7 0.4 %", "idle drive caps io_uring some10: " + JSON.stringify(st));
+st = findStat(withPsi(62.4, [{ name: "nvme0n1", busyPct: 95.0 }], 5.0), "Stall");
+ok(st && st.k === "Stall cpu\u00b7io" && st.v === "5.0 \u00b7 62.4 %", "genuine storage stall preserved: " + JSON.stringify(st));
+st = findStat(withPsi(90.0, [{ name: "nvme0n1", busyPct: 50.0 }], 2.0), "Stall");
+ok(st && st.k === "Stall cpu\u00b7io" && st.v === "2.0 \u00b7 50.0 %", "io stall capped at busiest real drive share: " + JSON.stringify(st));
+st = findStat(withPsi(90.0, [{ name: "nvme0n1", busyPct: 0.0 }, { name: "zram0", busyPct: 100.0 }]), "Stall");
+ok(st && st.k === "Stall cpu\u00b7io" && st.v === "1.2 \u00b7 0.0 %", "zram excluded from driveBusy: " + JSON.stringify(st));
+st = findStat(withPsi(92.0, [{ name: "nvme0n1", busyPct: 100.0, rBps: 0, wBps: 0 }], 0.5), "Stall");
+ok(st && st.k === "Stall cpu\u00b7io" && st.v === "0.5 \u00b7 92.0 %", "hung drive (100% busy, 0 B/s) still reports stall: " + JSON.stringify(st));
+st = findStat(withPsi(88.0, [{ name: "zram0", busyPct: 100.0 }]), "Stall");
+ok(st && st.k === "Stall cpu" && st.v === "1.2 %", "zram-only devices: no io stall claimed: " + JSON.stringify(st));
+st = findStat(withPsi(88.0, undefined), "Stall");
+ok(st && st.k === "Stall cpu" && st.v === "1.2 %", "missing disk.devices: no raw io_uring stall claimed: " + JSON.stringify(st));
+
 console.log("PASS " + n + " assertions");

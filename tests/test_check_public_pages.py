@@ -182,10 +182,15 @@ class InACopy(unittest.TestCase):
         self.assertIn(CHANNEL, (self.root / "docs/UPGRADING.md").read_text())
 
     def test_a_withdrawn_image_has_no_link(self):
-        facts = json.loads((self.root / "docs/release.json").read_text())
+        # in the copy, the image before this one is taken down, whether or not it really was
+        path = self.root / "docs/release.json"
+        facts = json.loads(path.read_text())
         old = facts["releases"][1]["image"]
+        old.update(withdrawn="2026-12-31", why="a test takes it down.")
+        path.write_text(json.dumps(facts, indent=2, ensure_ascii=False) + "\n")
+        r = run(self.root, "--write")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         text = (self.root / "docs/ISO.md").read_text(encoding="utf-8")
-        self.assertTrue(old["withdrawn"])
         self.assertIn(f"`{old['name']}`", text)
         self.assertIn(f"withdrawn on {old['withdrawn']}", text)
         self.assertNotIn(f"{old['url']}/", text)

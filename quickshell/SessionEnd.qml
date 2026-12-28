@@ -8,6 +8,10 @@
 //      A modal card: "Log out now?" / "Restart now?" / "Shut down now?", the open apps that will be
 //      asked to close, a 60 s countdown (Settings: session_confirm_secs, 0 = never by itself).
 //      Enter = the action, Esc / a click outside = Cancel. Settings: session_confirm = false skips it.
+//   1b. LONG JOBS (T-0295)  a backup, a restore or an update that is running is asked about first, whatever
+//      session_confirm says: which one runs, and Wait (Esc, Enter, W: nothing ends, the job goes on), Stop it
+//      (only a job that can be stopped safely) or "<Action> anyway" (danger: two presses). The power menu names
+//      the jobs as it opens and hands its press over to this one card; LongJobs below is what knows them all.
 //   2. INHIBITORS  systemd block inhibitors that hold a shutdown (a backup, an update) are listed in the
 //      card ("Backup is running — Saving snapshot"); the countdown stops; the choices are Wait (Nyxus
 //      carries on by itself when it is done), Cancel, or "<Action> anyway" (danger: two presses).
@@ -40,7 +44,7 @@ import QtQuick.Layouts
 Scope {
     id: se
 
-    // idle | confirm | waitinhib | closing | blocked | quitting | going | stuck
+    // idle | confirm | looking | waitinhib | closing | blocked | quitting | going | stuck
     property string phase: "idle"
     property var req: null              // { id, label, at }
     property var sent: ({})             // address -> true: windows already asked to close (never twice)
@@ -57,6 +61,14 @@ Scope {
     property var inhib: []              // [{ who, why, what, uid, pid }] blocking THIS action
     property string stuckWhy: ""
     property string myUid: ""
+    property var past: []               // kinds of long jobs the person has already said "anyway" to
+    property bool jobSeen: false        // this card has shown a long job: from then on nothing happens by itself
+    property string finalNext: ""       // the last look before the end: "" | quit | go
+
+    readonly property var jobs: longJobs.rowsFor(se.rid)
+    readonly property var newJobs: se.jobs.filter(function (j) { return se.past.indexOf(j.kind) < 0; })
+    onJobsChanged: if (se.phase === "confirm" && se.jobs.length > 0) se.jobSeen = true
+    readonly property bool held: se.jobs.length > 0 || se.inhib.length > 0
 
     readonly property bool askFirst: SettingsStore.value("session_confirm", true) !== false
     readonly property int countdownSecs: {
@@ -83,7 +95,7 @@ Scope {
     readonly property string verb: se.req ? se.req.label : ""
     readonly property string rid: se.req ? se.req.id : ""
     readonly property bool modal: se.phase === "confirm"
-    readonly property bool topCard: se.phase !== "idle" && se.phase !== "confirm"
+    readonly property bool topCard: se.phase !== "idle" && se.phase !== "confirm" && se.phase !== "looking"
 
     Component.onCompleted: {
         Bus.sessionEndAlive = true;
@@ -110,6 +122,7 @@ Scope {
         id = String(id);
         if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return "unknown " + id;
         if (se.phase === "going") return "going";
+        if (se.phase === "looking") return "closing";
         if (se.phase === "closing" || se.phase === "blocked" || se.phase === "quitting") return "busy " + se.phase;
         Bus.powerOpen = false;
         se.req = { id: id, label: se.labelFor(id), at: Date.now() };
@@ -118,25 +131,60 @@ Scope {
         se.inhib = [];
         se.apps = [];
         se.strays = [];
+        se.past = [];
+        se.jobSeen = false;
+        se.finalNext = "";
+        longJobs.told = "";
         if (se.planned) {
-            console.info("[SessionEnd] request " + id + " (planned: no confirm, no countdown; skipped if an app holds back)");
-            se.beginClosing();
-            return se.phase;
+            console.info("[SessionEnd] request " + id + " (planned: no confirm, no countdown; skipped if an app or a long job holds back)");
+            se.proceed();
+            return "closing";
         }
         console.info("[SessionEnd] request " + id + (se.askFirst ? " (confirm first)" : " (no confirm: setting)"));
         if (!se.askFirst) {
-            se.beginClosing();
-            return se.phase;
+            se.proceed();
+            return "closing";
         }
+        se.showCard();
+        return "confirm";
+    }
+    function showCard() {
+        se.finalNext = "";
         se.countLeft = se.countdownSecs;
         se.phase = "confirm";
+        if (se.jobs.length > 0) se.jobSeen = true;
         countT.restart();
         se.pollInhib();
         se.poll();                       // the open apps, shown in the card (nothing is closed yet)
         tick.start();
         Qt.callLater(function () { confirmCard.forceActiveFocus(); });
-        return "confirm";
     }
+    // Every way into closing the apps passes here: one fresh look at the long jobs, then on, or the question.
+    function proceed() {
+        countT.stop(); inhibT.stop();
+        se.phase = "looking";
+        longJobs.look();
+    }
+    // the same look once more when the apps are closed: that can be long after the first one
+    function lastLook(next) {
+        tick.stop();
+        se.finalNext = next;
+        longJobs.look();
+    }
+    function looked() {
+        if (se.phase !== "looking" && se.finalNext === "") return;
+        var next = se.finalNext;
+        se.finalNext = "";
+        if (se.newJobs.length > 0) {
+            console.info("[SessionEnd] " + se.rid + ": still running: " + se.newJobs.map(function (j) { return j.kind; }).join(", "));
+            if (se.planned) { se.skipPlanned("busy"); return; }
+            se.showCard();
+        } else if (next === "quit") se.quitApps();
+        else if (next === "go") se.go();
+        else se.beginClosing();
+    }
+    // an update holds logind's shutdown lock, so going past it has to say so
+    function pastSystem(kinds) { return kinds.indexOf("update") >= 0 || kinds.indexOf("rollback") >= 0; }
     // Enter / the action button in the card
     function confirmGo() {
         if (se.phase !== "confirm" && se.phase !== "waitinhib") return;
@@ -145,10 +193,20 @@ Scope {
             console.info("[SessionEnd] " + se.rid + " anyway, past: "
                          + se.inhib.map(function (b) { return b.who; }).join(", "));
         }
-        se.beginClosing();
+        if (se.jobs.length > 0) {
+            se.past = se.jobs.map(function (j) { return j.kind; });
+            if (se.pastSystem(se.past)) se.forced = true;
+            console.info("[SessionEnd] " + se.rid + " anyway, past: " + se.past.join(", "));
+            se.beginClosing();
+            return;
+        }
+        se.proceed();
     }
+    // Enter never cuts a long job off: with one running it means Wait, like Esc
+    function cardEnter() { if (se.jobs.length > 0) se.cancel(); else goBtn.press(); }
+    function cardWait() { if (se.jobs.length > 0) se.cancel(); else se.waitInhib(); }
     function waitInhib() {
-        if (se.phase !== "confirm" || se.inhib.length === 0) return;
+        if (se.phase !== "confirm" || se.inhib.length === 0 || se.jobs.length > 0) return;
         console.info("[SessionEnd] waiting for " + se.inhib.map(function (b) { return b.who; }).join(", "));
         countT.stop();
         se.phase = "waitinhib";
@@ -169,6 +227,9 @@ Scope {
     }
     function reset() {
         se.planned = false;
+        se.past = [];
+        se.finalNext = "";
+        longJobs.held = [];
         tick.stop(); countT.stop(); inhibT.stop(); stuckT.stop();
         if (termProc.running) termProc.running = false;
         se.phase = "idle";
@@ -195,7 +256,8 @@ Scope {
         tick.start();
     }
     // all windows and holds are gone: SIGTERM grace for what stayed behind, then go
-    function allClosed() {
+    function allClosed() { se.lastLook("quit"); }
+    function quitApps() {
         var pids = Object.keys(se.firstPids);
         if (pids.length === 0) { se.go(); return; }
         se.phase = "quitting";
@@ -307,11 +369,11 @@ Scope {
         onTriggered: {
             if (se.phase !== "confirm") { stop(); return; }
             if (!inhibProc.running) se.pollInhib();
-            if (se.countdownSecs === 0 || se.inhib.length > 0) return;    // never by itself / held by an inhibitor
+            if (se.countdownSecs === 0 || se.held || se.jobSeen) return;    // never by itself / held by an inhibitor or a long job
             se.countLeft = Math.max(0, se.countLeft - 1);
             if (se.countLeft === 0) {
                 console.info("[SessionEnd] countdown reached 0: " + se.rid);
-                se.beginClosing();
+                se.proceed();
             }
         }
     }
@@ -349,6 +411,7 @@ Scope {
             var r = rows[i];                    // [what, who, why, mode, uid, pid]
             if (!r || r.length < 6 || r[3] !== "block") continue;
             if (String(r[0]).split(":").indexOf("shutdown") < 0) continue;
+            if (String(r[1]) === "nyxus-update") continue;             // LongJobs has it, as "An update is running"
             // log out ends only this user's things: a system job (an update) carries on
             if (se.rid === "logout" && String(r[4]) !== se.myUid) continue;
             out.push({ what: String(r[0]), who: String(r[1]), why: String(r[2]), uid: r[4], pid: r[5] });
@@ -358,13 +421,220 @@ Scope {
         if (out.length !== was) console.info("[SessionEnd] blocking inhibitors: " + (out.length ? out.map(function (b) { return b.who + " (" + b.why + ")"; }).join(", ") : "none"));
         if (se.phase === "waitinhib" && out.length === 0) {
             console.info("[SessionEnd] the inhibitor is gone: carrying on");
-            se.beginClosing();
+            se.proceed();
         }
     }
     Process {
         id: uidProc
         command: ["id", "-u"]
         stdout: StdioCollector { onStreamFinished: se.myUid = String(this.text).trim() }
+    }
+
+    // ── 1b. the long jobs ────────────────────────────────────────────────
+    LongJobs {
+        id: longJobs
+        watching: se.phase === "confirm"
+        onAnswered: se.looked()
+    }
+    // What is running that should not be cut off: the shell's own list (UpdateWatch.activeJobs), and what that
+    // list cannot know, because somebody else started it: the nightly backups and a backup from the USB notice or a
+    // terminal (the lock their tool holds), and an update from the Store or a terminal (its shutdown lock).
+    // It only looks. The tools' locks are read from /proc/locks and never taken, so a backup that starts at that
+    // moment is not turned away.
+    component LongJobs: Scope {
+        id: lj
+        property bool watching: false           // look now, and again every 2 s
+        property var held: []                   // kinds the last look found
+        property var asked: ({})                // kind -> true: asked to stop
+        property string told: ""                // what became of the last one that went away
+        property string trouble: ""             // a stop that did not work
+        property var _was: ({})                 // kind -> it was in the shell's own list
+        signal answered()
+
+        readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nyxus"
+        readonly property var list: {
+            const out = [], have = {};
+            for (const j of UpdateWatch.activeJobs) {
+                have[j.kind] = 1;
+                out.push(lj.row(j.kind, (j.meta || {}).undo === true, j.startedAt, j.pct, false));
+            }
+            for (const h of lj.held) {
+                const kind = h === "undo" ? "restore" : h === "store" ? "update" : h;
+                if (have[kind] || h === "store" && have.rollback) continue;
+                have[kind] = 1;
+                out.push(lj.row(kind, kind === "restore" && lj.held.indexOf("undo") >= 0, 0, -1, h === "store"));
+            }
+            return out;
+        }
+        readonly property string kinds: lj.list.map(function (r) { return r.kind; }).join(" ")
+        readonly property bool canStop: lj.list.some(function (r) { return r.canStop && !r.stopping; })
+        readonly property bool stopping: lj.list.some(function (r) { return r.stopping; })
+
+        // log out ends only this person's own things: an update that the system runs carries on
+        function rowsFor(id) { return id === "logout" ? lj.list.filter(function (r) { return !r.outside; }) : lj.list; }
+        function row(kind, undo, at, pct, outside) {
+            const can = !undo && ["backup", "restore", "encrypted-backup", "encrypted-restore"].indexOf(kind) >= 0;
+            const more = [lj.asked[kind] ? qsTr("Asked to stop. It is finishing what it is at.")
+                          : !can ? qsTr("It can't be stopped safely part way.")
+                          : kind.indexOf("backup") >= 0 ? qsTr("If it is stopped, nothing already saved is lost.")
+                          : qsTr("If it is stopped, what it has put back so far stays.")];
+            if (at > 0) more.push(qsTr("Started at %1").arg(Qt.formatDateTime(new Date(at * 1000), Prefs.timeFmt)));
+            if (pct >= 0) more.push(pct + "%");
+            return { kind: kind, title: lj.running(kind, undo), text: more.join(" · "), canStop: can, stopping: lj.asked[kind] === true, outside: outside };
+        }
+        function running(kind, undo) {
+            return kind === "backup" ? qsTr("A backup is running")
+                 : kind === "encrypted-backup" ? qsTr("An encrypted backup is running")
+                 : kind === "restore" ? (undo ? qsTr("A restore is being undone") : qsTr("A restore is running"))
+                 : kind === "encrypted-restore" ? qsTr("An encrypted restore is running")
+                 : kind === "rollback" ? qsTr("An update is being undone") : qsTr("An update is running");
+        }
+        function ended(kind, own) {
+            const name = kind === "backup" ? qsTr("The backup") : kind === "encrypted-backup" ? qsTr("The encrypted backup")
+                       : kind === "restore" ? qsTr("The restore") : kind === "encrypted-restore" ? qsTr("The encrypted restore")
+                       : kind === "rollback" ? qsTr("Undoing the update") : qsTr("The update");
+            const j = own ? UpdateWatch.allJobs.find(function (x) { return x.kind === kind; }) : null;
+            if (j && j.ok && !(j.result && j.result.ok === false)) return qsTr("%1 has finished.").arg(name);
+            if (lj.asked[kind]) return qsTr("%1 was stopped.").arg(name);
+            return j ? qsTr("%1 did not finish.").arg(name) : qsTr("%1 is no longer running.").arg(name);
+        }
+        onKindsChanged: {
+            const now = lj.kinds === "" ? [] : lj.kinds.split(" "), was = lj._was, next = {};
+            for (const k of now) next[k] = was[k] === true || UpdateWatch.activeJobs.some(function (j) { return j.kind === k; });
+            const gone = Object.keys(was).filter(function (k) { return next[k] === undefined; });
+            if (gone.length > 0) lj.told = gone.map(function (k) { return lj.ended(k, was[k]); }).join(" ");
+            lj._was = next;
+            if (gone.some(function (k) { return lj.asked[k]; })) Qt.callLater(lj._forget, gone);      // later: `list` reads `asked`
+            if (gone.length > 0) lj.trouble = "";
+        }
+        onWatchingChanged: { lj.trouble = ""; if (lj.watching) { lj.told = ""; lj.look(); } else lj.held = []; }
+        Connections { target: UpdateWatch; enabled: lj.watching; function onActiveJobsChanged() { lj.look(); } }
+        Timer { interval: 2000; repeat: true; running: lj.watching; onTriggered: lj.look() }
+
+        // One look at a time. It always ends in answered(): a look that hangs must not keep anybody from logging out.
+        property bool _again: false
+        function look() {
+            if (lookProc.running) { lj._again = true; return; }
+            lookProc.running = true;
+            lateT.restart();
+        }
+        Timer {
+            id: lateT
+            interval: 2500
+            onTriggered: { console.warn("[SessionEnd] looking for long jobs took too long: going by the shell's own list"); lookProc.running = false; lj._again = false; lj.answered(); }
+        }
+        // $1 = look | stop, $2 = the shell's jobs, $3 = the tools' state folder, then the kinds to stop
+        readonly property string tool: `
+            what=$1 jobs=$2 state=$3; shift 3
+            # who holds this lock, as /proc/locks says: "kind pid"
+            holder() {
+                [ -e "$1" ] || return 0
+                ino=$(stat -c %i "$1") || return 0
+                while read -r _ type _ mode pid where _; do
+                    [ "$type $mode" = "FLOCK WRITE" ] || continue
+                    case "$where" in *:"$ino") ;; *) continue ;; esac
+                    for fd in /proc/"$pid"/fd/*; do [ "$fd" -ef "$1" ] && break; done
+                    [ "$fd" -ef "$1" ] || continue
+                    [ -r "/proc/$pid/cmdline" ] || continue
+                    case " $(tr '\\000' ' ' < "/proc/$pid/cmdline")" in
+                        *" --dry-run "*) ;;
+                        *"$2 run "*) echo "$3 $pid" ;;
+                        *"$2 restore "*) echo "$4 $pid" ;;
+                        *"$2 undo "*) echo "undo $pid" ;;
+                    esac
+                done < /proc/locks
+            }
+            # the shell's own jobs hold <kind>.lock for as long as they live
+            own() {
+                [ -e "$jobs/$1.lock" ] && [ -s "$jobs/$1.pid" ] || return 0
+                (flock -s -n 9) 9>>"$jobs/$1.lock" && return 0
+                jpid=$(cat "$jobs/$1.pid" 2>/dev/null)
+                case "$jpid" in ''|*[!0-9]*|0|1) return 0 ;; esac
+                [ -r "/proc/$jpid/cmdline" ] || return 0
+                case " $(tr '\\000' ' ' < "/proc/$jpid/cmdline" 2>/dev/null) " in
+                    *" nyxus-job ""$jobs"" ""$1"" "*) echo "$1 $jpid" ;;
+                esac
+            }
+            all() {
+                for k in update rollback backup restore encrypted-backup encrypted-restore; do own "$k"; done
+                holder "$state/backup.lock" nyxus-backup backup restore
+                holder "$state/restic-backup.lock" nyxus-restic-backup encrypted-backup encrypted-restore
+            }
+            tree() { echo "$1"; for c in $(pgrep -P "$1"); do tree "$c"; done; }
+            if [ "$what" = look ]; then
+                all
+                timeout 1 busctl --system --json=short call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager ListInhibitors |
+                    grep -q '"nyxus-update"' && echo "store 0"
+                echo looked
+                exit 0
+            fi
+            # stop: the same polite signal that stopping a service sends, to the job and what it started. Never a harder one.
+            pidof() { echo "$found" | while read -r kind p; do [ "$kind" = "$1" ] && { echo "$p"; break; }; done; }
+            found=$(all)
+            for k; do
+                case "$k" in backup|restore|encrypted-backup|encrypted-restore) ;; *) echo "refused $k"; continue ;; esac
+                [ "$k" = restore ] && echo "$found" | grep -q "^undo " && { echo "refused $k"; continue; }
+                pid=$(pidof "$k"); i=0
+                while [ -z "$pid" ] && [ "$i" -lt 20 ]; do i=$((i + 1)); sleep 0.1; found=$(all); pid=$(pidof "$k"); done      # it is only just starting
+                [ -n "$pid" ] || { echo "gone $k"; continue; }
+                pids=$(tree "$pid")
+                if kill -TERM "$pid"; then echo "asked $k"; else echo "refused $k"; continue; fi
+                for p in $pids; do [ "$p" = "$pid" ] || [ ! -d "/proc/$p" ] || kill -TERM "$p"; done
+            done
+        `
+        Process {
+            id: lookProc
+            command: ["/bin/sh", "-c", lj.tool, "long-jobs", "look", UpdateWatch.jobsDir, lj.stateDir]
+            stdout: StdioCollector {
+                id: lookOut
+                onStreamFinished: {
+                    const rows = String(this.text).trim().split("\n");
+                    if (rows.indexOf("looked") < 0) return;                  // cut short: keep what was known
+                    lj.held = rows.filter(function (r) { return r.indexOf(" ") > 0; }).map(function (r) { return r.split(" ")[0]; });
+                }
+            }
+            onExited: {
+                if (!lateT.running) return;                                  // too late: answered already
+                lateT.stop();
+                if (lj._again) { lj._again = false; Qt.callLater(lj.look); return; }
+                Qt.callLater(lj.answered);
+            }
+        }
+        function stop() {
+            if (stopProc.running) return;
+            const ks = lj.list.filter(function (r) { return r.canStop && !r.stopping; }).map(function (r) { return r.kind; });
+            if (ks.length === 0) return;
+            const a = Object.assign({}, lj.asked);
+            for (const k of ks) a[k] = true;
+            lj.asked = a;
+            lj.trouble = "";
+            console.info("[SessionEnd] asking to stop: " + ks.join(", "));
+            stopProc.command = ["/bin/sh", "-c", lj.tool, "long-jobs", "stop", UpdateWatch.jobsDir, lj.stateDir].concat(ks);
+            stopProc.running = true;
+            slowT.restart();
+        }
+        function _forget(ks) {
+            const a = Object.assign({}, lj.asked);
+            for (const k of ks) delete a[k];
+            lj.asked = a;
+        }
+        function _notStopped(ks) {
+            if (ks.length === 0) return;
+            lj._forget(ks);
+            lj.trouble = qsTr("It has not stopped. It is still running.");
+        }
+        Process {
+            id: stopProc
+            stdout: StdioCollector {
+                onStreamFinished: {
+                    const rows = String(this.text).trim().split("\n");
+                    lj._notStopped(rows.filter(function (r) { return r.indexOf("refused ") === 0; }).map(function (r) { return r.slice(8); }));
+                    lj.look();
+                }
+            }
+        }
+        // still there half a minute later: say so, and offer the button again. Nothing harder is ever sent.
+        Timer { id: slowT; interval: 30000; onTriggered: lj._notStopped(lj.list.filter(function (r) { return r.stopping; }).map(function (r) { return r.kind; })) }
     }
 
     // ── the power button ─────────────────────────────────────────────────
@@ -495,7 +765,8 @@ Scope {
                                          : se.rid === "firmware" ? qsTr("Restart to firmware settings?")
                                          : qsTr("Restart now?")
     readonly property string countText: {
-        if (se.inhib.length > 0) return qsTr("Nothing happens by itself while this is running.");
+        if (se.held) return longJobs.trouble !== "" ? longJobs.trouble : qsTr("Nothing happens by itself while this is running.");
+        if (se.jobSeen) return longJobs.told;
         if (se.countdownSecs === 0) return "";
         var n = se.countLeft;
         if (se.rid === "logout") return n === 1 ? qsTr("You will be logged out automatically in 1 second.")
@@ -538,6 +809,14 @@ Scope {
         return se.openWindows === 0 && se.holds.length === 0 ? qsTr("Saving Nyxus apps…")
              : se.pending === 1 ? qsTr("Asking 1 app to close. If it asks to save, answer it.")
              : qsTr("Asking %1 apps to close. If an app asks to save, answer it.").arg(se.pending);
+    }
+    // what holds this action: the long jobs, then the other systemd inhibitors
+    readonly property var blockers: {
+        var now = se.rid === "logout" ? qsTr("Logging out now may stop it.")
+                : se.rid === "shutdown" ? qsTr("Shutting down now may interrupt it.")
+                : qsTr("Restarting now may interrupt it.");
+        return se.jobs.map(function (j) { return { title: j.title, text: j.text + "\n" + now }; })
+            .concat(se.inhib.map(function (b) { return { title: qsTr("%1 is running").arg(b.who), text: (b.why !== "" ? b.why + " · " : "") + now }; }));
     }
     readonly property var rows: {
         var out = se.apps.slice();
@@ -586,10 +865,10 @@ Scope {
             Accessible.description: se.countText
 
             Keys.onEscapePressed: function (ev) { se.cancel(); ev.accepted = true; }
-            Keys.onReturnPressed: function (ev) { if (!ev.isAutoRepeat) goBtn.press(); ev.accepted = true; }
-            Keys.onEnterPressed: function (ev) { if (!ev.isAutoRepeat) goBtn.press(); ev.accepted = true; }
+            Keys.onReturnPressed: function (ev) { if (!ev.isAutoRepeat) se.cardEnter(); ev.accepted = true; }
+            Keys.onEnterPressed: function (ev) { if (!ev.isAutoRepeat) se.cardEnter(); ev.accepted = true; }
             Keys.onPressed: function (ev) {
-                if (ev.key === Qt.Key_W && !ev.isAutoRepeat && se.inhib.length > 0) { se.waitInhib(); ev.accepted = true; }
+                if (ev.key === Qt.Key_W && !ev.isAutoRepeat && se.held) { se.cardWait(); ev.accepted = true; }
             }
 
             StartSlab {
@@ -618,9 +897,9 @@ Scope {
                         Canvas {
                             id: ring
                             anchors.fill: parent
-                            property real frac: se.countdownSecs > 0 && se.inhib.length === 0 ? se.countLeft / se.countdownSecs : 1
+                            property real frac: se.countdownSecs > 0 && !se.held && !se.jobSeen ? se.countLeft / se.countdownSecs : 1
                             property color trackC: Theme.swSoft(Theme.seamInk, 0.55)
-                            property color fillC: se.inhib.length > 0 ? Theme.swWarn : Theme.swWeave
+                            property color fillC: se.held ? Theme.swWarn : Theme.swWeave
                             onFracChanged: requestPaint()
                             onFillCChanged: requestPaint()
                             onPaint: {
@@ -639,7 +918,7 @@ Scope {
                             anchors.centerIn: parent
                             name: se.rid === "logout" ? "logout" : (se.rid === "shutdown" ? "power" : "restart")
                             size: Theme.iconRow
-                            color: se.inhib.length > 0 ? Theme.swWarn : Theme.swBase
+                            color: se.held ? Theme.swWarn : Theme.swBase
                         }
                     }
                     ColumnLayout {
@@ -672,7 +951,7 @@ Scope {
                             text: se.countText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: se.inhib.length > 0 ? Theme.swWarn : Theme.swBody
+                            color: se.held ? Theme.swWarn : Theme.swBody
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -759,9 +1038,9 @@ Scope {
                     }
                 }
 
-                // systemd inhibitors that hold this action
+                // the long jobs and the systemd inhibitors that hold this action
                 Repeater {
-                    model: se.inhib
+                    model: se.blockers
                     delegate: Item {
                         id: ib
                         required property var modelData
@@ -787,7 +1066,7 @@ Scope {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     textFormat: Text.PlainText
-                                    text: qsTr("%1 is running").arg(ib.modelData.who)
+                                    text: ib.modelData.title
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.Medium
@@ -797,10 +1076,8 @@ Scope {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
-                                    text: (ib.modelData.why !== "" ? ib.modelData.why + " · " : "")
-                                          + (se.rid === "logout" ? qsTr("Logging out now may stop it.")
-                                             : se.rid === "shutdown" ? qsTr("Shutting down now may interrupt it.")
-                                             : qsTr("Restarting now may interrupt it."))
+                                    textFormat: Text.PlainText
+                                    text: ib.modelData.text
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     color: Theme.swBody
@@ -818,7 +1095,7 @@ Scope {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: se.inhib.length > 0 ? qsTr("W WAIT · ESC CANCEL")
+                        text: se.jobs.length > 0 ? qsTr("ESC WAIT") : se.inhib.length > 0 ? qsTr("W WAIT · ESC CANCEL")
                                                   : qsTr("ENTER %1 · ESC CANCEL").arg(se.verb.toUpperCase())
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
@@ -828,20 +1105,30 @@ Scope {
                     }
                     SetButton {
                         id: cCancel
+                        visible: se.jobs.length === 0
                         text: qsTr("Cancel")
                         onClicked: se.cancel()
                     }
                     SetButton {
                         id: cWait
-                        visible: se.inhib.length > 0
+                        visible: se.held
                         text: qsTr("Wait")
-                        onClicked: se.waitInhib()
+                        onClicked: se.cardWait()
+                    }
+                    SetButton {
+                        id: cStop
+                        visible: se.jobs.length > 0 && (longJobs.canStop || longJobs.stopping)
+                        text: qsTr("Stop it")
+                        busy: longJobs.stopping
+                        busyText: qsTr("Stopping…")
+                        doneText: text
+                        onClicked: longJobs.stop()
                     }
                     SetButton {
                         id: goBtn
-                        text: se.inhib.length > 0 ? qsTr("%1 anyway").arg(se.verb) : se.verb
-                        primary: se.inhib.length === 0
-                        danger: se.inhib.length > 0
+                        text: se.held ? qsTr("%1 anyway").arg(se.verb) : se.verb
+                        primary: !se.held
+                        danger: se.held
                         confirmText: qsTr("Press again to %1").arg(se.verb.toLowerCase())
                         onClicked: se.confirmGo()
                     }
@@ -1114,8 +1401,8 @@ Scope {
                         confirmText: qsTr("Press again to %1").arg(se.verb.toLowerCase())
                         danger: true
                         onClicked: {
-                            if (se.phase === "waitinhib") { se.forced = true; se.beginClosing(); }
-                            else se.go();
+                            if (se.phase === "waitinhib") { se.forced = true; se.proceed(); }
+                            else se.lastLook("go");
                         }
                     }
                 }
@@ -1141,6 +1428,7 @@ Scope {
              + " holds=" + se.holds.map(function (h) { return h.key; }).join(",")
              + " inhib=" + se.inhib.map(function (b) { return b.who; }).join(",")
              + (se.phase === "confirm" ? " count=" + se.countLeft : "")
+             + " jobs=" + se.jobs.map(function (j) { return j.kind; }).join(",")
              + " powerkey=" + (pkInhib.running ? "held" : "logind:" + (se.powerKeyPolicy || "?"));
     }
 }

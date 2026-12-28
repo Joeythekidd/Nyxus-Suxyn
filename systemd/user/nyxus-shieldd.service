@@ -1,0 +1,46 @@
+[Unit]
+Description=Nyxus Shield guardian (new listeners, startup files, USB devices, downloads)
+Documentation=file:///usr/local/bin/nyxus-shieldd
+# people only: not the greeter's own session or other system accounts
+ConditionUser=!@system
+# the off switch, as the other Nyxus services have it
+ConditionPathExists=!%h/.config/nyxus/shieldd.disabled
+# not on the live medium: there is nothing to compare with
+ConditionPathExists=!/run/archiso
+# a computer without the program skips this, instead of failing at every sign-in
+ConditionFileIsExecutable=/usr/local/bin/nyxus-shieldd
+
+[Service]
+Type=exec
+ExecStart=/usr/local/bin/nyxus-shieldd --daemon
+ExecReload=/usr/bin/kill -HUP $MAINPID
+Restart=always
+# 10 seconds at first, then longer each time, up to 10 minutes: one that cannot start must not fill the journal
+RestartSec=10
+RestartSteps=6
+RestartMaxDelaySec=600
+# 3: one is running already
+RestartPreventExitStatus=3
+# only the guardian is told to stop; it ends its own helpers, and writes down that it stopped
+KillMode=mixed
+TimeoutStopSec=15
+UMask=0077
+Nice=5
+TasksMax=64
+# the guardian needs 12 MB; clamscan, when it is switched on, needs 1 GB
+MemoryMax=2G
+OOMPolicy=continue
+# No Protect...= or Private...= line here: in a user's service they need a user namespace, and from inside one the
+# kernel does not say which program has a port. The guardian holds itself with Landlock instead.
+NoNewPrivileges=true
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallArchitectures=native
+StandardOutput=null
+StandardError=journal
+
+[Install]
+WantedBy=default.target

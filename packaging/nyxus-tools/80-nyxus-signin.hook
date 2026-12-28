@@ -1,0 +1,13 @@
+# The sign-in screen and the start-up animation that nyxus-shell brought are put in place (see nyxus-signin-files).
+# After every installation, not only after one of nyxus-shell: an earlier one may have been cut off before this.
+# 80: when a new kernel is in the same update, its start-up image (90-mkinitcpio-install.hook) gets the new animation.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = *
+
+[Action]
+Description = Checking the sign-in screen and the start-up animation...
+When = PostTransaction
+Exec = /usr/lib/nyxus/nyxus-signin-files place

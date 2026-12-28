@@ -59,6 +59,18 @@ palette = 14=#d8b4d2
 palette = 7=#edf1ff
 palette = 15=#ffffff
 
+# The scene behind the text (T-0317): a ringed planet, stars and three shooting stars in ASCII characters, beside this
+# file. It is a picture laid over the terminal, never text: nothing of it is selected, copied or kept in the scrollback,
+# and it is drawn only where a line has no character of its own. Ghostty keeps drawing it only for the window that has
+# the keyboard. Settings > Apps > Terminal > Scene behind the text: Shooting stars, Still (nyxus-scene-still.glsl, drawn
+# only when the text changes) or Off.
+# Settings > Apps > Terminal > Header > Pinned at the top takes the -pinned twin of the scene, which also draws the
+# swirl, the name and the line in a band above the text. Settings writes the three lines that belong together for it
+# into user.conf (the scene's file, `window-padding-y = 123,<bottom>` and `env = NYXUS_HEADER=pinned`): never one alone,
+# or the band would lie over the first lines of text.
+custom-shader = nyxus-scene.glsl
+custom-shader-animation = true
+
 # The look's own colours, written by nyxus-ghostty-theme when the look is changed. Not there until then.
 config-file = ?nyxus-look.conf
 

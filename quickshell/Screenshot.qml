@@ -3,13 +3,15 @@ pragma ComponentBehavior: Bound
 // surface the shell instantiates (`Screenshot {}`). PrintScreen raises the hub; grim / slurp / wf-recorder /
 // hyprpicker / tesseract stay behind the glass (screenshot-io.py).
 //
-//   ShotHub        the 560 x 480 capture window       ShotEditor    the annotation editor window
+//   ShotHub        the capture window                 ShotEditor    the annotation editor window
 //   ShotCountdown  the on-screen countdown            ShotPin       one pinned picture (a layer surface)
 //
 // `qs ipc call screenshot <fn>`:  engage · region · window · screen · last · text · scroll · scrollregion · scrollstop · ocr · colour · cancel
 //   delayed <mode> <secs> · annotate <path> · pin <path> · state · dismiss
 //
-// THE CAPTURE DECK (t0080): what stands on the hub's Capture page. Four cards (Region, Window, Full Screen, Delay Timer), each with
+// THE CAPTURE DECK (t0080): what stands on the hub's Capture page. T-0266: a wide window leads with the desk itself (ShotDesk):
+// every screen, the windows on it and the last region in its place, with today, the week, the folder and the newest capture
+// at its sides, and what happens after a capture beside the last ones at its foot. Four cards (Region, Window, Full Screen, Delay Timer), each with
 // the size it takes; the small keys; the last captures as a strip you can look into. One card is the CHOSEN one, the capture made
 // last: the light lies under it and Enter takes it again. The page switch, the letter keys, the text sheet and the Trash question
 // stay the hub's own; the deck only calls the hub.
@@ -33,7 +35,7 @@ Scope {
     property var pins: []
     property int pinSeq: 0
     // AppSlot: pinned pictures, a countdown, a capture or the editor keep this built
-    readonly property bool keepAlive: root.pins.length > 0 || root.editing || hub.busy || hub.counting || hub.scrolling
+    readonly property bool keepAlive: root.pins.length > 0 || root.editing || hub.busy || hub.counting || hub.scrolling || hub.saving
 
     readonly property bool editing: root.editorWindow !== null && (root.editorWindow.shown || root.editorWindow.dirty)
     function annotate(path) {
@@ -105,18 +107,6 @@ Scope {
         var m = /(\d+)x(\d+)\s*$/.exec(String(geom || ""));
         return m ? root.sizeText(Number(m[1]), Number(m[2]), k) : "";
     }
-    // the hub keeps its three pages in a stack behind a Loader: the first one is the capture page
-    function capturePage(slot) {
-        var k = slot ? slot.children : [];
-        for (var i = 0; i < k.length; i++) {
-            var face = k[i].item;
-            if (!face || face.keys === undefined || face.ocr === undefined) continue;
-            var rows = face.children.length > 0 ? face.children[0].children : [];
-            for (var j = 0; j < rows.length; j++) if (rows[j].currentIndex !== undefined && rows[j].count === 3) return rows[j].children[0];
-        }
-        return null;
-    }
-
     // the question about the Trash had the keys: they go back to the page, and to the strip if it was asked from there
     property Item asker: null
     function keysBack() {
@@ -128,6 +118,7 @@ Scope {
 
     ShotHub {
         id: hub
+        captureFace: Component { CaptureDeck {} }
         onAnnotateRequested: function (path) { root.annotate(path); }
         onPinRequested: function (path) { root.pin(path); }
         onViewerRequested: function (path) { Quickshell.execDetached(["qs", "ipc", "call", "viewer", "at", path]); }
@@ -138,33 +129,6 @@ Scope {
             if (root.modes.indexOf(hub.pending) < 0) return;
             root._pick = hub.pending;
             if (hub.pref("mode") !== hub.pending) hub.setPref("mode", hub.pending);
-        }
-
-        // The deck goes into the hub's capture page and what stood there steps aside: never both at once. If the page is not found
-        // (the hub was rebuilt some other way) nothing is made here and the hub is as it was.
-        Item {
-            id: berth
-            visible: false
-            readonly property Item page: root.capturePage(berth.parent)
-            readonly property var theirs: {
-                var out = [], k = berth.page ? berth.page.children : [];
-                for (var i = 0; i < k.length; i++) if (k[i] !== deck) out.push(k[i]);
-                return out;
-            }
-            Instantiator {
-                model: berth.theirs
-                delegate: Binding { required property var modelData; target: modelData; property: "visible"; value: false }
-            }
-            PageLoader {
-                id: deck
-                parent: berth.page
-                anchors.fill: parent
-                active: berth.page !== null
-                sourceComponent: CaptureDeck {}
-                Keys.onPressed: function (ev) { var d = deck.item as CaptureDeck; ev.accepted = d !== null && d.key(ev); }
-                // the hub's key handler asks the deck first (only while the deck can be seen)
-                onLoaded: berth.page.parent.parent.Keys.forwardTo = [deck]
-            }
         }
     }
     // The editor (a window of its own, some 4,000 objects) is there only while a picture is being annotated (perf-memory-1212).
@@ -225,11 +189,12 @@ Scope {
         Accessible.checkable: true
         Accessible.checked: dm.on
         Accessible.onPressAction: hub.shoot(dm.mode)
+        property bool low: false
         property bool inLine: false                                                      // T-0218: the four names fit in the Board's line
         readonly property real nameW: dmFrame.wide
         DeckFrame { id: dmFrame; label: dm.label; letter: dm.letter; inLine: dm.inLine; lit: dm.on || dmHov.hovered }
         MbPool { visible: !Theme.mxBleed; anchors.fill: parent; kind: "none"; radius: Theme.r2; wear: false; feather: Theme.mbRow; hover: dmHov.hovered && !dm.on; pressed: dmTap.pressed }
-        DeckFace { inLine: dm.inLine; name: dm.glyph; label: dm.label; sub: dm.sub; letter: dm.letter; on: dm.on; lit: dmHov.hovered; down: dmTap.pressed }
+        DeckFace { inLine: dm.inLine; low: dm.low; name: dm.glyph; label: dm.label; sub: dm.sub; letter: dm.letter; on: dm.on; lit: dmHov.hovered; down: dmTap.pressed }
         HoverHandler { id: dmHov; enabled: !hub.busy; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: dmTap; enabled: !hub.busy; onTapped: hub.shoot(dm.mode) }
         KitTip { mx: Theme.mx; hovered: dmHov.hovered; text: dm.tip }
@@ -260,14 +225,17 @@ Scope {
         property bool lit: false
         property bool down: false
         property bool inLine: false            // the name and the letter stand in the card's line
+        property bool low: false               // a low card: a smaller picture at the left, the words beside it
+        readonly property int wordsX: Theme.s3 + 24 + Theme.s4
         anchors.fill: parent
         scale: df.down ? 0.955 : 1
         Behavior on scale { NumberAnimation { duration: df.down ? Theme.durInstant : Theme.durBase; easing.type: Easing.Bezier; easing.bezierCurve: df.down ? Theme.curveMove : Theme.curveSnap } }
-        MbT { x: Theme.s4; y: Theme.s2; px: 10; tone: df.lit || df.on ? 2 : 3; visible: !df.inLine; text: df.letter }
+        MbT { x: Theme.s4; y: Theme.s2; px: 10; tone: df.lit || df.on ? 2 : 3; visible: !df.inLine && !df.low; text: df.letter }
         Item {
             id: dfPic
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: df.inLine ? Theme.lhLabel + Theme.s3 : Theme.s5; width: 30; height: 30
+            x: df.low ? Theme.s3 : Math.round((parent.width - width) / 2)
+            y: df.low ? Math.round((parent.height - height) / 2) : df.inLine ? Theme.lhLabel + Theme.s3 : Theme.s5
+            width: df.low ? 24 : 30; height: width
             MultiEffect {
                 anchors.fill: parent
                 source: dfGlyph
@@ -276,7 +244,7 @@ Scope {
                 Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
                 blurEnabled: true; blur: 1; blurMax: 28; brightness: 0.2
             }
-            SetGlyph { id: dfGlyph; plain: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; name: df.name; size: 30; visible: df.figure === "" }
+            SetGlyph { id: dfGlyph; plain: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; name: df.name; size: dfPic.width; visible: df.figure === "" }
             Row {
                 visible: df.figure !== ""
                 anchors.centerIn: parent
@@ -287,7 +255,7 @@ Scope {
                     text: df.figure
                     color: Theme.swaText
                     font.family: Theme.fUiTitle; font.features: Theme.swaTnum
-                    font.pixelSize: Theme.tDisplay
+                    font.pixelSize: df.low ? Theme.tTitle : Theme.tDisplay
                     font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                 }
@@ -295,10 +263,10 @@ Scope {
             }
         }
         Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: dfPic.y + dfPic.height + Theme.s2
+            x: df.low ? df.wordsX : Math.round((parent.width - width) / 2)
+            y: df.low ? Theme.s4 - 1 : dfPic.y + dfPic.height + Theme.s2
             visible: !df.inLine
-            width: Math.min(implicitWidth, parent.width - Theme.s4)
+            width: Math.min(Math.ceil(implicitWidth), parent.width - (df.low ? df.wordsX + Theme.s3 : Theme.s4))
             textFormat: Text.PlainText
             text: df.label
             elide: Text.ElideRight
@@ -309,9 +277,9 @@ Scope {
             renderType: Theme.textCrisp
         }
         MbT {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: dfPic.y + dfPic.height + (df.inLine ? Theme.s3 : Theme.s2 + Theme.s6 + Theme.s2)
-            width: Math.min(Math.ceil(implicitWidth), df.width - Theme.s2)
+            x: df.low ? df.wordsX : Math.round((parent.width - width) / 2)
+            y: df.low ? 27 : dfPic.y + dfPic.height + (df.inLine ? Theme.s3 : Theme.s2 + Theme.s6 + Theme.s2)
+            width: Math.min(Math.ceil(implicitWidth), df.width - (df.low ? df.wordsX + Theme.s2 : Theme.s2))
             visible: df.sub !== ""
             px: 11; tone: df.on || df.lit ? 1 : 2
             text: df.sub
@@ -328,14 +296,15 @@ Scope {
         height: parent ? parent.height : 0
         opacity: hub.busy ? 0.5 : 1
         property bool inLine: false
+        property bool low: false
         readonly property real nameW: ddFrame.wide
         DeckFrame { id: ddFrame; label: qsTr("Delay Timer"); letter: "D"; inLine: dd.inLine; lit: ddHov.hovered || dd.set }
         MbPool { visible: !Theme.mxBleed; anchors.fill: parent; kind: "none"; radius: Theme.r2; wear: false; feather: Theme.mbRow; hover: ddHov.hovered || dd.set; pressed: ddTap.pressed }
-        DeckFace { inLine: dd.inLine; name: "clock"; label: qsTr("Delay Timer"); letter: "D"; figure: dd.set ? String(hub.delay) : ""; lit: ddHov.hovered || dd.set; down: ddTap.pressed }
+        DeckFace { inLine: dd.inLine; low: dd.low; name: "clock"; label: qsTr("Delay Timer"); letter: "D"; figure: dd.set ? String(hub.delay) : ""; lit: ddHov.hovered || dd.set; down: ddTap.pressed }
         HoverHandler { id: ddHov; enabled: !hub.busy; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: ddTap; enabled: !hub.busy; onTapped: hub.setPref("delay", dd.set ? 0 : root.lastDelay) }
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
+            x: dd.low ? Theme.s3 + 24 + Theme.s2 : Math.round((parent.width - width) / 2)
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Theme.s1
             Repeater {
@@ -344,7 +313,7 @@ Scope {
                     id: sec
                     required property int modelData
                     readonly property bool on: hub.delay === sec.modelData
-                    width: secT.width + Theme.s5; height: 22
+                    width: secT.width + (dd.low ? Theme.s4 : Theme.s5); height: 22
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: sec.modelData === 0 ? qsTr("Off") : sec.modelData + " s"
                     Accessible.checkable: true
@@ -505,6 +474,7 @@ Scope {
             opacity: dsHov.hovered ? 0.5 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
         }
+        MbT { visible: dsPic.image.status === Image.Error; anchors.centerIn: parent; width: Math.min(Math.ceil(implicitWidth), ds.width - Theme.s4); elide: Text.ElideRight; px: 11; tone: 2; text: qsTr("Cannot be shown") }
         MbT {
             anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
             x: Theme.s3
@@ -541,29 +511,89 @@ Scope {
         property alias hovered: dsHov.hovered
     }
 
-    // T-0218: one large reading in a card of the Board, and one line about it
+    // T-0218: one large reading in a card of the Board, and one line about it. T-0266: its unit small beside it, a dash while
+    // nothing is known, and room at the card's foot for the line that goes with it.
     component TallyCard: BoardFrame {
         id: tc
         property string figure: ""
         property string told: ""
+        property bool known: hub.libKnown
+        property int px: Theme.tDisplay
+        property int keep: 0                          // px at the right edge that belong to a picture
+        default property alias more: tcMore.data
+        readonly property int cutAt: tc.known ? tc.figure.lastIndexOf(" ") : -1
+        readonly property string said: tc.known ? tc.told : ""
         Accessible.ignored: false
         Accessible.role: Accessible.StaticText
-        Accessible.name: tc.title + ": " + tc.figure + ", " + tc.told
+        Accessible.name: tc.title + ": " + (tc.known ? tc.figure + ", " : "") + tc.said
+        readonly property real figRoom: tc.width - 2 * tc.lead - tc.keep - (tcUnit.visible ? Math.ceil(tcUnit.implicitWidth) + Theme.s2 : 0)
+        Text { id: tcWide; visible: false; textFormat: Text.PlainText; text: tcFig.text; font.family: Theme.swaNum; font.features: ({ "tnum": 1 }); font.pixelSize: tc.px; font.weight: Theme.swaHeroW(Font.DemiBold) }
         Text {
             id: tcFig
-            x: tc.lead; y: tc.inset + Theme.s3
-            width: tc.width - 2 * tc.lead
+            x: tc.lead; y: tc.inset + (tc.height > 116 ? Theme.s4 : Theme.s2)
+            width: Math.min(Math.ceil(implicitWidth), tc.figRoom)
             elide: Text.ElideRight
             textFormat: Text.PlainText
-            text: tc.figure
+            text: !tc.known ? "–" : tc.cutAt > 0 ? tc.figure.slice(0, tc.cutAt) : tc.figure
             color: Theme.swaText
             font.family: Theme.swaNum
             font.features: ({ "tnum": 1 })
-            font.pixelSize: Theme.tDisplay
+            font.pixelSize: tcWide.implicitWidth + 2 <= tc.figRoom ? tc.px : Math.max(Theme.tHead, Math.floor(tc.px * tc.figRoom / (tcWide.implicitWidth + 2)))
             font.weight: Theme.swaHeroW(Font.DemiBold)
             renderType: Theme.textCrisp
         }
-        MbT { x: tc.lead; anchors.top: tcFig.bottom; anchors.topMargin: Theme.s1; width: tc.width - 2 * tc.lead; elide: Text.ElideRight; px: 11; tone: 2; text: tc.told }
+        MbT { id: tcUnit; visible: tc.cutAt > 0; anchors.left: tcFig.right; anchors.leftMargin: Theme.s2; anchors.baseline: tcFig.baseline; px: 13; tone: 2; text: tc.cutAt > 0 ? tc.figure.slice(tc.cutAt + 1) : "" }
+        MbT { id: tcTold; x: tc.lead; anchors.top: tcFig.bottom; anchors.topMargin: Theme.s1; width: tc.width - 2 * tc.lead - tc.keep; elide: Text.ElideRight; px: 11; tone: 2; text: tc.said }
+        Item { id: tcMore; x: tc.lead; width: tc.width - 2 * tc.lead; y: tcTold.y + tcTold.height + Theme.s2; height: Math.max(0, tc.height - y - Theme.s4) }
+    }
+    // seven days of captures, today at the right
+    component WeekCard: BoardFrame {
+        id: weekCard
+        property var week: []
+        readonly property bool whole: weekCard.week.length > 0 && weekCard.week.every(function (d) { return d.known; })
+        readonly property int sum: weekCard.week.reduce(function (a, d) { return a + d.n; }, 0)
+        readonly property int most: weekCard.week.reduce(function (a, d) { return Math.max(a, d.n); }, 1)
+        title: qsTr("7 days")
+        note: weekCard.whole ? qsTr("%1 shots").arg(weekCard.sum) : ""
+        Accessible.ignored: false
+        Accessible.role: Accessible.StaticText
+        Accessible.name: weekCard.title + ": " + weekCard.week.map(function (d) { return d.name + " " + (d.known ? d.n : "–"); }).join(", ")
+        Repeater {
+            model: weekCard.week
+            delegate: Item {
+                id: day
+                required property int index
+                required property var modelData
+                readonly property real w: (weekCard.width - 2 * weekCard.lead) / 7
+                readonly property int room: height - Theme.lhLabel - dayN.height - Theme.s2       // what the tallest bar has
+                x: Math.round(weekCard.lead + day.index * day.w); width: Math.round(day.w)
+                y: weekCard.inset + Theme.s1; height: weekCard.height - y - Theme.s3
+                Rectangle {
+                    id: dayBar
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(28, day.width - Theme.s4)
+                    height: day.modelData.n > 0 ? Math.max(2, Math.round(day.room * day.modelData.n / weekCard.most)) : Theme.hair
+                    y: day.height - Theme.lhLabel - height
+                    radius: Math.min(2, height / 2)
+                    color: day.modelData.n === 0 ? Theme.soften(Theme.wineLine, Theme.boardLineA) : day.index === 6 ? Theme.meterCopper : Theme.wineGraph
+                }
+                MbT { id: dayN; anchors.horizontalCenter: parent.horizontalCenter; y: dayBar.y - height; px: 11; tone: 0; text: !day.modelData.known ? "–" : day.modelData.n > 0 ? String(day.modelData.n) : "" }
+                MbT { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; px: 11; tone: day.index === 6 ? 0 : 2; text: day.width >= 26 ? day.modelData.name : day.modelData.name.charAt(0) }
+            }
+        }
+    }
+    // today from midnight to midnight: a stroke for every capture, a point of light where it is now
+    component DayLine: Item {
+        id: dl
+        visible: height >= 12
+        readonly property real frac: { var t = new Date(hub.now); return (t.getHours() * 60 + t.getMinutes()) / 1440; }
+        readonly property var marks: hub.shots.filter(function (s) { return s.day === hub.todayKey; }).map(function (s) { var t = new Date(s.mtime * 1000); return (t.getHours() * 60 + t.getMinutes()) / 1440; })
+        readonly property int base: height - 4
+        Rectangle { y: dl.base; width: parent.width; height: 1; color: Theme.soften(Theme.mbW, Theme.swOffRimA) }
+        Rectangle { y: dl.base; width: Math.round(parent.width * dl.frac); height: 1; color: Theme.wineGraph }
+        Repeater { model: 5; delegate: Rectangle { required property int index; x: Math.round((dl.width - 1) * index / 4); y: dl.base - 3; width: 1; height: 3; color: Theme.soften(Theme.mbW, 0.30) } }
+        Repeater { model: dl.marks; delegate: Rectangle { required property var modelData; x: Math.round((dl.width - 1) * modelData); y: dl.base - height; width: 1; height: Math.min(20, dl.base); color: Theme.soften(Theme.mbW, 0.85) } }
+        MbDot { x: Math.round(dl.width * dl.frac) - 2; y: dl.base - 2 }
     }
 
     // ── the capture deck: the page itself ───────────────────────────
@@ -571,7 +601,29 @@ Scope {
         id: face
         enabled: hub.askTrash === ""       // a click on the question must not reach what lies under it: a sheet does not stop a TapHandler
         property string look: ""           // the capture being looked at; "" = the deck
-        property var peek: null            // the capture under the pointer, told in the head line
+        // the hub lists the newest captures, not always all: a day is told only when all of it is in the list
+        readonly property var week: {
+            if (!hub.libKnown) return [];
+            var n = {}, k, out = [], t = new Date(hub.now), s = hub.shots;
+            for (k = 0; k < s.length; k++) n[s[k].day] = (n[s[k].day] || 0) + 1;
+            var last = s.length < hub.libCount && s.length > 0 ? s[s.length - 1].day : "";
+            for (k = 6; k >= 0; k--) {
+                var d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - k), key = Qt.formatDate(d, "yyyy-MM-dd");
+                out.push({ name: Qt.formatDate(d, "ddd"), n: n[key] || 0, known: key > last });
+            }
+            return out;
+        }
+        // what the folder weighed at the end of each of the last fourteen days, counting what is still in it; only from a whole list
+        readonly property var growth: {
+            var s = hub.shots, t = new Date(hub.now), out = [];
+            if (s.length === 0 || s.length < hub.libCount) return out;
+            for (var k = 13; k >= 0; k--) {
+                var key = Qt.formatDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() - k), "yyyy-MM-dd"), b = 0;
+                for (var i = 0; i < s.length; i++) if (s[i].day <= key) b += s[i].bytes;
+                out.push(b);
+            }
+            return out;
+        }
         readonly property var seen: {
             for (var i = 0; i < hub.shots.length; i++) if (hub.shots[i].path === face.look) return hub.shots[i];
             return null;
@@ -625,115 +677,55 @@ Scope {
                 height: Math.max(deckFlick.height, implicitHeight)
                 spacing: Theme.s4
 
-                // what is going on, in two lines
-                Item {
-                    id: head
-                    readonly property bool rec: RecordWatch.active
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 36
-                    Column {
-                        x: Theme.s4
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: headTail.x - x - Theme.s5
-                        spacing: Theme.s1
-                        Text {
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            text: hub.counting ? qsTr("%1 in %2…").arg(hub.modeNames[hub.pending] || "").arg(hub.remaining)
-                                : hub.busy ? qsTr("Waiting for your %1…").arg((hub.modeNames[hub.pending] || "").toLowerCase())
-                                : head.rec ? qsTr("Recording the screen") : qsTr("Ready to capture")
-                            color: Theme.swaText
-                            font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
-                            renderType: Theme.textCrisp
-                        }
-                        Text {
-                            width: parent.width
-                            textFormat: Text.PlainText
-                            elide: Text.ElideRight
-                            text: face.peek ? hub.info(face.peek) + "  ·  " + face.peek.name
-                                : hub.status !== "" ? hub.status
-                                : hub.latest ? qsTr("Latest  ·  %1").arg(hub.narrow ? [hub.dims(hub.latest), hub.ago(hub.latest.mtime)].filter(String).join("  ·  ") : hub.info(hub.latest))
-                                : qsTr("Pictures go to %1").arg(hub.pref("folder").replace(hub.home, "~"))
-                            color: Theme.swaTextMuted
-                            font.family: Theme.fUi; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
-                            renderType: Theme.textCrisp
-                        }
-                    }
-                    Row {
-                        id: headTail
-                        anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.s4
-                        SetPill {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: hub.counting ? qsTr("Counting") : hub.busy ? qsTr("Armed") : head.rec ? qsTr("Recording") : qsTr("Ready")
-                            level: hub.counting || hub.busy ? 1 : head.rec ? 2 : 0
-                        }
-                        AppGhost { visible: hub.latest !== null && !hub.busy; text: qsTr("Annotate"); icon: "pen"; ghost: true; onClicked: hub.annotateRequested(hub.latest.path) }
-                        AppGhost { visible: hub.busy; text: qsTr("Cancel"); ghost: true; danger: true; onClicked: hub.cancelPending() }
-                    }
-                }
-
-                // T-0218: what was taken, on the cards' own four columns: how many today, day by day over the last seven, and what the
-                // folder weighs. Told from the list the hub already read; made only where the page has the height for it.
+                // T-0266: the desk leads, at every size; what the folder tells stands at its sides, on the cards' own columns.
+                // The small window has one card at each side, a bigger one two.
                 Loader {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 100
-                    active: Theme.mxBleed && hub.libCount > 0 && deckFlick.height >= 560
+                    id: hero
+                    readonly property bool two: Layout.preferredHeight >= 208
+                    readonly property int spare: deckFlick.height - 52 - Theme.instBtnH - 58 - 4 * Theme.s4      // what the cards, the keys and the last captures leave
+                    active: hero.spare >= 96
                     visible: active
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: tray.slim ? Math.min(200, hero.spare) : Math.round(Math.max(120, Math.min(380, deckFlick.height * 0.34, deckFlick.height - 92 - Theme.instBtnH - 3 * Theme.s4 - deckSide.core)))
                     sourceComponent: Item {
-                        id: tally
-                        // the hub lists the newest captures, not always all: a day is told only when all of it is in the list
-                        readonly property var week: {
-                            var n = {}, k, out = [], t = new Date(), s = hub.shots;
-                            for (k = 0; k < s.length; k++) n[s[k].day] = (n[s[k].day] || 0) + 1;
-                            var last = s.length < hub.libCount && s.length > 0 ? s[s.length - 1].day : "";
-                            for (k = 6; k >= 0; k--) {
-                                var d = new Date(t.getFullYear(), t.getMonth(), t.getDate() - k), key = Qt.formatDate(d, "yyyy-MM-dd");
-                                out.push({ name: Qt.formatDate(d, "ddd"), n: n[key] || 0, known: key > last });
-                            }
-                            return out;
+                        id: stage
+                        readonly property int low: hero.two ? Math.floor((height - Theme.s4) / 2) : height
+                        readonly property int big: Theme.typePx(!hub.wide ? 30 : stage.low > 130 ? 44 : 34)
+                        TallyCard { x: cards.colX(0); width: cards.colW(0); height: stage.low; title: qsTr("Today"); px: stage.big
+                            figure: String(hub.libToday); told: hub.libToday === 0 || !hub.latest ? qsTr("None yet") : hub.wide ? qsTr("Latest  ·  %1").arg(hub.ago(hub.latest.mtime)) : hub.ago(hub.latest.mtime)
+                            DayLine { anchors.fill: parent } }
+                        WeekCard { visible: hero.two; x: cards.colX(0); y: stage.low + Theme.s4; width: cards.colW(0); height: stage.height - y; week: face.week }
+                        ShotDesk {
+                            x: cards.colX(1); width: cards.colX(2) + cards.colW(2) - x; height: parent.height
+                            pick: root.pick
+                            region: String(hub.pref("lastRegion") || ""); regionText: root.lastSize
+                            footX: { var i = root.modes.indexOf(root.pick); return cards.colX(i) + cards.colW(i) / 2 - x; }
+                            drop: deckCol.spacing + (cards.inLine ? Math.round(Theme.lhLabel / 2) : 0)
                         }
-                        readonly property bool whole: tally.week.every(function (d) { return d.known; })
-                        readonly property int sum: tally.week.reduce(function (a, d) { return a + d.n; }, 0)
-                        readonly property int most: tally.week.reduce(function (a, d) { return Math.max(a, d.n); }, 1)
-                        TallyCard { x: cards.colX(0); width: cards.colW(0); height: parent.height; title: qsTr("Today")
-                            figure: String(hub.libToday); told: hub.latest ? qsTr("Latest  ·  %1").arg(hub.ago(hub.latest.mtime)) : "" }
-                        BoardFrame {
-                            id: weekCard
-                            x: cards.colX(1); width: cards.colX(2) + cards.colW(2) - cards.colX(1); height: parent.height
-                            title: qsTr("7 days")
-                            note: tally.whole ? qsTr("%1 shots").arg(tally.sum) : ""
-                            Accessible.ignored: false
-                            Accessible.role: Accessible.StaticText
-                            Accessible.name: weekCard.title + ": " + tally.week.map(function (d) { return d.name + " " + (d.known ? d.n : "–"); }).join(", ")
-                            Repeater {
-                                model: tally.week
-                                delegate: Item {
-                                    id: day
-                                    required property int index
-                                    required property var modelData
-                                    readonly property real w: (weekCard.width - 2 * weekCard.lead) / 7
-                                    readonly property int room: height - Theme.lhLabel - dayN.height - Theme.s2       // what the tallest bar has
-                                    x: Math.round(weekCard.lead + day.index * day.w); width: Math.round(day.w)
-                                    y: weekCard.inset + Theme.s1; height: weekCard.height - y - Theme.s3
-                                    Rectangle {
-                                        id: dayBar
-                                        anchors.horizontalCenter: parent.horizontalCenter
-                                        width: Math.min(28, day.width - Theme.s4)
-                                        height: day.modelData.n > 0 ? Math.max(2, Math.round(day.room * day.modelData.n / tally.most)) : Theme.hair
-                                        y: day.height - Theme.lhLabel - height
-                                        radius: Math.min(2, height / 2)
-                                        color: day.modelData.n === 0 ? Theme.soften(Theme.wineLine, Theme.boardLineA) : day.index === 6 ? Theme.meterCopper : Theme.wineGraph
-                                    }
-                                    MbT { id: dayN; anchors.horizontalCenter: parent.horizontalCenter; y: dayBar.y - height; px: 11; tone: 0; text: !day.modelData.known ? "–" : day.modelData.n > 0 ? String(day.modelData.n) : "" }
-                                    MbT { anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; px: 11; tone: day.index === 6 ? 0 : 2; text: day.modelData.name }
-                                }
+                        TallyCard { x: cards.colX(3); width: cards.colW(3); height: stage.low; title: qsTr("Folder"); px: stage.big
+                            figure: hub.human(hub.libBytes); told: qsTr("%1 shots").arg(hub.libCount) + (hub.wide ? "  ·  " + hub.libDir.replace(hub.home, "~") : "")
+                            SetSpark { visible: face.growth.length > 1 && height >= 12; anchors.fill: parent; values: face.growth; lo: 0 } }
+                        TallyCard {
+                            id: newest
+                            readonly property var s: hub.latest
+                            readonly property bool pic: newest.s !== null && width > 230
+                            visible: hero.two
+                            x: cards.colX(3); y: stage.low + Theme.s4; width: cards.colW(3); height: stage.height - y; title: qsTr("Newest"); px: Theme.typePx(!hub.wide ? 22 : stage.low > 130 ? 34 : 28)
+                            keep: newest.pic ? newPic.width + Theme.s5 : 0
+                            figure: !newest.s ? "–" : newest.s.day === hub.todayKey ? Qt.formatTime(new Date(newest.s.mtime * 1000), Prefs.timeFmt) : hub.dayLabel(newest.s.day)
+                            told: newest.s ? [hub.dims(newest.s), hub.human(newest.s.bytes)].filter(String).join("  ·  ") : qsTr("No shots yet")
+                            DeckPic {
+                                id: newPic
+                                visible: newest.pic
+                                parent: newest
+                                y: newest.inset + Theme.s3; height: newest.height - y - Theme.s4
+                                width: Math.min(Math.round(height * 1.6), Math.round(newest.width * 0.42)); x: newest.width - Theme.s4 - width
+                                source: newest.s ? hub.fileUri(newest.s.path) : ""
+                                sourceSize: Qt.size(480, 300)
+                                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: if (newest.s) face.look = newest.s.path }
                             }
                         }
-                        TallyCard { x: cards.colX(3); width: cards.colW(3); height: parent.height; title: qsTr("Folder")
-                            figure: hub.human(hub.libBytes); told: qsTr("%1 shots").arg(hub.libCount) }
                     }
                 }
 
@@ -742,9 +734,10 @@ Scope {
                     readonly property real pitch: (width + Theme.s4) / 4
                     function colX(i) { return Math.round(i * cards.pitch); }                    // whole pixels, and the last card ends on the edge
                     function colW(i) { return cards.colX(i + 1) - Theme.s4 - cards.colX(i); }
-                    readonly property bool inLine: Theme.mxBleed && [cardR, cardW, cardS, cardD].every(function (c) { return c.nameW <= c.width; })
+                    readonly property bool inLine: Theme.mxBleed && !cards.low && [cardR, cardW, cardS, cardD].every(function (c) { return c.nameW <= c.width; })
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 92
+                    readonly property bool low: tray.slim && hero.active        // the small window: the picture beside the words, the height is the desk's
+                    Layout.preferredHeight: cards.low ? 52 : 92
                     activeFocusOnTab: true
                     // the light under the chosen card. It goes there; it does not go out here and on there.
                     Item {
@@ -755,15 +748,15 @@ Scope {
                         width: cards.colW(Math.round(beam.at)); height: parent.height
                         opacity: hub.busy ? 0.5 : 1
                         MbPool { visible: !Theme.mxBleed; anchors.fill: parent; kind: "none"; hover: true; wear: false; radius: Theme.r2; feather: Theme.mbRow }     // chosen: the pool's own word for it, and the white point
-                        MbDot { x: parent.width - 13; y: cards.inLine ? Theme.lhLabel + Theme.s2 : Theme.s4 }
+                        MbDot { x: parent.width - 13; y: cards.inLine ? Theme.lhLabel + Theme.s2 : cards.low ? 6 : Theme.s4 }
                         FocusRing { anchors.fill: parent; anchors.margins: Theme.s1; radius: Theme.r2; active: cards.activeFocus }
                     }
                     Item {
                         anchors.fill: parent
-                        DeckMode { id: cardR; inLine: cards.inLine; x: cards.colX(0); width: cards.colW(0); mode: "region"; glyph: "shot-region"; label: qsTr("Region"); letter: "R"; sub: root.lastSize !== "" ? qsTr("Last %1").arg(root.lastSize) : qsTr("Drag to select") }
-                        DeckMode { id: cardW; inLine: cards.inLine; x: cards.colX(1); width: cards.colW(1); mode: "window"; glyph: "win"; label: qsTr("Window"); letter: "W"; sub: qsTr("Pick a window") }
-                        DeckMode { id: cardS; inLine: cards.inLine; x: cards.colX(2); width: cards.colW(2); mode: "fullscreen"; glyph: "display"; label: qsTr("Full Screen"); letter: "S"; sub: root.deskSize; tip: Quickshell.screens.length > 1 ? qsTr("Every screen in one picture") : "" }
-                        DeckDelay { id: cardD; inLine: cards.inLine; x: cards.colX(3); width: cards.colW(3) }
+                        DeckMode { id: cardR; inLine: cards.inLine; low: cards.low; x: cards.colX(0); width: cards.colW(0); mode: "region"; glyph: "shot-region"; label: qsTr("Region"); letter: "R"; sub: root.lastSize === "" ? qsTr("Drag to select") : cards.low ? root.lastSize : qsTr("Last %1").arg(root.lastSize) }
+                        DeckMode { id: cardW; inLine: cards.inLine; low: cards.low; x: cards.colX(1); width: cards.colW(1); mode: "window"; glyph: "win"; label: qsTr("Window"); letter: "W"; sub: qsTr("Pick a window") }
+                        DeckMode { id: cardS; inLine: cards.inLine; low: cards.low; x: cards.colX(2); width: cards.colW(2); mode: "fullscreen"; glyph: "display"; label: qsTr("Full Screen"); letter: "S"; sub: root.deskSize; tip: Quickshell.screens.length > 1 ? qsTr("Every screen in one picture") : "" }
+                        DeckDelay { id: cardD; inLine: cards.inLine; low: cards.low; x: cards.colX(3); width: cards.colW(3) }
                     }
                 }
 
@@ -778,6 +771,10 @@ Scope {
 
                 // the last captures: one row of them, and in a bigger window bigger ones, as big as still shows a dozen
                 // T-0218: they stand in one card of the Board: how many there are and what they weigh at its line's far end
+                RowLayout {
+                  Layout.fillWidth: true
+                  Layout.fillHeight: true
+                  spacing: Theme.s4
                 Item {
                     id: tray
                     readonly property bool slim: deckFlick.height < 420        // the hub at its own small size: the line alone, so Record stays on the page
@@ -791,7 +788,7 @@ Scope {
                         id: trayFrame
                         anchors.fill: parent
                         title: tray.slim ? "" : qsTr("Recents")
-                        note: !tray.slim && deckFlick.height < 560 && hub.libCount > 0 ? hub.libCount + "  ·  " + hub.human(hub.libBytes) : ""
+                        note: !tray.slim && !hub.wide && deckFlick.height < 520 && hub.libCount > 0 ? hub.libCount + "  ·  " + hub.human(hub.libBytes) : ""
                         lit: tableHov.hovered || strip.activeFocus
                     }
                     Item {
@@ -803,7 +800,7 @@ Scope {
                         function colW(i) { return strip.colX(i + 1) - strip.gap - strip.colX(i); }
                         readonly property int want: Math.round((strip.pitch - strip.gap) * 0.625)
                         readonly property int down: Math.max(1, Math.min(4, Math.floor((height + strip.gap) / (strip.want + strip.gap))))
-                        readonly property int ch: Math.min(strip.want, Math.floor((height - (strip.down - 1) * strip.gap) / strip.down))
+                        readonly property int ch: Math.min(Math.round(strip.want * 1.4), Math.floor((height - (strip.down - 1) * strip.gap) / strip.down))
                         property int at: 0
                         property real newest: 0
                         readonly property var first: hub.latest
@@ -854,7 +851,7 @@ Scope {
                                 newest: cell.index === 0
                                 current: strip.activeFocus && strip.at === cell.index
                                 onLooked: if (cell.s) face.look = cell.s.path
-                                onHoveredChanged: { if (cell.hovered) face.peek = cell.s; else if (face.peek === cell.s) face.peek = null; }
+                                onHoveredChanged: { if (cell.hovered) hub.peek = cell.s; else if (hub.peek === cell.s) hub.peek = null; }
                             }
                         }
                         // the shutter: a new capture lands in the first place with a flash that goes out
@@ -863,7 +860,7 @@ Scope {
                         // nothing taken yet: an empty viewfinder waits where the first capture will stand
                         Item {
                             id: emptyFinder
-                            visible: !Theme.mxBleed && hub.libDir !== "" && hub.shots.length === 0 && strip.height >= 56
+                            visible: !Theme.mxBleed && hub.libEmpty && strip.height >= 56
                             x: 0; y: Math.round((strip.height - height) / 2)
                             width: Math.min(strip.colW(0), 112); height: Math.min(strip.height, Math.round(width * 0.625))
                             Repeater {
@@ -885,13 +882,21 @@ Scope {
                         // T-0218: black from the glass: the empty view is the kit's picture, on the wine line
                         Loader {
                             id: stripArt
-                            active: Theme.mxBleed && hub.libDir !== "" && hub.shots.length === 0 && strip.height >= 112
+                            active: Theme.mxBleed && hub.libEmpty && strip.height >= 112
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: Math.round((strip.height - height - Theme.s4 - Theme.lhLabel) / 2)
                             sourceComponent: EmptyArt { name: "cam"; size: Math.min(200, Math.floor((strip.height - Theme.s4 - Theme.lhLabel) / 0.6)) }
                         }
+                        Column {
+                            visible: hub.libFault !== "" && hub.shots.length === 0
+                            anchors.centerIn: parent
+                            width: Math.min(420, parent.width - 2 * Theme.s4)
+                            spacing: Theme.s3
+                            MbT { width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; px: 13; tone: 1; text: qsTr("The captures could not be read") }
+                            AppGhost { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Try again"); onClicked: hub.refresh() }
+                        }
                         Row {
-                            visible: hub.libDir !== "" && hub.shots.length === 0
+                            visible: hub.libEmpty
                             anchors.verticalCenterOffset: stripArt.active ? Math.round((stripArt.height + Theme.s4) / 2) : 0
                             anchors.centerIn: parent
                             anchors.horizontalCenterOffset: emptyFinder.visible ? Math.round(emptyFinder.width / 2) : 0
@@ -901,8 +906,78 @@ Scope {
                         }
                     }
                 }
+                  // T-0266: beside them, on the last card's column, what happens after a capture, and the recorder
+                  Loader {
+                    id: deckSide
+                    property real core: 0                    // the height its two standing panels need
+                    active: hub.wide
+                    visible: active
+                    Layout.fillHeight: true
+                    Layout.preferredWidth: cards.colW(3)
+                    sourceComponent: ColumnLayout {
+                        id: sideCol
+                        Binding { target: deckSide; property: "core"; value: afterPan.implicitHeight + recPan.implicitHeight + sideCol.spacing }
+                        spacing: Theme.s4
+                        ShotPanel {
+                            id: afterPan
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            Layout.maximumHeight: nextPan.visible ? 4 * 56 + over + Theme.s5 : 1e6
+                            title: qsTr("After a capture")
+                            need: afterCol.implicitHeight
+                            ColumnLayout {
+                                id: afterCol
+                                anchors.fill: parent
+                                spacing: 0
+                                ShotOpt { implicitHeight: 34; name: qsTr("Copy it"); SetSwitch { checked: hub.pref("copy"); onToggled: function (v) { hub.setPref("copy", v); } } }
+                                ShotOpt { implicitHeight: 34; name: qsTr("Open the editor"); SetSwitch { checked: hub.pref("edit"); onToggled: function (v) { hub.setPref("edit", v); } } }
+                                ShotOpt { implicitHeight: 34; name: qsTr("Include the pointer"); SetSwitch { checked: hub.pref("cursor"); onToggled: function (v) { hub.setPref("cursor", v); } } }
+                                ShotOpt { implicitHeight: 34; last: true; name: qsTr("Shutter sound"); SetSwitch { checked: hub.pref("sound"); onToggled: function (v) { hub.setPref("sound", v); } } }
+                            }
+                        }
+                        // a tall window has room to say what the next capture will be
+                        ShotPanel {
+                            id: nextPan
+                            visible: tray.height >= 440
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            title: qsTr("Next capture")
+                            need: 96
+                            ColumnLayout {
+                                anchors.fill: parent
+                                spacing: 0
+                                Repeater {
+                                    model: [[qsTr("Name"), hub.nextName()], [qsTr("In"), hub.pref("folder").replace(hub.home, "~")], [qsTr("Wait"), hub.delay > 0 ? qsTr("%1 seconds").arg(hub.delay) : qsTr("None")], [qsTr("Takes"), root.pick === "window" ? qsTr("Window") : root.pick === "fullscreen" ? qsTr("Full Screen") : qsTr("Region")]]
+                                    delegate: Item {
+                                        id: nx
+                                        required property var modelData
+                                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 22
+                                        MbT { anchors.verticalCenter: parent.verticalCenter; px: 12; tone: 2; text: nx.modelData[0] }
+                                        MbT { x: 64; width: nx.width - x; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideMiddle; px: 12; tone: 0; text: nx.modelData[1] }
+                                    }
+                                }
+                            }
+                        }
+                        ShotPanel {
+                            id: recPan
+                            Layout.fillWidth: true
+                            title: qsTr("Record")
+                            note: RecordWatch.active ? qsTr("Recording") : ""
+                            level: RecordWatch.active ? 1 : 0
+                            need: Theme.instBtnH
+                            RowLayout {
+                                anchors.fill: parent
+                                spacing: Theme.s2
+                                AppGhost { visible: !RecordWatch.active; Layout.fillWidth: true; text: qsTr("Region"); ghost: true; onClicked: hub.rec("region") }
+                                AppGhost { visible: !RecordWatch.active; Layout.fillWidth: true; text: qsTr("Window"); ghost: true; onClicked: hub.rec("window") }
+                                AppGhost { visible: !RecordWatch.active; Layout.fillWidth: true; text: qsTr("Screen"); ghost: true; onClicked: hub.rec("fullscreen") }
+                                AppGhost { visible: RecordWatch.active; Layout.fillWidth: true; text: qsTr("Stop"); icon: "pause"; danger: true; onClicked: hub.rec("stop") }
+                            }
+                        }
+                    }
+                  }
+                }
 
                 Column {
+                    visible: !hub.wide
                     Layout.fillWidth: true
                     BoardRule { visible: Theme.mxBleed && !Theme.highContrast && !tray.slim; width: parent.width; height: Theme.s4; fade: false }
                     SetRow {

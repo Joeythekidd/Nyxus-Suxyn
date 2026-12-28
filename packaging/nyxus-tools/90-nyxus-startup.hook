@@ -1,0 +1,13 @@
+# When the start-up animation changed, the start-up images that still hold the old one are made again (see
+# nyxus-signin-files). Its name puts it behind 90-mkinitcpio-install.hook, which makes those of a new kernel, and before
+# the self-check, which looks at the images.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = *
+
+[Action]
+Description = Checking the animation in the start-up images...
+When = PostTransaction
+Exec = /usr/lib/nyxus/nyxus-signin-files startup

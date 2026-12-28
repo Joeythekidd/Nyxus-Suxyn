@@ -6,6 +6,7 @@ Same SEALED PATH harness as tests/test_store_q021.py (stand-ins + plain tools on
 every privileged / package tool, each test fails if one is reached). Nothing touches the system."""
 import json
 import os
+import select
 import signal
 import subprocess
 import sys
@@ -28,7 +29,10 @@ if op.startswith("Q"):
 # T-0050 (the load flake): no clock decides when this "install" ends. It used to sleep 6 s and then write, so on a
 # loaded machine a stop that took longer than that found the package installed and the test went red. Now it says
 # who it is (slow.pid), reports the step, and stays in the middle of it until the test lets it go (slow.go).
-open(os.path.join(st, "slow.pid"), "w").write(str(os.getpid()))
+tmp_pid = os.path.join(st, "slow.pid.tmp")
+with open(tmp_pid, "w") as pf:
+    pf.write(str(os.getpid()))
+os.replace(tmp_pid, os.path.join(st, "slow.pid"))
 print("(1/1) installing " + names[0], flush=True)
 t0 = time.time()
 while not os.path.exists(os.path.join(st, "slow.go")) and time.time() - t0 < 600: time.sleep(0.05)
@@ -76,32 +80,87 @@ class Finish(Base):
     def test_cancel_stops_the_whole_job_and_checks_what_it_left(self):
         write_exec(self.stub / "pacman", SLOW_PACMAN)
         p = subprocess.Popen([sys.executable, str(IO), "transaction", "install", "pacman", "krita"], stdout=subprocess.PIPE,
-                             text=True, env=self.env)
-        t0 = time.time()
+                             bufsize=0, env=self.env)
+        pid_file = self.state / "slow.pid"
+
+        def _cleanup():
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            if pid_file.exists():
+                try:
+                    os.kill(int(pid_file.read_text().strip()), signal.SIGKILL)
+                except (OSError, ValueError):
+                    pass
+
+        self.addCleanup(_cleanup)
+        fd = p.stdout.fileno()
+        buf = bytearray()
+        lines = []
+
+        def drain(wait_s):
+            r, _, _ = select.select([fd], [], [], max(0.0, wait_s))
+            if not r:
+                return False
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                return None
+            buf.extend(chunk)
+            while True:
+                nl = buf.find(b"\n")
+                if nl < 0:
+                    break
+                lines.append(buf[:nl].decode("utf-8", "replace"))
+                del buf[:nl + 1]
+            return True
+
+        # Wait until store-io has installed its cancel handler, spawned the job, emitted the
+        # stand-in's line event, and slow.pid is written on disk (PRP-0120: no startup race).
+        deadline = time.monotonic() + 90
         seen = False
-        while time.time() - t0 < 90:          # a loaded machine (check-all) starts slowly: wait for the job, never guess
-            line = p.stdout.readline()
-            if "installing krita" in line:
+        while time.monotonic() < deadline:
+            got = drain(min(0.2, deadline - time.monotonic()))
+            if any("installing krita" in ln for ln in lines):
                 seen = True
                 break
-            if not line and p.poll() is not None:
+            if got is None:
                 break
         self.assertTrue(seen, "the stand-in job never started")
-        p.send_signal(signal.SIGTERM)
-        out = p.communicate(timeout=120)[0]
-        done = [json.loads(l) for l in out.splitlines() if l.strip() and '"done"' in l][-1]
-        self.assertTrue(done["cancelled"]); self.assertFalse(done["ok"])
-        self.assertIn("not installed (checked after the stop)", done["error"])
-        self.assertEqual(done["fix"], "retry")
-        # "the whole job": the stand-in pacman itself is gone. It is asked for by its pid, with a deadline, instead of
-        # sleeping 7 s and looking for what it would have written. Then it is let go: had it survived, it would write.
-        pid = int((self.state / "slow.pid").read_text())
+        pid_deadline = time.monotonic() + 10
+        while not pid_file.exists() and time.monotonic() < pid_deadline:
+            time.sleep(0.02)
+        self.assertTrue(pid_file.exists(), "slow.pid was never written")
+        pid = int(pid_file.read_text().strip())
+
         def gone():
             try:
                 with open("/proc/%d/stat" % pid) as f:
                     return f.read().rsplit(")", 1)[1].split()[0] == "Z"      # a zombie has ended; it only waits for its parent
             except (FileNotFoundError, ProcessLookupError):
                 return True
+
+        # Send SIGTERM and drain until EOF; if extreme load delayed signal handling and the
+        # stand-in is still alive, retry SIGTERM periodically rather than hanging to timeout.
+        p.send_signal(signal.SIGTERM)
+        last_sig = time.monotonic()
+        end_deadline = time.monotonic() + 120
+        while time.monotonic() < end_deadline:
+            got = drain(min(0.2, end_deadline - time.monotonic()))
+            if got is None:
+                break
+            if p.poll() is None and not gone() and time.monotonic() - last_sig >= 1.0:
+                p.send_signal(signal.SIGTERM)
+                last_sig = time.monotonic()
+        p.wait(timeout=max(1, end_deadline - time.monotonic()))
+        p.stdout.close()
+        if buf:
+            lines.append(buf.decode("utf-8", "replace"))
+        done = [json.loads(l) for l in lines if l.strip() and '"done"' in l][-1]
+        self.assertTrue(done["cancelled"]); self.assertFalse(done["ok"])
+        self.assertIn("not installed (checked after the stop)", done["error"])
+        self.assertEqual(done["fix"], "retry")
+        # "the whole job": the stand-in pacman itself is gone. It is asked for by its pid, with a deadline, instead of
+        # sleeping 7 s and looking for what it would have written. Then it is let go: had it survived, it would write.
         t0 = time.time()
         while not gone() and time.time() - t0 < 60:
             time.sleep(0.1)

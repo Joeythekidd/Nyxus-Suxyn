@@ -120,7 +120,7 @@ Scope {
         margins {
             right: Theme.s7
             left: Theme.s7
-            bottom: hud.corner.indexOf("bottom") >= 0 ? Theme.chromeH + Theme.s6 : Theme.s6
+            bottom: mapWin.gapBelow
             top: Theme.s6
         }
         implicitWidth: card.implicitWidth
@@ -132,6 +132,17 @@ Scope {
         // never takes the keyboard: the map is something you glance at while
         // your hands are on the arrows
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+        readonly property int gapBelow: hud.corner.indexOf("bottom") >= 0 ? Theme.chromeH + Theme.s6 : Theme.s6
+        // T-0249: the notification cards stand clear of it (Toasts, `liftWant`). How far up it reaches: the compositor puts this
+        // window above the zone the bar keeps for itself (exclusiveZone 0 respects it), and the margin comes on top of that.
+        readonly property real reach: hud.mapUp && mapWin.visible && hud.corner.indexOf("bottom") >= 0
+                                      ? Theme.chromeH + mapWin.gapBelow + mapWin.implicitHeight : 0
+        onReachChanged: Bus.roomsMapReach = mapWin.reach
+        Component.onDestruction: Bus.roomsMapReach = 0
+        Binding { target: Bus; property: "roomsMapLeft"; value: hud.corner.indexOf("left") >= 0 }
+        property var _scr: mapWin.screen    // a var: the screen object has no static type to read from
+        Binding { target: Bus; property: "roomsMapScreen"; value: mapWin._scr ? String(mapWin._scr.name || "") : "" }
 
         // fully up, and only then, may a click land
         readonly property bool live: hud.mapUp && hud.mapV > 0.995

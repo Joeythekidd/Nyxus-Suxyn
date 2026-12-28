@@ -764,6 +764,8 @@ Singleton {
     }
 
     Component.onCompleted: {
+        if (String(Hyprland.requestSocketPath || "") !== "")
+            sys._handsOff = Qt.createQmlObject("import Quickshell.Wayland\nIdleMonitor { timeout: 5; respectInhibitors: false }", sys, "handsoff");
         if (SettingsStore.loaded)
             sys.hydrateDnd();
         sys._hadAppRoutes = sys._routesNonEmpty(sys.appRoutes);
@@ -1944,7 +1946,8 @@ Singleton {
                    && now - sys._netDownSinceMs >= sys._netAlertGraceMs
                    && (sys._netAlertAtMs === 0
                        || now - sys._netAlertAtMs >= sys._netAlertCooldownMs)) {
-            key = "nic"; crit = true;
+            // T-0249: not urgent. It asked for a click long after the network was back, and in airplane mode too.
+            key = "nic"; crit = false;
             sum = "Network is down";
             body = "No interface is up — if you wait, updates and time-sync stay stuck";
         }
@@ -2892,6 +2895,60 @@ Singleton {
         command: ["test", "-f", sys.facePath]
         onExited: function (exitCode, exitStatus) {
             sys.hasFace = (exitCode === 0);
+        }
+    }
+
+    // ── ARE ALL THE SCREENS OFF? (T-0297) ────────────────────────────────────────────────────────────────────────
+    // `allScreensOff` is read through PowerState.allScreensOff, the shell's one gate; the watching is done here because
+    // that file only follows and never ticks. True ONLY when Hyprland answered and every screen it lists is powered off.
+    // No answer, an answer that makes no sense, a screen that does not say, or no screen at all: false, they count as on.
+    //
+    // Hyprland (0.56.2, measured) sends NO event when a screen's power goes off or on; `j/monitors` is the only place that
+    // says it. So this asks, over WinCtl's socket (no process), and only when the answer can matter:
+    //   somebody is there       never asked. `_handsOff` is an idle clock of our own, 5 s, that no film or Keep awake holds.
+    //   5 s without input       asked once, then every 10 s: that is how a screen going off is noticed.
+    //   the screens are off     asked twice a second, for the wake that comes without input (a command, the phone).
+    // Input lights a screen by itself and ends the idle clock in the same moment, so that wake waits for no answer. A new
+    // screen is on when it comes: the same. An answer to a question asked before the wake is thrown away.
+    readonly property bool allScreensOff: sys._screensOff
+    property bool _screensOff: false
+    property bool _screensAsking: false
+    property int _screensWakes: 0
+    // Built as text for the reason `_awakeQml` is, and only where there is a Hyprland to ask.
+    property var _handsOff: null
+    readonly property bool _nobodyTouches: sys._handsOff !== null && sys._handsOff.isIdle === true
+    on_NobodyTouchesChanged: if (!sys._nobodyTouches) sys._screensWoke()
+    function _screensWoke() { sys._screensWakes++; sys._screensOff = false; }
+    function _screensLook() {
+        if (sys._screensAsking || !sys._nobodyTouches) return;
+        const wakes = sys._screensWakes;
+        sys._screensAsking = true;
+        WinCtl.ask("j/monitors", function (text) {
+            sys._screensAsking = false;
+            if (wakes === sys._screensWakes) sys._screensOff = sys._screensDark(text);
+        });
+    }
+    // Hyprland 0.56 / 0.57 say true / false; 0 and 1 are read too. A disabled output is not a screen.
+    function _screensDark(text) {
+        let list = null;
+        try { list = JSON.parse(String(text || "")); } catch (e) { return false; }
+        if (!Array.isArray(list)) return false;
+        const lit = list.filter(m => !m || m.disabled !== true);
+        return lit.length > 0 && lit.every(m => m && (m.dpmsStatus === false || m.dpmsStatus === 0));
+    }
+    Timer {
+        interval: sys._screensOff ? 500 : 10000
+        repeat: true
+        triggeredOnStart: true
+        running: sys._nobodyTouches
+        onTriggered: sys._screensLook()
+    }
+    Connections {
+        target: sys._handsOff !== null ? Hyprland : null
+        function onRawEvent(ev) {
+            const n = String(ev.name || "");
+            if (n.indexOf("monitoradded") === 0) sys._screensWoke();
+            if (n.indexOf("monitor") === 0 || n.indexOf("dpms") >= 0) sys._screensLook();
         }
     }
 

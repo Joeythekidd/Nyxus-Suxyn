@@ -45,6 +45,16 @@ Item {
     property bool btShowDistant: false
     property string btForgetAsk: ""        // saved device waiting for "Yes, forget"
 
+    // PRP-0490 / T-0309: nothing reads /proc unless somebody is looking at the numbers.
+    // Bind Sys.vitalsActive while the flyout is open/visible so LinkCard Throughput
+    // (Sys.netText / Sys.histNet) populates immediately without opening Start first.
+    Binding {
+        target: Sys
+        property: "vitalsActive"
+        value: true
+        when: fly.host && fly.host.expanded !== undefined ? Boolean(fly.host.expanded) : fly.visible
+    }
+
     readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     // The flyout draws SYSTEM controls, so every icon is a SetGlyph from the house set. The names below
     // are SetIcons.js names (or the aliases it keeps for this card: "dnd" = bell-off, "vol-*" = sound-*,

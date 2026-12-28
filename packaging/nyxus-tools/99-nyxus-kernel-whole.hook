@@ -1,0 +1,21 @@
+# Nyxus Suxyn: after the start-up images (90-mkinitcpio-install, which also signs the kernel when Secure Boot is set up):
+# look at the new kernel and take its mark away (T-0301). The second trigger is for the boot menu: when its check arrives
+# or changes, it is put in now, with every kernel back in /boot.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/modules/*/vmlinuz
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/nyxus/42_nyxus_kernel_guard
+
+[Action]
+Description = Checking that the new kernel is whole...
+When = PostTransaction
+Exec = /usr/local/libexec/nyxus-kernel-guard after
+NeedsTargets

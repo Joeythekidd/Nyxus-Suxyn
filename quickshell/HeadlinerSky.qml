@@ -119,7 +119,8 @@ Item {
     // SCREENSAVER is one of the hosts: it is up only while nobody is there, and a sky that rested then would never
     // twinkle at all.
     property bool restWhenAway: false
-    readonly property bool stepping: running && !(restWhenAway && PowerState.level === "rest")
+    // T-0297: with every screen off no host is seen, the screensaver neither.
+    readonly property bool stepping: running && !PowerState.allScreensOff && !(restWhenAway && PowerState.level === "rest")
 
     // ── the look, exposed so a host can tune it WITHOUT a second shader ───────
     // The desktop wants the picture as commissioned. The lock and the

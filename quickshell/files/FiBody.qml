@@ -85,6 +85,12 @@ Item {
     onLostChanged: if (body.lost) Qt.callLater(body.keep)
     function keep() { if (body.lost && body.win.open && !body.win.sheet.length) body.forceActiveFocus(); }
 
+    // T-0317: the sky behind the window's corner shows down to the panes and not under the tabs or the toolbar's tiles
+    readonly property real skyFloor: work.y + stPanes.y
+    readonly property var skyCovers: [rail, tabStrip, toolbar.leadGroup, toolbar.tailGroup]
+    readonly property string skyKey: [tabStrip.visible, toolbar.y, toolbar.width, toolbar.leadGroup ? toolbar.leadGroup.width : 0,
+                                      toolbar.tailGroup ? toolbar.tailGroup.width : 0, stPanes.y, rail.width].join("/")
+
     RowLayout {
         anchors.fill: parent
         spacing: Theme.s5

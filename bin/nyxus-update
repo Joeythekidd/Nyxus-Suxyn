@@ -25,6 +25,12 @@
 #                              is the exact pair a rollback reverts. Taken
 #                              even when pacman fails, so an aborted
 #                              transaction is bounded too (CS-1053)
+#                              TWO KERNELS never go in together (T-0301): the
+#                              pacman hooks take a kernel out of /boot before
+#                              the update and put the new one back after it, so
+#                              one power cut could leave none. Everything and
+#                              the spare kernel (linux-lts) go first; it is
+#                              looked at; then the main kernel goes.
 #   4. nyxus-selfcheck         post-update self-check (CS-1053 / TRK-1310):
 #                              nyxus-verify-installed folded in, plus kernel
 #                              image + initramfs + bootloader entry + greetd
@@ -49,6 +55,9 @@
 #                  Refused (22) on a pinned subvol=@ layout like this one:
 #                  use Settings > System > Recovery or nyxus-undo --pair N..0.
 #   --selfcheck    run the self-check now, elevated, and record the verdict
+#   --repair       put back a kernel whose update was cut off: its package is
+#                  installed again from pacman's own download folder (signed,
+#                  through the helper's install-bundle; no network needed)
 #
 # MACHINE MODES (for the page and the timer)
 #   --check     print pending packages as checkupdates lines ("name old -> new"),
@@ -101,6 +110,7 @@ while (( $# )); do
     --adopt)        MODE="adopt" ;;
     --rollback)     MODE="rollback" ;;
     --selfcheck)    MODE="selfcheck" ;;
+    --repair)       MODE="repair" ;;
     --dry-run)      ROLLBACK_DRY=1 ;;
     --full)         ROLLBACK_FULL=1 ;;
     --force)        ROLLBACK_FORCE=1 ;;
@@ -118,6 +128,7 @@ Usage: nyxus-update [--check | --json | --changelog [--json]] [--yes] [--no-snap
        nyxus-update --adopt [--yes]
        nyxus-update --rollback [--dry-run] [--full [--force]] [--expect PRE..POST] [--yes]
        nyxus-update --selfcheck
+       nyxus-update --repair [--yes]
 
   (no args)      list pending packages, snapshot, pacman -Syu, snapshot,
                  self-check (nyxus-selfcheck; the hook records the verdict)
@@ -142,6 +153,8 @@ Usage: nyxus-update [--check | --json | --changelog [--json]] [--yes] [--no-snap
                  refuses (23) unless that is still the last update; refuses
                  plainly when no update has a snapshot pair
   --selfcheck    run nyxus-selfcheck elevated and RECORD the verdict
+  --repair       after a power cut: put a missing or unfinished kernel back in
+                 /boot, from the packages this computer has downloaded already
 
 Arch packages come from the mirrors. NYXUS packages (shell, apps, tools,
 settings-defaults, wallpapers, look, desktop-defaults, keyring, hyprland056;
@@ -517,6 +530,168 @@ if [[ "${MODE}" == "rollback" ]]; then
   exec "${ELEV[@]}" /usr/local/libexec/nyxus-update-helper "${_ra[@]}"
 fi
 
+# ── the kernels in /boot (T-0301) ────────────────────────────────────────
+# Arch's 60-mkinitcpio-remove.hook deletes /boot/vmlinuz-X and its start-up images before an update of kernel X, and
+# 90-mkinitcpio-install.hook writes the new ones after everything else, minutes later. In between X cannot start.
+BOOT_DIR=/boot
+MODULES_DIR=/usr/lib/modules
+KERNEL_AGAIN=/var/lib/nyxus/half-installed/again   # a file per package that unpack_again() took out of pacman's list and has not put back
+KERNEL_BUSY=/boot/nyxus-kernel-busy        # a file named X in here: X is being replaced (59-nyxus-kernel-busy.hook)
+MAIN_KERNEL=linux                          # what the boot menu starts by itself (grubcfg.conf, GRUB_TOP_LEVEL)
+kernel_entry() { # the folder of package $1 in pacman's list (whole or not); nothing when it is not installed
+  local d n
+  for d in "${PACMAN_DB}/$1"-*-*/; do
+    [[ -d "${d}" ]] || continue
+    n="${d%/}"; n="${n##*/}"; n="${n%-*}"
+    [[ "${n%-*}" == "$1" ]] && { printf '%s' "${d%/}"; return 0; }
+  done
+  return 1
+}
+kernel_again() { [[ -s "${KERNEL_AGAIN}/$1" || -s "${KERNEL_AGAIN}/$1-headers" ]]; }
+kernels_here() { # the installed kernel packages, one a line. A cut-off update can take any one of these signs away.
+  local f n
+  {
+    for f in "${MODULES_DIR}"/*/pkgbase; do [[ -r "${f}" ]] && { tr -d '[:space:]' < "${f}"; echo; }; done
+    for f in /etc/mkinitcpio.d/*.preset /etc/mkinitcpio.d/*.preset.pacsave; do n="${f##*/}"; [[ -e "${f}" ]] && printf '%s\n' "${n%%.preset*}"; done
+    for f in "${BOOT_DIR}"/vmlinuz-*; do [[ -e "${f}" ]] && printf '%s\n' "${f##*/vmlinuz-}"; done
+    for f in "${KERNEL_BUSY}"/*; do [[ -e "${f}" ]] && printf '%s\n' "${f##*/}"; done
+    for f in "${KERNEL_AGAIN}"/*; do n="${f##*/}"; [[ -s "${f}" ]] && printf '%s\n' "${n%-headers}"; done
+  } | grep -xE '[a-z0-9@_+][a-z0-9@._+-]*' | sort -u | while read -r n; do
+    { kernel_entry "${n}" >/dev/null || kernel_again "${n}"; } && printf '%s\n' "${n}"
+  done
+  return 0
+}
+kernel_images() { # the start-up images of kernel $1: those its preset really makes (a uki is kernel and image in one file)
+  local p="/etc/mkinitcpio.d/$1.preset" n f t
+  if [[ -r "${p}" ]]; then
+    for n in $(sed -nE 's/^PRESETS=\(([^)]*)\).*/\1/p' "${p}" | tr -d "\"'"); do
+      for t in image uki; do
+        f="$(sed -nE "s/^${n}_${t}=[\"']?([^\"' ]+)[\"']?.*/\1/p" "${p}" | tail -n 1)"
+        [[ -z "${f}" ]] || printf '%s\n' "${f}"
+      done
+    done
+  elif [[ -x /usr/bin/mkinitcpio ]]; then printf '%s\n' "${BOOT_DIR}/initramfs-$1.img"; fi
+}
+boot_seen() { [[ -r "${BOOT_DIR}" && -x "${BOOT_DIR}" ]]; }    # an EFI partition as /boot is often for root only
+kernel_trouble() { # why kernel $1 does not start, or may not; nothing when it is whole
+  local f d="" e t
+  [[ -e "${KERNEL_BUSY}/$1" ]] && { printf 'its last update was cut off'; return 0; }
+  ! kernel_again "$1" || { printf 'putting it back was cut off'; return 0; }
+  e="$(kernel_entry "$1")" || return 0
+  [[ -s "${e}/desc" && -s "${e}/files" ]] || { printf 'its package was cut off while it was unpacked'; return 0; }
+  for f in "${MODULES_DIR}"/*/pkgbase; do
+    [[ -r "${f}" && "$(tr -d '[:space:]' < "${f}")" == "$1" ]] && d="${f%/pkgbase}"
+  done
+  [[ -n "${d}" && -s "${d}/vmlinuz" ]] || { printf 'files of its package are missing'; return 0; }
+  boot_seen || return 0                    # what cannot be looked at is not called broken
+  [[ -s "${BOOT_DIR}/vmlinuz-$1" ]] || { printf '%s/vmlinuz-%s is missing' "${BOOT_DIR}" "$1"; return 0; }
+  # The images are made after the package went in. (Not compared with /boot/vmlinuz: Secure Boot signs that one later.)
+  t="$(awk '/^%INSTALLDATE%$/ { getline; print; exit }' "${e}/desc")"
+  while read -r f; do
+    [[ -x "${f%/*}" ]] || continue
+    [[ -s "${f}" ]] || { printf '%s is missing' "${f}"; return 0; }
+    if [[ "${t}" =~ ^[0-9]+$ ]] && (( $(stat -c %Y "${f}") < t )); then printf '%s is from before its last update' "${f}"; return 0; fi
+  done < <(kernel_images "$1")
+  return 0
+}
+kernels_in_trouble() { local k; for k in $(kernels_here); do [[ -z "$(kernel_trouble "${k}")" ]] || printf '%s\n' "${k}"; done; return 0; }
+kernel_package_files() { # package files (each with its .sig) that put kernel $1 back, one a line; $2 = a folder of our own for downloads
+  local p e f v url
+  for p in "$1" "$1-headers"; do
+    if e="$(kernel_entry "${p}")"; then v="${e##*/}"; v="${v#"${p}"-}"
+    elif [[ -s "${KERNEL_AGAIN}/${p}" ]]; then v="$(<"${KERNEL_AGAIN}/${p}")"
+    else continue; fi
+    f=""
+    for f in /var/cache/pacman/pkg/"${p}-${v}"-*.pkg.tar.*; do
+      [[ "${f}" != *.sig && -s "${f}" && -s "${f}.sig" ]] && break
+      f=""
+    done
+    if [[ -z "${f}" ]]; then
+      url="$(pacman -Sp "${p}" 2>/dev/null | tail -n 1)"
+      if [[ "${url}" == *"/${p}-"*.pkg.tar.* ]] && curl -fsS --proto '=http,https,file' -o "$2/${url##*/}" "${url}" \
+         && curl -fsS --proto '=http,https,file' -o "$2/${url##*/}.sig" "${url}.sig"; then f="$2/${url##*/}"; fi
+    fi
+    if [[ -n "${f}" ]]; then printf '%s\n' "${f}"; elif [[ "${p}" == "$1" || ! -s "${e}/desc" || ! -s "${e}/files" ]]; then return 1; fi
+  done
+  return 0
+}
+kernel_half() { # the entries of kernel $1 and its headers that pacman had not finished writing: it was cut off unpacking them
+  local p e
+  for p in "$1" "$1-headers"; do
+    e="$(kernel_entry "${p}")" || continue
+    [[ -s "${e}/desc" && -s "${e}/files" ]] || printf '%s\n' "${e}"
+  done
+}
+# As root, for a kernel that was cut off while it was unpacked: $@ = its package files. pacman has no list of the files
+# that are there already and would refuse to write over them, so its half entries ($KERNEL_HALF) are moved aside and it is told
+# that a kernel's own folders may be written over. Every package has to carry a signature this computer trusts. Until they are
+# in again, their names and versions are in $KERNEL_AGAIN: when this is cut off as well, nothing else knows of them.
+unpack_again() {
+  local f e n keep="${KERNEL_AGAIN%/*}"
+  for f in "$@"; do
+    /usr/bin/pacman-key --verify "${f}.sig" "${f}" >/dev/null || { printf 'The signature of %s is not good. It is not installed.\n' "${f##*/}" >&2; return 1; }
+  done
+  [[ ! -x "${UPD_HELPER}" ]] || env -u PKEXEC_UID "${UPD_HELPER}" finish      # takes away the lock that pacman left
+  [[ ! -e /var/lib/pacman/db.lck ]] || return 75
+  mkdir -p "${KERNEL_AGAIN}" || return 1
+  for e in "${KERNEL_HALF[@]}"; do
+    n="${e##*/}"; f="${n%-*-*}"
+    printf '%s\n' "${n#"${f}"-}" > "${KERNEL_AGAIN}/${f}" || return 1
+  done
+  sync
+  for e in "${KERNEL_HALF[@]}"; do mv -- "${e}" "${keep}/${e##*/}.$(date +%s%N)" || return 1; done
+  /usr/bin/pacman -U --noconfirm --overwrite 'usr/lib/modules/*' --overwrite 'usr/src/linux*' --overwrite 'usr/share/licenses/linux*' "$@" || return
+  sync
+  for f in "$@"; do n="${f##*/}"; n="${n%.pkg.tar.*}"; rm -f -- "${KERNEL_AGAIN}/${n%-*-*-*}"; done
+  rmdir --ignore-fail-on-non-empty "${KERNEL_AGAIN}"
+}
+
+# Puts back every kernel that cannot start. 0 = all are whole (now) · 1 = one is not · 75 = another program installs software
+repair_kernels() {
+  local k why files tmp rc half bad=0 quiet=(--noconfirm) all KERNEL_HALF=()
+  if (( ! ASSUME_YES )) && [[ -t 0 ]]; then quiet=(); fi
+  mapfile -t all < <(kernels_here)
+  for k in "${all[@]}"; do
+    why="$(kernel_trouble "${k}")"
+    [[ -n "${why}" ]] || continue
+    printf 'The kernel %s cannot be started safely: %s. Putting it back…\n' "${k}" "${why}"
+    tmp="$(mktemp -d)" || return 1
+    if ! files="$(kernel_package_files "${k}" "${tmp}")" || [[ -z "${files}" ]]; then
+      printf 'Its package (%s) is not in the download folder and could not be downloaded. Connect to the internet, then: nyxus-update --repair\n' "${k}" >&2
+      rm -rf -- "${tmp}"; bad=1; continue
+    fi
+    mapfile -t files <<< "${files}"
+    mapfile -t KERNEL_HALF < <(kernel_half "${k}")
+    half="${#KERNEL_HALF[@]}"; ! kernel_again "${k}" || half=1
+    if (( half && EUID == 0 )); then unpack_again "${files[@]}"; rc=$?
+    elif (( half )); then "${ELEV[@]}" /usr/local/bin/nyxus-update --repair --yes; rc=$?      # the same as root
+    elif [[ -x "${UPD_HELPER}" ]]; then "${ELEV[@]}" "${UPD_HELPER}" install-bundle "${quiet[@]}" "${files[@]}"; rc=$?
+    else /usr/bin/pacman -U "${quiet[@]}" "${files[@]}"; rc=$?; fi
+    rm -rf -- "${tmp}"
+    (( rc == 75 )) && return 75
+    why="$(kernel_trouble "${k}")"
+    if (( rc != 0 )) || [[ -n "${why}" ]]; then
+      printf 'The kernel %s could not be put back (%s).\n' "${k}" "${why:-the installation ended with ${rc}}" >&2; bad=1
+    else
+      printf 'The kernel %s is whole again.\n' "${k}"
+    fi
+  done
+  return "${bad}"
+}
+if [[ "${MODE}" == repair ]]; then
+  elev_setup
+  if (( ${#ELEV[@]} )) && [[ ! -x "${UPD_HELPER}" ]]; then
+    printf 'nyxus-update: the system update helper (%s) is not installed. Nothing was changed.\n' "${UPD_HELPER}" >&2; exit 1
+  fi
+  if ! boot_seen && (( EUID != 0 )); then      # root can look
+    "${ELEV[@]}" /usr/local/bin/nyxus-update --repair --yes; exit $?
+  fi
+  if [[ -z "$(kernels_in_trouble)" ]]; then
+    printf 'Every kernel in %s is whole. Nothing to repair.\n' "${BOOT_DIR}"; exit 0
+  fi
+  repair_kernels; exit $?
+fi
+
 # ── interactive / page run ────────────────────────────────────────────────
 if [[ -z "${FROM_DIR}" ]]; then
   if command -v nyxus-banner >/dev/null 2>&1 && [[ -t 1 ]]; then nyxus-banner --motd; else printf 'Nyxus Suxyn — updates\n'; fi
@@ -600,6 +775,9 @@ if [[ -z "${FROM_DIR}" ]]; then
     esac
   fi
   if (( ${#PENDING[@]} == 0 && ! CHECK_FAILED )) && [[ -z "$(printf '%s\n' "${ADOPT[@]}" | not_left_out)" ]]; then
+    if [[ -n "$(kernels_in_trouble)" ]]; then      # pacman calls a kernel that was cut off up to date
+      elev_setup; repair_kernels || exit $?
+    fi
     printf 'Arch packages: up to date (checkupdates found none).\n'
     left_out | while read -r _n _k _p; do
       printf 'Left out: %s. There is a %s at %s, and the package needs that place.\n' "${_n}" "${_k}" "${_p}"
@@ -708,12 +886,56 @@ if (( SNAPSHOT )); then
   take_snapshot pre && PRE_TAKEN=1
 fi
 
+# ── step 2b: one kernel at a time (T-0301) ────────────────────────────────
+# A kernel an earlier update left unfinished is put back first: pacman calls it up to date and would leave it as it is.
+if [[ -z "${FROM_DIR}" && -n "$(kernels_in_trouble)" ]]; then
+  repair_kernels; _krc=$?
+  (( _krc == 75 )) && exit 75
+  if (( _krc != 0 )); then
+    printf 'Update stopped: a kernel could not be put back (above), and an update could take the good one away as well.\n' >&2
+    exit 1
+  fi
+fi
+# The main kernel waits when a spare one is installed: first everything else with the spare kernel, while the main one stays as
+# it is in /boot; then the main one, while the new spare one is there. Kernels go in groups with their headers.
+KERNEL_LATER=() KERNEL_SPARE=()
+kernels_apart() { # $@ = names of the packages that go in; fills KERNEL_LATER with those of the last group, KERNEL_SPARE with the spare ones
+  local all spare=() main="" k p
+  KERNEL_LATER=() KERNEL_SPARE=()
+  mapfile -t all < <(kernels_here)
+  (( ${#all[@]} > 1 )) || return 0
+  for k in "${all[@]}"; do [[ "${k}" == "${MAIN_KERNEL}" ]] && main="${k}"; done
+  [[ -n "${main}" ]] || main="${all[0]}"
+  for k in "${all[@]}"; do [[ "${k}" == "${main}" ]] || { spare+=("${k}"); KERNEL_SPARE+=("${k}" "${k}-headers"); }; done
+  for p in "$@"; do [[ "${p}" == "${main}" ]] && KERNEL_LATER=("${main}" "${main}-headers"); done
+  (( ${#KERNEL_LATER[@]} )) || return 0
+  # nothing of a spare kernel goes in: the main one can go with the rest
+  for p in "$@"; do for k in "${spare[@]}"; do [[ "${p}" == "${k}" ]] && return 0; done; done
+  KERNEL_LATER=()
+}
+kernels_whole_or_stop() { # between the two steps: every kernel that is not up next has to be able to start
+  local bad; bad="$(kernels_in_trouble)"
+  if [[ -z "${bad}" ]]; then
+    boot_seen || printf 'Only root can look into %s, so nobody looked whether the spare kernel came out whole.\n' "${BOOT_DIR}"
+    return 0
+  fi
+  printf 'The kernel %s did not come out whole, so the main kernel is left as it was: this computer still starts with it. Try: nyxus-update --repair\n' "${bad//$'\n'/, }" >&2
+  return 1
+}
+
 # ── step 3: the transaction ───────────────────────────────────────────────
 NOCONF=()
 (( ASSUME_YES )) && NOCONF=(--noconfirm)
 [[ -t 0 ]] || NOCONF=(--noconfirm)
 if [[ -z "${FROM_DIR}" ]]; then
   printf 'Updating packages…\n'
+  mapfile -t _going < <(if (( CHECK_FAILED )); then kernels_here; else printf '%s\n' "${PENDING[@]%% *}"; fi)
+  kernels_apart "${_going[@]}"          # (when the list could not be made: as if every kernel were waiting)
+  _hold_before="${IGNORE_PKGS}"
+  if (( ${#KERNEL_LATER[@]} )); then
+    printf 'Two kernels are waiting. They go in one after the other, so that one that starts is always there: first %s waits.\n' "${KERNEL_LATER[*]}"
+    IGNORE_PKGS="${IGNORE_PKGS:+${IGNORE_PKGS},}$(IFS=,; printf '%s' "${KERNEL_LATER[*]}")"
+  fi
   helper_upgrade() {
     # the helper adds the FIXED --overwrite globs and runs pacman-key --populate nyxus
     # itself when anything is adopted
@@ -746,14 +968,38 @@ if [[ -z "${FROM_DIR}" ]]; then
       if (( ${#ADOPT[@]} )); then helper_upgrade; _prc=$?; fi
     fi
   fi
+  if (( _prc == 0 && ${#KERNEL_LATER[@]} )); then
+    # The lists are fetched again now. A spare kernel that came out in between stays out, or both would be replaced at once.
+    IGNORE_PKGS="${_hold_before:+${_hold_before},}$(IFS=,; printf '%s' "${KERNEL_SPARE[*]}")"; ADOPT=()
+    if kernels_whole_or_stop; then
+      printf 'Now the kernel %s…\n' "${KERNEL_LATER[0]}"
+      if [[ -x "${UPD_HELPER}" ]]; then helper_upgrade; _prc=$?
+      else
+        _ign=(); [[ -n "${IGNORE_PKGS}" ]] && _ign=(--ignore "${IGNORE_PKGS}")
+        /usr/bin/pacman -Syu --needed "${NOCONF[@]}" "${_ign[@]}"; _prc=$?
+      fi
+    else _prc=1; fi
+  fi
 else
   printf 'Installing the offline bundle…\n'
   if [[ -x "${UPD_HELPER}" ]]; then
     # every file must be an absolute path: the helper refuses anything else
     _abs=(); for _f in "${BUNDLE[@]}"; do _abs+=("$(realpath -e -- "${_f}")"); done
-    "${ELEV[@]}" "${UPD_HELPER}" install-bundle "${NOCONF[@]}" "${_abs[@]}"; _prc=$?
+    install_files() { "${ELEV[@]}" "${UPD_HELPER}" install-bundle "${NOCONF[@]}" "$@"; }
   else
-    /usr/bin/pacman -U "${NOCONF[@]}" "${BUNDLE[@]}"; _prc=$?
+    _abs=("${BUNDLE[@]}")
+    install_files() { /usr/bin/pacman -U "${NOCONF[@]}" "$@"; }
+  fi
+  # name-version-release-arch.pkg.tar.*
+  _names=(); for _f in "${_abs[@]}"; do _n="${_f##*/}"; _n="${_n%.pkg.tar.*}"; _n="${_n%-*-*-*}"; _names+=("${_n}"); done
+  kernels_apart "${_names[@]}"
+  _first=(); _last=()
+  for _i in "${!_abs[@]}"; do
+    if [[ " ${KERNEL_LATER[*]} " == *" ${_names[_i]} "* ]]; then _last+=("${_abs[_i]}"); else _first+=("${_abs[_i]}"); fi
+  done
+  install_files "${_first[@]}"; _prc=$?
+  if (( _prc == 0 && ${#_last[@]} )); then
+    if kernels_whole_or_stop; then printf 'Now the kernel %s…\n' "${KERNEL_LATER[0]}"; install_files "${_last[@]}"; _prc=$?; else _prc=1; fi
   fi
 fi
 # ── step 3b: snapshot (post) — bound the transaction, success OR failure,

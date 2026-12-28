@@ -1,28 +1,30 @@
-// Nyxus Suxyn — DROP-GLANCE: the top drop-down's content, rebuilt as the
-// QUICK WORKSPACE. Owner-approved 2026-11-30.
+// Nyxus Suxyn — DROP-GLANCE: the top drop-down's sheet, in two pages (T-0248).
 //
-// The sheet still hangs from the top edge (PullGlance owns the open mechanism)
-// and still carries NO toggles and launches NO apps — the side flyout keeps the
-// controls and Start keeps the launching. What it adds is a place to WORK:
+// The owner, Dec 25: "we need to give the top drop down either better then what it is more useful
+// that loaded and has the works and it needs to match weather and sysmon", and to the plan of two
+// pages the same evening: "yeah lets do the top drop down like you said to do".
 //
-//   SCRATCH & SCRIPTS  a small editor (line numbers, syntax colour for sh / py /
-//                      js / lua), Save to a path you choose (default: the scratch
-//                      folder), an explicit Run that executes YOUR file and shows
-//                      stdout, stderr and the exit code inline, and the recent
-//                      scratch files to reopen.
-//   QUICK FILES        recent files + quick-open (a name filter, or type a path).
-//   CLIPBOARD          the cliphist history: click to copy, PIN to keep, Clear all.
-//   NOTIFICATIONS      the HISTORY of every notice, grouped by app, Clear all.
-//   (header)           time · weather · now playing, one slim line.
+//   PAGE 1 · GLANCE    useful before anything is clicked (DropBand.qml): the time and the day large,
+//                      the sky now and its next hours, what comes next today; beside it the machine
+//                      with its real last minutes; under it what runs right now (the song with its
+//                      cover and controls, a script, a copy, a download, the updates, the battery);
+//                      at the foot the lists: NOTIFICATIONS the largest (grouped by app, searched),
+//                      then CLIPBOARD (click to copy, PIN to keep) and RECENT FILES (filter, or a path).
+//   PAGE 2 · SCRIPTS   one click away: the editor (line numbers, syntax colour for sh / py / js / lua),
+//                      Save to a path you choose, an explicit Run that executes YOUR file and shows
+//                      stdout, stderr and the exit code beside it, and the recent scratch files.
+// The page is remembered (the host keeps it with the draft). What is typed lives in this item, which
+// is built once and never torn down: it is kept when the page changes and when the sheet closes, and
+// a running script goes on and is shown on the first page.
 //
-// HOST CONTRACT. Like WidgetColumn, this file draws and routes nothing of its
-// own: every value and every action comes from `host` (PullGlance.qml live;
-// MockDropHost in the harness). It reads only Theme + Prefs, starts no process,
-// owns no window. Properties / functions it uses on `host`:
+// The sheet still hangs from the top edge (PullGlance owns the open mechanism) and still carries NO
+// switches: those stay in the side panel. A reading opens its app; nothing else is launched from here.
 //
-//   clock      clockTime clockDate
-//   weather    wxHas wxTemp wxCond wxHiLo wxKind wxDay
-//   media      mpHas mpTitle mpSub mpPlaying mpFrac mpTimes
+// HOST CONTRACT. Like WidgetColumn, this file draws and routes nothing of its own: every value and
+// every action comes from `host` (DropHost.qml live; an invented one in the harness). It reads only
+// Theme + Prefs, starts no process, owns no window. Beside what DropBand.qml names, it uses on `host`:
+//
+//   pages      page  setPage(n)
 //   scratch    scratchDir  scratchFiles:[{name,path,ago}]  draftText draftPath draftLang
 //              loadSeq loadText loadPath loadLang          (bumped when a file is opened)
 //              saveStatus  (string)  runBusy runOut runErr runExit runCmd runMs
@@ -47,31 +49,69 @@ Item {
     // Keep the sheet open while the editor has the caret, a script runs, or the
     // owner pinned it open — PullGlance reads this before its move-away close.
     property bool pinned: false
-    readonly property bool keepOpen: g.pinned || ed.activeFocus || pathField.editing || filterField.editing
-                                     || (g.host ? g.host.runBusy === true : false) || Menu.open
+    // Only a field of the page that is SHOWN counts: a field of the other page can never hold the sheet open (VER-0656).
+    readonly property bool typing: g.page === 1 ? (ed.activeFocus || pathField.editing) : (filterField.editing || noteFilter.editing)
+    readonly property bool keepOpen: g.pinned || g.typing || (g.host ? g.host.runBusy === true : false) || Menu.open
+
+    // ── the two pages: 0 the glance, 1 the script editor. The host remembers the choice. ──
+    readonly property int page: g.host && g.host.page === 1 ? 1 : 0
+    function showPage(n) {
+        if (!g.host) return;
+        g.host.setPage(n === 1 ? 1 : 0);
+        if (g.page === 1) ed.forceActiveFocus();
+    }
+    // VER-0656: THE KEYBOARD NEVER STAYS ON THE PAGE THAT IS NOT SHOWN. Qt Quick leaves the keyboard with an item
+    // that was hidden, so after Scripts -> Glance the unseen editor went on taking every key: letters were typed
+    // into the script and Ctrl+Enter ran it. Whenever the page changes, and whenever the keyboard moves, a focus
+    // that sits anywhere on the hidden page (the editor, the path, a search field, a list, a button) is taken up
+    // to the sheet itself, which answers no key: the state of a sheet that was just opened. It costs nothing at
+    // rest; it runs only at those two moments.
+    function _settleFocus() {
+        var hidden = g.page === 1 ? glancePage : scriptPage;
+        for (var p = g.Window.activeFocusItem; p; p = p.parent)
+            if (p === hidden) { g.forceActiveFocus(); return; }
+    }
+    onPageChanged: g._settleFocus()
+    Connections {
+        target: g.Window.window
+        function onActiveFocusItemChanged() { g._settleFocus(); }
+    }
 
     // ── geometry ─────────────────────────────────────────────────────────
-    // T-0218: under the black glass each column stands in the Control Board's frame (BoardFrame.qml) with its name in the
-    // line. The sheet keeps its width: the frames stand closer together than the open columns did, and what that frees is
-    // theirs. The four stand side by side, so they take one `capH` and their lines are level.
+    // Under the black glass every part stands in the Control Board's frame (BoardFrame.qml) with its name in the line.
+    // Everything is measured from the text sizes and from what the screen gives (`maxW`, `maxH`): at 1366 x 768 and with
+    // Large text the same parts stand in the same order, each a little narrower, and the lists give up height first.
     readonly property bool framed: Theme.mxBleed
     readonly property int capH: Theme.lhLabel
-    readonly property int inX: g.framed ? Theme.s5 : 0          // a column's own margin inside its frame
+    readonly property int inX: g.framed ? Theme.s5 : 0          // a part's own margin inside its frame
     readonly property int inTop: g.framed ? g.capH + Theme.s3 : 0
     readonly property int inFoot: g.framed ? Theme.s4 : 0
-    readonly property int wScratch: g.framed ? 672 : 680
-    readonly property int wFiles: g.framed ? 240 : 216
-    readonly property int wClip: g.framed ? 268 : 252
-    readonly property int wNotif: g.framed ? 276 : 272
+    property int maxW: 1920
+    property int maxH: 1200
     readonly property int padX: Theme.s7          // 20
-    readonly property int padTop: Theme.s6        // 16
-    readonly property int padFoot: Theme.s8       // 24, holds the grip
-    readonly property int colGap: g.framed ? Theme.s4 : Theme.s7        // 8 between frames, 20 between open columns
-    readonly property int hdrH: g.framed ? 48 : 40          // T-0218: the large readings of the black glass look
-    readonly property int bodyH: 320
-
-    readonly property int sheetW: g.padX * 2 + g.wScratch + g.wFiles + g.wClip + g.wNotif + g.colGap * 3
-    readonly property int sheetH: g.padTop + g.hdrH + Theme.s5 + g.bodyH + g.padFoot
+    readonly property int padTop: Theme.s5        // 12
+    readonly property int padFoot: Theme.s6       // 16
+    readonly property int colGap: Theme.s4        // 8 between frames
+    readonly property int tabH: Theme.instBtnHSm + Theme.s2
+    readonly property int sheetW: Math.max(960, Math.min(1560, g.maxW))
+    readonly property int innerW: g.sheetW - g.padX * 2
+    readonly property int bodyY: g.padTop + g.tabH + Theme.s4
+    readonly property int listsWant: Math.round(Math.max(276, Math.min(336, g.maxH * 0.3)) * Math.min(1.4, Theme.typeScale))
+    readonly property int listsMin: Math.round(168 * Math.min(1.4, Theme.typeScale))
+    readonly property int fixedH: g.bodyY + band.implicitHeight + g.colGap + g.padFoot
+    readonly property int sheetH: Math.max(g.fixedH + g.listsMin, Math.min(g.fixedH + g.listsWant, g.maxH))
+    readonly property int bodyH: g.sheetH - g.bodyY - g.padFoot
+    readonly property int listsH: g.bodyH - band.implicitHeight - g.colGap
+    // the lists: notifications the largest, then the clipboard and the recent files
+    readonly property int _lw: g.innerW - g.colGap * 2
+    readonly property int wNotif: Math.round(g._lw * 0.44)
+    readonly property int wClip: Math.round(g._lw * 0.28)
+    readonly property int wFiles: g._lw - g.wNotif - g.wClip
+    readonly property int noteRowH: Math.max(44, Theme.tLabel + Theme.tMicro + 1 + Theme.s7)
+    // the editor's page: the scratch files, the editor, and what the script printed
+    readonly property int wRecent: Math.round(Math.min(240, g.innerW * 0.16))
+    readonly property int wOut: Math.round(g.innerW * 0.32)
+    readonly property int gutterW: Math.round(g.monoPx * 3.2)
 
     width: g.sheetW
     height: g.sheetH
@@ -81,7 +121,7 @@ Item {
     property bool dirty: false
     property bool _loading: false
     readonly property string monoFamily: "JetBrainsMono Nerd Font Mono"
-    readonly property int monoPx: 12
+    readonly property int monoPx: Theme.typePx(13)
     // one line's pitch, measured from the real editor so the gutter can never drift from it
     readonly property real lineH: ed.lineCount > 0 && ed.contentHeight > 0 ? ed.contentHeight / ed.lineCount : 16
 
@@ -117,7 +157,7 @@ Item {
         g.dirty = false;
         g._loading = false;
         g._stamp();
-        ed.forceActiveFocus();
+        if (g.page === 1) ed.forceActiveFocus();
     }
     function setLang(l) {
         // keep the file name in step with the language while the name is still the default
@@ -222,6 +262,7 @@ Item {
     }
 
     // ── small shared parts ───────────────────────────────────────────────
+    // (only where the black glass and its frames are off: a column's name over it)
     component Head: RowLayout {
         id: head
         property string text: ""
@@ -344,8 +385,10 @@ Item {
     // notices → flat rows, grouped by app (group order = most recent first)
     function noticeRows() {
         var src = g.host && g.host.notifHistory ? g.host.notifHistory : [], order = [], by = {};
+        var q = noteFilter.text.trim().toLowerCase();
         for (var i = 0; i < src.length; i++) {
             var a = String(src[i].app || qsTr("Notice"));
+            if (q !== "" && (a + "\n" + String(src[i].summary || "") + "\n" + String(src[i].body || "")).toLowerCase().indexOf(q) < 0) continue;
             if (!by[a]) { by[a] = []; order.push(a); }
             by[a].push(src[i]);
         }
@@ -370,132 +413,6 @@ Item {
         for (var i = 0; i < src.length; i++)
             if (q === "" || src[i].name.toLowerCase().indexOf(q) >= 0) out.push(src[i]);
         return out;
-    }
-
-    // A weather mark drawn as a little vector, so the sheet never waits on an
-    // icon theme (the fenced harness has only NYXUS-Dark). kind matches the
-    // forecast's own kinds; `day` dims it to a moon's cool at night.
-    component WeatherMark: Item {
-        id: wm
-        property string kind: "clouds"
-        property bool day: true
-        property real sz: 26
-        property color ink: Theme.swText
-        property color sub: Theme.swBody
-        width: sz; height: sz
-        Canvas {
-            id: wmCanvas
-            anchors.fill: parent
-            Connections {
-                target: wm
-                function onKindChanged() { wmCanvas.requestPaint(); }
-                function onDayChanged() { wmCanvas.requestPaint(); }
-            }
-            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
-            onPaint: {
-                var ctx = getContext("2d");
-                ctx.reset();
-                var w = width, h = height, cx = w * 0.5, cy = h * 0.5, r = w * 0.26;
-                ctx.lineWidth = Math.max(1.4, w * 0.065);
-                ctx.lineCap = "round"; ctx.lineJoin = "round";
-                var sunC = wm.day ? wm.ink : wm.sub;
-                function sun(ox, oy, rr) {
-                    ctx.strokeStyle = sunC; ctx.fillStyle = sunC;
-                    ctx.beginPath(); ctx.arc(ox, oy, rr, 0, Math.PI * 2); ctx.stroke();
-                    for (var i = 0; i < 8; i++) {
-                        var a = i * Math.PI / 4;
-                        ctx.beginPath();
-                        ctx.moveTo(ox + Math.cos(a) * rr * 1.5, oy + Math.sin(a) * rr * 1.5);
-                        ctx.lineTo(ox + Math.cos(a) * rr * 2.1, oy + Math.sin(a) * rr * 2.1);
-                        ctx.stroke();
-                    }
-                }
-                function moon(ox, oy, rr) {
-                    ctx.fillStyle = sunC;
-                    ctx.beginPath(); ctx.arc(ox, oy, rr, 0, Math.PI * 2); ctx.fill();
-                    ctx.fillStyle = Qt.rgba(0, 0, 0, 1);
-                    ctx.globalCompositeOperation = "destination-out";
-                    ctx.beginPath(); ctx.arc(ox + rr * 0.6, oy - rr * 0.35, rr, 0, Math.PI * 2); ctx.fill();
-                    ctx.globalCompositeOperation = "source-over";
-                }
-                function cloud(ox, oy, s) {
-                    ctx.fillStyle = wm.ink;
-                    ctx.beginPath();
-                    ctx.arc(ox - s * 0.6, oy, s * 0.55, 0, Math.PI * 2);
-                    ctx.arc(ox + s * 0.1, oy - s * 0.25, s * 0.7, 0, Math.PI * 2);
-                    ctx.arc(ox + s * 0.8, oy, s * 0.55, 0, Math.PI * 2);
-                    ctx.rect(ox - s * 1.1, oy, s * 2.0, s * 0.7);
-                    ctx.fill();
-                }
-                function drops(ox, oy, n, col) {
-                    ctx.strokeStyle = col;
-                    for (var i = 0; i < n; i++) {
-                        var x = ox - w * 0.18 + i * (w * 0.36 / Math.max(1, n - 1));
-                        ctx.beginPath(); ctx.moveTo(x, oy); ctx.lineTo(x - w * 0.04, oy + h * 0.16); ctx.stroke();
-                    }
-                }
-                var k = wm.kind;
-                if (k === "clear") { wm.day ? sun(cx, cy, r) : moon(cx, cy, r * 1.25); }
-                else if (k === "partly") { (wm.day ? sun : moon)(cx - w * 0.16, cy - h * 0.14, r * 0.8); cloud(cx + w * 0.06, cy + h * 0.08, w * 0.17); }
-                else if (k === "fog") {
-                    cloud(cx, cy - h * 0.08, w * 0.19); ctx.strokeStyle = wm.sub;
-                    for (var i = 0; i < 3; i++) { var yy = cy + h * 0.18 + i * h * 0.12; ctx.beginPath(); ctx.moveTo(cx - w * 0.22, yy); ctx.lineTo(cx + w * 0.22, yy); ctx.stroke(); }
-                }
-                else if (k === "rain" || k === "heavyrain" || k === "drizzle" || k === "sleet") { cloud(cx, cy - h * 0.1, w * 0.18); drops(cx, cy + h * 0.24, k === "drizzle" ? 2 : 4, Theme.soften(Theme.swPrime, 0.9)); }
-                else if (k === "snow") {
-                    cloud(cx, cy - h * 0.1, w * 0.18); ctx.fillStyle = wm.sub;
-                    for (var i = 0; i < 3; i++) { var x = cx - w * 0.16 + i * w * 0.16; ctx.beginPath(); ctx.arc(x, cy + h * 0.26, w * 0.03, 0, Math.PI * 2); ctx.fill(); }
-                }
-                else if (k === "storm") { cloud(cx, cy - h * 0.1, w * 0.18); ctx.fillStyle = Theme.swGoldGlow; ctx.beginPath(); ctx.moveTo(cx, cy + h * 0.08); ctx.lineTo(cx - w * 0.08, cy + h * 0.28); ctx.lineTo(cx + w * 0.01, cy + h * 0.28); ctx.lineTo(cx - w * 0.06, cy + h * 0.46); ctx.lineTo(cx + w * 0.12, cy + h * 0.2); ctx.lineTo(cx + w * 0.02, cy + h * 0.2); ctx.closePath(); ctx.fill(); }
-                else if (k === "wind") { ctx.strokeStyle = wm.ink; for (var i = 0; i < 3; i++) { var yy = cy - h * 0.14 + i * h * 0.16; ctx.beginPath(); ctx.moveTo(cx - w * 0.24, yy); ctx.lineTo(cx + w * 0.12, yy); ctx.arc(cx + w * 0.12, yy + w * 0.06, w * 0.06, -Math.PI / 2, Math.PI / 2, false); ctx.lineTo(cx - w * 0.06, yy + w * 0.12); ctx.stroke(); } }
-                else { cloud(cx, cy, w * 0.2); }           // clouds / overcast
-            }
-            Component.onCompleted: requestPaint()
-        }
-    }
-
-    // a large reading of the header, and the two quiet lines beside one
-    component BigNum: Text {
-        renderType: Theme.textCrisp
-        textFormat: Text.PlainText
-        font.family: Theme.fUi; font.features: ({ "tnum": 1 })
-        font.pixelSize: Theme.tDisplay
-        font.weight: Theme.swaHeroW(Font.DemiBold)
-        color: Theme.swText
-    }
-    component TwoLines: Column {
-        id: two
-        property string line1: ""
-        property string line2: ""
-        spacing: Theme.s1
-        Text { visible: text !== ""; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: two.line1; font.family: Theme.fUi; font.pixelSize: Theme.tBody; color: Theme.swText }
-        Text { visible: text !== ""; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: two.line2; font.family: Theme.fUi; font.features: ({ "tnum": 1 }); font.pixelSize: Theme.tCaption; color: Theme.swLabel }
-    }
-
-    // the upright line between the header's readings
-    component HeadRule: Rectangle {
-        Layout.preferredWidth: g.framed ? Theme.hair : 1; Layout.preferredHeight: 22
-        color: g.framed ? Theme.soften(Theme.wineLine, Theme.boardLineA) : Theme.soften(Theme.seamInk, 0.5)
-    }
-
-    // A thin progress rail — where the song is. Read-only; no handle.
-    component ProgressRail: Item {
-        id: pr
-        property real frac: -1
-        implicitHeight: 4
-        MbBar { visible: g.framed; anchors.fill: parent; meter: true; value: Math.max(0, pr.frac) }      // T-0218: the system's one meter fill
-        Rectangle {
-            visible: !g.framed
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width; height: 3; radius: 1.5
-            color: Theme.swSoft(Theme.washInk, 0.1)
-        }
-        Rectangle {
-            visible: pr.frac >= 0 && !g.framed
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.round(parent.width * Math.max(0, Math.min(1, pr.frac))); height: 3; radius: 1.5
-            color: Theme.swPrime
-        }
     }
 
     // ── the hanging glass: the widget chip's own stack, square at the top so
@@ -525,174 +442,41 @@ Item {
         mirrorStrength: 0.58
     }
 
-    // ══ HEADER · time, weather, now playing — one slim line ══════════════
-    // Centred (owner 2026-12-01: \"make that center, not all to one side\"): time · weather · now playing
-    // sit in the middle of the sheet; PIN OPEN keeps the right edge. Whole pixels (pixel-perfect rule).
+    // ══ THE PAGE LINE · the two pages, what the other one is doing, and the pin ══
     Item {
-        id: hdr
+        id: tabs
         x: g.padX
         y: g.padTop
-        width: g.sheetW - g.padX * 2
-        height: g.hdrH
-    // T-0218: the sheet's centrepiece under the black glass: the time, the sky and the song as large readings, each with its
-    // two quiet lines beside it, parted by the wine line. The same values, from the same host, as the slim line below.
-    RowLayout {
-        id: hdrBig
-        visible: g.framed
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, hdr.width - 2 * (pinBtn.width + Theme.s7))
-        x: Math.round((hdr.width - width) / 2)
-        spacing: Theme.s8
-
-        RowLayout {
-            spacing: Theme.s5
-            BigNum { text: g.host ? g.host.clockTime : "—" }
-            Text {
-                renderType: Theme.textCrisp
-                textFormat: Text.PlainText
-                text: g.host ? g.host.clockDate : ""
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tHead
-                color: Theme.swBody
-            }
+        width: g.innerW
+        height: g.tabH
+        AppSeg {
+            id: pageSeg
+            objectName: "dropPages"
+            anchors.verticalCenter: parent.verticalCenter
+            small: true
+            options: [{ value: 0, label: qsTr("Glance") }, { value: 1, label: qsTr("Scripts") }]
+            value: g.page
+            onSelected: function (v) { g.showPage(v); }
         }
-        HeadRule { visible: g.host && g.host.wxHas; Layout.preferredHeight: Theme.s9 }
-        RowLayout {
-            visible: g.host && g.host.wxHas
-            spacing: Theme.s5
-            // the theme's own drawing of this weather, as the Weather app shows it; the plain mark where the theme has none
-            LookIcons.Sign { id: sky; visible: sky.drawn; name: g.host ? LookIcons.weatherName(g.host.wxKind, g.host.wxDay) : ""; box: 32; ink: Theme.swaTextValue }
-            WeatherMark { visible: !sky.drawn; kind: g.host ? g.host.wxKind : "clouds"; day: g.host ? g.host.wxDay : true; sz: 32 }
-            BigNum { text: g.host ? g.host.wxTemp : "" }
-            TwoLines { line1: g.host ? g.host.wxCond : ""; line2: g.host ? g.host.wxHiLo : "" }
+        // on the glance: that a script is still running on the other page; on the editor: the clock, so the time is never a page away
+        Text {
+            objectName: "dropPageSays"
+            anchors.verticalCenter: parent.verticalCenter
+            x: pageSeg.width + Theme.s6
+            width: Math.max(0, pinBtn.x - x - Theme.s6)
+            elide: Text.ElideRight
+            renderType: Theme.textCrisp
+            textFormat: Text.PlainText
+            text: !g.host ? "" : g.page === 0
+                ? (g.host.runBusy ? qsTr("A script is running on the Scripts page") : g.dirty ? qsTr("Unsaved text is kept on the Scripts page") : "")
+                : (g.host.clockTime + "   ·   " + (g.host.clockLong || g.host.clockDate) + (g.host.wxHas ? "   ·   " + g.host.wxTemp + "  " + g.host.wxCond : ""))
+            font.family: Theme.fUi; font.features: ({ "tnum": 1 })
+            font.pixelSize: Theme.tLabel
+            color: g.page === 0 && g.host && g.host.runBusy ? Theme.swText : Theme.swLabel
         }
-        HeadRule { visible: g.host && g.host.mpHas; Layout.preferredHeight: Theme.s9 }
-        ColumnLayout {
-            visible: g.host && g.host.mpHas
-            Layout.preferredWidth: 380; Layout.maximumWidth: 380
-            spacing: Theme.s3
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.s4
-                Rectangle {
-                    Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5
-                    color: g.host && g.host.mpPlaying ? Theme.swPrime : Theme.swLabel
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    Layout.fillWidth: true
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                    text: g.host ? (g.host.mpTitle + (g.host.mpSub ? "  —  " + g.host.mpSub : "")) : ""
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody
-                    color: Theme.swText
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    textFormat: Text.PlainText
-                    text: g.host ? g.host.mpTimes : ""
-                    font.family: Theme.fUi; font.features: ({ "tnum": 1 })
-                    font.pixelSize: Theme.tCaption
-                    color: Theme.swLabel
-                }
-            }
-            ProgressRail { visible: g.host && g.host.mpFrac >= 0; Layout.fillWidth: true; frac: g.host ? g.host.mpFrac : -1 }
-        }
-    }
-    RowLayout {
-        id: hdrGroup
-        visible: !g.framed
-        anchors.verticalCenter: parent.verticalCenter
-        width: Math.min(implicitWidth, hdr.width - 2 * (pinBtn.width + Theme.s7))
-        x: Math.round((hdr.width - width) / 2)
-        spacing: Theme.s7
-
-        // clock
-        RowLayout {
-            spacing: Theme.s5
-            Text {
-                renderType: Theme.textCrisp
-                textFormat: Text.PlainText
-                text: g.host ? g.host.clockTime : "—"
-                font.family: Theme.fUi          // T-0253: the system's face with tabular figures, never a techno face
-                font.pixelSize: Theme.tTitle
-                font.weight: Theme.wLabel
-                font.features: ({ "tnum": 1 })
-                color: Theme.swText
-            }
-            Text {
-                renderType: Theme.textCrisp
-                textFormat: Text.PlainText
-                text: g.host ? g.host.clockDate : ""
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
-                color: Theme.swBody
-            }
-        }
-        HeadRule { visible: g.host && (g.host.wxHas || g.host.mpHas) }
-
-        // weather
-        RowLayout {
-            visible: g.host && g.host.wxHas
-            spacing: Theme.s4
-            WeatherMark { kind: g.host ? g.host.wxKind : "clouds"; day: g.host ? g.host.wxDay : true; sz: 26 }
-            Text {
-                renderType: Theme.textCrisp
-                textFormat: Text.PlainText
-                text: g.host ? g.host.wxTemp : ""
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tTitle
-                font.weight: Theme.wLabel
-                font.features: ({ "tnum": 1 })
-                color: Theme.swText
-            }
-            Text {
-                renderType: Theme.textCrisp
-                textFormat: Text.PlainText
-                text: g.host ? (g.host.wxCond + "   " + g.host.wxHiLo) : ""
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-                color: Theme.swBody
-            }
-        }
-        HeadRule { visible: g.host && g.host.wxHas && g.host.mpHas }          // nothing after the weather: no line after it
-
-        // now playing
-        RowLayout {
-            visible: g.host && g.host.mpHas
-            spacing: Theme.s4
-            Layout.maximumWidth: 420
-            Rectangle {
-                Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5
-                color: g.host && g.host.mpPlaying ? Theme.swPrime : Theme.swLabel
-            }
-            Text {
-                renderType: Theme.textCrisp
-                Layout.maximumWidth: 260
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                text: g.host ? (g.host.mpTitle + (g.host.mpSub ? "  —  " + g.host.mpSub : "")) : ""
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tLabel
-                color: Theme.swText
-            }
-            ProgressRail { Layout.preferredWidth: 96; frac: g.host ? g.host.mpFrac : -1 }
-            Text {
-                renderType: Theme.textCrisp
-                textFormat: Text.PlainText
-                text: g.host ? g.host.mpTimes : ""
-                font.family: Theme.fUi
-                font.features: ({ "tnum": 1 })
-                font.pixelSize: Theme.tMicro
-                color: Theme.swLabel
-            }
-        }
-
-    }
-
         Mini {
             id: pinBtn
+            objectName: "dropPin"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: g.pinned ? qsTr("PINNED OPEN") : qsTr("PIN OPEN")
@@ -700,28 +484,482 @@ Item {
             onClicked: g.pinned = !g.pinned
         }
     }
+    Shortcut { sequence: "Ctrl+1"; enabled: g.visible && g.opacity > 0.5 && !Menu.open; onActivated: g.showPage(0) }
+    Shortcut { sequence: "Ctrl+2"; enabled: g.visible && g.opacity > 0.5 && !Menu.open; onActivated: g.showPage(1) }
 
-    // ══ the four columns ═════════════════════════════════════════════════
+    // ══ PAGE 1 · THE GLANCE ═══════════════════════════════════════════════
     Item {
-        id: cols
+        id: glancePage
+        objectName: "dropPageGlance"
+        visible: g.page === 0
         x: g.padX
-        y: g.padTop + g.hdrH + Theme.s5
-        width: g.sheetW - g.padX * 2
+        y: g.bodyY
+        width: g.innerW
         height: g.bodyH
 
-        // ── SCRATCH & SCRIPTS ────────────────────────────────────────────
-        BoardFrame {
-            x: 0; y: 0
-            width: g.wScratch; height: g.bodyH
+        // today, the sky, the machine; and what runs right now (DropBand.qml)
+        DropBand {
+            id: band
+            objectName: "dropBand"
+            host: g.host
+            width: parent.width
+            gap: g.colGap
             capH: g.capH
-            title: qsTr("SCRATCH & SCRIPTS")
+            onScriptAsked: g.showPage(1)
+        }
+        Item { id: lists; x: 0; y: band.implicitHeight + g.colGap; width: parent.width; height: g.listsH }
+
+        // ── NOTIFICATIONS · the history, the largest of the three ─────────
+        BoardFrame {
+            objectName: "dropNotices"
+            x: 0; y: lists.y
+            width: g.wNotif; height: g.listsH
+            capH: g.capH
+            title: qsTr("Notifications")
+            note: g.noteCount
+        }
+        ColumnLayout {
+            id: noteCol
+            x: g.inX; y: lists.y + g.inTop
+            width: g.wNotif - 2 * g.inX; height: g.listsH - g.inTop - g.inFoot
+            spacing: Theme.s4
+            Head {
+                Layout.fillWidth: true
+                text: qsTr("NOTIFICATION HISTORY"); tone: 0.8
+                tail: g.noteCount
+            }
+            AppField {
+                id: noteFilter
+                objectName: "dropNoteFilter"
+                Layout.fillWidth: true
+                hint: qsTr("Search the notifications")
+                input.Keys.onDownPressed: function (e) { if (noteList.count > 0) { noteList.currentIndex = 1; noteList.forceActiveFocus(); } e.accepted = true; }
+            }
+            Well {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                ListView {
+                    id: noteList
+                    anchors.fill: parent
+                    anchors.margins: Theme.s2
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: g.noticeRows()
+                    ScrollRail { flick: noteList }
+                    activeFocusOnTab: true
+                    currentIndex: -1
+                    Keys.onPressed: function (ev) {
+                        var m = noteList.model, d = ev.key === Qt.Key_Down ? 1 : ev.key === Qt.Key_Up ? -1 : 0;
+                        if (d !== 0) {          // step over the app headings
+                            var i = noteList.currentIndex + d;
+                            while (i >= 0 && i < m.length && m[i].kind === "head") i += d;
+                            if (i >= 0 && i < m.length) noteList.currentIndex = i;
+                            ev.accepted = true; return;
+                        }
+                        g.listKey(ev, noteList,
+                            function (i) { if (m[i].kind === "more") g.showAllFrom(m[i].app); else if (m[i].kind === "row") g.toggleNotice(m[i]); },
+                            function (i) { if (m[i].kind === "row" && g.host) g.host.historyRemove(m[i]); },
+                            function (i) { if (m[i].kind === "row") g.noticeMenu(m[i]); }, null);
+                    }
+                    delegate: Item {
+                        id: nr
+                        required property var modelData
+                        required property int index
+                        readonly property bool opened: nr.modelData.kind === "row" && g.openNotice === g.noticeKey(nr.modelData)
+                        readonly property bool kb: noteList.activeFocus && noteList.currentIndex === nr.index
+                        width: noteList.width
+                        height: nr.modelData.kind === "row" ? (nr.opened ? Math.max(g.noteRowH, nBody.y + nBody.implicitHeight + 10) : g.noteRowH) : Math.max(24, Theme.tMicro + Theme.s6)
+                        // app group heading
+                        RowLayout {
+                            visible: nr.modelData.kind === "head"
+                            anchors.left: parent.left; anchors.right: parent.right
+                            anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
+                            anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
+                            spacing: Theme.s3
+                            Text {
+                                renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
+                                text: String(nr.modelData.app).toUpperCase()
+                                color: Theme.swLabel
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tMicro
+                                font.weight: Font.Medium
+                                font.letterSpacing: Theme.trackMicro
+                            }
+                            Rail { visible: !g.framed; Layout.fillWidth: true; tone: 0.7; strength: 0.18; waist: 0.9 }
+                            BoardRule { visible: g.framed; Layout.fillWidth: true; fade: false }
+                            Text {
+                                renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
+                                text: String(nr.modelData.count || "")
+                                color: Theme.swBody
+                                font.family: Theme.fUi; font.features: ({ "tnum": 1 })
+                                font.pixelSize: Theme.tMicro
+                            }
+                        }
+                        // one notice
+                        Item {
+                            visible: nr.modelData.kind === "row"
+                            anchors.fill: parent
+                            RoseFace {
+                                plain: true; bleedPool: true; asRow: true; pressed: rfTap4.pressed; hot: nrh.hovered || nr.kb || nr.opened; edgeInk: nr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
+                                anchors.fill: parent
+                                radius: 4
+                                color: nrh.hovered || nr.kb || nr.opened ? Theme.swSoft(Theme.washInk, 0.06) : "transparent"
+                                border.width: nr.kb ? 1 : 0
+                                border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
+                            }
+                            Rectangle {
+                                x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5
+                                color: nr.modelData.urgent ? Theme.swDanger : g.framed ? Theme.wineGraph : Theme.soften(Theme.swPrime, 0.5)
+                            }
+                            Column {
+                                x: Theme.s5
+                                y: nr.opened ? 7 : Math.round((g.noteRowH - implicitHeight) / 2)
+                                width: parent.width - Theme.s5 - Theme.s3 - 34
+                                Text {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
+                                    text: nr.modelData.summary || ""
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tLabel
+                                    font.weight: Font.Medium
+                                    color: Theme.swText
+                                }
+                                Text {
+                                    id: nBody
+                                    width: parent.width
+                                    elide: nr.opened ? Text.ElideNone : Text.ElideRight
+                                    wrapMode: nr.opened ? Text.Wrap : Text.NoWrap
+                                    maximumLineCount: nr.opened ? 12 : 1
+                                    renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
+                                    text: nr.opened ? String(nr.modelData.body || "") : String(nr.modelData.body || "").replace(/\s+/g, " ")
+                                    font.family: Theme.fUi
+                                    font.pixelSize: Theme.tMicro + 1
+                                    color: Theme.swBody
+                                }
+                            }
+                            Text {
+                                anchors.right: parent.right; anchors.rightMargin: Theme.s3
+                                anchors.top: parent.top; anchors.topMargin: 9
+                                renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
+                                text: nr.modelData.ts ? g._ago(nr.modelData.ts) : ""
+                                font.family: Theme.fUi; font.features: ({ "tnum": 1 })
+                                font.pixelSize: Theme.tMicro
+                                color: Theme.swLabel
+                            }
+                            HoverHandler { id: nrh; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { id: rfTap4; onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { noteList.currentIndex = nr.index; g.noticeMenu(nr.modelData); } }
+                        }
+                        Text {
+                            visible: nr.modelData.kind === "more"
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Theme.s5
+                            renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
+                            text: qsTr("+ %1 older from %2 — show").arg(nr.modelData.count || 0).arg(nr.modelData.app || "")
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            font.underline: moreHov.hovered || nr.kb
+                            color: moreHov.hovered || nr.kb ? Theme.swText : Theme.swLabel
+                            HoverHandler { id: moreHov; enabled: nr.modelData.kind === "more"; cursorShape: Qt.PointingHandCursor }
+                            TapHandler { enabled: nr.modelData.kind === "more"; onTapped: g.showAllFrom(nr.modelData.app) }
+                        }
+                    }
+                    Nothing { visible: noteList.count === 0; anchors.centerIn: parent; picture: "bell"; size: Math.min(112, noteList.height - Theme.s9); text: noteFilter.text.trim() !== "" ? qsTr("No notification says that") : qsTr("No notifications yet") }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    renderType: Theme.textCrisp
+                    text: qsTr("Kept 30 days · click to read")
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    color: Theme.swLabel
+                }
+                AppGhost {
+                    compact: true
+                    danger: true
+                    confirmText: qsTr("Sure?")
+                    mark: qsTr("Clear all")
+                    enabled: g.host && g.host.notifHistory && g.host.notifHistory.length > 0
+                    onTapped: if (g.host) g.host.clearHistory()
+                }
+            }
+        }
+
+        // ── CLIPBOARD ────────────────────────────────────────────────────
+        BoardFrame {
+            objectName: "dropClipboard"
+            x: g.wNotif + g.colGap; y: lists.y
+            width: g.wClip; height: g.listsH
+            capH: g.capH
+            title: qsTr("Clipboard")
+            note: g.clipCount
+        }
+        ColumnLayout {
+            id: clipCol
+            x: g.wNotif + g.colGap + g.inX; y: lists.y + g.inTop
+            width: g.wClip - 2 * g.inX; height: g.listsH - g.inTop - g.inFoot
+            spacing: Theme.s4
+            Head {
+                Layout.fillWidth: true
+                text: qsTr("CLIPBOARD"); tone: 0.55
+                tail: g.clipCount
+            }
+            Well {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                ListView {
+                    id: clipList
+                    anchors.fill: parent
+                    anchors.margins: Theme.s2
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: g.clipRows()
+                    ScrollRail { flick: clipList }
+                    activeFocusOnTab: true
+                    currentIndex: -1
+                    Keys.onPressed: function (ev) {
+                        var m = clipList.model, i = clipList.currentIndex;
+                        if (ev.key === Qt.Key_P && i >= 0 && !(ev.modifiers & Qt.ControlModifier)) { if (g.host) g.host.clipPin(m[i]); ev.accepted = true; return; }
+                        g.listKey(ev, clipList,
+                            function (i) { if (g.host) g.host.clipCopy(m[i]); var it = clipList.itemAtIndex(i); if (it) it.blink(); },
+                            function (i) { if (g.host) g.host.clipDelete(m[i]); },
+                            function (i) { g.clipMenu(m[i]); }, null);
+                    }
+                    delegate: Item {
+                        id: cr
+                        required property var modelData
+                        required property int index
+                        property bool flash: false
+                        readonly property bool kb: clipList.activeFocus && clipList.currentIndex === cr.index
+                        function blink() { cr.flash = true; flashOff.restart(); }
+                        width: clipList.width
+                        height: Math.max(36, Theme.tLabel + Theme.s8)
+                        RoseFace {
+                            plain: true; bleedPool: true; asRow: true; on: cr.flash; pressed: rfTap3.pressed; hot: crh.hovered || cr.kb; edgeInk: cr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
+                            anchors.fill: parent
+                            radius: 4
+                            color: cr.flash ? Theme.soften(Theme.swPrime, 0.28) : (crh.hovered || cr.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent")
+                            border.width: cr.kb ? 1 : 0
+                            border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
+                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Theme.s3
+                            width: parent.width - Theme.s3 * 2 - clipPinBtn.width - Theme.s2
+                            elide: Text.ElideRight
+                            renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
+                            text: cr.flash ? qsTr("Copied") : g.clipLabel(cr.modelData.text)
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tLabel
+                            color: cr.flash ? Theme.swText : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.swBody : Theme.swText)
+                        }
+                        HoverHandler { id: crh; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            id: rfTap3
+                            onTapped: { clipList.currentIndex = cr.index; if (g.host) g.host.clipCopy(cr.modelData); cr.blink(); }
+                        }
+                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { clipList.currentIndex = cr.index; g.clipMenu(cr.modelData); } }
+                        Timer { id: flashOff; interval: 700; onTriggered: cr.flash = false }
+                        Mini {
+                            id: clipPinBtn
+                            anchors.right: parent.right
+                            anchors.rightMargin: Theme.s2
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("PIN")
+                            on: cr.modelData.pinned === true
+                            onClicked: if (g.host) g.host.clipPin(cr.modelData)
+                        }
+                    }
+                    Nothing { visible: clipList.count === 0; anchors.centerIn: parent; picture: "clip"; size: Math.min(112, clipList.height - Theme.s9); text: qsTr("Nothing copied yet") }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    renderType: Theme.textCrisp
+                    text: qsTr("Click to copy · right-click for more")
+                    font.family: Theme.fUi
+                    font.pixelSize: Theme.tMicro
+                    color: Theme.swLabel
+                }
+                AppGhost {
+                    compact: true
+                    danger: true
+                    confirmText: qsTr("Sure?")
+                    mark: qsTr("Clear all")
+                    enabled: g.host && g.host.clipEntries && g.host.clipEntries.length > 0
+                    onTapped: if (g.host) g.host.clipWipe()
+                }
+            }
+        }
+
+        // ── RECENT FILES ─────────────────────────────────────────────────
+        BoardFrame {
+            objectName: "dropFiles"
+            x: g.wNotif + g.wClip + g.colGap * 2; y: lists.y
+            width: g.wFiles; height: g.listsH
+            capH: g.capH
+            title: qsTr("Recent files")
+        }
+        ColumnLayout {
+            id: filesCol
+            x: g.wNotif + g.wClip + g.colGap * 2 + g.inX; y: lists.y + g.inTop
+            width: g.wFiles - 2 * g.inX; height: g.listsH - g.inTop - g.inFoot
+            spacing: Theme.s4
+            Head { Layout.fillWidth: true; text: qsTr("RECENT FILES"); tone: 0.35 }
+            AppField {
+                id: filterField
+                objectName: "dropFileFilter"
+                Layout.fillWidth: true
+                hint: qsTr("Filter recent, or type a path")
+                input.Keys.onDownPressed: function (e) { if (fileList.count > 0) { fileList.currentIndex = 0; fileList.forceActiveFocus(); } e.accepted = true; }
+                onAccepted: {
+                    var t = filterField.text.trim();
+                    if (!g.host || t === "") return;
+                    var rows = g.fileRows();
+                    if (t.charAt(0) === "/" || t.charAt(0) === "~") g.host.openPath(t);
+                    else if (rows.length > 0) g.host.openPath(rows[0].path);
+                }
+            }
+            Well {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                ListView {
+                    id: fileList
+                    anchors.fill: parent
+                    anchors.margins: Theme.s2
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+                    model: g.fileRows()
+                    ScrollRail { flick: fileList }
+                    activeFocusOnTab: true
+                    currentIndex: -1
+                    Keys.onPressed: function (ev) {
+                        var m = fileList.model;
+                        g.listKey(ev, fileList,
+                            function (i) { if (g.host) g.host.openPath(m[i].path); }, null,
+                            function (i) { g.fileMenu(m[i].path, m[i].name); },
+                            function () { fileList.currentIndex = -1; filterField.input.forceActiveFocus(); });
+                    }
+                    delegate: Item {
+                        id: fr
+                        required property var modelData
+                        required property int index
+                        readonly property bool kb: fileList.activeFocus && fileList.currentIndex === fr.index
+                        width: fileList.width
+                        height: Math.max(38, Theme.tLabel + Theme.tMicro + Theme.s6)
+                        RoseFace {
+                            plain: true; bleedPool: true; asRow: true; pressed: frMouse.pressed; hot: frh.hovered || fr.kb; edgeInk: fr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
+                            anchors.fill: parent
+                            radius: 4
+                            color: frh.hovered || fr.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent"
+                            border.width: fr.kb ? 1 : 0
+                            border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
+                        }
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: Theme.s3
+                            width: parent.width - Theme.s3 * 2
+                            Text {
+                                width: parent.width
+                                elide: Text.ElideMiddle
+                                renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
+                                text: fr.modelData.name
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tLabel
+                                color: Theme.swText
+                            }
+                            Text {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
+                                text: fr.modelData.sub
+                                font.family: Theme.fUi
+                                font.pixelSize: Theme.tMicro
+                                color: Theme.swLabel
+                            }
+                        }
+                        HoverHandler { id: frh; cursorShape: Qt.PointingHandCursor }
+                        // dragged OUT to a browser, a chat, Files or the desktop: the file itself (text/uri-list)
+                        Item {
+                            id: frDrag
+                            width: 1; height: 1
+                            Drag.dragType: Drag.Automatic
+                            Drag.supportedActions: Qt.CopyAction
+                            Drag.proposedAction: Qt.CopyAction
+                            Drag.active: frMouse.drag.active
+                            Drag.imageSource: Quickshell.iconPath(g.isImage(fr.modelData.path) ? "image-x-generic" : "text-x-generic", true)
+                            Drag.mimeData: ({ "text/uri-list": g.fileUri(fr.modelData.path) + "\r\n" })
+                            Drag.onDragFinished: { frDrag.x = 0; frDrag.y = 0; }
+                        }
+                        MouseArea {
+                            id: frMouse
+                            anchors.fill: parent
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            drag.target: frDrag
+                            drag.threshold: 10
+                            onClicked: function (m) {
+                                fileList.currentIndex = fr.index;
+                                if (m.button === Qt.RightButton) g.fileMenu(fr.modelData.path, fr.modelData.name);
+                                else if (g.host) g.host.openPath(fr.modelData.path);
+                            }
+                        }
+                    }
+                    Nothing { visible: fileList.count === 0; anchors.centerIn: parent; picture: "doc"; size: Math.min(112, fileList.height - Theme.s9); text: filterField.text.trim() !== "" ? qsTr("No recent file is called that") : qsTr("No recent files") }
+                }
+            }
+            Flow {
+                Layout.fillWidth: true
+                spacing: Theme.s2
+                Repeater {
+                    model: g.host && g.host.places ? g.host.places : []
+                    delegate: Mini {
+                        required property var modelData
+                        text: modelData.name.toUpperCase()
+                        onClicked: if (g.host) g.host.openPath(modelData.path)
+                    }
+                }
+            }
+        }
+    }
+
+    // ══ PAGE 2 · THE SCRIPT EDITOR, with the whole sheet to itself ═════════
+    Item {
+        id: scriptPage
+        objectName: "dropPageScripts"
+        visible: g.page === 1
+        x: g.padX
+        y: g.bodyY
+        width: g.innerW
+        height: g.bodyH
+
+        BoardFrame {
+            objectName: "dropScratch"
+            anchors.fill: parent
+            capH: g.capH
+            title: qsTr("Scratch & scripts")
             note: g.scratchState
             noteColor: g.host && g.host.runBusy ? Theme.swaTextValue : Theme.swaTextLabel
         }
         ColumnLayout {
             id: scratchCol
             x: g.inX; y: g.inTop
-            width: g.wScratch - 2 * g.inX; height: g.bodyH - g.inTop - g.inFoot
+            width: scriptPage.width - 2 * g.inX; height: scriptPage.height - g.inTop - g.inFoot
             spacing: Theme.s4
 
             Head {
@@ -737,6 +975,7 @@ Item {
                 spacing: Theme.s3
                 AppField {
                     id: pathField
+                    objectName: "dropPath"
                     Layout.fillWidth: true
                     hint: qsTr("Path — where Save writes")
                     onEdited: { g.dirty = true; g._stamp(); }
@@ -770,9 +1009,9 @@ Item {
 
                 // recent scratch files
                 ColumnLayout {
-                    Layout.preferredWidth: 150
-                    Layout.minimumWidth: 150
-                    Layout.maximumWidth: 150
+                    Layout.preferredWidth: g.wRecent
+                    Layout.minimumWidth: g.wRecent
+                    Layout.maximumWidth: g.wRecent
                     Layout.fillHeight: true
                     spacing: Theme.s3
                     Sub { Layout.fillWidth: true; label: qsTr("RECENT") }
@@ -800,7 +1039,7 @@ Item {
                                 id: sf
                                 required property var modelData
                                 width: scratchList.width
-                                height: 32
+                                height: Math.max(32, Theme.typePx(11) + Theme.tMicro + Theme.s5)
                                 required property int index
                                 readonly property bool cur: sf.modelData.path === pathField.text
                                 readonly property bool kb: scratchList.activeFocus && scratchList.currentIndex === sf.index
@@ -854,8 +1093,9 @@ Item {
                     // ── the editor: line numbers · syntax colour · caret ──
                     Well {
                         id: edWell
+                        objectName: "dropEditorWell"
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 134
+                        Layout.fillHeight: true
                         clip: true
 
                         // the one thing in the frame that is typed in: it shows a field's hairline, and the focus outline when it has the caret
@@ -864,7 +1104,7 @@ Item {
                         Rectangle {
                             id: gutter
                             x: 1; y: 1
-                            width: 34; height: parent.height - 2
+                            width: g.gutterW; height: parent.height - 2
                             color: Theme.swSoft(Theme.washInk, 0.04)
                             Item {
                                 x: 0; y: Theme.s3 - edFlick.contentY
@@ -889,8 +1129,8 @@ Item {
 
                         Flickable {
                             id: edFlick
-                            x: 36; y: 1
-                            width: parent.width - 37; height: parent.height - 2
+                            x: g.gutterW + 2; y: 1
+                            width: parent.width - g.gutterW - 3; height: parent.height - 2
                             clip: true
                             contentWidth: Math.max(width, ed.contentWidth + Theme.s6 * 2)
                             contentHeight: Math.max(height, ed.contentHeight + Theme.s3 * 2)
@@ -913,6 +1153,7 @@ Item {
                             }
                             TextEdit {
                                 id: ed
+                                objectName: "dropEditor"
                                 x: Theme.s4; y: Theme.s3
                                 width: Math.max(edFlick.width - Theme.s4 * 2, ed.contentWidth + 2)
                                 wrapMode: TextEdit.NoWrap
@@ -933,8 +1174,9 @@ Item {
                                 }
                                 TextMetrics { id: tm; font: ed.font; text: "M" }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { ed.forceActiveFocus(); g.editorMenu(); } }
-                                Keys.onTabPressed: ed.insert(ed.cursorPosition, "    ")
+                                Keys.onTabPressed: if (g.page === 1) ed.insert(ed.cursorPosition, "    ")
                                 Keys.onPressed: function (ev) {
+                                    if (g.page !== 1) { ev.accepted = true; return; }      // never from the hidden page (VER-0656)
                                     if ((ev.key === Qt.Key_Return || ev.key === Qt.Key_Enter) && (ev.modifiers & Qt.ControlModifier)) { g.run(); ev.accepted = true; }
                                     else if (ev.key === Qt.Key_S && (ev.modifiers & Qt.ControlModifier)) { g.save(); ev.accepted = true; }
                                     else if (ev.key === Qt.Key_Menu || (ev.key === Qt.Key_F10 && (ev.modifiers & Qt.ShiftModifier))) { g.editorMenu(); ev.accepted = true; }
@@ -952,7 +1194,7 @@ Item {
                         }
                         Text {
                             visible: ed.text.length === 0 && !ed.activeFocus
-                            x: 36 + Theme.s4; y: Theme.s3 + 1
+                            x: g.gutterW + 2 + Theme.s4; y: Theme.s3 + 1
                             renderType: Theme.textCrisp
                             text: qsTr("Write or paste a note or a script…   Ctrl+Enter runs · Ctrl+S saves")
                             font.family: Theme.fUi
@@ -961,7 +1203,15 @@ Item {
                         }
                     }
 
-                    // ── the output: exit code, stdout, stderr ──
+                }
+
+                // ── the output: exit code, stdout, stderr — beside the editor, so neither is short of room ──
+                ColumnLayout {
+                    Layout.preferredWidth: g.wOut
+                    Layout.minimumWidth: g.wOut
+                    Layout.maximumWidth: g.wOut
+                    Layout.fillHeight: true
+                    spacing: Theme.s3
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s4
@@ -1053,423 +1303,6 @@ Item {
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // ── QUICK FILES ──────────────────────────────────────────────────
-        BoardFrame {
-            x: g.wScratch + g.colGap; y: 0
-            width: g.wFiles; height: g.bodyH
-            capH: g.capH
-            title: qsTr("QUICK FILES")
-        }
-        ColumnLayout {
-            id: filesCol
-            x: g.wScratch + g.colGap + g.inX; y: g.inTop
-            width: g.wFiles - 2 * g.inX; height: g.bodyH - g.inTop - g.inFoot
-            spacing: Theme.s4
-            Head { Layout.fillWidth: true; text: qsTr("QUICK FILES"); tone: 0.35 }
-            AppField {
-                id: filterField
-                Layout.fillWidth: true
-                hint: qsTr("Filter recent, or type a path")
-                input.Keys.onDownPressed: function (e) { if (fileList.count > 0) { fileList.currentIndex = 0; fileList.forceActiveFocus(); } e.accepted = true; }
-                onAccepted: {
-                    var t = filterField.text.trim();
-                    if (!g.host || t === "") return;
-                    var rows = g.fileRows();
-                    if (t.charAt(0) === "/" || t.charAt(0) === "~") g.host.openPath(t);
-                    else if (rows.length > 0) g.host.openPath(rows[0].path);
-                }
-            }
-            Well {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                ListView {
-                    id: fileList
-                    anchors.fill: parent
-                    anchors.margins: Theme.s2
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: g.fileRows()
-                    ScrollRail { flick: fileList }
-                    activeFocusOnTab: true
-                    currentIndex: -1
-                    Keys.onPressed: function (ev) {
-                        var m = fileList.model;
-                        g.listKey(ev, fileList,
-                            function (i) { if (g.host) g.host.openPath(m[i].path); }, null,
-                            function (i) { g.fileMenu(m[i].path, m[i].name); },
-                            function () { fileList.currentIndex = -1; filterField.input.forceActiveFocus(); });
-                    }
-                    delegate: Item {
-                        id: fr
-                        required property var modelData
-                        required property int index
-                        readonly property bool kb: fileList.activeFocus && fileList.currentIndex === fr.index
-                        width: fileList.width
-                        height: 38
-                        RoseFace {
-                            plain: true; bleedPool: true; asRow: true; pressed: frMouse.pressed; hot: frh.hovered || fr.kb; edgeInk: fr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
-                            anchors.fill: parent
-                            radius: 4
-                            color: frh.hovered || fr.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent"
-                            border.width: fr.kb ? 1 : 0
-                            border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
-                        }
-                        Column {
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Theme.s3
-                            width: parent.width - Theme.s3 * 2
-                            Text {
-                                width: parent.width
-                                elide: Text.ElideMiddle
-                                renderType: Theme.textCrisp
-                                textFormat: Text.PlainText
-                                text: fr.modelData.name
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tLabel
-                                color: Theme.swText
-                            }
-                            Text {
-                                width: parent.width
-                                elide: Text.ElideRight
-                                renderType: Theme.textCrisp
-                                textFormat: Text.PlainText
-                                text: fr.modelData.sub
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                color: Theme.swLabel
-                            }
-                        }
-                        HoverHandler { id: frh; cursorShape: Qt.PointingHandCursor }
-                        // dragged OUT to a browser, a chat, Files or the desktop: the file itself (text/uri-list)
-                        Item {
-                            id: frDrag
-                            width: 1; height: 1
-                            Drag.dragType: Drag.Automatic
-                            Drag.supportedActions: Qt.CopyAction
-                            Drag.proposedAction: Qt.CopyAction
-                            Drag.active: frMouse.drag.active
-                            Drag.imageSource: Quickshell.iconPath(g.isImage(fr.modelData.path) ? "image-x-generic" : "text-x-generic", true)
-                            Drag.mimeData: ({ "text/uri-list": g.fileUri(fr.modelData.path) + "\r\n" })
-                            Drag.onDragFinished: { frDrag.x = 0; frDrag.y = 0; }
-                        }
-                        MouseArea {
-                            id: frMouse
-                            anchors.fill: parent
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            drag.target: frDrag
-                            drag.threshold: 10
-                            onClicked: function (m) {
-                                fileList.currentIndex = fr.index;
-                                if (m.button === Qt.RightButton) g.fileMenu(fr.modelData.path, fr.modelData.name);
-                                else if (g.host) g.host.openPath(fr.modelData.path);
-                            }
-                        }
-                    }
-                    Nothing { visible: fileList.count === 0; anchors.centerIn: parent; picture: "doc"; text: qsTr("No recent files") }
-                }
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: Theme.s2
-                Repeater {
-                    model: g.host && g.host.places ? g.host.places : []
-                    delegate: Mini {
-                        required property var modelData
-                        text: modelData.name.toUpperCase()
-                        onClicked: if (g.host) g.host.openPath(modelData.path)
-                    }
-                }
-            }
-        }
-
-        // ── CLIPBOARD ────────────────────────────────────────────────────
-        BoardFrame {
-            x: g.wScratch + g.wFiles + g.colGap * 2; y: 0
-            width: g.wClip; height: g.bodyH
-            capH: g.capH
-            title: qsTr("CLIPBOARD")
-            note: g.clipCount
-        }
-        ColumnLayout {
-            id: clipCol
-            x: g.wScratch + g.wFiles + g.colGap * 2 + g.inX; y: g.inTop
-            width: g.wClip - 2 * g.inX; height: g.bodyH - g.inTop - g.inFoot
-            spacing: Theme.s4
-            Head {
-                Layout.fillWidth: true
-                text: qsTr("CLIPBOARD"); tone: 0.55
-                tail: g.clipCount
-            }
-            Well {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                ListView {
-                    id: clipList
-                    anchors.fill: parent
-                    anchors.margins: Theme.s2
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: g.clipRows()
-                    ScrollRail { flick: clipList }
-                    activeFocusOnTab: true
-                    currentIndex: -1
-                    Keys.onPressed: function (ev) {
-                        var m = clipList.model, i = clipList.currentIndex;
-                        if (ev.key === Qt.Key_P && i >= 0 && !(ev.modifiers & Qt.ControlModifier)) { if (g.host) g.host.clipPin(m[i]); ev.accepted = true; return; }
-                        g.listKey(ev, clipList,
-                            function (i) { if (g.host) g.host.clipCopy(m[i]); var it = clipList.itemAtIndex(i); if (it) it.blink(); },
-                            function (i) { if (g.host) g.host.clipDelete(m[i]); },
-                            function (i) { g.clipMenu(m[i]); }, null);
-                    }
-                    delegate: Item {
-                        id: cr
-                        required property var modelData
-                        required property int index
-                        property bool flash: false
-                        readonly property bool kb: clipList.activeFocus && clipList.currentIndex === cr.index
-                        function blink() { cr.flash = true; flashOff.restart(); }
-                        width: clipList.width
-                        height: 36
-                        RoseFace {
-                            plain: true; bleedPool: true; asRow: true; on: cr.flash; pressed: rfTap3.pressed; hot: crh.hovered || cr.kb; edgeInk: cr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
-                            anchors.fill: parent
-                            radius: 4
-                            color: cr.flash ? Theme.soften(Theme.swPrime, 0.28) : (crh.hovered || cr.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent")
-                            border.width: cr.kb ? 1 : 0
-                            border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
-                            Behavior on color { ColorAnimation { duration: Theme.durQuick } }
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Theme.s3
-                            width: parent.width - Theme.s3 * 2 - clipPinBtn.width - Theme.s2
-                            elide: Text.ElideRight
-                            renderType: Theme.textCrisp
-                            textFormat: Text.PlainText
-                            text: cr.flash ? qsTr("Copied") : g.clipLabel(cr.modelData.text)
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tLabel
-                            color: cr.flash ? Theme.swText : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.swBody : Theme.swText)
-                        }
-                        HoverHandler { id: crh; cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            id: rfTap3
-                            onTapped: { clipList.currentIndex = cr.index; if (g.host) g.host.clipCopy(cr.modelData); cr.blink(); }
-                        }
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: { clipList.currentIndex = cr.index; g.clipMenu(cr.modelData); } }
-                        Timer { id: flashOff; interval: 700; onTriggered: cr.flash = false }
-                        Mini {
-                            id: clipPinBtn
-                            anchors.right: parent.right
-                            anchors.rightMargin: Theme.s2
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("PIN")
-                            on: cr.modelData.pinned === true
-                            onClicked: if (g.host) g.host.clipPin(cr.modelData)
-                        }
-                    }
-                    Nothing { visible: clipList.count === 0; anchors.centerIn: parent; picture: "clip"; text: qsTr("Nothing copied yet") }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    Layout.fillWidth: true
-                    renderType: Theme.textCrisp
-                    text: qsTr("Click to copy · right-click for more")
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    color: Theme.swLabel
-                }
-                AppGhost {
-                    compact: true
-                    danger: true
-                    confirmText: qsTr("Sure?")
-                    mark: qsTr("Clear all")
-                    enabled: g.host && g.host.clipEntries && g.host.clipEntries.length > 0
-                    onTapped: if (g.host) g.host.clipWipe()
-                }
-            }
-        }
-
-        // ── NOTIFICATION HISTORY ─────────────────────────────────────────
-        BoardFrame {
-            x: g.wScratch + g.wFiles + g.wClip + g.colGap * 3; y: 0
-            width: g.wNotif; height: g.bodyH
-            capH: g.capH
-            title: qsTr("NOTIFICATION HISTORY")
-            note: g.noteCount
-        }
-        ColumnLayout {
-            id: noteCol
-            x: g.wScratch + g.wFiles + g.wClip + g.colGap * 3 + g.inX; y: g.inTop
-            width: g.wNotif - 2 * g.inX; height: g.bodyH - g.inTop - g.inFoot
-            spacing: Theme.s4
-            Head {
-                Layout.fillWidth: true
-                text: qsTr("NOTIFICATION HISTORY"); tone: 0.8
-                tail: g.noteCount
-            }
-            Well {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                ListView {
-                    id: noteList
-                    anchors.fill: parent
-                    anchors.margins: Theme.s2
-                    clip: true
-                    boundsBehavior: Flickable.StopAtBounds
-                    model: g.noticeRows()
-                    ScrollRail { flick: noteList }
-                    activeFocusOnTab: true
-                    currentIndex: -1
-                    Keys.onPressed: function (ev) {
-                        var m = noteList.model, d = ev.key === Qt.Key_Down ? 1 : ev.key === Qt.Key_Up ? -1 : 0;
-                        if (d !== 0) {          // step over the app headings
-                            var i = noteList.currentIndex + d;
-                            while (i >= 0 && i < m.length && m[i].kind === "head") i += d;
-                            if (i >= 0 && i < m.length) noteList.currentIndex = i;
-                            ev.accepted = true; return;
-                        }
-                        g.listKey(ev, noteList,
-                            function (i) { if (m[i].kind === "more") g.showAllFrom(m[i].app); else if (m[i].kind === "row") g.toggleNotice(m[i]); },
-                            function (i) { if (m[i].kind === "row" && g.host) g.host.historyRemove(m[i]); },
-                            function (i) { if (m[i].kind === "row") g.noticeMenu(m[i]); }, null);
-                    }
-                    delegate: Item {
-                        id: nr
-                        required property var modelData
-                        required property int index
-                        readonly property bool opened: nr.modelData.kind === "row" && g.openNotice === g.noticeKey(nr.modelData)
-                        readonly property bool kb: noteList.activeFocus && noteList.currentIndex === nr.index
-                        width: noteList.width
-                        height: nr.modelData.kind === "row" ? (nr.opened ? Math.max(44, nBody.y + nBody.implicitHeight + 10) : 44) : 24
-                        // app group heading
-                        RowLayout {
-                            visible: nr.modelData.kind === "head"
-                            anchors.left: parent.left; anchors.right: parent.right
-                            anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
-                            anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
-                            spacing: Theme.s3
-                            Text {
-                                renderType: Theme.textCrisp
-                                textFormat: Text.PlainText
-                                text: String(nr.modelData.app).toUpperCase()
-                                color: Theme.swLabel
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tMicro
-                                font.weight: Font.Medium
-                                font.letterSpacing: Theme.trackMicro
-                            }
-                            Rail { visible: !g.framed; Layout.fillWidth: true; tone: 0.7; strength: 0.18; waist: 0.9 }
-                            BoardRule { visible: g.framed; Layout.fillWidth: true; fade: false }
-                            Text {
-                                renderType: Theme.textCrisp
-                                textFormat: Text.PlainText
-                                text: String(nr.modelData.count || "")
-                                color: Theme.swBody
-                                font.family: Theme.fUi; font.features: ({ "tnum": 1 })
-                                font.pixelSize: Theme.tMicro
-                            }
-                        }
-                        // one notice
-                        Item {
-                            visible: nr.modelData.kind === "row"
-                            anchors.fill: parent
-                            RoseFace {
-                                plain: true; bleedPool: true; asRow: true; pressed: rfTap4.pressed; hot: nrh.hovered || nr.kb || nr.opened; edgeInk: nr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
-                                anchors.fill: parent
-                                radius: 4
-                                color: nrh.hovered || nr.kb || nr.opened ? Theme.swSoft(Theme.washInk, 0.06) : "transparent"
-                                border.width: nr.kb ? 1 : 0
-                                border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
-                            }
-                            Rectangle {
-                                x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5
-                                color: nr.modelData.urgent ? Theme.swDanger : g.framed ? Theme.wineGraph : Theme.soften(Theme.swPrime, 0.5)
-                            }
-                            Column {
-                                x: Theme.s5
-                                y: nr.opened ? 7 : Math.round((44 - implicitHeight) / 2)
-                                width: parent.width - Theme.s5 - Theme.s3 - 34
-                                Text {
-                                    width: parent.width
-                                    elide: Text.ElideRight
-                                    renderType: Theme.textCrisp
-                                    textFormat: Text.PlainText
-                                    text: nr.modelData.summary || ""
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tLabel
-                                    font.weight: Font.Medium
-                                    color: Theme.swText
-                                }
-                                Text {
-                                    id: nBody
-                                    width: parent.width
-                                    elide: nr.opened ? Text.ElideNone : Text.ElideRight
-                                    wrapMode: nr.opened ? Text.Wrap : Text.NoWrap
-                                    maximumLineCount: nr.opened ? 12 : 1
-                                    renderType: Theme.textCrisp
-                                    textFormat: Text.PlainText
-                                    text: nr.opened ? String(nr.modelData.body || "") : String(nr.modelData.body || "").replace(/\s+/g, " ")
-                                    font.family: Theme.fUi
-                                    font.pixelSize: Theme.tMicro + 1
-                                    color: Theme.swBody
-                                }
-                            }
-                            Text {
-                                anchors.right: parent.right; anchors.rightMargin: Theme.s3
-                                anchors.top: parent.top; anchors.topMargin: 9
-                                renderType: Theme.textCrisp
-                                textFormat: Text.PlainText
-                                text: nr.modelData.ts ? g._ago(nr.modelData.ts) : ""
-                                font.family: Theme.fUi; font.features: ({ "tnum": 1 })
-                                font.pixelSize: Theme.tMicro
-                                color: Theme.swLabel
-                            }
-                            HoverHandler { id: nrh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: rfTap4; onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { noteList.currentIndex = nr.index; g.noticeMenu(nr.modelData); } }
-                        }
-                        Text {
-                            visible: nr.modelData.kind === "more"
-                            anchors.verticalCenter: parent.verticalCenter
-                            x: Theme.s5
-                            renderType: Theme.textCrisp
-                            textFormat: Text.PlainText
-                            text: qsTr("+ %1 older from %2 — show").arg(nr.modelData.count || 0).arg(nr.modelData.app || "")
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            font.underline: moreHov.hovered || nr.kb
-                            color: moreHov.hovered || nr.kb ? Theme.swText : Theme.swLabel
-                            HoverHandler { id: moreHov; enabled: nr.modelData.kind === "more"; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { enabled: nr.modelData.kind === "more"; onTapped: g.showAllFrom(nr.modelData.app) }
-                        }
-                    }
-                    Nothing { visible: noteList.count === 0; anchors.centerIn: parent; picture: "bell"; text: qsTr("No notifications yet") }
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    Layout.fillWidth: true
-                    renderType: Theme.textCrisp
-                    text: qsTr("Kept 30 days · click to read")
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tMicro
-                    color: Theme.swLabel
-                }
-                AppGhost {
-                    compact: true
-                    danger: true
-                    confirmText: qsTr("Sure?")
-                    mark: qsTr("Clear all")
-                    enabled: g.host && g.host.notifHistory && g.host.notifHistory.length > 0
-                    onTapped: if (g.host) g.host.clearHistory()
                 }
             }
         }

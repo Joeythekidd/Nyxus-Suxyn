@@ -1017,6 +1017,9 @@ _shell=/usr/share/nyxus/quickshell
 for _d in tests archive; do     # T-0042 F-D6-06
     [[ ! -e "${STAGE}/airootfs${_shell}/${_d}" ]] || die "quickshell/${_d} would reach the image"
 done
+# The package also brings the sign-in and the start-up animation, for nyxus-signin-files to put in place. The image has
+# them in place already (THE LOGIN SCREEN and F-D1-06 below), made by the same script and from the same folder.
+rm -rf -- "${STAGE}/airootfs/usr/share/nyxus/"{signin,startup}{,.sha256}
 # mkarchiso drops every staged mode (see THE EXEC BITS), so each program of the desktop is named in the staged
 # profiledef.sh. One by one: an entry for the folder would make every picture executable, which the package does not.
 ( cd "${STAGE}/airootfs" && find "${_shell#/}" usr/bin/nyxus-first-scale -type f -perm -u+x -printf '  ["/%p"]="0:0:755"\n' ) | LC_ALL=C sort \
@@ -1208,8 +1211,8 @@ log "staged the location helper → /usr/local/lib/nyxus/nyxus_location.py"
 # the installer adds `splash`, but the theme was only ever put on the Owner's
 # machine by hand, so a stranger's install showed Plymouth's stock spinner. The
 # installer's mkinitcpio run puts the theme named here into the initramfs.
-# (The GRUB look: the visible five-second menu already comes from the installer's
-# grubcfg.conf, P0-4c. boot/install/41_nyxus_text is NOT staged: it finds / with a
+# (The GRUB look: that the menu stays out of sight, and Esc opens it, comes from the
+# installer's grubcfg.conf, PRP-0550. boot/install/41_nyxus_text is NOT staged: it finds / with a
 # plain search and passes no cryptdevice=, so on an "Encrypt system" install its
 # menu entry could not start.)
 if [[ -f "${REPO_ROOT}/boot/plymouth/nyxus-earth/nyxus-earth.plymouth" ]]; then

@@ -171,8 +171,10 @@ Item {
     }
 
     onFnsChanged: g.paintSoon()
-    onWidthChanged: g.paintSoon()
-    onHeightChanged: g.paintSoon()
+    onWidthChanged: { g.updateReadout(); g.paintSoon(); }
+    onHeightChanged: { g.updateReadout(); g.paintSoon(); }
+    onPwChanged: { g.updateReadout(); g.paintSoon(); }
+    onPhChanged: { g.updateReadout(); g.paintSoon(); }
     onShowRootsChanged: { g.paintSoon(); g.changed(); }
     Component.onCompleted: { g.recompile(); g.updateReadout(); }
 

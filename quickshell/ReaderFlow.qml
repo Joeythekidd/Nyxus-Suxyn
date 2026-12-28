@@ -37,6 +37,12 @@ Item {
     property int pageIdx: 0             // paged / spread
     property var tops: [0]
     readonly property int pageCount: fv.tops.length
+    // scrolled to the foot of the last chapter. `off` is the character at the TOP of the view, so it never says so itself (T-0276)
+    readonly property bool atFoot: {
+        var f = scroller.item as Flickable;
+        return !fv.paged && f !== null && !fv.loading && fv.pending === null && fv.len > 0
+            && fv.ch === fv.chapters.length - 1 && f.contentY >= f.contentHeight - f.height - 1;
+    }
     readonly property bool paged: fv.layout !== "scroll"
     property bool loading: false
     property string error: ""
@@ -180,6 +186,7 @@ Item {
         }
         fv.layoutRev++;
         if (fv.pending) fv.applyPending();
+        else if (fv.footed && !fv.paged && scroller.item) fv.toFoot();      // a new size or type: the foot stays the foot (T-0276)
         else if (keep >= 0) fv.showOffset(keep);
     }
     property int layoutRev: 0
@@ -203,6 +210,8 @@ Item {
         }
         fv.trackOff();
     }
+    property bool footed: false         // scrolled down to the chapter's foot when the place was last taken
+    function toFoot() { scroller.item.contentY = Math.max(0, scroller.item.contentHeight - scroller.item.height); fv.trackOff(); }
     function applyPending() {
         var p = fv.pending;
         if (!p || p.ch !== fv.ch) return;
@@ -220,7 +229,7 @@ Item {
         }
         if (p.end) {
             if (fv.paged) { fv.pageIdx = fv.layout === "spread" ? Math.max(0, fv.tops.length - 1 - ((fv.tops.length - 1) % 2)) : fv.tops.length - 1; fv.trackOff(); }
-            else if (scroller.item) { scroller.item.contentY = Math.max(0, scroller.item.contentHeight - scroller.item.height); fv.trackOff(); }
+            else if (scroller.item) fv.toFoot();
             return;
         }
         if (p.nth >= 0 && !fv.paged && scroller.item) {
@@ -232,9 +241,13 @@ Item {
         }
         fv.showOffset(o);
     }
+    // A smaller type shortens the page and pushes the view: that is no reading on. The place is kept until the page is laid out (T-0276).
+    function viewMoved() { if (!relayoutT.running) fv.trackOff(); }
     function trackOff() {
         var te = left.item ? left.item.edit : null;
         if (!te) return;
+        var f = fv.paged ? null : scroller.item as Flickable;
+        fv.footed = f !== null && f.contentY > 1 && f.contentY >= f.contentHeight - f.height - 1;
         var y = fv.paged ? (fv.tops[fv.pageIdx] || 0) + 2
                          : (scroller.item ? Math.max(0, scroller.item.contentY - fv.topPad + 2) : 0);
         var o = te.positionAt(2, y);
@@ -376,7 +389,7 @@ Item {
             contentWidth: width
             contentHeight: fv.topPad + (left.item ? left.item.edit.contentHeight : 0) + endCap.height + fv.botPad
             boundsBehavior: Flickable.StopAtBounds
-            onContentYChanged: Qt.callLater(fv.trackOff)
+            onContentYChanged: Qt.callLater(fv.viewMoved)
             Item {
                 id: holder
                 x: Math.round((fl.width - fv.colW) / 2)

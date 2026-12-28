@@ -94,11 +94,11 @@ Item {
         var base = (n === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(n)) + (det.totalSec > 0 && det.a.timed(det.rows) ? "  ·  " + ML.fmtLong(det.totalSec) : "");
         if (det.kind === "queue") {
             return det.a.viaIpc ? ""          // the head of the page says how many are coming, and for how long
-                                : (det.a.hasSession ? qsTr("Your last session — press Play to pick up where you left off") : qsTr("Nothing queued"));
+                                : (det.a.hasSession ? qsTr("Your last session — press Play to pick up where you left off") : det.a.elsewhere.length ? det.a.elsewhereTitle : qsTr("Nothing queued"));
         }
         if (!det.coll) return base;
         if (det.kind === "album") return [det.coll.artist || qsTr("Unknown artist"), det.coll.year || "", det.coll.genre || "", base].filter(function (x) { return x !== "" && x !== 0; }).join("  ·  ");
-        if (det.kind === "artist") return [det.coll.genre, !det.coll.albumCount ? "" : det.coll.albumCount === 1 ? qsTr("1 album") : qsTr("%1 albums").arg(det.coll.albumCount), base, det.coll.plays ? qsTr("%1 plays").arg(det.coll.plays) : ""].filter(function (x) { return !!x; }).join("  ·  ");
+        if (det.kind === "artist") return [det.coll.genre, !det.coll.albumCount ? "" : det.coll.albumCount === 1 ? qsTr("1 album") : qsTr("%1 albums").arg(det.coll.albumCount), base, det.coll.plays ? ML.many(det.coll.plays, qsTr("1 play"), qsTr("%1 plays")) : ""].filter(function (x) { return !!x; }).join("  ·  ");
         if (det.kind === "genre") return (det.coll.artistCount === 1 ? qsTr("1 artist") : qsTr("%1 artists").arg(det.coll.artistCount)) + "  ·  " + base;
         return base;
     }
@@ -172,13 +172,15 @@ Item {
     }
     readonly property bool isCollection: det.pg === "detail"
     readonly property bool collage: det.coll !== null && typeof det.coll.art !== "string" && ML.arts(det.coll.art).length >= 4
-    readonly property int heroArt: det.isCollection ? Math.round(Math.max(132, Math.min(232, det.height * 0.26)) * det.a.ui) : 0
+    readonly property bool low: det.height < 520            // a low window: the head and the shelf give way, the songs keep their rows
+    readonly property int heroArt: det.isCollection ? Math.round(Math.max(det.low ? 104 : 132, Math.min(232, det.height * 0.26)) * det.a.ui) : 0
+    readonly property int shelf: det.low ? 58 : 112
 
     readonly property bool begin: det.kind === "queue" && !det.rows.length && !det.a.hasSession && det.a.tracks.length > 0
     Loader {
         x: -26; width: parent.width + 50; height: parent.height + 16       // from edge to edge, as the other walls
         active: det.begin; visible: active
-        sourceComponent: MediaBegin { app: det.a; title: qsTr("Up Next is empty"); body: qsTr("Play an album or playlist, or use Play next / Add to Up Next from any song's menu.") }
+        sourceComponent: MediaBegin { app: det.a; title: det.a.elsewhere.length ? det.a.elsewhereTitle : qsTr("Up Next is empty"); body: det.a.elsewhere.length ? det.a.elsewhereBody : qsTr("Play an album or playlist, or use Play next / Add to Up Next from any song's menu.") }
     }
     ColumnLayout {
         anchors.fill: parent
@@ -305,8 +307,8 @@ Item {
         MediaGrid {
             visible: det.kind === "artist" && det.coll !== null
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 112 + 62 : 0
-            app: det.a; kind: "album"; tile: 112; singleRow: true
+            Layout.preferredHeight: visible ? det.shelf + 62 : 0
+            app: det.a; kind: "album"; tile: det.shelf; singleRow: true
             items: det.kind === "artist" && det.coll ? (det.a.lib.albums || []).filter(function (x) {
                 for (var i = 0; i < x.paths.length; i++) { var t = det.a.byPath[x.paths[i]]; if (t && t.artist === det.coll.name) return true; }
                 return false;
@@ -315,8 +317,8 @@ Item {
         MediaGrid {
             visible: det.kind === "genre" && items.length > 0
             Layout.fillWidth: true
-            Layout.preferredHeight: visible ? 112 + 62 : 0
-            app: det.a; kind: "artist"; tile: 112; singleRow: true
+            Layout.preferredHeight: visible ? det.shelf + 62 : 0
+            app: det.a; kind: "artist"; tile: det.shelf; singleRow: true
             items: {
                 if (det.kind !== "genre" || !det.coll) return [];
                 var on = ({}), names = det.coll.artists || [];
@@ -343,13 +345,13 @@ Item {
             sortKey: det.sortKey.length ? det.sortKey : (det.kind === "album" ? "track" : "")
             sortDesc: det.sortDesc
             onSortRequested: function (k) { det.requestSort(k); }
-            emptyTitle: det.kind === "queue" ? qsTr("Up Next is empty") : det.kind === "playlist" ? qsTr("This playlist is empty")
+            emptyTitle: det.kind === "queue" ? (det.a.elsewhere.length ? det.a.elsewhereTitle : qsTr("Up Next is empty")) : det.kind === "playlist" ? qsTr("This playlist is empty")
                       : det.kind === "smart" ? qsTr("No song matches these rules yet")
                       : !det.a.tracks.length ? qsTr("Your library is empty") : qsTr("No songs here")
-            emptyBody: det.kind === "queue" ? qsTr("Play an album or playlist, or use Play next / Add to Up Next from any song's menu.")
+            emptyBody: det.kind === "queue" ? (det.a.elsewhere.length ? det.a.elsewhereBody : qsTr("Play an album or playlist, or use Play next / Add to Up Next from any song's menu."))
                      : det.kind === "playlist" ? qsTr("Drag songs onto this playlist in the rail, or use Add to playlist from any song's menu.")
                      : det.kind === "smart" ? qsTr("The playlist fills itself as soon as songs match.")
-                     : !det.a.tracks.length ? qsTr("Media lists the music in ~/Music and any folder you add. Drop music files on this window to play them now.") : ""
+                     : !det.a.tracks.length ? qsTr("Media lists the music in your music folder and any folder you add. Drop music files on this window to play them now.") : ""
             emptyAction: det.kind === "queue" && det.a.tracks.length ? qsTr("Shuffle the library") : (det.kind === "smart" ? qsTr("Edit rules")
                        : (!det.a.tracks.length && det.kind !== "playlist" && det.kind !== "queue" ? qsTr("Add a music folder…") : ""))
             onEmptyActivated: {

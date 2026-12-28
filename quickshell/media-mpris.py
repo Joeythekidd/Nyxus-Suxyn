@@ -16,6 +16,11 @@ WHY (app/media, 2026-11-30)
   Media needs and mpv cannot keep: finished listens (play counts, history)
   and the session (the queue and position, so Media can resume it).
 
+  And it watches the ends of the queue (T-0279): when the last song has ended it asks media-io.py to go on with more of the
+  library; Next and Previous with nowhere to go are media-io.py's too, so the bar, the media keys and the lock screen do what
+  the window does. A song that cannot be played is named, and when the drive with the music is gone the queue rests where it
+  was instead of running through to its end.
+
   It starts with the player (media-io.py play) and exits when the player
   does. Media's mpv is started with --load-scripts=no, so there is never a
   second MPRIS copy of the same player.
@@ -122,6 +127,13 @@ def _read_json(p: Path, default):
 
 
 class Bridge:
+    at, rest = 0, 0.0            # the song heard last, by its place, and how far, for a queue that came to rest
+    entry = None                 # the player's name for the song it opened last
+    reason = ""                  # why the last song ended
+    heard = False                # a song played since the queue went on the last time
+    good = ("", 0, 0.0)          # the last song that really played: path, place, how far
+    gone = False                 # the music went away under the player
+
     def __init__(self) -> None:
         self.st: dict = {}
         self.lib: dict = {}
@@ -135,6 +147,7 @@ class Bridge:
         self.cur_eof = False
         self.last_session = 0.0
         self.saved_list = ""
+        self.bad: list[str] = []               # songs that could not be played, until they are told
         self.loop = GLib.MainLoop()
         self.sock = socket.socket(socket.AF_UNIX)
         for _ in range(60):
@@ -160,6 +173,7 @@ class Bridge:
             self.send(["observe_property", i, prop])
         GLib.io_add_watch(self.sock.fileno(), GLib.PRIORITY_DEFAULT,
                           GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_sock)
+        GLib.timeout_add(300, lambda: self.tick() and False)
         GLib.timeout_add_seconds(2, self.tick)
 
     # ── mpv side ────────────────────────────────────────────────────────────
@@ -229,22 +243,37 @@ class Bridge:
             name = m.get("name")
             old = self.st.get(name)
             self.st[name] = m.get("data")
+            if name == "playlist-pos" and isinstance(m.get("data"), int) and m["data"] >= 0 and not self.gone:
+                self.at, self.rest = m["data"], 0.0
             if name == "path" and m.get("data") != old:
                 self.track_changed(old)
             self.emit_for(name)
+            if name == "idle-active" and m.get("data") is True:
+                self.came_to_rest()
+        elif ev == "start-file":
+            self.entry = m.get("playlist_entry_id")
+        elif ev == "file-loaded":
+            self.heard, self.gone = True, False
+            i, path = self.where(self.entry)
+            self.good = (path, i, 0.0)
         elif ev == "seek":
             self.seeking = True
         elif ev == "playback-restart" and self.seeking:
             self.seeking = False
             self.send(["get_property", "time-pos"], REQ_SEEKED)
         elif ev == "end-file":
-            if m.get("reason") == "eof":
+            self.reason = str(m.get("reason") or "")
+            if self.reason == "eof":
                 self.cur_eof = True
+            elif self.reason == "error":
+                self.failed(m.get("playlist_entry_id"))
         elif ev == "shutdown":
             self.quit()
         elif m.get("request_id") == REQ_POS:
             if m.get("error") == "success" and m.get("data") is not None:
                 self.cur_pos = float(m["data"])
+                if self.cur_path:              # also for a song that began before this program did
+                    self.heard, self.good = True, (self.cur_path, self.at, self.cur_pos)
         elif m.get("request_id") == REQ_SEEKED:
             if m.get("error") == "success" and m.get("data") is not None:
                 self.cur_pos = float(m["data"])
@@ -257,6 +286,88 @@ class Bridge:
             if time.time() - self.last_session > 10:
                 self.save_session()
         return True
+
+    # ── the ends of the queue, and songs that cannot be played ──────────────
+    def came_to_rest(self) -> None:
+        """Nothing plays any more. After the last song it goes on; a queue that was stopped or taken away stays as it is."""
+        if self.reason in ("eof", "error") and self.heard and not self.gone:
+            self.heard = False
+            self.ctl("on", "tell")
+        self.save_session()
+
+    def where(self, entry) -> tuple[int, str]:
+        """The place and the file of what the player calls `entry`."""
+        return next(((i, str(e.get("filename") or "")) for i, e in enumerate(self.st.get("playlist") or [])
+                     if isinstance(e, dict) and e.get("id") == entry), (self.at, self.cur_path))
+
+    def failed(self, entry) -> None:
+        first, path = self.where(entry)
+        if self.gone or not path:
+            return
+        if not self.bad:
+            GLib.timeout_add(900, self.say_bad)
+        self.bad.append(path)
+        if self.drive_gone(path):
+            was, at, pos = self.good
+            self.gone = True
+            self.at, self.rest = (at, pos) if was and not os.path.exists(was) else (first, 0.0)
+            self.send(["stop", "keep-playlist"])
+
+    @staticmethod
+    def drive_gone(path: str) -> bool:
+        """Not only this song is not there: the music folder it was in is not, or is empty (a drive that is not plugged in)."""
+        if "://" in path or os.path.exists(path):
+            return False
+        roots = [os.path.expanduser(str(d)).rstrip("/") for d in _read_json(CFG, {}).get("folders") or [] if d]
+        # the one it is in; else the folder right under the home (~/Music in whatever language), else its own
+        home = str(Path.home())
+        root = next((d for d in roots if path.startswith(d + "/")), "/".join(path.split("/")[:home.count("/") + 2]) if path.startswith(home + "/") else os.path.dirname(path))
+        try:
+            return not os.listdir(root)
+        except OSError:
+            return True
+
+    def say_bad(self) -> bool:
+        bad, self.bad = self.bad, []
+        if self.gone:
+            text = "The music is not there any more. Is its drive plugged in?"
+        elif len(bad) > 1:
+            text = f"{len(bad)} songs could not be played: {'their files are gone' if not any(os.path.exists(p) for p in bad) else 'their files are gone or damaged'}."
+        else:
+            name = bad[0] if "://" in bad[0] else f"“{self.record(bad[0]).get('title') or Path(bad[0]).stem}”"
+            text = f"{name} could not be played: " + ("the station does not answer." if "://" in bad[0] else
+                                                       "its file is damaged, or no music." if os.path.exists(bad[0]) else "its file is not there any more.")
+        self.word(text)
+        return False
+
+    @staticmethod
+    def word(text: str) -> None:
+        try:
+            subprocess.Popen(["notify-send", "-a", "Media", "-i", "nyxus-media", "-t", "6000", "Media", text], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            pass
+
+    def did(self, *cmds: list):
+        """The player's answers to these commands on a connection of their own, in one go: [(it did it, data)], or None."""
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(0.6)
+                s.connect(str(SOCK))
+                s.sendall("".join(json.dumps({"command": c, "request_id": i + 1}) + "\n" for i, c in enumerate(cmds)).encode())
+                out, buf = {}, b""
+                while len(out) < len(cmds):
+                    chunk = s.recv(65536)
+                    if not chunk:
+                        return None
+                    buf += chunk
+                    *lines, buf = buf.split(b"\n")
+                    for m in map(json.loads, filter(None, lines)):
+                        if m.get("request_id"):
+                            out[m["request_id"]] = (m.get("error") == "success", m.get("data"))
+                return [out[i + 1] for i in range(len(cmds))]
+        except (OSError, ValueError):
+            return None
 
     # ── records Media keeps ─────────────────────────────────────────────────
     def finish(self, path: str) -> None:
@@ -288,7 +399,9 @@ class Bridge:
         # The whole queue is kept (T-0169: the first 5,000 of 30,000 with the place in all of them resumed another song), and so it
         # is written only when it is another one: 4 MB every ten seconds would be over a gigabyte an hour.
         name = hashlib.sha1("\n".join(paths).encode("utf-8", "surrogatepass")).hexdigest()
-        at = {"list": name, "index": int(self.st.get("playlist-pos") or 0), "pos": round(self.cur_pos, 1), "t": int(time.time())}
+        now = self.st.get("playlist-pos")
+        quiet = self.gone or self.st.get("idle-active") or not isinstance(now, int) or now < 0      # at rest: the song heard last, from its start
+        at = {"list": name, "index": max(0, min(self.at if quiet else now, len(paths) - 1)), "pos": round(self.rest if quiet else self.cur_pos, 1), "t": int(time.time())}
         try:
             DATA.mkdir(parents=True, exist_ok=True)
             if name != self.saved_list or not SESSION.exists():
@@ -391,10 +504,8 @@ class Bridge:
                     "audio/mpeg", "audio/flac", "audio/x-flac", "audio/ogg", "audio/opus", "audio/mp4",
                     "audio/aac", "audio/x-wav", "audio/x-aiff", "audio/x-ape", "audio/x-wavpack"]),
             }.get(name)
-        idx = int(self.st.get("playlist-pos") or 0)
         cnt = int(self.st.get("playlist-count") or 0)
         loaded = bool(self.st.get("path")) and not self.st.get("idle-active")
-        loop_all = self.loop_status() == "Playlist"
         if name == "Position":
             v = self.ask("time-pos") if loaded else 0
             return GLib.Variant("x", int(float(v or 0) * 1e6))
@@ -407,8 +518,9 @@ class Bridge:
             "Metadata": GLib.Variant("a{sv}", self.metadata()),
             "Volume": GLib.Variant("d", float(self.st.get("volume") or 0) / 100.0),
             "MinimumRate": GLib.Variant("d", 0.5), "MaximumRate": GLib.Variant("d", 2.0),
-            "CanGoNext": GLib.Variant("b", loaded and (idx + 1 < cnt or loop_all)),
-            "CanGoPrevious": GLib.Variant("b", loaded and (idx > 0 or loop_all)),
+            # also at the last and the first song: it goes on with more of the library, or the press is answered with a word
+            "CanGoNext": GLib.Variant("b", loaded or cnt > 0),
+            "CanGoPrevious": GLib.Variant("b", loaded or cnt > 0),
             "CanPlay": GLib.Variant("b", cnt > 0), "CanPause": GLib.Variant("b", loaded),
             "CanSeek": GLib.Variant("b", loaded and float(self.st.get("duration") or 0) > 0),
             "CanControl": GLib.Variant("b", True),
@@ -448,16 +560,20 @@ class Bridge:
         elif method == "Quit":
             self.send(["quit"])
         elif method == "Next":
-            self.send(["playlist-next", "weak"])
+            r = self.did(["playlist-next", "weak"])
+            if r and not r[0][0]:
+                self.ctl("next", "tell")
         elif method == "Previous":
             # Like every desktop player: past 3 s, back to the start of this song.
             pos = self.ask("time-pos") or 0
             if float(pos) > 3:
                 self.send(["seek", 0, "absolute"])
             else:
-                self.send(["playlist-prev", "weak"])
+                self.ctl("prev", "tell")
         elif method == "Pause":
             self.send(["set_property", "pause", True])
+        elif method in ("Play", "PlayPause") and self.st.get("idle-active") and self.st.get("playlist-count"):
+            self.ctl("play", "tell")
         elif method == "Play":
             self.send(["set_property", "pause", False])
         elif method == "PlayPause":

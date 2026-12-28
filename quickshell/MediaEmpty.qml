@@ -56,14 +56,14 @@ Item {
                     color: Theme.swaW
                     scale: goTap.pressed ? 0.97 : goHov.hovered ? 1.03 : 1
                     Behavior on scale { NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutCubic } }
-                    function act() { if (em.failed || em.away) em.a.refresh(); else em.a.addLibraryFolder(); }
+                    function act() { if (em.failed || em.away) em.a.look(); else em.a.addLibraryFolder(); }
                     activeFocusOnTab: true
                     Keys.onReturnPressed: go.act()
                     Keys.onSpacePressed: go.act()
                     Accessible.role: Accessible.Button
                     Accessible.name: goT.text
                     Accessible.onPressAction: go.act()
-                    Text { id: goT; anchors.centerIn: parent; textFormat: Text.PlainText; text: em.failed || em.away ? (em.a.loading ? qsTr("Reading…") : qsTr("Try again")) : qsTr("Add music folder"); color: Theme.swaOnyx; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { id: goT; anchors.centerIn: parent; textFormat: Text.PlainText; text: em.failed || em.away ? (em.a.loading || em.a.looking ? qsTr("Reading…") : qsTr("Try again")) : qsTr("Add music folder"); color: Theme.swaOnyx; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     FocusRing { anchors.fill: parent; anchors.margins: -4; radius: 26; active: go.activeFocus }
                     HoverHandler { id: goHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: goTap; onTapped: go.act() }

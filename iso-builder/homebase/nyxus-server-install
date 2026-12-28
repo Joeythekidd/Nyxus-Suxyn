@@ -14,14 +14,18 @@ plain Arch with pacstrap (needs network), NOT the Nyxus desktop:
 
   nyxus-server-install --disk /dev/nvme0n1 --user NAME --password-stdin --yes \
       [--hostname nyxus-server] [--timezone UTC] [--locale en_US.UTF-8] \
-      [--keymap us] [--encrypt [--tpm2]] [--nyxus-repo-conf FILE] [--extra PKG ...]
+      [--keymap us] [--encrypt [--tpm2 [--tpm2-no-pin]]] [--nyxus-repo-conf FILE] [--extra PKG ...]
 
   --password-stdin  the user's password is the first line of stdin (never argv).
                     Root gets no password (locked); SSH is key-only.
   --encrypt         LUKS2 root. A recovery key is printed ONCE between
                     RECOVERY-KEY-BEGIN/END. Without --tpm2 the disk asks for it
                     at every boot, so --encrypt alone is for attended machines.
-  --tpm2            enrol TPM2 (PCR 7): the disk unlocks itself on this machine.
+  --tpm2            enrol TPM2 (PCR 7) with a PIN: this machine's chip and the PIN
+                    together open the disk. The PIN is the second line of stdin.
+  --tpm2-no-pin     with --tpm2: no PIN, the disk unlocks itself. Refused unless
+                    Secure Boot is on: without it PCR 7 is the same for any
+                    system that is started, so a thief's USB stick gets the key.
   --nyxus-repo-conf a pacman.conf fragment ([nyxus] section) appended to the
                     target's /etc/pacman.conf, for nyxus-backup and tools. Optional.
 
@@ -63,13 +67,31 @@ def die(msg: str) -> None:
     sys.exit(1)
 
 
-def run(cmd, check=True, input=None, chroot=False, quiet=False):
+def secure_boot_on(efivars: Path = Path("/sys/firmware/efi/efivars")) -> bool:
+    """On, and out of Setup Mode (where anybody may enrol keys). What cannot be read counts as off."""
+    def value(name: str) -> int | None:
+        try:
+            data = (efivars / f"{name}-8be4df61-93ca-11d2-aa0d-00e098032b8c").read_bytes()
+        except OSError:
+            return None
+        return data[4] if len(data) == 5 else None             # four bytes of attributes, then the value
+    return value("SecureBoot") == 1 and value("SetupMode") == 0
+
+
+def tpm2_enroll(rootp: str, pin: str) -> tuple[list[str], dict[str, str] | None]:
+    """(command, environment) that puts a key into the TPM. The PIN goes through the environment, never argv."""
+    cmd = ["systemd-cryptenroll", f"--unlock-key-file={KEYFILE}", "--tpm2-device=auto", "--tpm2-pcrs=7",
+           f"--tpm2-with-pin={'yes' if pin else 'no'}", rootp]
+    return cmd, {**os.environ, "NEWPIN": pin} if pin else None
+
+
+def run(cmd, check=True, input=None, chroot=False, quiet=False, env=None):
     argv = ["bash", "-c", cmd] if isinstance(cmd, str) else list(cmd)
     if chroot:
         argv = ["arch-chroot", str(MNT)] + argv
     if not quiet:
         log("$ " + " ".join(shlex.quote(a) for a in argv)[:300])
-    r = subprocess.run(argv, input=input, text=True, capture_output=True)
+    r = subprocess.run(argv, input=input, text=True, capture_output=True, env=env)
     if r.stdout.strip() and not quiet:
         print(r.stdout.rstrip()[-1500:], flush=True)
     if r.returncode != 0:
@@ -102,6 +124,7 @@ def main() -> None:
     ap.add_argument("--keymap", default="us")
     ap.add_argument("--encrypt", action="store_true")
     ap.add_argument("--tpm2", action="store_true")
+    ap.add_argument("--tpm2-no-pin", action="store_true")
     ap.add_argument("--nyxus-repo-conf")
     ap.add_argument("--extra", nargs="*", default=[])
     ap.add_argument("--yes", action="store_true")
@@ -115,6 +138,10 @@ def main() -> None:
         die("--tpm2 needs --encrypt")
     if a.tpm2 and not Path("/dev/tpmrm0").exists():
         die("--tpm2 asked for, but there is no TPM2 (/dev/tpmrm0)")
+    if a.tpm2_no_pin and not a.tpm2:
+        die("--tpm2-no-pin needs --tpm2")
+    if a.tpm2_no_pin and not secure_boot_on():
+        die("--tpm2-no-pin needs Secure Boot on and out of Setup Mode: without it any system that is started gets the key")
     if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", a.user) or a.user in ("root", "nyx"):
         die(f"invalid user name: {a.user}")
     if not re.fullmatch(r"[A-Za-z0-9-]{1,63}", a.hostname):
@@ -128,6 +155,9 @@ def main() -> None:
     password = sys.stdin.readline().rstrip("\n")
     if len(password) < 8:
         die("password must be at least 8 characters")
+    pin = sys.stdin.readline().rstrip("\n") if a.tpm2 and not a.tpm2_no_pin else ""
+    if a.tpm2 and not a.tpm2_no_pin and len(pin) < 6:
+        die("--tpm2 needs a PIN of at least 6 characters on the second line of stdin (or --tpm2-no-pin, with Secure Boot on)")
     if not a.yes:
         die("refusing to wipe without --yes")
     if subprocess.run(["bash", "-c", "getent hosts archlinux.org >/dev/null"]).returncode != 0:
@@ -274,7 +304,8 @@ def main() -> None:
         r = run(["systemd-cryptenroll", f"--unlock-key-file={KEYFILE}", "--recovery-key", rootp], quiet=True)
         recovery = (r.stdout.strip().splitlines() or [""])[-1].strip()
         if a.tpm2:
-            run(["systemd-cryptenroll", f"--unlock-key-file={KEYFILE}", "--tpm2-device=auto", "--tpm2-pcrs=7", rootp])
+            cmd, env = tpm2_enroll(rootp, pin)
+            run(cmd, env=env)
         run(["cryptsetup", "luksRemoveKey", "--batch-mode", "--key-file", str(KEYFILE), rootp])
         KEYFILE.unlink(missing_ok=True)
 

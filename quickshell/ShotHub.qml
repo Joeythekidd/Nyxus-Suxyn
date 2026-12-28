@@ -5,7 +5,8 @@ pragma ComponentBehavior: Bound
 // options behind it (folder, filename template, format, pointer, sound). The editor is ShotEditor.qml.
 //
 // Kit: AppSeg (pages, the delay, what happens after, filters), AppGhost + AppBar (the action bar), AppCap,
-// SetRow / SetCard (the shell's own row and section), AppSheet (the one confirm). 560 x 480 is the window.
+// BoardFrame (every panel), AppSheet (the one confirm). 560 x 480 is the window; from 900 px on the pages stand in panels
+// side by side, down to the window's foot (T-0266). The Capture page is handed in (`captureFace`): Screenshot.qml builds it.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -26,6 +27,8 @@ AppWindow {
     implicitHeight: 480
     minimumSize: Qt.size(480, 400)
 
+    property Component captureFace: null          // the Capture page (Screenshot.qml); it may answer `key(ev)` before the hub does
+
     signal annotateRequested(string path)
     signal pinRequested(string path)
     signal viewerRequested(string path)
@@ -40,13 +43,36 @@ AppWindow {
     property var p: hub.defaults
     function pref(k) { return hub.p[k] !== undefined ? hub.p[k] : hub.defaults[k]; }
     function setPref(k, v) {
+        hub.prefQ.push({ k: k, v: v, was: hub.p[k] });
+        hub.showPref(k, v);
+        hub.savePref();
+    }
+    function showPref(k, v) {
         var n = {};
         for (var a in hub.p) n[a] = hub.p[a];
-        n[k] = v;
+        if (v === undefined) delete n[k]; else n[k] = v;
         hub.p = n;
-        Quickshell.execDetached(["python3", Quickshell.shellPath("screenshot-io.py"), "setpref", k, JSON.stringify(v)]);
-        if (k === "folder" || k === "format") hub.refresh();
     }
+    // One after the other, and each with an answer (T-0276): what was not saved goes back to what it was, and says so.
+    property var prefQ: []
+    readonly property bool saving: prefAsk.open || recCmd.open || wallAsk.open      // the window is kept built until these have ended
+    function savePref() {
+        if (!prefAsk.open && hub.prefQ.length) prefAsk.put(["python3", hub.io(), "setpref", hub.prefQ[0].k, JSON.stringify(hub.prefQ[0].v)]);
+    }
+    HelperAsk {
+        id: prefAsk
+        onAnswered: function (text) {
+            var j = hub.said(text), q = hub.prefQ.shift(), next = hub.prefQ.filter(function (x) { return x.k === q.k; })[0];
+            if (j.ok) { if (q.k === "folder" || q.k === "format") hub.refresh(); }
+            else {
+                if (next) next.was = q.was; else hub.showPref(q.k, q.was);
+                hub.status = j.error ? qsTr("Not saved: %1").arg(j.error) : qsTr("Not saved: no answer came.");
+            }
+            hub.savePref();
+        }
+    }
+    // what a helper said; {} when that is no answer
+    function said(text) { try { return JSON.parse(text) || {}; } catch (e) { return {}; } }
     FileView {
         id: prefFile
         path: hub.home + "/.config/nyxus/screenshot.json"
@@ -60,12 +86,14 @@ AppWindow {
                 var j = JSON.parse(prefFile.text()), n = {};
                 for (var a in hub.defaults) n[a] = hub.defaults[a];
                 for (var b in j) n[b] = j[b];
+                hub.prefQ.forEach(function (q) { n[q.k] = q.v; });          // on their way there
                 hub.p = n;
             } catch (e) { }
         }
     }
     readonly property int delay: hub.pref("delay")
     readonly property bool narrow: hub.width < 520
+    readonly property bool wide: hub.width >= 900 && hub.height >= 640
 
     // ── the library ─────────────────────────────────────────────────
     property var shots: []
@@ -73,6 +101,14 @@ AppWindow {
     property int libToday: 0
     property real libBytes: 0
     property string libDir: ""
+    readonly property bool libKnown: hub.libDir !== ""      // the list has been read: before that no figure is shown for it
+    property string libFault: ""                            // why the last reading of it failed (T-0276)
+    readonly property bool libEmpty: hub.libKnown && hub.libFault === "" && hub.shots.length === 0
+    property var peek: null                  // the capture under the pointer, told in the head line
+    property double now: Date.now()          // the drawn day moves on while the window is open
+    Timer { interval: 20000; repeat: true; running: hub.open; triggeredOnStart: true; onTriggered: hub.now = Date.now() }
+    readonly property string todayKey: Qt.formatDate(new Date(hub.now), "yyyy-MM-dd")
+    property int recCols: 3                  // how many captures stand side by side on the Recents page
     property string selPath: ""
     property string status: ""
     property string page: "capture"
@@ -105,7 +141,7 @@ AppWindow {
     }
 
     function io() { return Quickshell.shellPath("screenshot-io.py"); }   // the running tree, wherever it is installed
-    function refresh() { recProc.running = false; recProc.running = true; }
+    function refresh() { recAsk.put(["python3", hub.io(), "recents", "120", "all"]); }
     onOpenChanged: if (open) hub.refresh(); else uiLinger.restart()
 
     function dayLabel(d) {
@@ -182,6 +218,7 @@ AppWindow {
         id: hideTimer
         interval: 220
         onTriggered: {
+            hub.capOut = true;
             if (hub.pending === "scroll") {
                 scrollProc.command = ["python3", hub.io(), "scroll"].concat(hub.scrollRegion !== "" ? [hub.scrollRegion] : []);
                 hub.scrollRegion = "";
@@ -195,33 +232,36 @@ AppWindow {
         }
     }
     function rec(kind) {
-        recCmd.command = ["python3", hub.io(), "record", kind];
-        recCmd.running = false;
-        recCmd.running = true;
-        if (kind === "stop") hub.status = qsTr("Recording stop sent.");
-        else { Bus.screenshotOpen = false; hub.status = qsTr("Recording…"); }
+        recCmd.put(["python3", hub.io(), "record", kind], kind);
+        hub.status = "";                       // that it records is told by the recorder's own mark (RecordWatch)
+        if (kind !== "stop") Bus.screenshotOpen = false;
     }
 
-    Process {
-        id: recProc
-        running: false
-        command: ["python3", hub.io(), "recents", "120", "all"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var j = JSON.parse(String(this.text));
-                    hub.shots = j.shots || [];
-                    hub.libCount = j.count || 0;
-                    hub.libToday = j.today || 0;
-                    hub.libBytes = j.bytes || 0;
-                    hub.libDir = j.dir || "";
-                } catch (e) { }
-            }
+    HelperAsk {
+        id: recAsk
+        limit: 20000
+        onAnswered: function (text) {
+            var j = hub.said(text);
+            if (j.ok !== true || !Array.isArray(j.shots) || !j.dir) { hub.libFault = j.error || qsTr("The captures could not be read."); return; }
+            hub.shots = j.shots;
+            hub.libCount = j.count || 0;
+            hub.libToday = j.today || 0;
+            hub.libBytes = j.bytes || 0;
+            hub.libDir = j.dir;
+            hub.libFault = "";
         }
+    }
+    // A capture ends with an answer or without one. Without one the window comes back and says so (T-0276).
+    property bool capOut: false
+    function capEnded(p) {
+        if (p.running || !hub.capOut) return;
+        hub.scrolling = false;
+        hub.capDone({ ok: false });
     }
     Process {
         id: capProc
         running: false
+        onRunningChanged: if (!capProc.running) Qt.callLater(hub.capEnded, capProc)
         command: ["true"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -249,11 +289,11 @@ AppWindow {
                 else { hub.scrolling = false; hub.capDone(j); }
             }
         }
-        onExited: if (hub.scrolling) { hub.scrolling = false; hub.pending = ""; Bus.screenshotOpen = true; }
+        onRunningChanged: if (!scrollProc.running) Qt.callLater(hub.capEnded, scrollProc)
     }
     property string scrollGeom: ""
     function capDone(j) {
-        var mode = hub.pending;
+        hub.capOut = false;
         hub.pending = "";
         if (j.ok && j.path) {
             hub.status = qsTr("Saved %1").arg(j.path.replace(/^.*\//, "")) + (j.frames ? qsTr("  ·  %1 frames, %2 px tall").arg(j.frames).arg(j.h) : "") + (hub.pref("copy") ? qsTr("  ·  copied") : "");
@@ -274,7 +314,20 @@ AppWindow {
         Bus.screenshotOpen = true;
         hub.refresh();
     }
-    Process { id: recCmd; running: false; command: ["true"] }
+    HelperAsk {
+        id: recCmd
+        onAnswered: function (text, kind) {
+            var j = hub.said(text);
+            if (j.ok) { if (kind === "stop") hub.status = qsTr("Recording stop sent."); return; }
+            hub.status = j.error || (kind === "stop" ? qsTr("The recorder could not be stopped.") : qsTr("The recording did not start."));
+            Bus.screenshotOpen = true;
+        }
+    }
+    HelperAsk {
+        id: wallAsk
+        limit: 30000
+        onAnswered: function (text) { var j = hub.said(text); hub.status = j.ok ? qsTr("Wallpaper set") : j.error || qsTr("The wallpaper was not set."); }
+    }
 
     Py { id: pyA }
     Py { id: pyB }
@@ -303,7 +356,7 @@ AppWindow {
     function trashShot(path) {
         pyB.call(["trash", path], function (j) {
             hub.status = j.ok ? qsTr("Moved to the Trash") : j.error;
-            if (hub.selPath === path) hub.selPath = "";
+            if (j.ok && hub.selPath === path) hub.selPath = "";
             hub.refresh();
         });
     }
@@ -319,7 +372,7 @@ AppWindow {
             { label: qsTr("Pin to screen"), icon: "shot-pin", action: function () { hub.pinRequested(s.path); } },
             { label: qsTr("Share to folder"), icon: "share", action: function () { hub.shareShot(s); } },
             { label: qsTr("Show in Files"), icon: "folder", action: function () { hub.reveal(s.path); } },
-            { label: qsTr("Set as wallpaper"), icon: "img", action: function () { Quickshell.execDetached(["nyxus-context-menu.sh", "act", "wallpaper", s.path]); hub.status = qsTr("Wallpaper set"); } },
+            { label: qsTr("Set as wallpaper"), icon: "img", action: function () { hub.status = qsTr("Setting the wallpaper…"); wallAsk.put(["python3", Quickshell.shellPath("viewer-io.py"), "wallpaper", s.path]); } },
             { separator: true },
             { label: qsTr("Move to Trash"), icon: "trash", hint: "Del", danger: true, confirm: false, why: "asks-itself", action: function () { hub.askTrash = s.path; } }
         ];
@@ -327,7 +380,7 @@ AppWindow {
 
     // ── Phase 10: the keyboard, everywhere in the hub ─────────────────
     // Capture page: R region · W window · S screen · L last region · T copy text · P scrolling page · C colour.
-    // Recents: arrows move (three across), Home/End, Enter annotates, Space opens in Photos, Ctrl+C copies the
+    // Recents: arrows move (by one and by row), Home/End, Enter annotates, Space opens in Photos, Ctrl+C copies the
     // image, Ctrl+Shift+C the path, Delete asks to trash, Menu / Shift+F10 the shot's menu. Ctrl+1..3 pages.
     function moveSel(d) {
         var v = hub.view;
@@ -348,8 +401,8 @@ AppWindow {
         var s = hub.selShot;
         if (k === Qt.Key_Right) { hub.moveSel(1); return true; }
         if (k === Qt.Key_Left) { hub.moveSel(-1); return true; }
-        if (k === Qt.Key_Down) { hub.moveSel(3); return true; }
-        if (k === Qt.Key_Up) { hub.moveSel(-3); return true; }
+        if (k === Qt.Key_Down) { hub.moveSel(hub.recCols); return true; }
+        if (k === Qt.Key_Up) { hub.moveSel(-hub.recCols); return true; }
         if (k === Qt.Key_Home) { hub.moveSel(-1e6); return true; }
         if (k === Qt.Key_End) { hub.moveSel(1e6); return true; }
         if (!s) return false;
@@ -365,90 +418,64 @@ AppWindow {
     function fileUri(p) { return "file://" + encodeURI(String(p)).replace(/#/g, "%23").replace(/\?/g, "%3F"); }
 
     // ══════════════════════════════════════════════════════════════
-    component ModeTile: Item {
-        id: mt
-        property string mode: ""
-        property string glyph: ""
-        property string label: ""
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        Layout.preferredHeight: 76
-        opacity: hub.busy ? 0.5 : 1
-        RoseFace {
-            asWell: true; roseRadius: Theme.rPlate
-            id: face
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
-            border.width: Theme.hair
-            border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
-            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: face.radius; hovered: mtHov.hovered; pressed: mtTap.pressed }
+    // what is going on, in two lines, and what can be done about it
+    component HeadWords: Column {
+        id: hw
+        property bool full: true              // false: a narrow place, the short form
+        spacing: Theme.s1
+        Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: hub.counting ? qsTr("%1 in %2…").arg(hub.modeNames[hub.pending] || "").arg(hub.remaining)
+                : hub.busy ? qsTr("Waiting for your %1…").arg((hub.modeNames[hub.pending] || "").toLowerCase())
+                : RecordWatch.active ? qsTr("Recording the screen") : qsTr("Ready to capture")
+            color: Theme.swaText
+            font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
+            renderType: Theme.textCrisp
         }
-        Column {
-            x: Math.round((parent.width - width) / 2)
-            y: Math.round((parent.height - height) / 2)
-            spacing: Theme.s3
-            SetGlyph { plain: Theme.mxBleed; mx: Theme.mx
-                anchors.horizontalCenter: parent.horizontalCenter
-                name: mt.glyph
-                size: 32
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                textFormat: Text.PlainText
-                text: mt.label
-                color: Theme.swaTextValue
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tBody
-                font.weight: Font.Medium
-                renderType: Theme.textCrisp
-            }
+        Text {
+            width: parent.width
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: hub.peek ? hub.info(hub.peek) + "  ·  " + hub.peek.name
+                : hub.status !== "" ? hub.status
+                : hub.libFault !== "" ? hub.libFault
+                : hub.latest ? qsTr("Latest  ·  %1").arg(hw.full ? hub.info(hub.latest) : [hub.dims(hub.latest), hub.ago(hub.latest.mtime)].filter(String).join("  ·  "))
+                : qsTr("Pictures go to %1").arg(hub.pref("folder").replace(hub.home, "~"))
+            color: Theme.swaTextMuted
+            font.family: Theme.fUi; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
+            renderType: Theme.textCrisp
         }
-        HoverHandler { id: mtHov; enabled: !hub.busy; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: mtTap; enabled: !hub.busy; onTapped: hub.shoot(mt.mode) }
     }
-
-    component MiniTile: Item {
-        id: mn
-        property string mode: ""
-        property string glyph: ""
-        property string label: ""
-        Layout.fillWidth: true
-        Layout.preferredWidth: 1
-        Layout.preferredHeight: Theme.instBtnH
-        opacity: hub.busy ? 0.5 : 1
-        RoseFace { bare: Theme.mxBleed; SwaPlate {}
-            pressed: rfTap1.pressed; hot: mnHov.hovered
-            id: mface
-            anchors.fill: parent
-            radius: Theme.r1
-            color: Theme.soften(Theme.swaTextLabel, mnHov.hovered ? Theme.aRim : 0.08)
-            border.width: Theme.hair
-            border.color: Theme.soften(Theme.swaSeamInk, mnHov.hovered ? Theme.aFocus : 0.6)
+    component HeadTail: Row {
+        spacing: Theme.s4
+        SetPill {
+            anchors.verticalCenter: parent.verticalCenter
+            text: hub.counting ? qsTr("Counting") : hub.busy ? qsTr("Armed") : RecordWatch.active ? qsTr("Recording") : qsTr("Ready")
+            level: hub.counting || hub.busy ? 1 : RecordWatch.active ? 2 : 0
         }
-        Row {
-            x: Math.round((parent.width - width) / 2)
-            y: Math.round((parent.height - height) / 2)
-            spacing: Theme.s3
-            SetGlyph { mx: Theme.mx; anchors.verticalCenter: parent.verticalCenter; name: mn.glyph; size: 16; color: mnHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: mn.label
-                color: Theme.swaTextValue
-                font.family: Theme.swaNum; font.features: Theme.swaTnum
-                font.pixelSize: Theme.tLabel
-                font.weight: Font.Medium
-                renderType: Theme.textCrisp
-            }
-        }
-        HoverHandler { id: mnHov; enabled: !hub.busy; cursorShape: Qt.PointingHandCursor }
-        TapHandler { id: rfTap1; enabled: !hub.busy; onTapped: hub.shoot(mn.mode) }
+        AppGhost { visible: hub.latest !== null && !hub.busy; text: qsTr("Annotate"); icon: "pen"; ghost: true; onClicked: hub.annotateRequested(hub.latest.path) }
+        AppGhost { visible: hub.busy; text: qsTr("Cancel"); ghost: true; danger: true; onClicked: hub.cancelPending() }
     }
-
+    // a name and what it says, close together
+    component Fact: Item {
+        id: fact
+        property string name: ""
+        property string said: ""
+        property int nameW: 76
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        implicitHeight: 24
+        Layout.minimumHeight: 22
+        Layout.maximumHeight: 34
+        MbT { id: factN; anchors.verticalCenter: parent.verticalCenter; px: 12; tone: 2; text: fact.name; width: Math.min(Math.ceil(implicitWidth), fact.nameW); elide: Text.ElideRight }
+        MbT { x: fact.nameW + Theme.s4; anchors.verticalCenter: parent.verticalCenter; width: fact.width - x; elide: Text.ElideMiddle; px: 12; tone: 0; text: fact.said }
+    }
     component Cell: Item {
         id: cell
         property var s: null
+        property bool named: false              // its file name stands under it, not its hour and size
         readonly property bool on: hub.selPath === cell.s.path
         readonly property real thumbH: Math.round(width * 0.58)
         implicitHeight: cell.thumbH + Theme.s3 + Theme.tCaption + Theme.s4 + 4
@@ -476,20 +503,22 @@ AppWindow {
                 id: cellImg
                 anchors.fill: parent
                 anchors.margins: cell.on ? 2 : 0
-                source: "file://" + cell.s.path
-                sourceSize.width: 360
-                sourceSize.height: 240
+                source: hub.fileUri(cell.s.path)
+                sourceSize.width: cell.width > 380 ? 960 : 480
+                sourceSize.height: cell.width > 380 ? 600 : 300
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 smooth: true
             }
+            MbT { visible: cellImg.status === Image.Error; anchors.centerIn: parent; width: Math.min(implicitWidth, cell.width - Theme.s4); elide: Text.ElideRight; px: 11; tone: 2; text: qsTr("Cannot be shown") }
             HoverWash { rose: Theme.rose; anchors.fill: parent; radius: tface.radius; hovered: cHov.hovered; pressed: cTap.pressed }
         }
         Text {
             x: 0
             y: cell.thumbH + Theme.s3
             width: cell.width
-            text: Qt.formatTime(new Date(cell.s.mtime * 1000), Prefs.timeFmt) + (hub.dims(cell.s) !== "" ? "   " + hub.dims(cell.s) : "")
+            textFormat: Text.PlainText
+            text: cell.named ? cell.s.name : Qt.formatTime(new Date(cell.s.mtime * 1000), Prefs.timeFmt) + (hub.dims(cell.s) !== "" ? "   " + hub.dims(cell.s) : "")
             color: cell.on ? Theme.swaTextValue : Theme.swaTextSoft
             font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption + 1
@@ -506,7 +535,7 @@ AppWindow {
             Drag.supportedActions: Qt.CopyAction
             Drag.proposedAction: Qt.CopyAction
             Drag.active: cDragH.active
-            Drag.imageSource: "file://" + cell.s.path
+            Drag.imageSource: hub.fileUri(cell.s.path)
             Drag.mimeData: ({ "text/uri-list": hub.fileUri(cell.s.path) + "\r\n" })
             Drag.onDragFinished: { cDrag.x = 0; cDrag.y = 0; }
         }
@@ -536,22 +565,36 @@ AppWindow {
             function ocr(path) { ocrSheet.open(path, ""); }
             ColumnLayout {
                 id: keyHost
+                readonly property var deck: capFace.item       // the Capture page answers a key before the hub does
                 anchors.fill: parent
                 spacing: Theme.s4
                 focus: true
-                Keys.onPressed: function (ev) { ev.accepted = hub.onKey(ev); }
+                Keys.onPressed: function (ev) {
+                    ev.accepted = (hub.page === "capture" && keyHost.deck !== null && keyHost.deck.key(ev)) || hub.onKey(ev);
+                }
 
                 Item {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: Theme.instBtnH
+                    Layout.preferredHeight: hub.wide ? 40 : Theme.instBtnH
+                    HeadWords { visible: hub.wide; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter; width: pages.x - x - Theme.s6 }
                     AppSeg {
+                        id: pages
                         x: Math.round((parent.width - width) / 2)
+                        anchors.verticalCenter: parent.verticalCenter
                         options: [{ value: "capture", label: qsTr("Capture") },
                                   { value: "recents", label: qsTr("Recents") + (hub.libToday > 0 ? "  " + hub.libToday : "") },
                                   { value: "options", label: qsTr("Options") }]
                         value: hub.page
                         onSelected: function (v) { hub.page = v; }
                     }
+                    HeadTail { visible: hub.wide; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
+                }
+                Item {
+                    visible: !hub.wide && hub.page === "capture"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 36
+                    HeadWords { full: !hub.narrow; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter; width: smallTail.x - x - Theme.s5 }
+                    HeadTail { id: smallTail; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
                 }
 
                 StackLayout {
@@ -560,128 +603,7 @@ AppWindow {
                     currentIndex: hub.page === "capture" ? 0 : hub.page === "recents" ? 1 : 2
 
                     // ── CAPTURE ─────────────────────────────────────────────
-                    Item {
-                        Flickable {
-                            id: capFlick
-                            anchors.fill: parent
-                            anchors.rightMargin: capFlick.contentHeight > capFlick.height + 1 ? Theme.s4 : 0
-                            clip: true
-                            contentWidth: width
-                            contentHeight: capCol.implicitHeight
-                            boundsBehavior: Flickable.StopAtBounds
-                            ColumnLayout {
-                                id: capCol
-                                width: capFlick.width
-                                spacing: Theme.s4
-
-                                SetRow {
-                                    id: head
-                                    readonly property bool rec: RecordWatch.active
-                                    title: hub.counting ? qsTr("%1 in %2…").arg(hub.modeNames[hub.pending] || "").arg(hub.remaining)
-                                         : hub.busy ? qsTr("Waiting for your %1…").arg((hub.modeNames[hub.pending] || "").toLowerCase())
-                                         : head.rec ? qsTr("Recording the screen") : qsTr("Ready to capture")
-                                    sub: hub.status !== "" ? hub.status
-                                       : hub.latest ? qsTr("Latest  ·  %1").arg(hub.info(hub.latest))
-                                       : qsTr("Pictures go to %1").arg(hub.pref("folder").replace(hub.home, "~"))
-                                    chip: hub.counting ? qsTr("Counting") : hub.busy ? qsTr("Armed") : head.rec ? qsTr("Recording") : qsTr("Ready")
-                                    chipTone: hub.counting || hub.busy ? "warn" : head.rec ? "hot" : "ok"
-                                    lead: [
-                                        Rectangle {
-                                            id: lth
-                                            anchors.fill: parent
-                                            radius: Theme.r1
-                                            color: Theme.swaVoid
-                                            border.width: Theme.hair
-                                            border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
-                                            clip: true
-                                            Image {
-                                                anchors.fill: parent
-                                                source: hub.latest ? "file://" + hub.latest.path : ""
-                                                sourceSize.width: 128
-                                                sourceSize.height: 96
-                                                fillMode: Image.PreserveAspectCrop
-                                                asynchronous: true
-                                                visible: hub.latest !== null
-                                            }
-                                            SetGlyph { mx: Theme.mx
-                                                visible: hub.latest === null
-                                                anchors.centerIn: parent
-                                                name: "cam"
-                                                size: 16
-                                            }
-                                        }
-                                    ]
-                                    AppGhost {
-                                        visible: hub.latest !== null && !hub.busy
-                                        text: qsTr("Annotate")
-                                        icon: "pen"
-                                        ghost: true
-                                        onClicked: hub.annotateRequested(hub.latest.path)
-                                    }
-                                    AppGhost {
-                                        visible: hub.busy
-                                        text: qsTr("Cancel")
-                                        ghost: true
-                                        danger: true
-                                        onClicked: hub.cancelPending()
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.s4
-                                    ModeTile { mode: "region"; glyph: "shot-region"; label: qsTr("Region") }
-                                    ModeTile { mode: "window"; glyph: "win"; label: qsTr("Window") }
-                                    ModeTile { mode: "fullscreen"; glyph: "display"; label: qsTr("Screen") }
-                                }
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: Theme.s4
-                                    MiniTile { mode: "lastregion"; glyph: "shot-lastregion"; label: qsTr("Last region") }
-                                    MiniTile { mode: "text"; glyph: "shot-ocr"; label: qsTr("Copy text") }
-                                    MiniTile { mode: "scroll"; glyph: "shot-scroll"; label: qsTr("Scrolling") }
-                                    MiniTile { mode: "eyedrop"; glyph: "brush"; label: qsTr("Colour") }
-                                }
-
-                                SetRow {
-                                    title: qsTr("Delay")
-                                    icon: "clock"
-                                    AppSeg {
-                                        options: [{ value: 0, label: qsTr("Off") }, { value: 3, label: "3 s" }, { value: 5, label: "5 s" }, { value: 10, label: "10 s" }]
-                                        value: hub.delay
-                                        onSelected: function (v) { hub.setPref("delay", v); }
-                                    }
-                                }
-                                SetRow {
-                                    title: qsTr("After a capture")
-                                    icon: "img"
-                                    AppSeg {
-                                        options: [{ value: false, label: qsTr("Save and copy") }, { value: true, label: qsTr("Open editor") }]
-                                        value: hub.pref("edit")
-                                        onSelected: function (v) { hub.setPref("edit", v); }
-                                    }
-                                }
-                                SetRow {
-                                    title: qsTr("Record")
-                                    icon: "play"
-                                    Row {
-                                        spacing: Theme.s3
-                                        AppGhost { text: qsTr("Region"); ghost: true; onClicked: hub.rec("region") }
-                                        AppGhost { text: qsTr("Window"); ghost: true; onClicked: hub.rec("window") }
-                                        AppGhost { text: qsTr("Screen"); ghost: true; onClicked: hub.rec("fullscreen") }
-                                        AppGhost { text: qsTr("Stop"); icon: "pause"; danger: true; enabled: RecordWatch.active; onClicked: hub.rec("stop") }
-                                    }
-                                }
-                            }
-                        }
-                        ScrollRail {
-                            flick: capFlick
-                            visible: capFlick.contentHeight > capFlick.height + 1
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                        }
-                    }
+                    PageLoader { id: capFace; active: hub.captureFace !== null; sourceComponent: hub.captureFace }
 
                     // ── RECENTS ─────────────────────────────────────────────
                     Item {
@@ -691,15 +613,31 @@ AppWindow {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            Layout.leftMargin: Theme.s4
                             spacing: Theme.s5
+                            Row {
+                                visible: hub.wide
+                                spacing: Theme.s4
+                                Text { id: recFig; textFormat: Text.PlainText; text: hub.libKnown ? String(hub.view.length) : "–"; color: Theme.swaText; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.typePx(40); font.weight: Theme.swaHeroW(Font.DemiBold); renderType: Theme.textCrisp }
+                                Column {
+                                    anchors.bottom: recFig.bottom; anchors.bottomMargin: Theme.s3
+                                    MbT { px: 12; tone: 1; text: hub.scope === "today" ? qsTr("captures today") : hub.view.length < hub.libCount ? qsTr("newest of %1 captures").arg(hub.libCount) : qsTr("captures") }
+                                    MbT { px: 12; tone: 2; text: !hub.libKnown ? "" : hub.human(hub.viewBytes) + (hub.scope === "today" ? "  ·  " + qsTr("%1 in all").arg(hub.libCount) : "") }
+                                }
+                            }
+                            Item { visible: hub.wide; Layout.fillWidth: true }
                             AppSeg {
                                 options: [{ value: "today", label: qsTr("Today") }, { value: "all", label: qsTr("All") }]
                                 value: hub.scope
                                 onSelected: function (v) { hub.scope = v; }
                             }
-                            Item { Layout.fillWidth: true }
                             Text {
-                                text: qsTr("%1 shots").arg(hub.view.length) + "  ·  " + hub.human(hub.viewBytes)
+                                visible: !hub.wide
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignRight
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                text: !hub.libKnown ? "" : qsTr("%1 shots").arg(hub.view.length) + "  ·  " + hub.human(hub.viewBytes)
                                       + (hub.scope === "today" && hub.libCount > hub.view.length ? "  ·  " + qsTr("%1 in all").arg(hub.libCount) : "")
                                 color: Theme.swaTextSoft
                                 font.family: Theme.swaNum
@@ -715,9 +653,24 @@ AppWindow {
                             }
                         }
 
-                        Item {
+                        RowLayout {
+                          Layout.fillWidth: true
+                          Layout.fillHeight: true
+                          spacing: Theme.s5
+                          Item {
+                            id: libBox
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            // as many side by side as it takes to show them all, and never so many that they get small
+                            function across(n, w, h) {
+                                if (!hub.wide) return 3;
+                                var most = Math.max(2, Math.floor(w / (w > 1200 ? 260 : 220)));
+                                for (var a = 2; a < most; a++) if (Math.ceil(n / a) * (w / a * 0.58 + 34) <= h - 24 * hub.groups.length) return a;
+                                return most;
+                            }
+                            readonly property int cols: libBox.across(hub.view.length, width, height)
+                            onColsChanged: hub.recCols = libBox.cols
+                            Component.onCompleted: hub.recCols = libBox.cols
                             Flickable {
                                 id: libFlick
                                 anchors.fill: parent
@@ -743,7 +696,7 @@ AppWindow {
                                                 id: flow
                                                 width: parent.width
                                                 spacing: Theme.s4
-                                                readonly property real cw: Math.floor((width - 2 * Theme.s4) / 3)
+                                                readonly property real cw: Math.floor((width - (libBox.cols - 1) * Theme.s4) / libBox.cols)
                                                 Repeater {
                                                     model: grp.modelData.shots
                                                     delegate: Cell {
@@ -759,11 +712,13 @@ AppWindow {
                                 }
                             }
                             SetEmpty {
-                                visible: hub.view.length === 0
+                                visible: hub.view.length === 0 && (hub.libKnown || hub.libFault !== "")
                                 anchors.fill: parent
-                                icon: "cam"
-                                title: hub.scope === "today" ? qsTr("No shots today") : qsTr("No shots yet")
-                                text: qsTr("Pick a mode on the Capture page, or press Print.")
+                                error: hub.libFault !== ""
+                                icon: hub.libFault !== "" ? "warn" : "cam"
+                                title: hub.libFault !== "" ? qsTr("The captures could not be read") : hub.scope === "today" ? qsTr("No shots today") : qsTr("No shots yet")
+                                text: hub.libFault !== "" ? hub.libFault : qsTr("Pick a mode on the Capture page, or press Print.")
+                                AppGhost { visible: hub.libFault !== ""; text: qsTr("Try again"); onClicked: hub.refresh() }
                             }
                             ScrollRail {
                                 flick: libFlick
@@ -772,9 +727,69 @@ AppWindow {
                                 anchors.top: parent.top
                                 anchors.bottom: parent.bottom
                             }
+                          }
+                          // the chosen one, large, with what is known of it and what can be done with it
+                          Loader {
+                            active: hub.wide && hub.view.length > 0
+                            visible: active
+                            Layout.fillHeight: true
+                            Layout.preferredWidth: Math.max(300, Math.round(hub.width * 0.27))
+                            Layout.minimumWidth: 300
+                            sourceComponent: ShotPanel {
+                                id: one
+                                readonly property var s: hub.selShot || hub.view[0] || ({ path: "", name: "", w: 0, h: 0, bytes: 0, mtime: 0 })
+                                title: hub.selShot ? qsTr("Chosen") : qsTr("Newest")
+                                note: hub.ago(one.s.mtime)
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    spacing: Theme.s4
+                                    Item {
+                                        id: oneBox
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        Layout.minimumHeight: 90
+                                        Image {
+                                            id: oneImg
+                                            readonly property real k: one.s.w > 0 ? Math.min(oneBox.width / one.s.w, oneBox.height / one.s.h) : 0
+                                            anchors.centerIn: parent
+                                            width: oneImg.k > 0 ? Math.round(one.s.w * oneImg.k) : parent.width
+                                            height: oneImg.k > 0 ? Math.round(one.s.h * oneImg.k) : parent.height
+                                            source: one.s.path !== "" ? hub.fileUri(one.s.path) : ""
+                                            sourceSize: Qt.size(Math.max(1, Math.round(oneBox.width * Theme.dpr)), 0)
+                                            fillMode: Image.PreserveAspectFit
+                                            asynchronous: true; retainWhileLoading: true; smooth: true
+                                            TapHandler { onDoubleTapped: hub.annotateRequested(one.s.path) }
+                                        }
+                                        MbT { visible: oneImg.status === Image.Error; anchors.centerIn: parent; px: 12; tone: 2; text: qsTr("This picture cannot be shown") }
+                                    }
+                                    Text { Layout.fillWidth: true; textFormat: Text.PlainText; elide: Text.ElideMiddle; text: one.s.name; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.Medium; renderType: Theme.textCrisp }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 0
+                                        Fact { name: qsTr("Size"); said: hub.dims(one.s) !== "" ? hub.dims(one.s) + " px" : "–" }
+                                        Fact { name: qsTr("Weight"); said: hub.human(one.s.bytes) }
+                                        Fact { name: qsTr("Taken"); said: Qt.formatDate(new Date(one.s.mtime * 1000), "ddd d MMM") + ", " + Qt.formatTime(new Date(one.s.mtime * 1000), Prefs.timeFmt) }
+                                        Fact { name: qsTr("In"); said: one.s.path.replace(/\/[^\/]*$/, "").replace(hub.home, "~") }
+                                    }
+                                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: Theme.hair; color: Theme.soften(Theme.wineLine, Theme.boardLineA) }
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: 2
+                                        columnSpacing: Theme.s3; rowSpacing: Theme.s3
+                                        AppGhost { Layout.fillWidth: true; text: qsTr("Annotate"); icon: "pen"; primary: true; onClicked: hub.annotateRequested(one.s.path) }
+                                        AppGhost { Layout.fillWidth: true; text: qsTr("Copy"); icon: "copy"; ghost: true; onClicked: hub.copyShot(one.s) }
+                                        AppGhost { Layout.fillWidth: true; text: qsTr("Copy text"); icon: "shot-ocr"; ghost: true; onClicked: hub.ocr(one.s.path) }
+                                        AppGhost { Layout.fillWidth: true; text: qsTr("Pin"); icon: "shot-pin"; ghost: true; onClicked: hub.pinRequested(one.s.path) }
+                                        AppGhost { Layout.fillWidth: true; text: qsTr("Share"); icon: "share"; ghost: true; onClicked: hub.shareShot(one.s) }
+                                        AppGhost { Layout.fillWidth: true; text: qsTr("More"); icon: "more"; ghost: true; onClicked: Menu.openAtPointer(hub.shotEntries(one.s), null, one.s.name, 0, 0) }
+                                    }
+                                }
+                            }
+                          }
                         }
 
                         AppBar {
+                            visible: !hub.wide
                             minH: Theme.gramRowBase
                             AppGhost {
                                 text: qsTr("Annotate")
@@ -795,95 +810,138 @@ AppWindow {
                     }
 
                     // ── OPTIONS ─────────────────────────────────────────────
-                    Item {
-                        Flickable {
-                            id: optFlick
-                            anchors.fill: parent
-                            anchors.rightMargin: Theme.s4
-                            clip: true
-                            contentWidth: width
-                            contentHeight: optCol.implicitHeight
-                            boundsBehavior: Flickable.StopAtBounds
-                            ColumnLayout {
-                                id: optCol
-                                width: optFlick.width
-                                spacing: Theme.s6
-
-                                SetCard {
-                                    Layout.fillWidth: true
-                                    heading: qsTr("Saving")
-                                    SetRow {
-                                        title: qsTr("Save to")
-                                        icon: "folder"
-                                        SetField {
-                                            width: 232
-                                            text: hub.pref("folder").replace(hub.home, "~")
-                                            onAccepted: hub.setPref("folder", text.replace(/^~/, hub.home))
+                    ColumnLayout {
+                        spacing: Theme.s4
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Flickable {
+                                id: optFlick
+                                anchors.fill: parent
+                                anchors.rightMargin: optRail.visible ? Theme.s5 : 0
+                                clip: true
+                                contentWidth: width
+                                contentHeight: optGrid.height
+                                boundsBehavior: Flickable.StopAtBounds
+                                GridLayout {
+                                    id: optGrid
+                                    width: optFlick.width
+                                    height: hub.wide ? Math.max(implicitHeight, optFlick.height) : implicitHeight
+                                    columns: hub.wide ? 3 : 1
+                                    columnSpacing: Theme.s5; rowSpacing: Theme.s5
+                                    ShotPanel {
+                                        id: savePan
+                                        Layout.fillWidth: true; Layout.fillHeight: hub.wide; Layout.preferredWidth: 1
+                                        title: qsTr("Saving")
+                                        need: saveCol.implicitHeight
+                                        ColumnLayout {
+                                            id: saveCol
+                                            anchors.fill: parent
+                                            spacing: 0
+                                            ShotOpt { stretch: hub.wide; under: true; name: qsTr("Save to")
+                                                SetField { width: parent.width; text: hub.pref("folder").replace(hub.home, "~"); onAccepted: hub.setPref("folder", text.replace(/^~/, hub.home)) } }
+                                            ShotOpt { stretch: hub.wide; under: true; name: qsTr("File name"); sub: qsTr("Next: %1").arg(hub.nextName())
+                                                SetField { width: parent.width; text: hub.pref("template"); onAccepted: hub.setPref("template", text) } }
+                                            ShotOpt { stretch: hub.wide; under: true; name: qsTr("Quick-share folder"); sub: qsTr("Share copies a shot here")
+                                                SetField { width: parent.width; text: hub.pref("share").replace(hub.home, "~"); onAccepted: hub.setPref("share", text.replace(/^~/, hub.home)) } }
+                                            ShotOpt { stretch: hub.wide; name: qsTr("Format")
+                                                AppSeg { options: [{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }]; value: hub.pref("format"); onSelected: function (v) { hub.setPref("format", v); } } }
+                                            // what may stand in the name, and what it says today
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                Layout.topMargin: Theme.s4
+                                                columns: 2
+                                                columnSpacing: Theme.s5; rowSpacing: 0
+                                                Repeater {
+                                                    model: [["%Y", qsTr("year")], ["%H", qsTr("hour")], ["%m", qsTr("month")], ["%M", qsTr("minute")], ["%d", qsTr("day")], ["%S", qsTr("second")], ["{mode}", qsTr("what was taken")], ["{n}", qsTr("number today")]]
+                                                    delegate: Fact { required property var modelData; Layout.preferredWidth: 1; nameW: 48; name: modelData[0]; said: modelData[1] }
+                                                }
+                                            }
                                         }
                                     }
-                                    SetRow {
-                                        title: qsTr("File name")
-                                        sub: qsTr("Next: %1").arg(hub.nextName())
-                                        icon: "type"
-                                        SetField {
-                                            width: 232
-                                            text: hub.pref("template")
-                                            onAccepted: hub.setPref("template", text)
+                                    ShotPanel {
+                                        id: whenPan
+                                        Layout.fillWidth: true; Layout.fillHeight: hub.wide; Layout.preferredWidth: 1
+                                        title: qsTr("When you capture")
+                                        need: whenCol.implicitHeight
+                                        ColumnLayout {
+                                            id: whenCol
+                                            anchors.fill: parent
+                                            spacing: 0
+                                            // what comes out: the newest picture, and the name the next one gets
+                                            Item {
+                                                id: sample
+                                                visible: hub.wide
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                Layout.minimumHeight: 100
+                                                Layout.preferredHeight: 150
+                                                Image {
+                                                    id: sampleImg
+                                                    readonly property real k: hub.latest && hub.latest.w > 0 ? Math.min(sample.width / hub.latest.w, (sample.height - 30) / hub.latest.h) : 0
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    y: Math.round((sample.height - 30 - height) / 2)
+                                                    width: hub.latest ? Math.round(hub.latest.w * sampleImg.k) : 0; height: hub.latest ? Math.round(hub.latest.h * sampleImg.k) : 0
+                                                    source: hub.latest ? hub.fileUri(hub.latest.path) : ""
+                                                    sourceSize: Qt.size(Math.max(1, Math.round(sample.width * Theme.dpr)), 0)
+                                                    asynchronous: true; smooth: true
+                                                }
+                                                EmptyArt { visible: hub.latest === null || sampleImg.status === Image.Error; anchors.horizontalCenter: parent.horizontalCenter; y: Theme.s3; name: "cam"; size: Math.max(40, Math.min(180, sample.height)) }
+                                                MbT { anchors.horizontalCenter: parent.horizontalCenter; y: sample.height - 24; width: Math.min(Math.ceil(implicitWidth), sample.width); elide: Text.ElideMiddle; px: 12; tone: 1; text: qsTr("Next: %1").arg(hub.nextName()) }
+                                            }
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                spacing: 0
+                                                ShotOpt { stretch: hub.wide; most: 60; name: qsTr("Copy to the clipboard"); SetSwitch { checked: hub.pref("copy"); onToggled: function (v) { hub.setPref("copy", v); } } }
+                                                ShotOpt { stretch: hub.wide; most: 60; name: qsTr("Open the editor afterwards"); SetSwitch { checked: hub.pref("edit"); onToggled: function (v) { hub.setPref("edit", v); } } }
+                                                ShotOpt { stretch: hub.wide; most: 60; name: qsTr("Include the pointer"); SetSwitch { checked: hub.pref("cursor"); onToggled: function (v) { hub.setPref("cursor", v); } } }
+                                                ShotOpt { stretch: hub.wide; most: 60; last: true; name: qsTr("Shutter sound"); sub: qsTr("Off unless you want it"); SetSwitch { checked: hub.pref("sound"); onToggled: function (v) { hub.setPref("sound", v); } } }
+                                            }
                                         }
                                     }
-                                    SetRow {
-                                        title: qsTr("Format")
-                                        icon: "img"
-                                        AppSeg {
-                                            options: [{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }]
-                                            value: hub.pref("format")
-                                            onSelected: function (v) { hub.setPref("format", v); }
+                                    ShotPanel {
+                                        id: keyPan
+                                        Layout.fillWidth: true; Layout.fillHeight: hub.wide; Layout.preferredWidth: 1
+                                        title: qsTr("Keys in this window")
+                                        need: keyCol.implicitHeight
+                                        ColumnLayout {
+                                            id: keyCol
+                                            anchors.fill: parent
+                                            spacing: 0
+                                            Repeater {
+                                                model: [["R", qsTr("Region")], ["W", qsTr("Window")], ["S", qsTr("Full Screen")], ["L", qsTr("Last region")], ["T", qsTr("Copy text")], ["P", qsTr("Scrolling page")], ["C", qsTr("Colour")], ["D", qsTr("The delay")], [qsTr("Enter"), qsTr("Take the chosen capture")], [qsTr("Space"), qsTr("Look at the newest one")], ["Ctrl 1 – 3", qsTr("The three pages")],
+                                                        [qsTr("Arrows"), qsTr("Go through the captures")], ["Ctrl C", qsTr("Copy the picture")], ["Ctrl Shift C", qsTr("Copy its path")], [qsTr("Delete"), qsTr("Move it to the Trash")], [qsTr("Menu"), qsTr("Everything else")]]
+                                                delegate: Fact { required property var modelData; Layout.maximumHeight: 60; nameW: 84; name: modelData[0]; said: modelData[1] }
+                                            }
                                         }
                                     }
-                                    SetRow {
-                                        title: qsTr("Quick-share folder")
-                                        sub: qsTr("Share copies a shot here")
-                                        icon: "share"
-                                        SetField {
-                                            width: 232
-                                            text: hub.pref("share").replace(hub.home, "~")
-                                            onAccepted: hub.setPref("share", text.replace(/^~/, hub.home))
+                                    // a tall window: the newest captures under the names they were given
+                                    ShotPanel {
+                                        id: madePan
+                                        readonly property real cw: (body.width - 5 * Theme.s4) / 6
+                                        visible: hub.wide && optFlick.height >= 900 && hub.shots.length > 0
+                                        Layout.columnSpan: 3; Layout.fillWidth: true
+                                        title: qsTr("Newest")
+                                        need: Math.round(madePan.cw * 0.58) + Theme.s3 + Theme.tCaption + Theme.s4 + 4
+                                        Row {
+                                            spacing: Theme.s4
+                                            Repeater {
+                                                model: madePan.visible ? hub.shots.slice(0, 6) : []
+                                                delegate: Cell { required property var modelData; s: modelData; named: true; width: madePan.cw; height: implicitHeight }
+                                            }
                                         }
-                                    }
-                                }
-                                SetCard {
-                                    Layout.fillWidth: true
-                                    heading: qsTr("When you capture")
-                                    SetRow {
-                                        title: qsTr("Copy to the clipboard")
-                                        icon: "clip"
-                                        SetSwitch { checked: hub.pref("copy"); onToggled: function (v) { hub.setPref("copy", v); } }
-                                    }
-                                    SetRow {
-                                        title: qsTr("Open the editor afterwards")
-                                        icon: "pen"
-                                        SetSwitch { checked: hub.pref("edit"); onToggled: function (v) { hub.setPref("edit", v); } }
-                                    }
-                                    SetRow {
-                                        title: qsTr("Include the pointer")
-                                        icon: "mouse"
-                                        SetSwitch { checked: hub.pref("cursor"); onToggled: function (v) { hub.setPref("cursor", v); } }
-                                    }
-                                    SetRow {
-                                        title: qsTr("Shutter sound")
-                                        sub: qsTr("Off unless you want it")
-                                        icon: "sound"
-                                        SetSwitch { checked: hub.pref("sound"); onToggled: function (v) { hub.setPref("sound", v); } }
                                     }
                                 }
                             }
-                        }
-                        ScrollRail {
-                            flick: optFlick
-                            visible: optFlick.contentHeight > optFlick.height + 1
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
+                            ScrollRail {
+                                id: optRail
+                                flick: optFlick
+                                visible: optFlick.contentHeight > optFlick.height + 1
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
+                            }
                         }
                     }
                 }

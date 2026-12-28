@@ -1264,6 +1264,7 @@ Item {
     onRunningChanged: root._moodSync()
     Component.onDestruction: {
         if (root._moodHeld) { root._moodHeld = false; PaintMood.detach(); }
+        root._restRelease();                 // never leave the window deaf (T-0327)
     }
 
     // ── internal state ───────────────────────────────────────────────
@@ -1616,7 +1617,7 @@ Item {
     }
     Connections {
         target: root._vsRun ? root._win : null
-        function onFrameSwapped() { root._vsFrame(); }
+        function onFrameSwapped() { if (!root._restOn) root._vsFrame(); }
     }
     function _vsFrame() {
         const now = Date.now();
@@ -1642,7 +1643,8 @@ Item {
         _vsCount++;
         if (_vsCount < n) {
             if (!_open && _stepNow) _stepNow = false;
-            if (_win) _win.update();          // keep the frame clock running when nothing else asks
+            if (_restOn) _clkWin.update();
+            else if (_win) _win.update();     // keep the frame clock running when nothing else asks
             return;
         }
         _vsCount = 0;
@@ -1652,6 +1654,68 @@ Item {
         // even motion: N frame periods; after a stall (a frame took far longer) the real time, as before
         const dt = Math.min(real > 1.5 * ideal ? real : ideal, 1 / 30);
         _doStep(dt, idle);
+        if (_restOn) { _restStep = true; _restRelease(); _clkWin.update(); }
+    }
+
+    // ── NO FRAMES BETWEEN THE STEPS AT REST (T-0327) ────────────────────────────────────────────────────────
+    // On a 144 Hz panel the field steps 72 times a second, and the window drew 144 frames to show them. The frame
+    // between two steps is the same picture again, and it cost a full redraw of the window (measured on Intel: 0.75 ms
+    // of GPU, against 4.1 ms for a step). `_win.update()` above is not the only thing that asks for it: every layer that
+    // is updated makes Qt queue an update() for the frame after (QSGLayer::updateRequested ->
+    // ShaderEffectSource::update), so the `timer` cadence drew them too. The one thing that stops it is the window not
+    // taking update requests until the next step (`updatesEnabled`, the Quickshell window's property).
+    //
+    // THE STEPS DO NOT CHANGE: same number, same dt, each still on screen for exactly N panel frames. But a window that
+    // draws every Nth frame cannot count the panel's frames, and a QML timer cannot stand in for them (tried: it comes
+    // 2 to 5 ms early or late, and a panel frame is 7). So they are counted in another window: `clockItem` sits in a
+    // window of one clear pixel (BarSeam), which is drawn on every panel frame while this one rests.
+    //
+    // Opt-in, for an open-top host on the vsync cadence. `atRest` is the host saying that nothing else in its window
+    // moves. Whenever any of it is not so (N = 1 on a 60 Hz panel, a clock window that gets no frames) the window counts
+    // its own frames, as before.
+    property var updatesWindow: null
+    property Item clockItem: null
+    property bool atRest: false
+    readonly property var _clkWin: clockItem ? clockItem.Window.window : null
+    readonly property bool _restOn: _vsRun && _open && atRest && _vsN >= 2 && !_clkBad
+                                    && updatesWindow !== null && _clkWin !== null && _clkWin.visible
+    property bool _clkBad: false         // the clock window got no frames: count our own for a while
+    property int _clkN: 0                // its frames
+    property int _clkSeen: 0
+    property bool _restStep: false       // the next frame of our window shows a new step
+    property bool _restHeld: false       // our window is not taking updates now
+    on_RestOnChanged: {
+        _clkSeen = -1;
+        if (_restOn) _clkWin.update(); else _restRelease();
+    }
+    Connections {
+        target: root._restOn ? root._clkWin : null
+        function onFrameSwapped() { root._clkN++; root._vsFrame(); }
+    }
+    Connections {
+        // A frame of our window starts. Held from here and not from when it has been shown: the request for the frame
+        // after it comes while it renders.
+        target: root._restOn ? root._win : null
+        function onAfterAnimating() {
+            if (!root._restStep) return;
+            root._restStep = false;
+            root._restHeld = true;
+            root.updatesWindow.updatesEnabled = false;
+        }
+    }
+    function _restRelease() {
+        if (!_restHeld) return;
+        _restHeld = false;
+        if (updatesWindow) updatesWindow.updatesEnabled = true;    // Quickshell asks the window for a frame itself
+    }
+    Timer {     // the clock window must be getting frames; if not, back to our own, and try it again after a while
+        interval: root._clkBad ? 5000 : 500; repeat: true
+        running: root._restOn || (root._clkBad && root._vsRun && root.atRest)
+        onTriggered: {
+            if (root._clkBad) { root._clkBad = false; return; }
+            if (root._clkN === root._clkSeen) root._clkBad = true;
+            root._clkSeen = root._clkN;
+        }
     }
 
     // ── pointer → strokes ────────────────────────────────────────────
@@ -2014,6 +2078,12 @@ Item {
     // single links: they redo the neighbours' iterations and round each as the RGBA16F layer between two links did
     // (proved texel for texel: tests/swirl_pressure_bits.py). A layer pass is mostly CPU, and the bar's fog steps
     // ~82 times a second, so this is ~1300 fewer passes a second for the same solve.
+    // GPU COST (T-0327): the `.gather` build of the same two files reads the field four texels at a time and is about
+    // half the price for the same bits (tests/test_bar_smoke_gpu_t0327.py, on Intel, AMD and NVIDIA). It is GLSL 4.00,
+    // so only a desktop OpenGL 4 context gets it; anything else keeps the files that run everywhere.
+    readonly property bool _gl4: GraphicsInfo.api === GraphicsInfo.OpenGL
+                                 && GraphicsInfo.renderableType === GraphicsInfo.SurfaceFormatOpenGL
+                                 && GraphicsInfo.majorVersion >= 4
     readonly property var _pPlan: {
         const plan = [];
         for (let left = Math.max(0, pressureIterations); left > 0; left -= plan[plan.length - 1])
@@ -2040,9 +2110,10 @@ Item {
                 id: pFx
                 width: root._simW; height: root._simH
                 blending: false
-                fragmentShader: Qt.resolvedUrl(link.iterations === 4 ? "shaders/swirl_pressure4.frag.qsb"
-                                             : link.iterations === 2 ? "shaders/swirl_pressure2.frag.qsb"
-                                                                     : "shaders/swirl_pressure.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(
+                    link.iterations === 4 ? (root._gl4 ? "shaders/swirl_pressure4.gather.frag.qsb" : "shaders/swirl_pressure4.frag.qsb")
+                  : link.iterations === 2 ? (root._gl4 ? "shaders/swirl_pressure2.gather.frag.qsb" : "shaders/swirl_pressure2.frag.qsb")
+                                          : "shaders/swirl_pressure.frag.qsb")
                 readonly property Item _prev: pChain.made > 0 && link.index > 0 ? pChain.itemAt(link.index - 1) : null
                 property variant uPressure: _prev ? _prev.out : pClearBuf
                 property variant uDivergence: divBuf

@@ -293,7 +293,7 @@ class Security(unittest.TestCase):
 
     def test_what_a_person_must_know_is_there(self):
         """The page may be short. These it may never lose: each one is a gap that a person has to close themselves."""
-        for s in ("It is off unless you tick Encrypt system while installing. It cannot be added later.", "If you forget the passphrase, your files are lost.", "While the computer is on or asleep, the key is in its memory.",
+        for s in ("In 2.0 it is off unless you tick Encrypt system while installing. In later versions it is on unless you untick it. It cannot be added later.", "If you forget the passphrase, your files are lost.", "While the computer is on or asleep, the key is in its memory.",
                   "It does not stop a program on your computer from sending something out.", "Most desktop programs have no profile. They can reach what you can reach.",
                   "The AUR, a collection by users, is not signed.", "It does not protect an account that somebody else already controls.", "the ten minutes do not run.",
                   "This is one layer, not a wall", "It must be off to install", "It does not check the rest of the system.", "It is not a backup of your files.",

@@ -70,10 +70,13 @@
 #               must not scare pacman, the recorded verdict is the product
 #   --status    print the LAST RECORDED verdict; exit 0 ok, 1 failed,
 #               3 nothing recorded
-#   --notify    session side (the user unit): if the last recorded verdict
-#               failed and was not rolled back, wait for the notification
-#               daemon and offer `nyxus-update --rollback`; boot-critical
-#               verdicts re-notify every login, others once per verdict
+#   --notify    session side (the user unit): if /run/nyxus-kernel-repair is
+#               present, show a calm repair-in-progress notice (no rollback),
+#               wait for it to finish, then re-read last.json; otherwise if
+#               the last recorded verdict failed and was not rolled back,
+#               wait for the notification daemon and offer
+#               `nyxus-update --rollback`; boot-critical verdicts re-notify
+#               every login, others once per verdict
 #   --source X  tag the record (update / hook / manual)
 #
 # TEST HOOKS (the nyxus-undo pattern: they let the gate run the REAL engine
@@ -86,7 +89,9 @@
 #   NYXUS_SELFCHECK_DKMS        dkms replacement ("none" skips)
 #   NYXUS_SELFCHECK_SNAPPER     snapper replacement (snapshot discovery)
 #   NYXUS_SELFCHECK_NOTIFY_SEND / NYXUS_SELFCHECK_BUS_WAIT /
-#   NYXUS_SELFCHECK_ROLLBACK_CMD   the --notify path, stubbed for the gate
+#   NYXUS_SELFCHECK_ROLLBACK_CMD / NYXUS_SELFCHECK_REPAIR_MARK /
+#   NYXUS_SELFCHECK_REPAIR_POLL / NYXUS_SELFCHECK_REPAIR_MAX_WAIT
+#                               the --notify path, stubbed for the gate
 #
 # WHAT IT NEVER DOES: roll anything back, restart anything, write outside
 # the state dir, or abort a pacman transaction.
@@ -155,37 +160,93 @@ if [[ "${MODE}" == "notify" ]]; then
   NS_BIN="${NYXUS_SELFCHECK_NOTIFY_SEND:-notify-send}"
   BUS_WAIT="${NYXUS_SELFCHECK_BUS_WAIT:-60}"
   ROLLBACK_CMD="${NYXUS_SELFCHECK_ROLLBACK_CMD:-nyxus-update --rollback}"
+  REPAIR_MARK="${NYXUS_SELFCHECK_REPAIR_MARK:-/run/nyxus-kernel-repair}"
+  REPAIR_POLL="${NYXUS_SELFCHECK_REPAIR_POLL:-2}"
+  REPAIR_MAX_WAIT="${NYXUS_SELFCHECK_REPAIR_MAX_WAIT:-1800}"
+
+  _bus_ready=0
+  _wait_notify_bus() {
+    (( _bus_ready )) && return 0
+    # A notification with no daemon is a no-op, and notify-send would D-Bus
+    # activate whichever daemon is installed-and-activatable — possibly not
+    # the shell's own server (shell/Sys.qml). Wait for the name instead.
+    local _i=0
+    while (( _i < BUS_WAIT )); do
+      if busctl --user --no-pager list 2>/dev/null | grep -q 'org.freedesktop.Notifications'; then
+        break
+      fi
+      sleep 2; _i=$(( _i + 2 ))
+    done
+    _bus_ready=1
+  }
+
+  _was_repairing=0
+  if [[ -e "${REPAIR_MARK}" ]]; then
+    _was_repairing=1
+    _wait_notify_bus
+    "${NS_BIN}" -a "NYXUS" -i system-software-update -u normal \
+      "Your last update was cut off" \
+      "Nyxus is repairing it. You can keep working. Please leave the computer on until it is done." \
+      2>/dev/null || true
+    read -r _poll_sec _max_polls < <(python3 - "${REPAIR_POLL}" "${REPAIR_MAX_WAIT}" <<'PY'
+import math, sys
+try:
+    p = float(sys.argv[1])
+    if not math.isfinite(p) or p <= 0:
+        p = 2.0
+except Exception:
+    p = 2.0
+try:
+    m = float(sys.argv[2])
+    if not math.isfinite(m) or m < 0:
+        m = 1800.0
+except Exception:
+    m = 1800.0
+p_str = f"{p:.6f}".rstrip("0").rstrip(".") or "0.001"
+print("%s %d" % (p_str, math.ceil(m / p) if m > 0 else 0))
+PY
+) || { _poll_sec=2; _max_polls=900; }
+    _waited=0
+    while [[ -e "${REPAIR_MARK}" ]] && (( _waited < _max_polls )); do
+      sleep "${_poll_sec}"
+      _waited=$(( _waited + 1 ))
+    done
+    if [[ -e "${REPAIR_MARK}" ]]; then
+      exit 0
+    fi
+  fi
+
   [[ -r "${STATE_FILE}" ]] || exit 0
   read -r _ok _bc _when _fails < <(python3 - "${STATE_FILE}" <<'PY'
 import json, sys
 try:
     s = json.load(open(sys.argv[1]))
 except Exception:
-    print("ok true never 0"); sys.exit(0)
+    print("unreadable true never 0"); sys.exit(0)
 print("%s %s %s %s" % ("bad" if (not s.get("ok") and not s.get("rolled_back")) else "ok",
                        "true" if s.get("boot_critical") else "false",
                        s.get("when", "never").replace(" ", "_"),
                        int(s.get("fails", 0))))
 PY
 ) || exit 0
-  [[ "${_ok}" == "bad" ]] || exit 0
+  if [[ "${_ok}" != "bad" ]]; then
+    if (( _was_repairing )) && [[ "${_ok}" == "ok" ]]; then
+      _wait_notify_bus
+      "${NS_BIN}" -a "NYXUS" -i system-software-update -u normal \
+        "The repair is done." \
+        "Your system update finished cleanly and passed its self-check." \
+        2>/dev/null || true
+    fi
+    exit 0
+  fi
   # Once per verdict per user — except boot-critical, which nags every login.
   _cache="${CACHE_HOME}/nyxus"
   _stampf="${_cache}/selfcheck-notified"
-  if [[ "${_bc}" != "true" && -f "${_stampf}" ]] \
+  if (( ! _was_repairing )) && [[ "${_bc}" != "true" && -f "${_stampf}" ]] \
      && [[ "$(cat "${_stampf}" 2>/dev/null)" == "${_when}" ]]; then
     exit 0
   fi
-  # A notification with no daemon is a no-op, and notify-send would D-Bus
-  # activate whichever daemon is installed-and-activatable — possibly not
-  # the shell's own server (shell/Sys.qml). Wait for the name instead.
-  _i=0
-  while (( _i < BUS_WAIT )); do
-    if busctl --user --no-pager list 2>/dev/null | grep -q 'org.freedesktop.Notifications'; then
-      break
-    fi
-    sleep 2; _i=$(( _i + 2 ))
-  done
+  _wait_notify_bus
   _title="An update did not pass its self-check"
   _body="The last system update left ${_fails} check(s) failing."
   if [[ "${_bc}" == "true" ]]; then

@@ -39,8 +39,8 @@ What this holds, and why each part is here:
      held to the installer's own configuration and to docs/SECURE-BOOT.md.
  10. T-0059, the release: the page and the README offer one image. T-0084: its facts stand in docs/release.json and nowhere
      else; tools/check-public-pages.py writes them into the pages, and tests/test_check_public_pages.py holds that. Here: the
-     licence they name is the one in LICENSE (the GPL word for word, the note on the names, the notices of other
-     people's code); and the author's name appears in its public form only. This test does not go online: it cannot
+     licence they name is the one in LICENSE (the GPL word for word, the reserved artwork of T-0325, the note on the names, the
+     notices of other people's code); and the author's name appears in its public form only. This test does not go online: it cannot
      tell whether the download links answer. Whoever publishes the page checks that.
 
 PEND lines. Two things the page shows are true only once another task is in the tree, and the Head lands this page
@@ -554,7 +554,7 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
     says = re.search(r"A PC with UEFI, (\d+) GB of memory, (\d+) GB of disk", text)
     check(bool(says) and int(says.group(1)) >= ram and int(says.group(2)) >= disk, f"what the front page says a PC needs is no less than the installer asks for ({ram:g} GB of memory, {disk:g} GB of disk)")
     check("closed demo session" in text and "invented" in text and 'href="details/#pictures"' in static and 'href="details/#film"' in static, "the front page says that the pictures show a demo session, and leads to how they were made")
-    check(f"Made by {AUTHOR}, with the help of AI." in text and f"Copyright © 2026 {AUTHOR}." in text and "GPL-3.0-or-later" in text and "The names and logos are not part of it" in text
+    check(f"Made by {AUTHOR}, with the help of AI." in text and f"Copyright © 2026 {AUTHOR}." in text and "Code, and the artwork released with 2.0: GPL-3.0-or-later. Artwork new in 2.1, names and logos: all rights reserved." in text
           and not re.findall(r"joseph(?! Anthony\b).{0,24}", front, flags=re.I) and not re.search(r"\b(?:gemini|codex|copilot|chatgpt|grok|antigravity|opus|sonnet)\b", front, flags=re.I),
           "the front page carries the credit and the licence, in their one form")
     check("0 telemetry" in text and "It turns behind the lock screen, with the sunlight and the city lights where they are right now." in text and "NASA Blue Marble" in (REPO / "quickshell" / "shaders" / "lockearth.frag").read_text(encoding="utf-8")
@@ -1208,11 +1208,18 @@ def main() -> int:
     gpl_text = licence[gpl:gpl_end + len("<https://www.gnu.org/licenses/why-not-lgpl.html>.\n")] if 0 <= gpl < gpl_end else ""
     check(hashlib.sha256(gpl_text.encode("utf-8")).hexdigest() == "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
           "LICENSE holds the GNU General Public License, version 3, word for word as gnu.org publishes it")
-    check("SPDX-License-Identifier: GPL-3.0-or-later" in licence and "or (at your option) any later" in licence
-          and "under the GPL-3.0-or-later licence" in built_text and "GPL-3.0-or-later licence" in text and "GPL-3.0-or-later" in readme
-          and not re.search(r"\bMIT\b", text + readme), "the licence the page and the README name is the one in LICENSE")
+    flat_licence, flat_readme = re.sub(r"\s+", " ", licence), re.sub(r"\s+", " ", readme)
+    check("SPDX-License-Identifier: GPL-3.0-or-later" in licence and "or (at your option) any later" in flat_licence
+          and "under the GPL-3.0-or-later licence" in built_text and "GPL-3.0-or-later licence" in text
+          and "Code, and the first-party artwork released with version 2.0, are under the GNU General Public License, version 3 or later (GPL-3.0-or-later)" in flat_readme
+          and not re.search(r"\bMIT\b", text + readme), "the licence the pages and the README name is the one in LICENSE")
+    # T-0325: artwork new since 2.0.0 is not under it. tests/test_docs_hygiene.py holds the list in LICENSE to the releases.
+    check("Reserved artwork (LicenseRef-Nyxus-Artwork)" in licence and "First-party artwork new since version 2.0, such as the six 4K character wallpapers, is not under it: all rights reserved." in flat_readme
+          and "Artwork new in 2.1, and the names and logos, are all rights reserved." in (REPO / "docs" / "built" / "index.html").read_text(encoding="utf-8")
+          and "Code and first-party artwork: GPL" not in "".join(f.read_text(encoding="utf-8") for f in (REPO / "docs").rglob("index.html")),
+          "LICENSE, the README and the pages say that artwork new since 2.0 is all rights reserved, and no page gives it away")
     check("Trademark & Brand Notice" in licence and "section 7(e)" in licence and fp in licence.replace(" ", "") and "Scope note" in licence
-          and "The names and logos are not part of it" in text and "a modified version needs a name of its own" in re.sub(r"\s+", " ", readme),
+          and "names and logos: all rights reserved" in text and "a modified version needs a name and a logo of its own" in flat_readme,
           "LICENSE keeps the scope note and says how the names and logos may be used, and the page and the README point to it")
     # Every shader source of this project says its licence under the #version line; one that carries somebody's code names them.
     heads, portions = [], set()
@@ -1248,6 +1255,13 @@ def main() -> int:
     check(re.search(r"^enableLuksAutomatedPartitioning:\s*true\b", part, flags=re.M) is not None
           and re.search(r"^luksGeneration:\s*luks2\b", part, flags=re.M) is not None and (REPO / "tests" / "test_p07e_luks_secureboot.py").is_file(),
           "the installer's automatic partitioning offers Encrypt system, with LUKS2, and its wiring has a test in the tree")
+    # T-0313 ticked the box, after 2.0. Whoever has the 2.0 image must not believe that the disk is locked by itself, so both are said.
+    ticked = re.search(r"^preCheckEncryption:\s*true\b", part, flags=re.M) is not None
+    guide = (REPO / "docs" / "USER-GUIDE.md").read_text(encoding="utf-8")
+    check(ticked and "unless you untick **Encrypt system**" in flat_readme and "In the 2.0 image the box starts empty" in flat_readme
+          and "**Disk encryption is on unless you untick it.**" in guide and "In the 2.0 image the box starts empty" in re.sub(r"\s+", " ", guide)
+          and "off unless you tick it.**" not in guide,
+          "the README and the user guide say that the disk is encrypted unless the box is unticked, and that 2.0 did not tick it")
     check((REPO / "bin" / "nyxus-secureboot").is_file() and "**For installing, Secure Boot must be off.**" in sb_doc
           and "The Nyxus Suxyn USB is not signed" in sb_doc and "nyxus-secureboot --setup" in sb_doc and "keys of your own" in sb_doc,
           "the Secure Boot tool and its guide are in the tree, and the guide says Secure Boot must be off to install")

@@ -176,7 +176,7 @@ Item {
                     id: bdg
                     anchors.centerIn: parent
                     text: n.count
-                    color: Theme.swaVoid
+                    color: Theme.mxBleed ? Theme.swaTextValue : Theme.swaVoid
                     font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tLabel
                     font.weight: Font.DemiBold

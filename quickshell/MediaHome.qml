@@ -41,6 +41,9 @@ Item {
         for (var i = 0; i < words.length; i++) if (words[i].indexOf(q) === 0) return 2;
         return n.indexOf(q) >= 0 ? 1.5 : 1;
     }
+    readonly property bool tight: home.width < 900             // half a screen: the songs keep the room for their titles
+    readonly property int sideW: Math.round(home.tight ? home.width * 0.3 : 330 * home.a.ui)
+    readonly property var songCols: home.tight ? ["art", "title", "artist", "loved", "time"] : ["num", "art", "title", "artist", "album", "loved", "time"]
     readonly property bool bestNear: home.artistsNear && home.albumsNear
     readonly property var best: {
         var top = null, s = 0, i;
@@ -68,6 +71,12 @@ Item {
         add(home.artistHits, "artist", home.artistsNear, qsTr("Artists · close to what you typed"), qsTr("Artists · %1").arg(home.artistHits.length));
         add(home.listHits, "playlist", home.listsNear, qsTr("Playlists & genres · close to what you typed"), qsTr("Playlists & genres · %1").arg(home.listHits.length));
         return out;
+    }
+    // no length is known yet: that is not "0 hours"; some are still to be read: at least so many
+    readonly property string hours: {
+        var l = home.a.lib, s = l.totalSec || 0;
+        if (!s) return l.trackCount ? "–" : "0";
+        return Math.max(0.1, Math.round(s / 360) / 10) + ((l.pending || 0) > 0 ? "+" : "");
     }
     // the artists you play most; before anything was played, those with the most songs
     readonly property var topArtists: home.mode !== "home" ? [] : (home.a.lib.artists || []).slice()
@@ -354,7 +363,7 @@ Item {
                                     { k: qsTr("Artists"), v: String(home.a.lib.artistCount || 0), go: "artists" },
                                     { k: qsTr("Liked"), v: String(home.a.lovedRows.length), go: "loved" },
                                     { k: qsTr("Plays"), v: String(home.a.lib.playsTotal || 0), go: "history" },
-                                    { k: qsTr("Hours"), v: String(Math.round((home.a.lib.totalSec || 0) / 360) / 10), go: "songs" }
+                                    { k: qsTr("Hours"), v: home.hours, go: "songs" }
                                 ]
                                 delegate: Item {
                                     id: fig
@@ -523,7 +532,7 @@ Item {
                     app: home.a
                     mode: "search"
                     rows: home.songHits
-                    cols: ["num", "art", "title", "artist", "album", "loved", "time"]
+                    cols: home.songCols
                     sortable: false
                     emptyTitle: home.a.finder.busy ? "" : qsTr("No songs match")
                     emptyBody: home.a.finder.busy ? "" : qsTr("Every word is looked for in the title, artist, album, genre and year.")
@@ -537,14 +546,14 @@ Item {
                     mode: "search"
                     rows: home.near.songs
                     showHeader: home.songHits.length === 0
-                    cols: ["num", "art", "title", "artist", "album", "loved", "time"]
+                    cols: home.songCols
                     sortable: false
                 }
             }
             ColumnLayout {
                 visible: home.best !== null || home.sideRows.length > 0      // songs alone take the whole width
-                Layout.preferredWidth: Math.round(330 * home.a.ui)
-                Layout.maximumWidth: Math.round(330 * home.a.ui)
+                Layout.preferredWidth: home.sideW
+                Layout.maximumWidth: home.sideW
                 Layout.fillHeight: true
                 spacing: Theme.s3
                 Cap { text: home.bestNear ? qsTr("Close to what you typed") : qsTr("Best match"); visible: home.best !== null }

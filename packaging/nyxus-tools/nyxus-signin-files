@@ -1,0 +1,124 @@
+#!/usr/bin/bash
+# nyxus-signin-files place|startup — the sign-in screen and the start-up animation follow the updates.
+#
+# nyxus-shell brings both, whole, to places of its own: /usr/share/nyxus/signin and /usr/share/nyxus/startup. They are
+# used from /usr/share/nyxus-greeter and the plymouth folder, where the images put them and no package owns them. pacman
+# takes old files away before it unpacks new ones; if it did that there, a power cut would leave a sign-in without its
+# pictures, and the updater in the 1.0 images would refuse the whole update over files that are there already.
+#
+#   place     (80-nyxus-signin.hook, after every installation; and `nyxus-updater-helper finish`, at the start after one
+#             that was cut off) Is the folder in use not the one the package brought, and is that one whole, down to its
+#             checksums? Then the two change names in one step. At every moment there is a whole one, old or new. The
+#             new one is made of second names for the package's files: it takes no room, and pacman, which never writes
+#             into a file that is there, cannot change it.
+#   startup   (90-nyxus-startup.hook, after 90-mkinitcpio-install.hook) The animation is also inside the start-up images.
+#             Only after `place` brought another one, those that still hold the old one are made again: beside the old
+#             one, looked into, and only then given its name. No room in /boot, or a build that fails: the old one stays.
+#             A kernel that came with the same update has a new image already, and it is not made twice.
+#
+# Left alone: a link that somebody put in the place of a folder, another start-up theme, unified kernel images, dracut and
+# the like. What could not be done is said, the exit code stays 0, and the next installation tries again.
+set -u
+export LC_ALL=C PATH=/usr/bin
+FROM=/usr/share/nyxus SIGNIN=/usr/share/nyxus-greeter NAME=nyxus-earth
+THEME=/usr/share/plymouth/themes/$NAME
+CHANGED=/var/lib/nyxus/startup-theme-changed    # there from before a new theme is placed until the images have it. In it: failed tries
+say() { echo ":: nyxus-tools: $*"; }
+
+# FOLDER.sha256 is the package's list of what is in FOLDER, "sum  ./path" a line.
+same() { # LISTED OTHER: OTHER holds the files of LISTED, and no more
+  local line f n=0
+  while IFS= read -r line; do
+    f="${line#*  ./}"; n=$((n + 1))
+    [[ "$1/$f" -ef "$2/$f" ]] || cmp -s -- "$1/$f" "$2/$f" || return 1
+  done <"$1.sha256"
+  [[ "$(find "$2" ! -type d | wc -l)" == "$n" ]]
+}
+whole() { ( cd "$1" && [[ "$(find . ! -type d | wc -l)" == "$(wc -l <"$1.sha256")" ]] && sha256sum --quiet --strict -c "$1.sha256" ) >/dev/null 2>&1; }
+
+put() { # FOLDER PLACE WHAT [run before the change]: 0 = PLACE is another one now
+  local from="$1" to="$2" new="$2.nyxus-new"
+  [[ -d "$from" && -s "$from.sha256" ]] || return 1             # nyxus-shell is not here, or older than this
+  if [[ -L "$to" || ( -e "$to" && ! -d "$to" ) ]]; then say "$to is not the folder Nyxus made and is left as it is; $3 is in $from"; return 1; fi
+  rm -rf -- "$new"                                              # of one that was cut off
+  if [[ -d "$to" ]] && same "$from" "$to"; then return 1; fi
+  if ! whole "$from"; then say "$3 did not arrive whole, so the one that is there stays; the next version of nyxus-shell brings it again"; return 1; fi
+  mkdir -p -- "${to%/*}"
+  { cp -al -- "$from" "$new" 2>/dev/null || { rm -rf -- "$new"; cp -a -- "$from" "$new"; }; } && sync -f -- "$new" && { [[ -z "${4:-}" ]] || "$4"; } \
+    && if [[ -d "$to" ]]; then mv --exchange -T -- "$new" "$to"; else mv -T -- "$new" "$to"; fi
+  if (( $? )); then rm -rf -- "$new"; say "$3 could not be put in place, so the one that is there stays; the next update tries again"; return 1; fi
+  sync -f -- "$to"
+  rm -rf -- "$new"                                              # the old one, after the change
+}
+# nyxus-hold-picture keeps the planet in the console's format there, and makes it again only when the picture is newer than
+# that. The package's files are as old as the package.
+forget_planet() { rm -f -- /var/cache/nyxus-hold/*.raw; }
+mark_changed() { mkdir -p -- "${CHANGED%/*}" && echo 0 >"$CHANGED" && sync -- "$CHANGED"; }
+
+place() {
+  if put "$FROM/signin" "$SIGNIN" "the new sign-in screen" forget_planet; then say "the sign-in screen is the new one"; fi
+  if put "$FROM/startup" "$THEME" "the new start-up animation" mark_changed; then say "the start-up animation is the new one"; fi
+}
+
+animation_in() { # IMAGE -> same, old, none (it does not show ours), or unread
+  local d="$work/image"
+  mkdir "$d"
+  if ! ( cd "$d" && lsinitcpio -x --cpio "$1" ) >/dev/null 2>&1; then echo unread       # damaged, or the disk is full
+  elif [[ ! -d "$d$THEME" ]]; then echo none
+  elif diff -rq -- "$d$THEME" "$THEME" >/dev/null 2>&1; then echo same
+  else echo old; fi
+  rm -rf -- "$d"
+}
+images() { # "preset file, name in it, image" for every image that is there and that mkinitcpio makes
+  local f
+  for f in /etc/mkinitcpio.d/*.preset; do
+    [[ -f "$f" ]] || continue
+    ( . "$f" >/dev/null 2>&1
+      for p in "${PRESETS[@]}"; do
+        image="${p}_image" uki="${p}_uki" efi="${p}_efi_image"
+        [[ "$p" =~ ^[A-Za-z0-9_]+$ && -z "${!uki:-}${!efi:-}" && -f "${!image:-}" ]] && printf '%s\t%s\t%s\n' "$f" "$p" "${!image}"
+      done )
+  done
+}
+startup() {
+  local tries=0 preset p image new size later=0 failed=0 told=0
+  [[ -e "$CHANGED" ]] || return 0
+  if [[ -n "${NYXUS_STARTUP_LATER:-}" ]]; then say "the start-up images get the new animation with the next update"; return 0; fi
+  if ! command -v mkinitcpio >/dev/null || ! command -v lsinitcpio >/dev/null || [[ "$(plymouth-set-default-theme 2>/dev/null)" != "$NAME" ]]; then
+    rm -f -- "$CHANGED"; return 0
+  fi
+  read -r tries <"$CHANGED"; [[ "$tries" =~ ^[0-9]$ ]] || tries=0
+  work="${CHANGED%/*}/startup-work"                              # for root only: an image can hold the key of the disk
+  rm -rf -- "$work" && mkdir -m 700 -- "$work" || return 0
+  while IFS=$'\t' read -r -u 8 preset p image; do
+    new="$image.nyxus-new"
+    rm -f -- "$new"
+    case "$(animation_in "$image")" in
+      old) ;;
+      unread) say "$image could not be read and stays as it is"; failed=1; continue ;;
+      *) continue ;;
+    esac
+    size="$(stat -c %s -- "$image")"
+    if (( $(stat -f -c '%a * %S' -- "$image") < size + size / 4 + (8 << 20) )); then
+      say "there is no room beside $image for one with the new start-up animation; it stays as it is"; later=1; continue
+    fi
+    if (( ! told )); then say "putting the new animation into the start-up images. This takes a few minutes"; told=1; fi
+    # The preset as it is, with this one image and another name for it: every option in it counts.
+    { cat -- "$preset"; printf '\nPRESETS=(%s)\n%s_image=%q\n' "$p" "$p" "$new"; } >"$work/${preset##*/}"
+    if mkinitcpio -p "$work/${preset##*/}" >"$work/said" 2>&1 && [[ "$(animation_in "$new")" == same ]] \
+       && chmod --reference="$image" -- "$new" && sync -- "$new" && mv -fT -- "$new" "$image"; then
+      sync -f -- "$image"
+    else
+      rm -f -- "$new"; failed=1
+      say "$image could not be made again and stays as it is. What mkinitcpio said last:"; tail -n 5 "$work/said"
+    fi
+  done 8< <(images)
+  rm -rf -- "$work"                                             # before the mark goes: of one that is cut off the next run takes it away
+  if (( failed && tries < 2 )); then echo $((tries + 1)) >"$CHANGED"        # after three times it comes with the next kernel
+  elif (( failed || ! later )); then rm -f -- "$CHANGED"; fi
+}
+
+case "${1:-}" in place|startup) ;; *) echo "usage: nyxus-signin-files place|startup" >&2; exit 2 ;; esac
+exec 9>/run/nyxus-signin-files.lock && flock -w 60 9 || exit 0
+"$1"
+exit 0

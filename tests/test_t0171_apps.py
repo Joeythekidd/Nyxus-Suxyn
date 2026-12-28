@@ -142,7 +142,7 @@ class Wiring(unittest.TestCase):
     def test_a_wrong_password_and_a_risky_file_keep_their_warning(self):
         self.assertIn('name: na.cur && na.cur.again ? "" :', (QS / "NmAgent.qml").read_text(encoding="utf-8"))
         self.assertIn('source: chip.modelData.risky ? "" :', (QS / "Mail.qml").read_text(encoding="utf-8"))
-        self.assertIn('cr.modelData.sub && !cr.modelData.sub.error ? "nyxus-calendar" : ""', (QS / "CalendarApp.qml").read_text(encoding="utf-8"))
+        self.assertIn('cr.modelData.sub && !cr.lost ? "nyxus-calendar" : ""', (QS / "CalendarApp.qml").read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

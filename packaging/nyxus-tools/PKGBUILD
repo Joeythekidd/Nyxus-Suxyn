@@ -30,6 +30,17 @@
 #                                   and the restart. The image has the same files at the same places, from the same
 #                                   source (iso-builder/profile/airootfs); this brings them to older installs.
 #                                   nyxus-tools.install runs the first one, once
+#   /usr/lib/nyxus/nyxus-signin-files and /usr/share/libalpm/hooks/{80-nyxus-signin,90-nyxus-startup}.hook
+#                                   put the sign-in screen and the start-up animation of nyxus-shell in place (T-0241)
+#   /usr/local/libexec/nyxus-kernel-guard, /usr/share/libalpm/hooks/{59-nyxus-kernel-busy,99-nyxus-kernel-whole}.hook,
+#   /usr/lib/nyxus/42_nyxus_kernel_guard (the guard puts it into /etc/grub.d) and /usr/lib/systemd/system/nyxus-kernel-repair.service
+#                                   a power cut in a kernel update leaves a computer that starts and puts itself right
+#                                   (docs/dev/KERNEL-POWERCUT-LAYER2.md)
+#   /usr/lib/tmpfiles.d/nyxus-greet.conf
+#                                   the folders nyxus-greeter writes to. The image has the same file as
+#                                   /etc/tmpfiles.d/nyxus-greeter.conf, an old image an old one, and a file of that name
+#                                   here would not count beside it. Of two lines for one folder systemd takes the one in
+#                                   the file whose name sorts first: this one
 #
 # ~/.local/bin copies (the owner's machines via tools/apply-shell.sh) come
 # first on a login PATH and still win. This package never touches /home; see
@@ -86,7 +97,13 @@ package() {
     ln -s "/usr/bin/${n}" "${pkgdir}/usr/local/bin/${n}"
   done
   install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" "${image}"/usr/share/libalpm/hooks/9[45]-nyxus-hibernate-hold*.hook
-  install -Dm755 -t "${pkgdir}/usr/lib/nyxus" libexec/nyxus-updater-helper
+  install -Dm755 -t "${pkgdir}/usr/lib/nyxus" libexec/nyxus-updater-helper packaging/nyxus-tools/nyxus-signin-files
+  install -Dm644 -t "${pkgdir}/usr/share/libalpm/hooks" packaging/nyxus-tools/{80-nyxus-signin,90-nyxus-startup,59-nyxus-kernel-busy,99-nyxus-kernel-whole}.hook
+  install -Dm755 -t "${pkgdir}/usr/lib/nyxus" packaging/nyxus-tools/42_nyxus_kernel_guard
+  install -Dm644 -t "${pkgdir}/usr/lib/systemd/system" packaging/nyxus-tools/nyxus-kernel-repair.service
+  install -d "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../nyxus-kernel-repair.service "${pkgdir}/usr/lib/systemd/system/multi-user.target.wants/nyxus-kernel-repair.service"
+  install -Dm644 "${image}/etc/tmpfiles.d/nyxus-greeter.conf" "${pkgdir}/usr/lib/tmpfiles.d/nyxus-greet.conf"
   install -d "${pkgdir}/usr/share/polkit-1/actions"
   install -m644 polkit/actions/*.policy "${pkgdir}/usr/share/polkit-1/actions/"
   nyxus_license

@@ -9,16 +9,16 @@ what this build can and cannot promise.
 ## The image
 
 <!-- release:image -->
-Version 2.0.0 is the signed image `nyxus-suxyn-2026.12.27-x86_64.iso`: 6.0 GiB (6,465,044,480 bytes), built from commit `7bf2fe25` with 380 packages on its list.
+Version 2.1.0 is the signed image `nyxus-suxyn-2026.12.28-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `3ad5e1f4` with 380 packages on its list.
 
 | File | |
 |---|---|
-| [`nyxus-suxyn-2026.12.27-x86_64.iso`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso) | the image |
-| [`.sha256`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.b2) | checksums |
-| [`.sig`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.sig) | the signature |
-| [`.buildinfo`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso.buildinfo) | how it was made |
+| [`nyxus-suxyn-2026.12.28-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso) | the image |
+| [`.sha256`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2) | checksums |
+| [`.sig`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig) | the signature |
+| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo) | how it was made |
 
-SHA-256: `d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360`
+SHA-256: `bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890`
 <!-- /release:image -->
 
 It is signed with the key whose fingerprint is
@@ -33,7 +33,7 @@ You have version 1.0 already? [`UPGRADING.md`](UPGRADING.md) says how to update 
 ### The image before this one
 
 <!-- release:previous -->
-Version 1.0.0 was the image `nyxus-suxyn-2026.12.20-x86_64.iso`: 6.0 GiB (6,473,252,864 bytes), built from commit `65741de1` with 381 packages on its list. It was withdrawn on 2026-12-26 and can no longer be downloaded: version 2.0.0 takes its place. SHA-256: `b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0`
+Version 2.0.0 was the image [`nyxus-suxyn-2026.12.27-x86_64.iso`](https://download.nyxussuxyn.com/v2.0.0/nyxus-suxyn-2026.12.27-x86_64.iso): 6.0 GiB (6,465,044,480 bytes), built from commit `7bf2fe25` with 380 packages on its list. SHA-256: `d5cac9cf77cb49d7ac7cc571c75a60b6c3a12b13d4afe004b396d87d96195360`
 <!-- /release:previous -->
 
 ---

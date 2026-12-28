@@ -147,6 +147,14 @@ AppWindow {
                 m = Math.max(m === null ? 0 : m, Number(win.devList[i].busyPct));
         return m;
     }
+    // the same of the real drives alone: zram is memory, and its work is no drive's
+    readonly property var driveBusy: {
+        var m = null;
+        for (var i = 0; i < win.diskCards.length; i++)
+            if (win.hasNum(win.diskCards[i].busyPct))
+                m = Math.max(m === null ? 0 : m, Number(win.diskCards[i].busyPct));
+        return m;
+    }
     readonly property var avgFreq: {
         var f = win.cpuInfo && win.cpuInfo.freqMhz ? win.cpuInfo.freqMhz : null;
         if (!f) return null;
@@ -641,6 +649,7 @@ AppWindow {
         win._hSet("dr", win.diskR);
         win._hSet("dw", win.diskW);
         win._hSet("busy", win.diskBusy);
+        win._hSet("drive", win.driveBusy);
         win._hSet("iopsi", win.ioPsi ? win.ioPsi.some10 : null);
         win._hSet("cpupsi", win.cpuPsi ? win.cpuPsi.some10 : null);
         win._hSet("mempsi", win.memPsi ? win.memPsi.some10 : null);
@@ -723,6 +732,18 @@ AppWindow {
         return 0;
     }
     readonly property var graveInk: [Theme.swaText, win.cWarmGlow, win.cHot]          // the colour a figure takes for each
+    // T-0296: how much of the last ten seconds programs were held up by a drive, at most. The kernel's figure (some10) counts
+    // every wait it files under I/O, and a terminal that sits on io_uring is filed there too: 90% with every drive asleep. A
+    // drive can hold nobody up for longer than it was at work, so the lower of the two is what storage can answer for. The
+    // drive's side is the busiest one's mean over the same ten seconds, so one quiet sample does not end a real stall. A
+    // drive that hangs moves no bytes but counts as busy throughout. null = one of the two was not read: nothing is claimed.
+    function stallNow() {
+        if (!win.ioPsi || !win.hasNum(win.ioPsi.some10) || !win.hasNum(win.driveBusy)) return null;
+        var T = win.hist.t, a = win.hist.drive || [], from = T[T.length - 1] - 10000, sum = 0, n = 0;
+        for (var i = T.length - 1; i >= 0 && T[i] > from; i--)
+            if (win.hasNum(a[i])) { sum += a[i]; n++; }
+        return Math.min(Number(win.ioPsi.some10), n ? sum / n : win.driveBusy);
+    }
     function _conditions() {
         var c = [], i;
         if (win.hasNum(win.cpuPct) && win.cpuPct >= win.cpuAlert)
@@ -736,8 +757,9 @@ AppWindow {
             if (Number(f.pct) >= win.diskAlert)
                 c.push({ key: "fs:" + f.mount, label: qsTr("%1 is %2% full").arg(f.mount).arg(Number(f.pct).toFixed(0)), sev: win.gravity("fs", f.pct) === 2 ? "hot" : "warn", tab: "Storage" });
         }
-        if (win.ioPsi && win.hasNum(win.ioPsi.some10) && Number(win.ioPsi.some10) >= 40)
-            c.push({ key: "iopsi", label: qsTr("Storage stalls %1%").arg(Number(win.ioPsi.some10).toFixed(0)), sev: Number(win.ioPsi.some10) >= 60 ? "hot" : "warn", tab: "Storage" });
+        var stall = win.stallNow();
+        if (stall !== null && stall >= 40)
+            c.push({ key: "iopsi", label: qsTr("Storage stalls %1%").arg(stall.toFixed(0)), sev: stall >= 60 ? "hot" : "warn", tab: "Storage" });
         if (win.hottest && win.hasNum(win.hottest.c) && Number(win.hottest.c) >= win.tempAlert)
             c.push({ key: "temp", label: qsTr("%1 at %2 °C").arg(win.hottest.name).arg(Number(win.hottest.c).toFixed(0)), sev: "hot", tab: "Thermal" });
         if (win.bat && win.bat.status === "Discharging" && win.hasNum(win.bat.pct) && Number(win.bat.pct) <= win.battAlert)
@@ -1960,8 +1982,8 @@ AppWindow {
                     implicitHeight: vitals.tileH
                     Layout.columnSpan: vitals.last
                     kicker: qsTr("DISK")
-                    value: vitals.app.hasNum(vitals.app.diskBusy) ? vitals.app.diskBusy.toFixed(0) : "—"
-                    unit: vitals.app.hasNum(vitals.app.diskBusy) ? qsTr("% busy") : ""
+                    value: vitals.app.hasNum(vitals.app.driveBusy) ? vitals.app.driveBusy.toFixed(0) : "—"
+                    unit: vitals.app.hasNum(vitals.app.driveBusy) ? qsTr("% busy") : ""
                     sub: qsTr("R %1 · W %2").arg(vitals.app.rateStr(vitals.app.diskR, false)).arg(vitals.app.rateStr(vitals.app.diskW, false))
                     tid: "Storage"
                     series: [{ key: "dr", color: vitals.app.cTeal, label: qsTr("Read") }, { key: "dw", color: vitals.app.cPlum, label: qsTr("Write") }]

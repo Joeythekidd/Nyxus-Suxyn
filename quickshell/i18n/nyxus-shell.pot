@@ -1738,6 +1738,21 @@ msgctxt "CalAgenda|"
 msgid "from %1"
 msgstr ""
 
+#, qt-format
+msgctxt "CalAgenda|"
+msgid "%1 min"
+msgstr ""
+
+#, qt-format
+msgctxt "CalAgenda|"
+msgid "%1 h %2 min"
+msgstr ""
+
+#, qt-format
+msgctxt "CalAgenda|"
+msgid "%1 h"
+msgstr ""
+
 msgctxt "CalAgenda|"
 msgid "Today"
 msgstr ""
@@ -1963,6 +1978,10 @@ msgctxt "CalMiniMonth|"
 msgid "Next month"
 msgstr ""
 
+msgctxt "CalStrip|"
+msgid "not read"
+msgstr ""
+
 msgctxt "CalTimeGrid|"
 msgid "all-day"
 msgstr ""
@@ -1970,6 +1989,14 @@ msgstr ""
 #, qt-format
 msgctxt "CalTimeGrid|"
 msgid "+%1 more"
+msgstr ""
+
+msgctxt "CalTimeGrid|"
+msgid "Reminder"
+msgstr ""
+
+msgctxt "CalTimeGrid|"
+msgid "not read"
 msgstr ""
 
 msgctxt "CalZoneSheet|"
@@ -2580,6 +2607,24 @@ msgid "My calendar"
 msgstr ""
 
 msgctxt "CalendarApp|"
+msgid "The calendar helper did not answer."
+msgstr ""
+
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "Your events could not be read again. These are from %1"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Your events could not be read, so these days are not empty"
+msgstr ""
+
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "The events of “%1” are missing here"
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "Never"
 msgstr ""
 
@@ -2644,6 +2689,14 @@ msgid "%1 this month"
 msgstr ""
 
 msgctxt "CalendarApp|"
+msgid "not read"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "reading…"
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "1 event"
 msgstr ""
 
@@ -2655,6 +2708,32 @@ msgstr ""
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "%1 h booked"
+msgstr ""
+
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "week %1"
+msgstr ""
+
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "day %1"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "min"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "h"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "day"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "days"
 msgstr ""
 
 #, qt-format
@@ -2843,7 +2922,7 @@ msgid "Added: %1"
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "Could not add it."
+msgid "It may not be in your calendar."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -2913,11 +2992,15 @@ msgid "Could not delete"
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "No answer from the calendar helper."
+msgid "The event is still on your calendar."
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "The event is still on your calendar."
+msgid "Could not undo"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "The change is still there."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -2930,6 +3013,14 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "OK"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Could not save"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Nothing was changed."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -2999,10 +3090,6 @@ msgid "last %1"
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "day"
-msgstr ""
-
-msgctxt "CalendarApp|"
 msgid "week"
 msgstr ""
 
@@ -3012,10 +3099,6 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "year"
-msgstr ""
-
-msgctxt "CalendarApp|"
-msgid "days"
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3195,11 +3278,7 @@ msgid "Event added"
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "Could not save."
-msgstr ""
-
-msgctxt "CalendarApp|"
-msgid "Could not save"
+msgid "Look whether the event is there before you save it again."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3226,6 +3305,19 @@ msgctxt "CalendarApp|"
 msgid " (copy)"
 msgstr ""
 
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "Imported %1, skipped %2"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Look which events are there before you import it again."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Could not import"
+msgstr ""
+
 msgctxt "CalendarApp|"
 msgid "Give the calendar a name."
 msgstr ""
@@ -3241,6 +3333,12 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "It has no events."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid ""
+"How many events it holds could not be read. Keep them by moving them to My "
+"calendar, or delete them with it."
 msgstr ""
 
 #, qt-format
@@ -3322,16 +3420,16 @@ msgid "Paste the calendar's web address."
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "Could not subscribe."
+msgid "Could not update"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "The last copy is still shown."
 msgstr ""
 
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Could not update “%1”"
-msgstr ""
-
-msgctxt "CalendarApp|"
-msgid "The last copy is still shown."
 msgstr ""
 
 #, qt-format
@@ -3422,6 +3520,14 @@ msgid "Moved to %1"
 msgstr ""
 
 msgctxt "CalendarApp|"
+msgid "Could not move it"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "The event is in the calendar it was in."
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "event"
 msgstr ""
 
@@ -3435,6 +3541,10 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Visible calendars"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "How many events there are is not known."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3461,7 +3571,7 @@ msgid "%1 is already there."
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "Could not save the file."
+msgid "Look whether the file is there."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3469,7 +3579,7 @@ msgid "No events were found in that file. Is it a calendar (.ics) file?"
 msgstr ""
 
 msgctxt "CalendarApp|"
-msgid "That file could not be read."
+msgid "That file was not read."
 msgstr ""
 
 #, qt-format
@@ -3490,15 +3600,6 @@ msgstr ""
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "New calendar: %1."
-msgstr ""
-
-msgctxt "CalendarApp|"
-msgid "Import failed."
-msgstr ""
-
-#, qt-format
-msgctxt "CalendarApp|"
-msgid "Imported %1, skipped %2"
 msgstr ""
 
 #, qt-format
@@ -3530,6 +3631,18 @@ msgstr ""
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "W%1"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Hours a day"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Events a month"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Events a day"
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3584,6 +3697,11 @@ msgctxt "CalendarApp|"
 msgid "Search"
 msgstr ""
 
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "The year %1 could not be read"
+msgstr ""
+
 msgctxt "CalendarApp|"
 msgid "Wk"
 msgstr ""
@@ -3612,6 +3730,11 @@ msgctxt "CalendarApp|"
 msgid "New event at %1"
 msgstr ""
 
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "“%1” was not searched"
+msgstr ""
+
 msgctxt "CalendarApp|"
 msgid "Searching…"
 msgstr ""
@@ -3636,11 +3759,36 @@ msgid "Clear"
 msgstr ""
 
 msgctxt "CalendarApp|"
+msgid "These days were not read. There may be more on them."
+msgstr ""
+
+#, qt-format
+msgctxt "CalendarApp|"
+msgid "Read up to %1. What comes after that is not known."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "The search did not work."
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "No events match."
 msgstr ""
 
 msgctxt "CalendarApp|"
+msgid "Your events could not be read."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Reading your events…"
+msgstr ""
+
+msgctxt "CalendarApp|"
 msgid "Nothing in the next three months."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Press Enter in the search field to try again."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3662,6 +3810,14 @@ msgctxt "CalendarApp|"
 msgid "No timed events"
 msgstr ""
 
+msgctxt "CalendarApp|"
+msgid "Time left"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Next in"
+msgstr ""
+
 #, qt-format
 msgctxt "CalendarApp|"
 msgid "Now · %1 left"
@@ -3678,6 +3834,18 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Nothing on this day. Double-click it, press N, or type above."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "This day could not be read."
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Reading this day…"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "This day was not read. Choose it in the small month."
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -8663,6 +8831,214 @@ msgctxt "DiskGuardian|"
 msgid "Home disk"
 msgstr ""
 
+msgctxt "DropBand|"
+msgid "Today"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "CALENDAR UNREAD"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Today · opens the Calendar"
+msgstr ""
+
+#, qt-format
+msgctxt "DropBand|"
+msgid "Week %1"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "NEXT"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "The calendar could not be read."
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Your day is clear from here."
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "The sky"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "NO FORECAST YET"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "The sky · opens Weather"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "No forecast"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "NOW"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "dry"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "The next hours are not in this forecast."
+msgstr ""
+
+msgctxt "DropBand|"
+msgid ""
+"Open Weather to pick a place: the sky and its next hours stand here after "
+"that."
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "The machine"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "The machine · opens System Monitor"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "no sensor read"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "not read yet"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "gathering…"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Running now"
+msgstr ""
+
+#, qt-format
+msgctxt "DropBand|"
+msgid "+ %1 MORE RUNNING"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Now playing · opens Media"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Nothing playing · opens Media"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Nothing playing"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Open Media to start something"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Pause"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Play"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Next"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "script"
+msgstr ""
+
+#, qt-format
+msgctxt "DropBand|"
+msgid "Script · %1"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "running…"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "finished · exit 0"
+msgstr ""
+
+#, qt-format
+msgctxt "DropBand|"
+msgid "failed · exit %1"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Stop"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Nothing is working in the background"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "A script, a copy or a download shows here while it runs"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Updates · opens the Store"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "UPDATES"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Restart to finish"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "1 ready to install"
+msgstr ""
+
+#, qt-format
+msgctxt "DropBand|"
+msgid "%1 ready to install"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Up to date"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Not checked yet"
+msgstr ""
+
+#, qt-format
+msgctxt "DropBand|"
+msgid "checked %1"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "BATTERY"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Charging"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "Low · plug in soon"
+msgstr ""
+
+msgctxt "DropBand|"
+msgid "On battery"
+msgstr ""
+
 msgctxt "DropGlance|"
 msgid "Open"
 msgstr ""
@@ -8812,11 +9188,112 @@ msgid "UNSAVED"
 msgstr ""
 
 msgctxt "DropGlance|"
+msgid "Glance"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Scripts"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "A script is running on the Scripts page"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Unsaved text is kept on the Scripts page"
+msgstr ""
+
+msgctxt "DropGlance|"
 msgid "PINNED OPEN"
 msgstr ""
 
 msgctxt "DropGlance|"
 msgid "PIN OPEN"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Notifications"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "NOTIFICATION HISTORY"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Search the notifications"
+msgstr ""
+
+#, qt-format
+msgctxt "DropGlance|"
+msgid "+ %1 older from %2 — show"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "No notification says that"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "No notifications yet"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Kept 30 days · click to read"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Sure?"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Clear all"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Clipboard"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "CLIPBOARD"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Copied"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "PIN"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Nothing copied yet"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Click to copy · right-click for more"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Recent files"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "RECENT FILES"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Filter recent, or type a path"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "No recent file is called that"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "No recent files"
+msgstr ""
+
+msgctxt "DropGlance|"
+msgid "Scratch & scripts"
 msgstr ""
 
 msgctxt "DropGlance|"
@@ -8876,61 +9353,102 @@ msgctxt "DropGlance|"
 msgid "Press Run — what the script prints appears here."
 msgstr ""
 
-msgctxt "DropGlance|"
-msgid "QUICK FILES"
+#, qt-format
+msgctxt "DropHost|"
+msgid "FROM %1"
 msgstr ""
 
-msgctxt "DropGlance|"
-msgid "Filter recent, or type a path"
+msgctxt "DropHost|"
+msgid "Reminder"
 msgstr ""
 
-msgctxt "DropGlance|"
-msgid "No recent files"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "CLIPBOARD"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "Copied"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "PIN"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "Nothing copied yet"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "Click to copy · right-click for more"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "Sure?"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "Clear all"
-msgstr ""
-
-msgctxt "DropGlance|"
-msgid "NOTIFICATION HISTORY"
+msgctxt "DropHost|"
+msgid "now"
 msgstr ""
 
 #, qt-format
-msgctxt "DropGlance|"
-msgid "+ %1 older from %2 — show"
+msgctxt "DropHost|"
+msgid "in %1 min"
 msgstr ""
 
-msgctxt "DropGlance|"
-msgid "No notifications yet"
+#, qt-format
+msgctxt "DropHost|"
+msgid "in %1 h"
 msgstr ""
 
-msgctxt "DropGlance|"
-msgid "Kept 30 days · click to read"
+#, qt-format
+msgctxt "DropHost|"
+msgid "in %1 h %2 min"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Processor"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Graphics"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Memory"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Heat"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "hottest part"
+msgstr ""
+
+#, qt-format
+msgctxt "DropHost|"
+msgid "NETWORK %1"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Download"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Too large to save here"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "Too large to run here"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "just now"
+msgstr ""
+
+#, qt-format
+msgctxt "DropHost|"
+msgid "%1 min ago"
+msgstr ""
+
+#, qt-format
+msgctxt "DropHost|"
+msgid "%1 h ago"
+msgstr ""
+
+msgctxt "DropHost|"
+msgid "yesterday"
+msgstr ""
+
+#, qt-format
+msgctxt "DropHost|"
+msgid "%1 days ago"
+msgstr ""
+
+#, qt-format
+msgctxt "DropHost|"
+msgid "saved %1"
+msgstr ""
+
+#, qt-format
+msgctxt "DropHost|"
+msgid "save failed (%1)"
 msgstr ""
 
 msgctxt "Editor|"
@@ -8943,6 +9461,14 @@ msgstr ""
 
 msgctxt "Editor|"
 msgid "That did not work."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "The editor helper did not answer in time."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "The editor helper could not be started."
 msgstr ""
 
 msgctxt "Editor|"
@@ -8972,7 +9498,41 @@ msgid "No longer there"
 msgstr ""
 
 msgctxt "Editor|"
+msgid "The last session could not be read."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Your last session's tabs are back."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "Your unsaved changes to “%1” are no longer kept."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 — recovered"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Recovered text"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Unsaved text from an earlier session could not be read."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Unsaved text from an earlier session."
+msgstr ""
+
+msgctxt "Editor|"
 msgid "Untitled"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "The open tabs could not be remembered."
 msgstr ""
 
 #, qt-format
@@ -9017,14 +9577,27 @@ msgctxt "Editor|"
 msgid "No closed tab to bring back."
 msgstr ""
 
-#, qt-format
 msgctxt "Editor|"
-msgid "Saved %1 file(s). %2 Untitled tab(s) still need a name — use Save as."
+msgid "Saved 1 file."
 msgstr ""
 
 #, qt-format
 msgctxt "Editor|"
-msgid "Saved %1 file(s)."
+msgid "Saved %1 files."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” could not be saved."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 Untitled tab(s) still need a name — use Save as."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Nothing to save."
 msgstr ""
 
 #, qt-format
@@ -9094,6 +9667,10 @@ msgstr ""
 
 msgctxt "Editor|"
 msgid "Clear recent files"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "The list of recent files could not be read."
 msgstr ""
 
 msgctxt "Editor|"
@@ -9522,6 +10099,12 @@ msgstr ""
 
 msgctxt "Editor|"
 msgid ""
+"Start a new file, open one, or drop files here. The last crash copy failed, "
+"so unsaved text could NOT be kept safe."
+msgstr ""
+
+msgctxt "Editor|"
+msgid ""
 "Start a new file, open one, or drop files here. Unsaved text is kept safe "
 "even when you close the window."
 msgstr ""
@@ -9574,6 +10157,14 @@ msgstr ""
 msgctxt "Editor|"
 msgid ""
 "Nothing opened yet. The files you open will lie here, ready to pick up again."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Your text could NOT be kept safe."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Not saved yet — keeping a copy…"
 msgstr ""
 
 msgctxt "Editor|"
@@ -9636,7 +10227,30 @@ msgstr ""
 
 #, qt-format
 msgctxt "Editor|"
+msgid "“%1” is still being opened."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
 msgid "This is only the first part of “%1”. Open all of it first."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” could not be read."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "That unsaved text is no longer kept."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "That text could not be read back."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "%1 — unsaved"
 msgstr ""
 
 #, qt-format
@@ -9652,6 +10266,12 @@ msgstr ""
 #, qt-format
 msgctxt "Editor|"
 msgid "“%1” is open in another tab. Close that tab first."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid ""
+"“%1” could not be read, so it is not saved over. Reload it, or use Save as…."
 msgstr ""
 
 #, qt-format
@@ -9699,11 +10319,6 @@ msgctxt "Editor|"
 msgid "Save as UTF-8"
 msgstr ""
 
-#, qt-format
-msgctxt "Editor|"
-msgid "“%1” could not be saved."
-msgstr ""
-
 msgctxt "Editor|"
 msgid "The preview ends here: the text is too long to show all of it."
 msgstr ""
@@ -9722,6 +10337,31 @@ msgstr ""
 msgctxt "Editor|"
 msgid ""
 "This file was moved or deleted outside the editor. Your text is still here."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "This file could not be read."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Your unsaved changes could not be read back."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "This tab's kept text could not be read."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "The file can be read now. Your text here was not replaced."
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Unsaved text brought back from an earlier session."
+msgstr ""
+
+#, qt-format
+msgctxt "Editor|"
+msgid "“%1” could not be read again."
 msgstr ""
 
 msgctxt "Editor|"
@@ -9746,6 +10386,18 @@ msgstr ""
 
 msgctxt "Editor|"
 msgid "Keep mine"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Try the kept text"
+msgstr ""
+
+msgctxt "Editor|"
+msgid "Open it beside"
 msgstr ""
 
 msgctxt "Editor|"
@@ -14529,6 +15181,18 @@ msgid "Bookmarks"
 msgstr ""
 
 msgctxt "Help|"
+msgid "The last page is still being saved."
+msgstr ""
+
+msgctxt "Help|"
+msgid "The list of pages could not be read again. This is the one read before."
+msgstr ""
+
+msgctxt "Help|"
+msgid "This page could not be read again. What you see was read before."
+msgstr ""
+
+msgctxt "Help|"
 msgid "Copy the shortcut"
 msgstr ""
 
@@ -14550,10 +15214,6 @@ msgid "Shortcut list copied"
 msgstr ""
 
 msgctxt "Help|"
-msgid "The desktop did not answer."
-msgstr ""
-
-msgctxt "Help|"
 msgid "The shortcut list could not be read."
 msgstr ""
 
@@ -14564,6 +15224,23 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Could not save the page."
+msgstr ""
+
+#, qt-format
+msgctxt "Help|"
+msgid "A keyboard with %1 lit"
+msgstr ""
+
+msgctxt "Help|"
+msgid "A keyboard"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Tip of the day"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Next tip"
 msgstr ""
 
 #, qt-format
@@ -14580,7 +15257,31 @@ msgid "Nothing in the book matches"
 msgstr ""
 
 msgctxt "Help|"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "Help|"
 msgid "Try fewer words, or the name of the app."
+msgstr ""
+
+msgctxt "Help|"
+msgid "The search did not work"
+msgstr ""
+
+msgctxt "Help|"
+msgid "The book could not be searched. It may still have a page about this."
+msgstr ""
+
+msgctxt "Help|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "Help|"
+msgid "The pages could not be listed"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Trying…"
 msgstr ""
 
 msgctxt "Help|"
@@ -14594,7 +15295,29 @@ msgstr ""
 
 #, qt-format
 msgctxt "Help|"
+msgid "%1 pages"
+msgstr ""
+
+msgctxt "Help|"
+msgid "The book could not be read"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Reading the book…"
+msgstr ""
+
+msgctxt "Help|"
+msgid "The shortcuts could not be read"
+msgstr ""
+
+#, qt-format
+msgctxt "Help|"
 msgid "%1 shortcuts, read live from the desktop"
+msgstr ""
+
+#, qt-format
+msgctxt "Help|"
+msgid "%1 shortcuts"
 msgstr ""
 
 msgctxt "Help|"
@@ -14635,6 +15358,41 @@ msgctxt "Help|"
 msgid "not on this page"
 msgstr ""
 
+#, qt-format
+msgctxt "Help|"
+msgid "%1 parts"
+msgstr ""
+
+msgctxt "Help|"
+msgid "pages"
+msgstr ""
+
+#, qt-format
+msgctxt "Help|"
+msgid "%1 read lately"
+msgstr ""
+
+msgctxt "Help|"
+msgid "None read yet"
+msgstr ""
+
+#, qt-format
+msgctxt "Help|"
+msgid "%1 bookmarked"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Ctrl D bookmarks one"
+msgstr ""
+
+msgctxt "Help|"
+msgid "LATELY READ"
+msgstr ""
+
+msgctxt "Help|"
+msgid "The pages you read stand here"
+msgstr ""
+
 msgctxt "Help|"
 msgid "The apps in this book"
 msgstr ""
@@ -14660,7 +15418,7 @@ msgid "Everything that changed lately, with a pointer to each."
 msgstr ""
 
 msgctxt "Help|"
-msgid "Every shortcut this desktop is listening for right now — searchable."
+msgid "Every shortcut this desktop listens for right now."
 msgstr ""
 
 msgctxt "Help|"
@@ -14668,9 +15426,7 @@ msgid "Something is wrong"
 msgstr ""
 
 msgctxt "Help|"
-msgid ""
-"Open Condition's health checks: what is failing, the fix, and what happens "
-"if you wait."
+msgid "Condition's health checks: what is failing, and the fix."
 msgstr ""
 
 msgctxt "Help|"
@@ -14678,9 +15434,7 @@ msgid "Take the tour"
 msgstr ""
 
 msgctxt "Help|"
-msgid ""
-"A guided walk that points at Start, search, the flyout, the widgets, Task "
-"View and Settings."
+msgid "A guided walk: Start, search, the flyout, the widgets."
 msgstr ""
 
 msgctxt "Help|"
@@ -14688,15 +15442,7 @@ msgid "Run the welcome again"
 msgstr ""
 
 msgctxt "Help|"
-msgid "Your picture, Wi-Fi, wallpaper and privacy choices, one step at a time."
-msgstr ""
-
-msgctxt "Help|"
-msgid "Tip of the day"
-msgstr ""
-
-msgctxt "Help|"
-msgid "Next tip"
+msgid "Your picture, Wi-Fi, wallpaper and privacy choices."
 msgstr ""
 
 msgctxt "Help|"
@@ -14708,15 +15454,19 @@ msgid "RECENTLY READ"
 msgstr ""
 
 msgctxt "Help|"
-msgid "BROWSE THE BOOK"
+msgid "Shortcuts"
+msgstr ""
+
+msgctxt "Help|"
+msgid "match"
+msgstr ""
+
+msgctxt "Help|"
+msgid "shortcuts"
 msgstr ""
 
 msgctxt "Help|"
 msgid "Filter shortcuts — a key, or what it does  (Ctrl+F)"
-msgstr ""
-
-msgctxt "Help|"
-msgid "The shortcuts could not be read"
 msgstr ""
 
 msgctxt "Help|"
@@ -14725,6 +15475,35 @@ msgstr ""
 
 msgctxt "Help|"
 msgid "Try a key name (Super, Tab, F10) or a word for what it does."
+msgstr ""
+
+msgctxt "Help|"
+msgid "The book has no such page"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Reading the page…"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Search on the left, or start from Home."
+msgstr ""
+
+msgctxt "Help|"
+msgid "This page could not be read"
+msgstr ""
+
+msgctxt "Help|"
+msgid "Its text did not come. Another try may bring it."
+msgstr ""
+
+msgctxt "Help|"
+msgid "Page"
+msgstr ""
+
+#, qt-format
+msgctxt "Help|"
+msgid "of %1"
 msgstr ""
 
 msgctxt "HwCPU|"
@@ -18203,6 +18982,15 @@ msgid "Set up mail"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Your message is not saved"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "It stays open in Mail until it can be. %1"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Red"
 msgstr ""
 
@@ -18503,6 +19291,43 @@ msgid "That did not work."
 msgstr ""
 
 msgctxt "Mail|"
+msgid ""
+"The messages kept here can't be read right now. They were left as they are."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "1 message kept here can't be read right now. It was left as it is."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"%1 messages kept here can't be read right now. They were left as they are."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "The snoozes and reminders can't be read right now."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Did this message go out?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "(no subject)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"Nobody confirmed it, so Mail does not send it again by itself. Look in Sent, "
+"then decide in Scheduled."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "None chosen"
 msgstr ""
 
@@ -18642,13 +19467,13 @@ msgctxt "Mail|"
 msgid "Couldn't reach the mail server."
 msgstr ""
 
-msgctxt "Mail|"
-msgid "(no subject)"
-msgstr ""
-
 #, qt-format
 msgctxt "Mail|"
 msgid "To: %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Nobody knows whether this went out."
 msgstr ""
 
 #, qt-format
@@ -18689,13 +19514,12 @@ msgctxt "Mail|"
 msgid "%1 messages this week"
 msgstr ""
 
-#, qt-format
 msgctxt "Mail|"
-msgid "%1, %2 unread"
+msgid "That message couldn't be opened."
 msgstr ""
 
 msgctxt "Mail|"
-msgid "That message couldn't be opened."
+msgid "Choose one message for that."
 msgstr ""
 
 #, qt-format
@@ -18721,6 +19545,16 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "All marked as read"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "It is in %1 already"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "They are in %1 already"
 msgstr ""
 
 #, qt-format
@@ -18954,10 +19788,6 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "Folder deleted"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Open"
 msgstr ""
 
 msgctxt "Mail|"
@@ -19258,6 +20088,18 @@ msgctxt "Mail|"
 msgid "Set up an account first."
 msgstr ""
 
+msgctxt "Mail|"
+msgid "The message you are writing could not be saved, so it stays open."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "It is not known whether this message went out."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "It opens again when you close the message you are writing."
+msgstr ""
+
 #, qt-format
 msgctxt "Mail|"
 msgid "On %1, %2 wrote:"
@@ -19270,6 +20112,15 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "---------- Forwarded message ----------"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "“%1” is not attached: %2"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Not saved, so the message stays open."
 msgstr ""
 
 msgctxt "Mail|"
@@ -19349,11 +20200,25 @@ msgctxt "Mail|"
 msgid "Try anyway"
 msgstr ""
 
+msgctxt "Mail|"
+msgid "It is not known whether this message was scheduled. Look in Scheduled."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Not scheduled: %1"
+msgstr ""
+
 #, qt-format
 msgctxt "Mail|"
 msgid ""
 "Scheduled for %1. It goes out while the shell is running (Mail can be "
 "closed)."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Sent, but not to %1: the server did not take that address."
 msgstr ""
 
 #, qt-format
@@ -19372,11 +20237,39 @@ msgstr ""
 
 #, qt-format
 msgctxt "Mail|"
+msgid "Not sent, and not kept in Scheduled: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
 msgid "Not sent: %1"
 msgstr ""
 
 msgctxt "Mail|"
 msgid "Not sent. You can keep writing."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Send this message again?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"It may have gone out already: the connection ended before the server "
+"confirmed it. Look in Sent, or ask the person, so that it does not arrive "
+"twice."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Send it again"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Taken back, but not saved yet."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "It's back in Drafts. It is not known whether it went out before."
 msgstr ""
 
 msgctxt "Mail|"
@@ -19409,9 +20302,28 @@ msgctxt "Mail|"
 msgid "Reminder"
 msgstr ""
 
+msgctxt "Mail|"
+msgid "Scheduled mail didn't reach everybody"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "“%2” was sent, but not to %1: the server did not take that address."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages were sent, but not to every address: %2"
+msgstr ""
+
 #, qt-format
 msgctxt "Mail|"
 msgid "Sent “%1” as scheduled"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages sent as scheduled"
 msgstr ""
 
 msgctxt "Mail|"
@@ -19682,6 +20594,19 @@ msgid "%1 unread"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "unread"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "messages"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "of %1"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "All"
 msgstr ""
 
@@ -19751,6 +20676,12 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "Getting your mail…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"The copy of this folder on this computer can't be read. It comes back as "
+"soon as the mail server answers."
 msgstr ""
 
 msgctxt "Mail|"
@@ -19838,6 +20769,12 @@ msgstr ""
 #, qt-format
 msgctxt "Mail|"
 msgid "To %1 · goes %2"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"Nobody knows whether this went out: the connection ended before the server "
+"confirmed it. Look in Sent. Mail does not send it again by itself."
 msgstr ""
 
 #, qt-format
@@ -19957,32 +20894,6 @@ msgctxt "Mail|"
 msgid "In this conversation"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Your accounts can't be read right now"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Your list of accounts is damaged"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "All your mail, in Nyxus"
-msgstr ""
-
-msgctxt "Mail|"
-msgid ""
-"iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — "
-"as many as you like, side by side. Thunderbird keeps working too."
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Add an account"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Open a saved message (.eml)"
-msgstr ""
-
 #, qt-format
 msgctxt "Mail|"
 msgid "Opens %1"
@@ -19990,6 +20901,11 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "not the site the text names"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "1 message · %1"
 msgstr ""
 
 #, qt-format
@@ -20026,6 +20942,11 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "Ctrl+Z"
+msgstr ""
+
+#, qt-format
+msgctxt "MailCompose|"
+msgid "Not saved: %1"
 msgstr ""
 
 msgctxt "MailCompose|"
@@ -20314,6 +21235,119 @@ msgstr ""
 
 msgctxt "MailCompose|"
 msgid "Discard"
+msgstr ""
+
+msgctxt "MailFacts|"
+msgid "What Mail does"
+msgstr ""
+
+msgctxt "MailFacts|"
+msgid ""
+"Keeps the password in the system keyring, or in a private file only you can "
+"read."
+msgstr ""
+
+msgctxt "MailFacts|"
+msgid ""
+"Blocks pictures from the internet until you ask, so senders can't see you "
+"opened a message."
+msgstr ""
+
+msgctxt "MailFacts|"
+msgid ""
+"Keeps a copy of the lists on this computer, so you can look things up "
+"offline."
+msgstr ""
+
+msgctxt "MailFoot|"
+msgid "This week"
+msgstr ""
+
+msgctxt "MailFoot|"
+msgid "message"
+msgstr ""
+
+msgctxt "MailFoot|"
+msgid "messages"
+msgstr ""
+
+#, qt-format
+msgctxt "MailFoot|"
+msgid "%1 unread"
+msgstr ""
+
+msgctxt "MailLines|"
+msgid "(no subject)"
+msgstr ""
+
+msgctxt "MailNext|"
+msgid "Not answered yet"
+msgstr ""
+
+msgctxt "MailNext|"
+msgid "With files"
+msgstr ""
+
+msgctxt "MailPeople|"
+msgid "Who writes most"
+msgstr ""
+
+msgctxt "MailProviders|"
+msgid "Any IMAP provider — type the servers"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "letter from this address"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "letters from this address"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSender|"
+msgid "kept here since %1"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "the only one kept on this computer"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "Last one"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "Unread"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "Answered"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "With files"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "Last week"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSender|"
+msgid "%1 weeks ago"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "This week"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "Earlier and later"
+msgstr ""
+
+msgctxt "MailSender|"
+msgid "Still unread"
 msgstr ""
 
 msgctxt "MailSetup|"
@@ -20663,6 +21697,10 @@ msgstr ""
 
 msgctxt "MailSetup|"
 msgid "Save"
+msgstr ""
+
+msgctxt "MailSetupSide|"
+msgid "Or start with your provider"
 msgstr ""
 
 msgctxt "MailSheets|"
@@ -21490,6 +22528,94 @@ msgctxt "MailSheets|"
 msgid "Unsubscribe"
 msgstr ""
 
+msgctxt "MailStage|"
+msgid "No messages to count here yet"
+msgstr ""
+
+#, qt-format
+msgctxt "MailStage|"
+msgid "unread of %1"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "messages"
+msgstr ""
+
+#, qt-format
+msgctxt "MailStage|"
+msgid "today, last %1"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "today"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "not answered yet"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "with files"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "flagged"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "Not answered yet"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "Newest"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "No letter here from the last two weeks waits for an answer."
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "With files"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "Day by day"
+msgstr ""
+
+msgctxt "MailStage|"
+msgid "Today"
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid "Your accounts can't be read right now"
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid "Your list of accounts is damaged"
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid "All your mail, in Nyxus"
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid ""
+"iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — "
+"as many as you like, side by side. Thunderbird keeps working too."
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid "Add an account"
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "MailWelcome|"
+msgid "Open a saved message (.eml)"
+msgstr ""
+
 msgctxt "MbClockFace|"
 msgid "Clock"
 msgstr ""
@@ -21591,6 +22717,10 @@ msgid "Media"
 msgstr ""
 
 msgctxt "Media|"
+msgid "Your music folder is not there"
+msgstr ""
+
+msgctxt "Media|"
 msgid "1 song"
 msgstr ""
 
@@ -21603,6 +22733,25 @@ msgctxt "Media|"
 msgid "Library"
 msgstr ""
 
+#, qt-format
+msgctxt "Media|"
+msgid "Reading your music: %1"
+msgstr ""
+
+msgctxt "Media|"
+msgid "Reading your music"
+msgstr ""
+
+msgctxt "Media|"
+msgid ""
+"Your music folders could not be read to the end. This is the library as it "
+"was."
+msgstr ""
+
+msgctxt "Media|"
+msgid "Looking through your music folders…"
+msgstr ""
+
 msgctxt "Media|"
 msgid "A saved file was damaged"
 msgstr ""
@@ -21613,6 +22762,14 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Remind me later"
+msgstr ""
+
+msgctxt "Media|"
+msgid "The stars could not be saved."
+msgstr ""
+
+msgctxt "Media|"
+msgid "That could not be saved. Your liked songs are as they were."
 msgstr ""
 
 msgctxt "Media|"
@@ -21635,7 +22792,22 @@ msgstr ""
 
 #, qt-format
 msgctxt "Media|"
+msgid "Playing in %1"
+msgstr ""
+
+msgctxt "Media|"
+msgid ""
+"What comes next is decided there. Play something from your library, and Up "
+"Next shows it here."
+msgstr ""
+
+#, qt-format
+msgctxt "Media|"
 msgid "%1 coming"
+msgstr ""
+
+msgctxt "Media|"
+msgid "That was the last song."
 msgstr ""
 
 msgctxt "Media|"
@@ -21671,6 +22843,20 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Up Next cleared — the song playing keeps playing"
+msgstr ""
+
+msgctxt "Media|"
+msgid "There is no music to play yet."
+msgstr ""
+
+#, qt-format
+msgctxt "Media|"
+msgid "%1 has nothing to go on to."
+msgstr ""
+
+#, qt-format
+msgctxt "Media|"
+msgid "%1 has nothing to go back to."
 msgstr ""
 
 msgctxt "Media|"
@@ -22019,10 +23205,6 @@ msgid "Rescan the library"
 msgstr ""
 
 msgctxt "Media|"
-msgid "Looking through your music folders…"
-msgstr ""
-
-msgctxt "Media|"
 msgid "Library folders & players…"
 msgstr ""
 
@@ -22048,6 +23230,10 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Off"
+msgstr ""
+
+msgctxt "Media|"
+msgid "Keep playing after the last song"
 msgstr ""
 
 msgctxt "Media|"
@@ -22110,8 +23296,8 @@ msgstr ""
 
 msgctxt "Media|"
 msgid ""
-"Recently Played starts empty. Play counts and ratings stay. The old history "
-"is kept in a dated file beside it, not erased."
+"Recently Played and play counts start empty. Hearts and ratings stay. The "
+"old history is kept in a dated file beside it, not erased."
 msgstr ""
 
 msgctxt "Media|"
@@ -22184,6 +23370,11 @@ msgctxt "Media|"
 msgid "Heard now, in all sound"
 msgstr ""
 
+#, qt-format
+msgctxt "Media|"
+msgid "“%1” could not be applied. The sound is as it was."
+msgstr ""
+
 msgctxt "Media|"
 msgid "System output (keeps Sound & EQ)"
 msgstr ""
@@ -22211,10 +23402,6 @@ msgstr ""
 
 msgctxt "Media|"
 msgid "Your music"
-msgstr ""
-
-msgctxt "Media|"
-msgid "Reading your music library…"
 msgstr ""
 
 msgctxt "Media|"
@@ -22303,6 +23490,10 @@ msgstr ""
 
 msgctxt "MediaDeck|"
 msgid "Press play to shuffle your library"
+msgstr ""
+
+msgctxt "MediaDeck|"
+msgid "Reading your music"
 msgstr ""
 
 msgctxt "MediaDeck|"
@@ -22445,6 +23636,10 @@ msgstr ""
 #, qt-format
 msgctxt "MediaDetail|"
 msgid "%1 albums"
+msgstr ""
+
+msgctxt "MediaDetail|"
+msgid "1 play"
 msgstr ""
 
 #, qt-format
@@ -22615,8 +23810,8 @@ msgstr ""
 
 msgctxt "MediaDetail|"
 msgid ""
-"Media lists the music in ~/Music and any folder you add. Drop music files on "
-"this window to play them now."
+"Media lists the music in your music folder and any folder you add. Drop "
+"music files on this window to play them now."
 msgstr ""
 
 msgctxt "MediaDetail|"
@@ -22851,7 +24046,7 @@ msgid "%1 songs"
 msgstr ""
 
 msgctxt "MediaHead|"
-msgid "Reading song lengths in the background…"
+msgid "Reading song lengths…"
 msgstr ""
 
 #, qt-format
@@ -24056,9 +25251,21 @@ msgctxt "MediaSources|"
 msgid "Could not be read"
 msgstr ""
 
+msgctxt "MediaSources|"
+msgid "Not found"
+msgstr ""
+
+msgctxt "MediaSources|"
+msgid "1 song"
+msgstr ""
+
 #, qt-format
 msgctxt "MediaSources|"
 msgid "%1 songs"
+msgstr ""
+
+msgctxt "MediaSources|"
+msgid "Reading…"
 msgstr ""
 
 msgctxt "MediaSources|"
@@ -24083,16 +25290,17 @@ msgctxt "MediaSources|"
 msgid "Rescan"
 msgstr ""
 
+#, qt-format
 msgctxt "MediaSources|"
-msgid "Looking through your music folders…"
-msgstr ""
-
-msgctxt "MediaSources|"
-msgid "Reset to ~/Music"
+msgid "Only %1"
 msgstr ""
 
 msgctxt "MediaSources|"
 msgid "Players on this computer"
+msgstr ""
+
+msgctxt "MediaSources|"
+msgid "Players"
 msgstr ""
 
 #, qt-format
@@ -24164,6 +25372,10 @@ msgstr ""
 
 msgctxt "MediaSources|"
 msgid "Every song is tagged."
+msgstr ""
+
+msgctxt "MediaSources|"
+msgid "Your music folder is not there"
 msgstr ""
 
 msgctxt "MediaSources|"
@@ -25007,7 +26219,15 @@ msgid "Notes"
 msgstr ""
 
 msgctxt "Notes|"
+msgid "Your notes can't be read right now."
+msgstr ""
+
+msgctxt "Notes|"
 msgid "Tasks"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "This note can't be read right now."
 msgstr ""
 
 msgctxt "Notes|"
@@ -25071,6 +26291,10 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Note"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Can't be read"
 msgstr ""
 
 msgctxt "Notes|"
@@ -25704,6 +26928,16 @@ msgid "%1d ago"
 msgstr ""
 
 msgctxt "Notes|"
+msgid "The note could not be made. Check that the disk is not full."
+msgstr ""
+
+msgctxt "Notes|"
+msgid ""
+"That file did not become a note: it is no text, too large, or the disk is "
+"full."
+msgstr ""
+
+msgctxt "Notes|"
 msgid "Could not move the note to the Trash"
 msgstr ""
 
@@ -25723,6 +26957,19 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "The note was left as it was."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid "This note couldn't be read (%1). Nothing was overwritten."
+msgstr ""
+
+msgctxt "Notes|"
+msgid "its file may not be opened"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "its file is not there any more"
 msgstr ""
 
 #, qt-format
@@ -26022,7 +27269,15 @@ msgid "FILE"
 msgstr ""
 
 msgctxt "Notes|"
+msgid "Nothing in the notes folder was changed."
+msgstr ""
+
+msgctxt "Notes|"
 msgid "Pick a note, or press Ctrl+N for a new one."
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Try again"
 msgstr ""
 
 msgctxt "Notes|"
@@ -26084,6 +27339,44 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Close (Esc)"
+msgstr ""
+
+msgctxt "NotesDesk|"
+msgid "Locked"
+msgstr ""
+
+msgctxt "NotesDesk|"
+msgid "Same tags"
+msgstr ""
+
+msgctxt "NotesDesk|"
+msgid "Written last"
+msgstr ""
+
+msgctxt "NotesDesk|"
+msgid "Due next"
+msgstr ""
+
+msgctxt "NotesPlan|"
+msgid "The next seven days"
+msgstr ""
+
+msgctxt "NotesPlan|"
+msgid "Today"
+msgstr ""
+
+#, qt-format
+msgctxt "NotesPlan|"
+msgid "+%1"
+msgstr ""
+
+msgctxt "NotesPlan|"
+msgid "Note by note"
+msgstr ""
+
+#, qt-format
+msgctxt "NotesPlan|"
+msgid "%1 done"
 msgstr ""
 
 msgctxt "NotesTasks|"
@@ -30163,6 +31456,15 @@ msgid ""
 "hibernate could not be checked — the check returned something unreadable."
 msgstr ""
 
+#, qt-format
+msgctxt "PowerMenu|"
+msgid "Running now: %1"
+msgstr ""
+
+msgctxt "PowerMenu|"
+msgid "Working"
+msgstr ""
+
 msgctxt "PowerMenu|"
 msgid "POWER"
 msgstr ""
@@ -30170,6 +31472,10 @@ msgstr ""
 #, qt-format
 msgctxt "PowerMenu|"
 msgid "%1? Press again to confirm."
+msgstr ""
+
+msgctxt "PowerMenu|"
+msgid "What is running now would be cut off."
 msgstr ""
 
 msgctxt "PowerMenu|"
@@ -30709,47 +32015,6 @@ msgstr ""
 
 msgctxt "PrivacyWatch|"
 msgid "An app through PipeWire"
-msgstr ""
-
-msgctxt "PullGlance|"
-msgid "Too large to save here"
-msgstr ""
-
-msgctxt "PullGlance|"
-msgid "Too large to run here"
-msgstr ""
-
-msgctxt "PullGlance|"
-msgid "just now"
-msgstr ""
-
-#, qt-format
-msgctxt "PullGlance|"
-msgid "%1 min ago"
-msgstr ""
-
-#, qt-format
-msgctxt "PullGlance|"
-msgid "%1 h ago"
-msgstr ""
-
-msgctxt "PullGlance|"
-msgid "yesterday"
-msgstr ""
-
-#, qt-format
-msgctxt "PullGlance|"
-msgid "%1 days ago"
-msgstr ""
-
-#, qt-format
-msgctxt "PullGlance|"
-msgid "saved %1"
-msgstr ""
-
-#, qt-format
-msgctxt "PullGlance|"
-msgid "save failed (%1)"
 msgstr ""
 
 msgctxt "QuickLook|"
@@ -31907,6 +33172,14 @@ msgctxt "ReaderLook|"
 msgid "Reset to defaults"
 msgstr ""
 
+msgctxt "ReaderPlace|"
+msgid "% read"
+msgstr ""
+
+msgctxt "ReaderPlace|"
+msgid "Time left"
+msgstr ""
+
 msgctxt "ReaderShelf|"
 msgid "File missing"
 msgstr ""
@@ -32005,7 +33278,23 @@ msgid "Not started"
 msgstr ""
 
 msgctxt "ReaderShelf|"
+msgid "On the shelf"
+msgstr ""
+
+msgctxt "ReaderShelf|"
+msgid "As tall as they are long, lit as far as they are read"
+msgstr ""
+
+msgctxt "ReaderShelf|"
+msgid "Left to read"
+msgstr ""
+
+msgctxt "ReaderShelf|"
 msgid "Title"
+msgstr ""
+
+msgctxt "ReaderShelf|"
+msgid "Length"
 msgstr ""
 
 msgctxt "ReaderShelf|"
@@ -32050,6 +33339,10 @@ msgstr ""
 
 msgctxt "ReaderSide|"
 msgid "Find"
+msgstr ""
+
+msgctxt "ReaderSide|"
+msgid "Your place"
 msgstr ""
 
 msgctxt "ReaderSide|"
@@ -32169,6 +33462,19 @@ msgstr ""
 #, qt-format
 msgctxt "ReaderSide|"
 msgid "p. %1"
+msgstr ""
+
+msgctxt "ReaderSpines|"
+msgid "Finished"
+msgstr ""
+
+#, qt-format
+msgctxt "ReaderSpines|"
+msgid "%1% read"
+msgstr ""
+
+msgctxt "ReaderSpines|"
+msgid "New"
 msgstr ""
 
 msgctxt "RecordHud|"
@@ -32841,6 +34147,10 @@ msgid "Delay Timer"
 msgstr ""
 
 msgctxt "Screenshot|"
+msgid "Cannot be shown"
+msgstr ""
+
+msgctxt "Screenshot|"
 msgid "Annotate"
 msgstr ""
 
@@ -32850,58 +34160,6 @@ msgstr ""
 
 msgctxt "Screenshot|"
 msgid "Pin to screen"
-msgstr ""
-
-#, qt-format
-msgctxt "Screenshot|"
-msgid "%1 in %2…"
-msgstr ""
-
-#, qt-format
-msgctxt "Screenshot|"
-msgid "Waiting for your %1…"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Recording the screen"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Ready to capture"
-msgstr ""
-
-#, qt-format
-msgctxt "Screenshot|"
-msgid "Latest  ·  %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Screenshot|"
-msgid "Pictures go to %1"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Counting"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Armed"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Recording"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Ready"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Cancel"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Today"
 msgstr ""
 
 msgctxt "Screenshot|"
@@ -32914,20 +34172,41 @@ msgid "%1 shots"
 msgstr ""
 
 msgctxt "Screenshot|"
+msgid "Today"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "None yet"
+msgstr ""
+
+#, qt-format
+msgctxt "Screenshot|"
+msgid "Latest  ·  %1"
+msgstr ""
+
+msgctxt "Screenshot|"
 msgid "Folder"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Newest"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "No shots yet"
 msgstr ""
 
 msgctxt "Screenshot|"
 msgid "Region"
 msgstr ""
 
+msgctxt "Screenshot|"
+msgid "Drag to select"
+msgstr ""
+
 #, qt-format
 msgctxt "Screenshot|"
 msgid "Last %1"
-msgstr ""
-
-msgctxt "Screenshot|"
-msgid "Drag to select"
 msgstr ""
 
 msgctxt "Screenshot|"
@@ -32988,6 +34267,14 @@ msgid "Recents"
 msgstr ""
 
 msgctxt "Screenshot|"
+msgid "The captures could not be read"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "Screenshot|"
 msgid "Your last captures stand here"
 msgstr ""
 
@@ -32996,15 +34283,56 @@ msgid "After a capture"
 msgstr ""
 
 msgctxt "Screenshot|"
-msgid "Save and copy"
+msgid "Copy it"
 msgstr ""
 
 msgctxt "Screenshot|"
-msgid "Open editor"
+msgid "Open the editor"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Include the pointer"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Shutter sound"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Next capture"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Name"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "In"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Wait"
+msgstr ""
+
+#, qt-format
+msgctxt "Screenshot|"
+msgid "%1 seconds"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "None"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Takes"
 msgstr ""
 
 msgctxt "Screenshot|"
 msgid "Record"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Recording"
 msgstr ""
 
 msgctxt "Screenshot|"
@@ -33013,6 +34341,14 @@ msgstr ""
 
 msgctxt "Screenshot|"
 msgid "Stop"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Save and copy"
+msgstr ""
+
+msgctxt "Screenshot|"
+msgid "Open editor"
 msgstr ""
 
 #, qt-format
@@ -33217,6 +34553,103 @@ msgid "Restart"
 msgstr ""
 
 msgctxt "SessionEnd|"
+msgid "Asked to stop. It is finishing what it is at."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "It can't be stopped safely part way."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "If it is stopped, nothing already saved is lost."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "If it is stopped, what it has put back so far stays."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "Started at %1"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "A backup is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "An encrypted backup is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "A restore is being undone"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "A restore is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "An encrypted restore is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "An update is being undone"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "An update is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The backup"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The encrypted backup"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The restore"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The encrypted restore"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Undoing the update"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "The update"
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 has finished."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 was stopped."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 did not finish."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 is no longer running."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "It has not stopped. It is still running."
+msgstr ""
+
+msgctxt "SessionEnd|"
 msgid "App"
 msgstr ""
 
@@ -33376,6 +34809,23 @@ msgid "Asking %1 apps to close. If an app asks to save, answer it."
 msgstr ""
 
 msgctxt "SessionEnd|"
+msgid "Logging out now may stop it."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Shutting down now may interrupt it."
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Restarting now may interrupt it."
+msgstr ""
+
+#, qt-format
+msgctxt "SessionEnd|"
+msgid "%1 is running"
+msgstr ""
+
+msgctxt "SessionEnd|"
 msgid "Power"
 msgstr ""
 
@@ -33389,21 +34839,8 @@ msgctxt "SessionEnd|"
 msgid "and %1 more"
 msgstr ""
 
-#, qt-format
 msgctxt "SessionEnd|"
-msgid "%1 is running"
-msgstr ""
-
-msgctxt "SessionEnd|"
-msgid "Logging out now may stop it."
-msgstr ""
-
-msgctxt "SessionEnd|"
-msgid "Shutting down now may interrupt it."
-msgstr ""
-
-msgctxt "SessionEnd|"
-msgid "Restarting now may interrupt it."
+msgid "ESC WAIT"
 msgstr ""
 
 msgctxt "SessionEnd|"
@@ -33421,6 +34858,14 @@ msgstr ""
 
 msgctxt "SessionEnd|"
 msgid "Wait"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Stop it"
+msgstr ""
+
+msgctxt "SessionEnd|"
+msgid "Stopping…"
 msgstr ""
 
 #, qt-format
@@ -48312,6 +49757,14 @@ msgstr ""
 
 msgctxt "SetPageMedia|"
 msgid "Picks a track up from where you left off"
+msgstr ""
+
+msgctxt "SetPageMedia|"
+msgid "Keep playing"
+msgstr ""
+
+msgctxt "SetPageMedia|"
+msgid "More songs when the last one ends"
 msgstr ""
 
 msgctxt "SetPageMedia|"
@@ -63498,6 +64951,18 @@ msgctxt "SetPageTerminal|"
 msgid "The terminal refused part of it: %1"
 msgstr ""
 
+msgctxt "SetPageTerminal|"
+msgid ""
+"Your own lines from user.conf are kept in own.conf, and the whole file is "
+"copied beside it."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageTerminal|"
+msgid ""
+"These settings replaced your own user.conf, which is kept beside it as %1."
+msgstr ""
+
 #, qt-format
 msgctxt "SetPageTerminal|"
 msgid "Applied to %1 open terminal(s)."
@@ -63715,6 +65180,54 @@ msgstr ""
 
 msgctxt "SetPageTerminal|"
 msgid "Off"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Scene behind the text"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Your own shader in the Ghostty config is in use"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "The scene is not in this account yet"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"A planet and stars in characters. Never copied with the text. Still uses no "
+"power at rest."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Shooting stars"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Still"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Header"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Pinned at the top needs the scene behind the text"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid ""
+"The swirl, the name and the line. Pinned stays at the top while the text "
+"scrolls under it. New windows only."
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "At the start"
+msgstr ""
+
+msgctxt "SetPageTerminal|"
+msgid "Pinned at the top"
 msgstr ""
 
 msgctxt "SetPageTerminal|"
@@ -68823,6 +70336,85 @@ msgctxt "ShotCountdownCard|"
 msgid "Click to cancel"
 msgstr ""
 
+#, qt-format
+msgctxt "ShotDesk|"
+msgid "Your desk: %1 screens, %2 windows on show"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Pen"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Highlighter"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Line"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Arrow"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Rectangle"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Ellipse"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Step"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Text"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Blur"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Pixelate"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Crop"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Copy text"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Select"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Picture"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Marks"
+msgstr ""
+
+msgctxt "ShotEditSide|"
+msgid "Tools"
+msgstr ""
+
+#, qt-format
+msgctxt "ShotEditSide|"
+msgid "Step %1"
+msgstr ""
+
+#, qt-format
+msgctxt "ShotEditSide|"
+msgid "Delete %1"
+msgstr ""
+
 msgctxt "ShotEditor|"
 msgid "Annotate"
 msgstr ""
@@ -69001,15 +70593,15 @@ msgid "Crop — drag a frame, then Enter or Apply"
 msgstr ""
 
 msgctxt "ShotEditor|"
-msgid "Select   V"
-msgstr ""
-
-msgctxt "ShotEditor|"
 msgid "Undo   Ctrl+Z"
 msgstr ""
 
 msgctxt "ShotEditor|"
 msgid "Redo   Ctrl+Shift+Z"
+msgstr ""
+
+msgctxt "ShotEditor|"
+msgid "Select   V"
 msgstr ""
 
 msgctxt "ShotEditor|"
@@ -69102,7 +70694,15 @@ msgid "Delete   Del"
 msgstr ""
 
 msgctxt "ShotEditor|"
+msgid "This picture cannot be shown"
+msgstr ""
+
+msgctxt "ShotEditor|"
 msgid "Nothing to annotate"
+msgstr ""
+
+msgctxt "ShotEditor|"
+msgid "It is not there any more, or it cannot be read."
 msgstr ""
 
 msgctxt "ShotEditor|"
@@ -69157,6 +70757,15 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Region · window · screen"
+msgstr ""
+
+#, qt-format
+msgctxt "ShotHub|"
+msgid "Not saved: %1"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Not saved: no answer came."
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69219,11 +70828,7 @@ msgid "Cancelled."
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Recording stop sent."
-msgstr ""
-
-msgctxt "ShotHub|"
-msgid "Recording…"
+msgid "The captures could not be read."
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69260,6 +70865,26 @@ msgstr ""
 #, qt-format
 msgctxt "ShotHub|"
 msgid "Colour %1 copied"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Recording stop sent."
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "The recorder could not be stopped."
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "The recording did not start."
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Wallpaper set"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "The wallpaper was not set."
 msgstr ""
 
 #, qt-format
@@ -69317,23 +70942,11 @@ msgid "Set as wallpaper"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Wallpaper set"
+msgid "Setting the wallpaper…"
 msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Move to Trash"
-msgstr ""
-
-msgctxt "ShotHub|"
-msgid "Capture"
-msgstr ""
-
-msgctxt "ShotHub|"
-msgid "Recents"
-msgstr ""
-
-msgctxt "ShotHub|"
-msgid "Options"
 msgstr ""
 
 #, qt-format
@@ -69385,35 +70998,37 @@ msgid "Cancel"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Copy text"
+msgid "Cannot be shown"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Delay"
+msgid "Capture"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Off"
+msgid "Recents"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "After a capture"
+msgid "Options"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Save and copy"
+msgid "captures today"
+msgstr ""
+
+#, qt-format
+msgctxt "ShotHub|"
+msgid "newest of %1 captures"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Open editor"
+msgid "captures"
 msgstr ""
 
+#, qt-format
 msgctxt "ShotHub|"
-msgid "Record"
-msgstr ""
-
-msgctxt "ShotHub|"
-msgid "Stop"
+msgid "%1 in all"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69425,13 +71040,12 @@ msgctxt "ShotHub|"
 msgid "%1 shots"
 msgstr ""
 
-#, qt-format
 msgctxt "ShotHub|"
-msgid "%1 in all"
+msgid "Folder"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Folder"
+msgid "The captures could not be read"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69447,7 +71061,43 @@ msgid "Pick a mode on the Capture page, or press Print."
 msgstr ""
 
 msgctxt "ShotHub|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Chosen"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Newest"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "This picture cannot be shown"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Size"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Weight"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Taken"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "In"
+msgstr ""
+
+msgctxt "ShotHub|"
 msgid "Copy"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Copy text"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69456,6 +71106,10 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Share"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "More"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69476,15 +71130,47 @@ msgid "Next: %1"
 msgstr ""
 
 msgctxt "ShotHub|"
-msgid "Format"
-msgstr ""
-
-msgctxt "ShotHub|"
 msgid "Quick-share folder"
 msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Share copies a shot here"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Format"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "year"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "hour"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "month"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "minute"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "day"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "second"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "what was taken"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "number today"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69509,6 +71195,74 @@ msgstr ""
 
 msgctxt "ShotHub|"
 msgid "Off unless you want it"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Keys in this window"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Full Screen"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Scrolling page"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "The delay"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Enter"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Take the chosen capture"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Space"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Look at the newest one"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "The three pages"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Arrows"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Go through the captures"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Copy the picture"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Copy its path"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Delete"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Move it to the Trash"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Menu"
+msgstr ""
+
+msgctxt "ShotHub|"
+msgid "Everything else"
 msgstr ""
 
 msgctxt "ShotHub|"
@@ -69550,6 +71304,10 @@ msgstr ""
 
 msgctxt "ShotPinCard|"
 msgid "Unpin"
+msgstr ""
+
+msgctxt "ShotPinCard|"
+msgid "This picture cannot be shown"
 msgstr ""
 
 msgctxt "ShotPinCard|"

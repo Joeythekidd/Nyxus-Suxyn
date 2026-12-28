@@ -11,7 +11,7 @@ pragma ComponentBehavior: Bound
 //   · a card GROWS into the stack and COLLAPSES out of it (`hFactor`), and its row is removed only
 //     after the collapse (no snap), with a fresh closure per row (the 11-18 Qt.callLater fix)
 //   · the cap closes the OLDEST live card, and "+N more waiting" says how many of those still wait
-//   · hover anywhere over the stack pauses every card's dwell; critical cards never run one
+//   · a mouse that is used on the stack pauses every card's dwell (`held`); critical cards never run one
 //   · a card is resolved (icon, actions, default action) one event-loop turn after it exists,
 //     because the server object is not in Sys.notifications yet inside the signal
 //   · this surface never calls dismiss()/expire() on the server notification: closing a card
@@ -46,7 +46,58 @@ Item {
     // what the cap has closed since the stack was last empty and nobody has seen or ended since: [{ remId, progId, summary }]
     property var capped: []
     readonly property int overflow: stack.capped.length
-    property bool hovered: false        // the pointer is anywhere over the stack: every dwell pauses
+    property bool hovered: false        // the pointer is anywhere over the stack (the window asks for the keyboard on it, for Esc)
+    // T-0249 · WHAT HOLDS THE CARDS. Every dwell used to pause for as long as the pointer was over the stack, and with a mouse
+    // that was put down on a card that was for good (the owner: "they dont go away"; tests/test_t0249_notices_window.py). So the
+    // cards are held by a pointer that MOVES on them, and once it has been lying still for `restMs` the countdown goes on from
+    // where it stood. A card that comes up under a mouse that only gets a nudge is not held at all.
+    readonly property bool held: stack._used
+    property int restMs: 30000
+    property bool _used: false          // it has moved here since it came, and not longer ago than restMs
+    property point _lay: Qt.point(-1, -1)   // where on the SCREEN it was lying (y from the edge the window hangs from); (-1, -1) = not known yet
+    property point _told: Qt.point(-1, -1)  // the last place in the window that was told
+    // A place that is told is not a mouse that moved (VER-0653: a still mouse held a card for good). The same place is told again and
+    // again: by Qt while a card is animated, by the compositor when the Rooms map comes up. And the window is as tall as its cards
+    // and hangs from one edge, so a card that comes or goes gives a mouse that lies still another place in the window, though not
+    // on the screen.
+    function _pointer(p) {
+        if (p.x === stack._told.x && p.y === stack._told.y)
+            return;
+        stack._told = p;
+        var at = Qt.point(p.x, stack.atTop ? p.y : p.y - stack._winH);
+        if (stack._lay.x < 0) {
+            stack._lay = at;
+            return;
+        }
+        // a nudge of the table is not a hand on the mouse; once there is one, every step counts
+        if (Math.abs(at.x - stack._lay.x) + Math.abs(at.y - stack._lay.y) < (stack._used ? 1 : Theme.s2))
+            return;
+        stack._lay = at;
+        stack._used = true;
+        restTimer.restart();
+    }
+    function _pointerGone() {
+        goneTimer.stop();
+        restTimer.stop();
+        stack._used = false;
+        stack._lay = Qt.point(-1, -1);      // not _told: Qt can tell the old place once more after the window has changed
+    }
+    // A card that goes makes the window smaller, and the compositor then takes the pointer off it and puts it back a few
+    // milliseconds later (6 measured). A mouse that is in use has gone only when it stays away.
+    onHoveredChanged: {
+        if (stack.hovered)
+            goneTimer.stop();
+        else if (stack._used)
+            goneTimer.restart();
+        else
+            stack._pointerGone();
+    }
+    Timer { id: goneTimer; interval: 250; onTriggered: stack._pointerGone() }
+    readonly property real _winH: stack.Window.height
+    on_WinHChanged: if (!stack._used) stack._lay = Qt.point(-1, -1)
+    Timer { id: restTimer; interval: stack.restMs; onTriggered: stack._used = false }
+    // the last card has gone, and the window with it: whatever was still thought to be over it is not
+    onCountChanged: if (stack.count === 0) { stack.hovered = false; stack._pointerGone(); }
     property int replies: 0             // T-0218: open reply fields: the window keeps the keyboard for them when the pointer leaves
 
     // A card has left. why: "cap" (no room), "time" (its dwell ran out), "moved" (the host shows it again elsewhere),
@@ -235,7 +286,16 @@ Item {
         return rows;
     }
 
-    HoverHandler { onHoveredChanged: stack.hovered = hovered }
+    HoverHandler {
+        id: over
+        onHoveredChanged: stack.hovered = over.hovered && stack.count > 0
+        onPointChanged: {
+            if (!over.hovered || stack.count === 0)
+                return;
+            stack.hovered = true;
+            stack._pointer(over.point.scenePosition);
+        }
+    }
     Keys.onEscapePressed: function (e) { e.accepted = stack.dismissNewest(); }
 
     ColumnLayout {
@@ -367,7 +427,7 @@ Item {
                     stayMs: stack.stayMs
                     running: slot.shown && !slot.lit && !slot.gone && slot.progress < -1.5
                     progress: slot.progress
-                    paused: stack.hovered
+                    paused: stack.held
                     showDwell: stack.wantDwellBar
                     still: stack.still
                     atLeft: stack.atLeft

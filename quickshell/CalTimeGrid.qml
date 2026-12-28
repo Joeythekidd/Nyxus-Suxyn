@@ -44,6 +44,7 @@ Item {
     property var canMove: function (ev) { return false }
     property var canMoveDay: function (ev) { return false }      // all-day / multi-day bars: whole-day moves
     property var notesOf: function (iso) { return [] }           // holidays / days of note, per day
+    property var lostOf: function (iso) { return false }         // T-0276: a day that was not read says so: its empty hours are not free
     property string weekLabel: ""                                // "W49" in the corner
     property string zoneAbbr: ""                                 // this machine's zone, over the hours
     property string tz2Abbr: ""                                  // a second zone beside the hours ("" = none)
@@ -68,9 +69,10 @@ Item {
         for (var i = 0; i < tg.days.length; i++) if (tg.notesOf(tg.days[i].iso).length) return true;
         return false;
     }
+    readonly property int numH: Theme.mxBleed ? 34 : 28          // T-0265: the days' numbers lead the columns
     // T-0218: a day's note stands clear of the line under it. T-0229: as clear as the day's name is of the top (Theme.s3): at 74
     // the note's descenders stood on the line, which under High contrast is white and heavy.
-    readonly property int headH: tg.anyNotes ? 80 : 52
+    readonly property int headH: (tg.anyNotes ? 80 : 52) + tg.numH - 28
     readonly property int colCount: Math.max(1, tg.days.length)
     readonly property real colW: Math.floor((tg.width - tg.gutterW) / tg.colCount)
     readonly property real contentH: 24 * tg.hourH
@@ -147,18 +149,18 @@ Item {
                     }
                     Item {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        width: 28; height: 28
+                        width: tg.numH; height: tg.numH
                         // T-0218: under the black glass today wears the month's two rings, and its number can be read (it was white on white)
                         Rectangle {
                             visible: Theme.mxBleed && hd.today
                             anchors.fill: parent; anchors.margins: 1; radius: height / 2; antialiasing: true
-                            color: "transparent"; border.width: Theme.hair; border.color: Theme.swaAccInk
+                            color: Theme.swaIcePrime          // T-0265: the white disc of the desktop's calendar, its number in the dark
                             Rectangle { anchors.fill: parent; anchors.margins: -Theme.s1 - 1; radius: height / 2; antialiasing: true
                                 color: "transparent"; border.width: Theme.hair; border.color: Theme.soften(Theme.swaAccInk, 0.28) }
                         }
                         Rectangle { property color swaInk: hd.today && !Theme.mxBleed ? Theme.swaFill(Theme.swaAccFill, Theme.aFocus) : "transparent"; SwaPool {}
                             anchors.fill: parent
-                            radius: 14
+                            radius: height / 2
                             color: Theme.mxBleed ? "transparent" : hd.today ? Theme.soften(Theme.swaAccFill, Theme.aFocus) : "transparent"
                             border.width: hd.sel && !hd.today ? Theme.hair * 2 : 0
                             border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaAccFill, Theme.aFocus)) : Theme.soften(Theme.swaAccFill, Theme.aFocus)
@@ -168,10 +170,10 @@ Item {
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
                             text: hd.modelData.d
-                            color: hd.today || hd.sel ? Theme.swaTextValue : Theme.swaTextSoft
+                            color: hd.today && Theme.mxBleed ? Theme.swaVoid : hd.today || hd.sel ? Theme.swaTextValue : Theme.swaTextSoft
                             font.family: Theme.swaNum
-                            font.pixelSize: Theme.tBody
-                            font.weight: hd.today ? Font.DemiBold : Font.Normal
+                            font.pixelSize: Theme.mxBleed ? Theme.tTitle : Theme.tBody
+                            font.weight: hd.today ? Font.DemiBold : Theme.mxBleed ? Font.Light : Font.Normal
                             font.features: ({ "tnum": 1 })
                         }
                     }
@@ -499,6 +501,7 @@ Item {
                                 CL.snap(blk.modelData.e + blk.grow * 60 / tg.hourH, 15)))
                             readonly property bool moving: mv.active && blk.movable
                             readonly property bool busy: blk.moving || rz.active
+                            readonly property bool wide: Theme.mxBleed && blk.width >= 380 && blk.height >= 22
                             readonly property int shownS: blk.moving ? blk.snapStart : blk.modelData.s
                             readonly property int shownE: blk.moving ? blk.snapStart + (blk.modelData.e - blk.modelData.s)
                                                         : rz.active ? blk.snapEnd : blk.modelData.e
@@ -526,7 +529,7 @@ Item {
                             Column {
                                 x: Theme.s3 + 3 + Theme.s3
                                 y: blk.height < 34 ? Math.round((blk.height - implicitHeight) / 2) : Theme.s3
-                                width: blk.width - x - Theme.s3
+                                width: blk.width - x - Theme.s3 - (blk.wide ? Math.round(blk.width * 0.42) + Theme.s5 : 0)
                                 spacing: 1
                                 Text {
                                     width: parent.width
@@ -567,6 +570,31 @@ Item {
                                     font.pixelSize: Theme.tCaption
                                     elide: Text.ElideRight
                                     maximumLineCount: 1
+                                }
+                            }
+                            // T-0265: a wide block (one day across the window) says the rest of the event at its right: calendar and
+                            // category, how it repeats, its notes
+                            Column {
+                                visible: blk.wide
+                                anchors.right: parent.right; anchors.rightMargin: Theme.s5
+                                y: blk.height < 34 ? Math.round((blk.height - implicitHeight) / 2) : Theme.s3
+                                width: Math.round(blk.width * 0.42)
+                                spacing: 1
+                                Repeater {
+                                    model: [[blk.height < 62 ? blk.ev.location || "" : "", blk.ev.source === "reminders" ? qsTr("Reminder") : blk.ev.calName || "", blk.ev.category !== "General" && blk.ev.category !== blk.ev.calName ? blk.ev.category : ""].filter(Boolean).join("  ·  "),
+                                            blk.ev.ruleText || "", String(blk.ev.notes || "").split("\n")[0]].filter(Boolean).slice(0, Math.max(1, Math.floor((blk.height - 6) / 16)))
+                                    Text {
+                                        required property var modelData
+                                        required property int index
+                                        width: parent ? parent.width : 0
+                                        horizontalAlignment: Text.AlignRight
+                                        renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
+                                        text: modelData
+                                        color: index === 0 ? Theme.swaTextSoft : Theme.swaTextLabel
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                        elide: Text.ElideRight
+                                    }
                                 }
                             }
                             HoverHandler { id: bh; cursorShape: blk.movable ? Qt.OpenHandCursor : Qt.PointingHandCursor }
@@ -673,6 +701,28 @@ Item {
                         font.weight: Font.DemiBold
                         font.features: ({ "tnum": 1 })
                     }
+                }
+            }
+        }
+
+        Repeater {
+            model: tg.days
+            Rectangle {
+                id: lostTag
+                required property var modelData
+                required property int index
+                visible: tg.lostOf(lostTag.modelData.iso)
+                x: tg.gutterW + lostTag.index * tg.colW + Math.round((tg.colW - width) / 2); y: Theme.s4; z: 45
+                width: lostT.implicitWidth + 2 * Theme.s3; height: lostT.implicitHeight + 2 * Theme.s1; radius: Theme.r1
+                color: Theme.swaVoid          // the hour lines do not run through the words
+                Text {
+                    id: lostT
+                    anchors.centerIn: parent
+                    renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
+                    text: qsTr("not read")
+                    color: Theme.swaTextSoft
+                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                 }
             }
         }

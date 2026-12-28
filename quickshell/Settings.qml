@@ -54,10 +54,15 @@ import QtQuick.Layouts
 import "SetIcons.js" as SetIcons
 import "SetHeroArt.js" as SetHeroKinds
 import "SetThings.js" as SetThings
+import "appkit/CornerArtPlaces.js" as CornerArtPlaces
 
 
 FloatingWindow {
     id: win
+    // the pictures of the sky (T-0317, T-0319): the constellation at the foot of the index, a piece in the corner of Home and of
+    // every room's landing (`RoomSky`, below), and every page's own (SetPage.qml). For tests: the constellation.
+    readonly property bool skyOn: SettingsStore.value("sky_art", true) !== false
+    readonly property Item skyItem: skyArt
     // settings-hub follow-up (T-0239): Home keeps one reading drawn over time, like every page at the
     // level does — battery on a battery machine, memory elsewhere, sampled each half minute this session
     property var homeSpark: []
@@ -1129,6 +1134,24 @@ FloatingWindow {
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
                 }
+
+                // THE CONSTELLATION (T-0319, the owner: "make [it] bigger, put it on the left side or bottom"): the Nyxus swirl as a
+                // map of stars, whole, in the open glass between the last entry of the index and the line at its foot. It takes the
+                // width of the index; a taller window opens the swirl further, a lower one leans it flatter, and where less
+                // than skyLeast is free there is none. It has that room to itself: no entry and no word ever stands in it.
+                AppCornerArt {
+                    id: skyArt
+                    readonly property real skyTop: navFlick.y + navCol.height + Theme.s4
+                    readonly property real free: footLine.y - Theme.s4 - skyArt.skyTop
+                    readonly property int skyLeast: 52
+                    readonly property real reach: Math.max(1, Math.min(108, (skyArt.width - 2 * Theme.s5) / 2))      // from its middle to its outermost star
+                    piece: win.skyOn && skyArt.free >= skyArt.skyLeast ? "constellation" : ""
+                    x: Theme.s4; y: Math.round(skyArt.skyTop)
+                    width: Math.max(0, sidebar.width - 2 * Theme.s4); height: Math.max(0, Math.floor(skyArt.free))
+                    pieceX: width / 2; pieceY: height / 2; pieceR: skyArt.reach
+                    pieceFlat: Math.max(0.1, Math.min(2.1, (skyArt.height / 2 - Theme.s4) / (skyArt.reach * 0.46)))
+                    seed: 43; stars: 0.990
+                }
             }
 
             // ══ CONTENT ═════════════════════════════════════════════════
@@ -1744,6 +1767,16 @@ FloatingWindow {
         }
     }
 
+    // THE ROOM'S OWN PIECE OF SKY (T-0319): behind the cards, in the column's upper right corner, as on every page (SetPage).
+    // `room` is the room's id ("" is Home), `over` the column it lies under: the art leaves out what stands in front of it.
+    component RoomSky: AppCornerArt {
+        property string room: ""
+        z: -1
+        place: win.skyOn && CornerArtPlaces.ROOMS[room] ? CornerArtPlaces.ROOMS[room] : null
+        width: over ? Math.min(420, over.width) : 0; height: 190
+        x: over ? over.x + over.width - width : 0
+    }
+
     // ══ HOME ════════════════════════════════════════════════════════════
     // Windows' landing / the macOS account header: who you are, what this
     // machine is, the five things people check most, and the switches they
@@ -2027,6 +2060,7 @@ FloatingWindow {
                         }
                     } }
             }
+            RoomSky { objectName: "roomSky"; room: ""; over: homeCol }
         }
     }
 
@@ -2117,6 +2151,7 @@ FloatingWindow {
                     }
                 }
             }
+            RoomSky { objectName: "roomSky"; room: win.currentCategory; over: landCol }
         }
     }
 }

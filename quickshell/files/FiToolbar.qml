@@ -16,6 +16,9 @@ AppBar {
     // the ⋯ menu (View section), so nothing becomes unreachable.
     readonly property bool narrow: tb.width < 900
     readonly property bool tight: tb.width < 800        // measured: the narrow bar needs 784 px, the tight one 636
+    // T-0317: the two groups of tiles, for the sky behind the window's corner: it is not drawn under them (Files.qml skyCovers)
+    readonly property Item leadGroup: newBtn.parent
+    readonly property Item tailGroup: searchBtn.parent
     FiTile { win: tb.win; icon: "chevl"; tip: qsTr("Back"); keys: "Alt+←"; enabled: !!win.ap && win.ap.histIndex > 0; onTapped: win.ap.back() }
     FiTile { win: tb.win; icon: "chev"; tip: qsTr("Forward"); keys: "Alt+→"; enabled: !!win.ap && win.ap.histIndex < win.ap.history.length - 1; onTapped: win.ap.forward() }
     FiTile { win: tb.win; icon: "up"; tip: qsTr("Up one folder"); keys: "Alt+↑"; enabled: !!win.ap && win.ap.currentPath !== "/"; onTapped: win.ap.up() }
@@ -35,6 +38,7 @@ AppBar {
     }
     trailing: [
         FiTile {
+            id: searchBtn
             win: tb.win
             icon: "search"
             tip: qsTr("Search")

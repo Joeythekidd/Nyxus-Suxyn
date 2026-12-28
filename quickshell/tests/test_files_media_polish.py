@@ -624,7 +624,7 @@ class MediaWindow(unittest.TestCase):
     BINDINGS = ("tracks", "songsByMark", "albumOrder", "songsRows", "newest", "recentRows", "lovedRows", "keptRows")
     FUNCS = ("io", "run", "runInLine", "_nextInLine", "forgetWaiting", "parts", "mixWords", "workOut", "refresh", "careToo", "refreshCare", "lovedOf", "ratingOf", "_put", "_mark", "love",
              "rate", "smartAgain", "smartPaths", "ctl", "ctlLast", "list", "playPaths", "queueSongs", "playNext", "addToQueue",
-             "queueClear", "onKey", "sortedRows", "sortSteps", "_merge", "_places", "_each")
+             "queueClear", "onKey", "sortedRows", "sortSteps", "_merge", "_places", "_each", "sayOf")
     MODEL = """
         const Qt = new Proxy({ ShiftModifier: 1, ControlModifier: 2, AltModifier: 4 }, { get: (t, k) => k in t ? t[k] : k });
         const qsTr = x => x, sheets = { open: false }, Quickshell = { shellPath: n => "/shell/" + n };
@@ -780,7 +780,8 @@ class RealHelper(unittest.TestCase):
                               cwd=self.home, env=self.env, **more)
 
     def test_it_plays_ten_thousand_songs_from_stdin(self):
-        paths = [song(i) for i in range(10000)]
+        paths = [song(i).replace("/home/a", self.home) for i in range(10000)]
+        os.makedirs(os.path.dirname(paths[5000]))       # its drive is there: without that the helper says so instead
         ask = json.dumps({"paths": paths, "start": 5000, "shuffle": False})
         r = self.helper("play", input=ask)
         self.assertEqual((r.returncode, r.stderr), (0, ""))
@@ -861,13 +862,13 @@ class Marks(MediaWindow):
             win.lib.trackCount = 21; win.workOut(); out.push(more()); jobs[jobs.length - 1].says('{"ok": true, "busy": true}'); jobs[jobs.length - 1].ends(); out.push(workLater.running, more());
             workLater.running = false; win.autoMixesKey = false; win.workOut(); out.push(more()); win.working = false; win.enriching = true; win.nowTs += 86400; win.workOut(); out.push(more());
             show(out);""", T=self.library(20))
-        self.assertEqual(got, [[["refresh", "quick"]], [["list", "names"]], [], "love", [], [["refresh", "quick"]], True, [], [["refresh", "quick", "--auto-mixes=off"]], []])
+        self.assertEqual(got, [[["refresh", "quick"]], [["list", "names", "--known"]], [], "love", [], [["refresh", "quick"]], True, [], [["refresh", "quick", "--auto-mixes=off"]], []])
 
     def test_a_heart_that_could_not_be_written(self):
         got = self.run_js("""library(T); const p = T.find(t => !t.loved).path; win.love([p], true); jobs[0].ends();
             const again = jobs[1].command.slice(2); jobs[1].says(JSON.stringify({ tracks: T0, smart: [] })); jobs[1].ends();
             show([again, win.lovedOf(win.byPath[p]), win.marks.length, win.jobsOn]);""", T=self.library(20), T0=self.library(20))
-        self.assertEqual(got, [["list", "names"], False, 0, 0], "then the library is listed after all, and the window shows what is in it")
+        self.assertEqual(got, [["list", "names", "--known"], False, 0, 0], "then the library is listed after all, and the window shows what is in it")
 
     def test_songs_by_hearts_and_stars(self):
         """Dealt out over the album order, they stand as a full sort would have them."""

@@ -103,6 +103,9 @@ Scope {
     readonly property bool live: root.up && (!root.resting || root._minutePulse)
     function on(slug) { return root.up && root.shownSlugs.indexOf(slug) >= 0; }
     Binding { target: PowerState; property: "locked"; value: root.locked }
+    // Nobody can be looking: away, or every screen is off while music plays (T-0297). What only fills the cards rests on
+    // this and reads at once afterwards. Alarms and reminders (Reminders.qml) and Sys's health notes do not run on it.
+    readonly property bool unseen: AwayWatch.away || PowerState.allScreensOff
     // The vitals helper is a process: stopping and starting it for every Alt+Tab would cost more than it saves, so it
     // goes only once the board has been covered for a while.
     property bool coveredLong: false
@@ -210,7 +213,7 @@ Scope {
     property date now: new Date()
     Timer {
         id: minuteTick
-        running: root.up
+        running: root.up && !PowerState.allScreensOff
         repeat: true
         triggeredOnStart: true
         interval: 60000
@@ -337,7 +340,7 @@ Scope {
     // (its zone list may have changed)
     // Q-002c: not while away (each run is a python start); triggeredOnStart refreshes it when input ends it
     Timer {
-        running: root.on("clock") && !AwayWatch.away
+        running: root.on("clock") && !root.unseen
         interval: 600000; repeat: true; triggeredOnStart: true
         onTriggered: { zoneProc.running = false; zoneProc.running = true; }
     }
@@ -414,11 +417,11 @@ Scope {
         id: vsProc
         // Q-002: one helper for as long as the card is up (a JSON line every 8 s), not a python start per sample.
         // It keeps its counters in memory, so the private baseline file is only read once at its start.
-        running: root.on("vitals") && root._vsWant && !AwayWatch.away && !root.coveredLong      // nobody there, or nobody can see it: it rests, and reads at once on return
+        running: root.on("vitals") && root._vsWant && !root.unseen && !root.coveredLong      // nobody there, or nobody can see it: it rests, and reads at once on return
         command: ["setpriv", "--pdeathsig", "TERM", "python3", Quickshell.shellPath("sysmon-io.py"), "stream", "8000", "12"]
         environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
         onExited: code => {
-            if (!root.on("vitals") || AwayWatch.away || root.coveredLong)
+            if (!root.on("vitals") || root.unseen || root.coveredLong)
                 return;
             console.warn("[Widgets] vitals stream ended (" + code + "), starting it again in 8 s");
             root._vsWant = false;
@@ -430,7 +433,7 @@ Scope {
                     var j = JSON.parse(line);
                     if (!j || j.ok === false) return;
                     // Q-002c: away, the card was not asked; keep the last GPU reading on screen
-                    if (AwayWatch.away && root.vsSnap && root.vsSnap.gpus) { j.gpu = root.vsSnap.gpu; j.gpus = root.vsSnap.gpus; }
+                    if (root.unseen && root.vsSnap && root.vsSnap.gpus) { j.gpu = root.vsSnap.gpu; j.gpus = root.vsSnap.gpus; }
                     root.vsHist = VitalsModel.ingest(root.vsHist, j);
                     root.vsSnap = j;
                 } catch (e) { console.warn("[Widgets] vitals snapshot parse failed: " + e); }
@@ -440,9 +443,9 @@ Scope {
     property bool _vsWant: true
     Timer { id: vsRetry; interval: 8000; onTriggered: root._vsWant = true }
     Connections {
-        target: AwayWatch
-        function onAwayChanged() {
-            if (AwayWatch.away) return;
+        target: root
+        function onUnseenChanged() {
+            if (root.unseen) return;
             // the vitals stream and the timers above start again by themselves and read at once
             if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
             if (root.on("weather") && !root.wxHas) wxFile.reload();
@@ -1345,7 +1348,7 @@ Scope {
     Timer { id: calLate; interval: root.calPatience; onTriggered: calProc.running = false }      // a helper that says nothing is stopped, and that is a failure
     // when the card appears, every 5 minutes, when the Calendar window closes, and when agenda.json changes
     Timer {
-        running: root.on("calendar") && !AwayWatch.away
+        running: root.on("calendar") && !root.unseen
         interval: 300000; repeat: true; triggeredOnStart: true
         onTriggered: root.calRefresh()
     }
@@ -1502,13 +1505,13 @@ Scope {
     }
     Timer {
         id: wxLocateTimer
-        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !root.unseen && (root.on("weather") || root.on("clock"))
         interval: 30 * 60 * 1000; repeat: true
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
     Timer {
         id: wxLocateFirst
-        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !root.unseen && (root.on("weather") || root.on("clock"))
         interval: 40000; repeat: false
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
@@ -1520,13 +1523,13 @@ Scope {
 
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
-        running: root.on("weather") && !root.wxHas && !AwayWatch.away
+        running: root.on("weather") && !root.wxHas && !root.unseen
         interval: 5000; repeat: true
         onTriggered: wxFile.reload()
     }
     // Once a minute while shown: is the cache stale enough to ask its owner for a new copy?
     Timer {
-        running: (root.on("weather") || root.on("clock")) && !AwayWatch.away
+        running: (root.on("weather") || root.on("clock")) && !root.unseen
         interval: 60000; repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -1642,7 +1645,7 @@ Scope {
         }
     }
     Timer {
-        running: root.on("nowplaying") && MediaSource.hasPlayer && !AwayWatch.away && !root.coveredLong
+        running: root.on("nowplaying") && MediaSource.hasPlayer && !root.unseen && !root.coveredLong
         interval: root.mpIpc.alive === true ? 2500 : 8000
         repeat: true; triggeredOnStart: true
         onTriggered: if (!mpStat.running) mpStat.running = true

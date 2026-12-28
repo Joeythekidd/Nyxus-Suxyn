@@ -316,37 +316,113 @@ Singleton {
     // "Done" every four seconds, acknowledging an action nobody took.
     // Caught in the first capture (docs/proof/hardware-0901). A poll is
     // not the user waiting for something, and must not say it is.
+    // PRP-0480: bounded probe. A hung helper must not leave callers stuck or
+    // preserve stale hardware state when a later probe fails or times out.
+    property int probeTimeoutSecs: 15
+    property int probeWatchdogMs: 20000
+
+    function _failProbe(msg, missing) {
+        caps.busy = false;
+        caps.doc = ({});
+        caps.probed = false;
+        caps.helperMissing = missing === true;
+        caps.lastError = msg;
+    }
+
     function refresh(silent) {
         if (prober.running)
             return;
         if (silent !== true)
             caps.busy = true;
+        prober._resetRun();
         prober.running = true;
     }
 
     Process {
         id: prober
         running: false
-        command: ["env", caps.execPath, "nyxus-hwcaps", "--json"]
+        property bool _timedOut: false
+        property bool _gotStdout: false
+        property bool _parsedOk: false
+        property bool _gotExit: false
+        property int _exitCode: -1
+        property int _runId: 0
+        property string _parseError: ""
+        property var _parsedDoc: null
+        command: ["env", caps.execPath, "timeout", "-k", "2", String(Math.max(1, caps.probeTimeoutSecs)),
+                  "nyxus-hwcaps", "--json"]
+
+        function _resetRun() {
+            prober._runId += 1;
+            prober._timedOut = false;
+            prober._gotStdout = false;
+            prober._parsedOk = false;
+            prober._gotExit = false;
+            prober._exitCode = -1;
+            prober._parseError = "";
+            prober._parsedDoc = null;
+        }
+
+        function _settle() {
+            if (prober._timedOut || !prober._gotExit || !prober._gotStdout)
+                return;
+            caps.busy = false;
+            if (prober._exitCode === 124 || prober._exitCode === 137) {
+                caps._failProbe("The hardware probe did not answer in time.", false);
+                return;
+            }
+            if (prober._exitCode === 127) {
+                caps._failProbe("nyxus-hwcaps is not installed on this machine.", true);
+                return;
+            }
+            if (prober._exitCode !== 0) {
+                caps._failProbe("The hardware probe exited " + prober._exitCode + ".", false);
+                return;
+            }
+            if (!prober._parsedOk) {
+                caps._failProbe(prober._parseError !== ""
+                    ? prober._parseError
+                    : "The hardware probe returned no data. Nothing below is trustworthy.", false);
+                return;
+            }
+            caps.doc = prober._parsedDoc;
+            caps.probed = true;
+            caps.helperMissing = false;
+            caps.lastError = "";
+        }
 
         stdout: StdioCollector {
             onStreamFinished: {
-                var raw = String(this.text).trim();
-                if (raw === "")
+                if (prober._timedOut)
                     return;
-                try {
-                    caps.doc = JSON.parse(raw);
-                    caps.probed = true;
-                    caps.helperMissing = false;
-                    caps.lastError = "";
-                } catch (e) {
-                    // A parse failure wearing the costume of a reading is
-                    // the defect this project has caught before (the
-                    // usbguard status panel drew "0 devices" off a broken
-                    // document). Say it instead of defaulting to empty.
-                    caps.lastError = "The hardware probe returned something "
-                                   + "that is not JSON. Nothing below is trustworthy.";
+                var raw = String(this.text).trim();
+                prober._gotStdout = true;
+                if (raw === "") {
+                    prober._parsedOk = false;
+                    prober._parseError = "The hardware probe returned no data. Nothing below is trustworthy.";
+                } else {
+                    try {
+                        var parsed = JSON.parse(raw);
+                        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+                            prober._parsedOk = false;
+                            prober._parseError = "The hardware probe returned something "
+                                               + "that is not a hardware report. Nothing below is trustworthy.";
+                        } else {
+                            prober._parsedDoc = parsed;
+                            prober._parsedOk = true;
+                            prober._parseError = "";
+                        }
+                    } catch (e) {
+                        // A parse failure wearing the costume of a reading is
+                        // the defect this project has caught before (the
+                        // usbguard status panel drew "0 devices" off a broken
+                        // document). Say it instead of defaulting to empty.
+                        prober._parsedOk = false;
+                        prober._parseError = "The hardware probe returned something "
+                                           + "that is not JSON. Nothing below is trustworthy.";
+                    }
                 }
+                prober._settle();
             }
         }
 
@@ -359,14 +435,42 @@ Singleton {
         }
 
         onExited: function (code) {
-            caps.busy = false;
-            if (code === 127 || (code !== 0 && !caps.probed)) {
-                caps.helperMissing = code === 127;
-                if (caps.lastError === "")
-                    caps.lastError = code === 127
-                        ? "nyxus-hwcaps is not installed on this machine."
-                        : "The hardware probe exited " + code + ".";
-            }
+            if (prober._timedOut)
+                return;
+            prober._gotExit = true;
+            prober._exitCode = code;
+            prober._settle();
+        }
+
+        onRunningChanged: {
+            if (prober.running)
+                return;
+            var rid = prober._runId;
+            Qt.callLater(function () {
+                if (prober._runId !== rid || prober.running || prober._timedOut)
+                    return;
+                if (!prober._gotExit) {
+                    caps._failProbe("The hardware probe could not be started.", false);
+                } else if (!prober._gotStdout) {
+                    prober._gotStdout = true;
+                    prober._settle();
+                }
+            });
+        }
+    }
+
+    // Backstop in case `timeout` itself is missing or stuck.
+    Timer {
+        id: probeWatchdog
+        interval: caps.probeWatchdogMs
+        repeat: false
+        running: prober.running
+        onTriggered: {
+            if (!prober.running)
+                return;
+            prober._timedOut = true;
+            prober.running = false;
+            caps._failProbe("The hardware probe did not answer in time.", false);
         }
     }
 

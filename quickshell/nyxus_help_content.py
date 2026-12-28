@@ -257,6 +257,11 @@ the next split is side-by-side or stacked.
 
 **Super** + **L** locks the screen. **Super** + **X** opens the power menu
 (lock, suspend, log out, restart, shut down).
+
+While a backup, a restore or an update is running, *Log out*, *Restart* and
+*Shut down* ask first and say which one it is. *Wait* leaves everything as it
+is and the job goes on. *Stop it* ends a backup or a restore cleanly; an update
+can't be stopped part way.
 """,
     ),
 
@@ -804,9 +809,10 @@ do not replace it. Face unlock is not part of sign-in on this image.
 
 ## Disk encryption
 
-The installer can encrypt the disk: tick **Encrypt system** where you choose the
-disk, and pick a passphrase. The machine then asks for it at every start. It is
-off unless you tick it, and it cannot be added later without installing again.
+The installer encrypts the disk by default: **Encrypt system** starts ticked
+where you choose the disk, and asks you to pick a passphrase. The machine then
+asks for that passphrase at every start. You can untick it during install if you
+do not want encryption, and it cannot be added later without installing again.
 The Security page shows how many encrypted volumes the machine has.
 
 ## Secure Boot
@@ -1021,8 +1027,10 @@ This is the escape hatch that always exists, and it is worth trying once now
 
 ## 4. The machine will not reach a desktop at all
 
-Restart. The start-up menu (GRUB) stays on screen for about five seconds. Open
-**Nyxus Suxyn (recovery)** in it for three ways in:
+Restart. The start-up menu (GRUB) stays hidden in a normal start with a
+1-second timeout: press or hold **Esc** right after the maker's logo — or right
+after the disk passphrase — to open it. Open **Nyxus Suxyn (recovery)** in it
+for three ways in:
 
 * **Safe-mode desktop** — a minimal desktop with no effects.
 * **Safe-mode desktop without the GPU driver** — the same, for a black screen
@@ -1105,8 +1113,9 @@ the sensible default in place.
 
 * The install uses **btrfs**, which is what makes restore points possible.
   Leave it as it is unless you have a specific reason not to.
-* **Disk encryption is a tick box**, **Encrypt system**, and it is off unless you
-  tick it. It cannot be added later. See *What is protecting you*.
+* **Disk encryption is on by default**: **Encrypt system** starts ticked, and
+  can be unticked during the install if you do not want it. It cannot be added
+  later. See *What is protecting you*.
 * Dual-booting alongside an existing operating system is possible but the
   installer will not hold your hand through it. If that is the plan, back
   the other system up first.
@@ -1689,8 +1698,9 @@ Open **Media** from the Start menu.
 ## Your library
 
 Media gathers your music into a library you can browse by **Songs**,
-**Albums**, **Genres** or **Kept from Tape** (the recordings you kept).
-Click a song to play it; the controls at the bottom pause, skip, shuffle
+**Albums**, **Artists** or **Genres**. When the last song has played, Media
+goes on with more of your library; **Keep playing** in Settings switches that
+off. Click a song to play it; the controls at the bottom pause, skip, shuffle
 and change the volume.
 
 ## Mixes

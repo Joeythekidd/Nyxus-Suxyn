@@ -212,6 +212,7 @@ float gauss(vec2 uv, vec2 point, float radius) {
 
 // swirl-live.html `_stroke`, with n / radius / amplitude precomputed in QML so
 // the arithmetic is the reference's own.
+bool gHere = false;  // did a stroke put anything on this texel (T-0327)?
 vec3 stroke(vec2 uv, vec4 A, vec4 B, vec4 C) {
     vec3 acc = vec3(0.0);
     float n = B.x;
@@ -225,6 +226,10 @@ vec3 stroke(vec2 uv, vec4 A, vec4 B, vec4 C) {
         float t = float(i) / n;
         vec2 pi = mix(A.xy, A.zw, t);
         float g = gauss(uv, pi, radius);
+        // T-0327: past 16 the gaussian is exactly 0, and the bright core (a fifth as wide) with it, so nothing below
+        // adds anything. That is most of the picture on every step, and the ramp lookup (a pow and a sin) ran there too.
+        if (g <= 0.0) continue;
+        gHere = true;
         if (mode < 0.5) {
             acc += g * vec3(B.zw, 0.0);
         } else {
@@ -296,6 +301,8 @@ float laidStroke(vec2 uv, vec4 A, vec4 B, vec4 C) {
     return acc * C.x;
 }
 float laid(vec2 uv) {
+    // T-0327: main() has walked the strokes already. Where none reached and there is no dollop or pulse, every term is 0.
+    if (!gHere && dolA.z <= 0.001 && pls.z <= 0.001) return 0.0;
     float a = laidStroke(uv, sA0, sB0, sC0) + laidStroke(uv, sA1, sB1, sC1)
             + laidStroke(uv, sA2, sB2, sC2) + laidStroke(uv, sA3, sB3, sC3)
             + laidStroke(uv, sA4, sB4, sC4) + laidStroke(uv, sA5, sB5, sC5);

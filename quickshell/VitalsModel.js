@@ -62,6 +62,20 @@ function maxOf(a) { var m = 0; for (var i = 0; i < a.length; i++) if (a[i] > m) 
 function scaled(a, top) { var o = []; for (var i = 0; i < a.length; i++) o.push(clamp01(a[i] / top)); return o; }
 function last(a) { return a.length ? a[a.length - 1] : 0; }
 
+// Busiest real drive (excluding zram, which is compressed RAM), or null when unread.
+function driveBusy(disk) {
+    var devs = disk && Array.isArray(disk.devices) ? disk.devices : null;
+    if (!devs) return null;
+    var m = null;
+    for (var i = 0; i < devs.length; i++) {
+        var d = devs[i];
+        if (!d || String(d.name || "").indexOf("zram") === 0) continue;
+        var b = num(d.busyPct);
+        if (b !== null) m = m === null ? b : Math.max(m, b);
+    }
+    return m;
+}
+
 // 0 rest, 1 near the limit, 2 at it. The thresholds are the ones the first desktop widgets (the owner approved) and the Start
 // rail already use for the same reading: load 75 / 90, temperature 75 / 85 (Sys.tempNear / tempLimit), case 65 / 75.
 function band(v, near, limit) { return v >= limit ? 2 : (v >= near ? 1 : 0); }
@@ -209,7 +223,16 @@ function build(s) {
     if (net.conns && net.conns.available) stats.push({ k: "Sockets", v: net.conns.established + " open" });
     if (snap && snap.psi && snap.psi.available) {
         var ps = snap.psi;
-        stats.push({ k: "Stall cpu\u00b7io", v: ps.cpu.some10.toFixed(1) + " \u00b7 " + ps.io.some10.toFixed(1) + " %" });
+        var cpuS = ps.cpu ? num(ps.cpu.some10) : null;
+        var ioRaw = ps.io ? num(ps.io.some10) : null;
+        var db = driveBusy(disk);
+        var ioS = (ioRaw !== null && db !== null) ? Math.min(ioRaw, db) : null;
+        if (cpuS !== null && ioS !== null)
+            stats.push({ k: "Stall cpu\u00b7io", v: cpuS.toFixed(1) + " \u00b7 " + ioS.toFixed(1) + " %" });
+        else if (cpuS !== null)
+            stats.push({ k: "Stall cpu", v: cpuS.toFixed(1) + " %" });
+        else if (ioS !== null)
+            stats.push({ k: "Stall io", v: ioS.toFixed(1) + " %" });
     }
 
     var temps = [["RAM", sys.memTempC, 75, 85], ["Case", sys.caseTempC, 65, 75]];

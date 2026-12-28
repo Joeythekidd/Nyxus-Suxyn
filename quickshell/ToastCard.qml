@@ -17,7 +17,7 @@ pragma ComponentBehavior: Bound
 // What the owner keeps from the old card (Toasts.qml before the port), each still here:
 //   click            runs the sender's default action        -> activated()
 //   the close mark   on hover, a drawn NyxIcon "x"            -> closeRequested("close")
-//   hover            pauses the dwell (the stack pauses all)  -> `paused`
+//   hover            pauses the dwell (the stack pauses all, and says for how long: `held`)  -> `paused`
 //   action buttons   the notification's own actions          -> actionTriggered(i)
 //   right-click      the menu every notification area has    -> menuRequested(x, y)
 //   urgency          critical: full-height ember bar + inset rule, waits for a tap;
@@ -67,7 +67,7 @@ Item {
     // ── the dwell ──────────────────────────────────────────────────────────────────────────
     property int stayMs: 6000
     property bool running: false        // the countdown runs (host: shown, not critical, not closing)
-    property bool paused: false         // the whole stack is under the pointer
+    property bool paused: false         // the stack is being used with the pointer
     property bool showDwell: true       // toast_dwell, and not reduced motion
     property bool still: false          // Prefs.reducedMotion: every move here is instant
     property bool atLeft: false         // the stack hugs the left screen edge (swipe-out default side)

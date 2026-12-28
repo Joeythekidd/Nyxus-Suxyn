@@ -43,8 +43,9 @@ Mail (everything read is cached in ~/.cache/nyxus/mail, 0700: offline reading)
   due                                 snoozes that are over, reminders that are due, follow-ups nobody answered
 Sending
   send <acct> <json>                  {from, to, cc, bcc, subject, text, html, inline[], attachments[], followUp}
-  queue <acct> <json> | outbox | unqueue <id> | sendqueue          send later (scheduled)
+  queue <acct> <json> | outbox | unqueue <id> | sendqueue          send later (scheduled); unqueue puts it in the drafts
   drafts | savedraft <json> | dropdraft <id>                         local drafts: never lost
+                                      a <json> of send, queue and savedraft that is "-" comes on STDIN (a long letter)
   fileinfo <json paths>               sizes of files to attach (big-attachment warning)
   spell <lang>                        STDIN = text; misspelled words with UTF-16 offsets and suggestions (hunspell)
   addword <word>                      into the personal dictionary
@@ -59,6 +60,7 @@ import email
 import email.header
 import email.policy
 import email.utils
+import fcntl
 import hashlib
 import hmac
 import html as htmlmod
@@ -259,7 +261,8 @@ def _secrets_file() -> Path:
 
 
 #: The lists and the preferences (T-0236): what each holds, and how a new one starts.
-LISTS = {"rules": [], "blocked": [], "vip": [], "templates": [], "searches": [], "contacts": {}, "prefs": {}}
+#: `marks` (T-0269: colour flags, muted threads, snoozes, reminders) lives in STATE and goes by the same rules.
+LISTS = {"rules": [], "blocked": [], "vip": [], "templates": [], "searches": [], "contacts": {}, "prefs": {}, "marks": {}}
 
 
 def _what(p: Path) -> str:
@@ -331,7 +334,7 @@ def _readable(p: Path) -> None:
 
 
 def _list_file(name: str) -> Path:
-    return CONF / (name + ".json")
+    return (STATE if name == "marks" else CONF) / (name + ".json")
 
 
 def _tell(store: dict) -> None:
@@ -1904,7 +1907,7 @@ def plan_rules(aid: str, rows: list, use_of: dict) -> list:
     StoreError when the rules, the blocked senders or the preferences can not be used: then nothing is sorted by half of them."""
     rules = [r for r in _list("rules") if isinstance(r, dict) and r.get("enabled", True) and (not r.get("accounts") or aid in r.get("accounts"))]
     blocked = [b.get("email", b) if isinstance(b, dict) else b for b in _list("blocked")]
-    muted = _jload(STATE / "marks.json", {}).get("muted", {})
+    muted = _mark(_list("marks"), "muted", {})
     prefs = _prefs()
     plan = []
     for r in rows:
@@ -1955,11 +1958,12 @@ def _apply_plan(m, aid: str, folder: str, plan: list, use_of: dict) -> list:
                      "rule": next((a.get("rule") for a in acts if a.get("rule")), "")})
     flags = [x for x in done if x["flag"] is not None and x["mid"]]
     if flags:
-        mk = _jload(STATE / "marks.json", {})
-        fl = mk.setdefault("flags", {})
-        for x in flags:
-            fl[x["mid"]] = int(x["flag"])
-        _jsave(STATE / "marks.json", mk)
+        try:
+            with _marks_change() as mk:
+                for x in flags:
+                    mk["flags"][x["mid"]] = int(x["flag"])
+        except StoreError as e:                  # the message is sorted; only its colour can not be kept now
+            _tell(e.store)
     return done
 
 
@@ -2048,9 +2052,16 @@ def _brief(r: dict) -> dict:
 
 
 def cmd_list(aid: str, folder: str) -> dict:
-    rows = _jload(_hdrs_path(aid, folder), [])
-    meta = _jload(_meta_path(aid, folder), {})
-    return {"ok": True, "messages": rows, "folder": folder, "cached": True, "at": meta.get("at", 0)}
+    """The copy on this computer. lost: there is one and it can not be read, which is not an empty folder (T-0269)."""
+    p, meta = _hdrs_path(aid, folder), _jload(_meta_path(aid, folder), {})
+    try:
+        rows = json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        rows = []
+    except (OSError, ValueError):
+        rows = None
+    lost = not isinstance(rows, list)
+    return {"ok": True, "messages": [] if lost else rows, "folder": folder, "cached": True, "at": 0 if lost else _when(meta.get("at")), "lost": lost}
 
 
 def cmd_runrules(aid: str, folder: str) -> dict:
@@ -2857,152 +2868,502 @@ def _learn_in(c: dict, addrs: list) -> None:
     _save(_list_file("contacts"), c, indent=None)
 
 
-def cmd_send(aid: str, blob: str) -> dict:
-    a = _account(aid)
-    d = json.loads(blob)
-    rcpts = _addrs(d.get("to")) + _addrs(d.get("cc")) + _addrs(d.get("bcc"))
-    if not rcpts:
-        return {"ok": False, "error": "Add at least one address to send to."}
-    bad = [r for r in rcpts if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", r) and not r.endswith("@localhost")]
-    if bad:
-        return {"ok": False, "error": "“%s” isn't an email address." % bad[0]}
-    for p in d.get("attachments") or []:
-        if not Path(p).is_file():
-            return {"ok": False, "error": "The attachment “%s” is no longer there." % os.path.basename(p)}
+def _prepared(a: dict, d: dict):
+    """(who gets it, the message), or the answer that says why it can not be sent as it is."""
     try:
-        msg = build_message(a, d)
+        rcpts = _addrs(d.get("to")) + _addrs(d.get("cc")) + _addrs(d.get("bcc"))
+        if not rcpts:
+            return {"ok": False, "error": "Add at least one address to send to."}
+        bad = [r for r in rcpts if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", r) and not r.endswith("@localhost")]
+        if bad:
+            return {"ok": False, "error": "“%s” isn't an email address." % bad[0]}
+        for p in d.get("attachments") or []:
+            if not Path(p).is_file():
+                return {"ok": False, "error": "The attachment “%s” is no longer there." % os.path.basename(p)}
+        return rcpts, build_message(a, d)
     except OSError as e:
         return {"ok": False, "error": "An attachment couldn't be read: %s" % e}
-    env_from = (d.get("from") or {}).get("email") if isinstance(d.get("from"), dict) else ""
+    except (TypeError, ValueError, AttributeError, LookupError) as e:        # a field that is no such thing: only this letter waits
+        return {"ok": False, "kind": "input", "error": "This message can't be sent as it is: %s" % str(e)[:120]}
+
+
+UNSURE = "It is not known whether this message went out: the connection ended before the server confirmed it."
+
+
+def _transmit(a: dict, d: dict, rcpts: list, msg: EmailMessage, before=None, after=None) -> dict:
+    """The message goes to the outgoing server, once. before(): asked when the server is connected and signed in, at the
+    last moment before it gets anything; an answer from it stops the sending. after(answer): what became of it, told
+    before the server is even said goodbye to. kind "unsure": the whole message was handed over and nobody said yes or
+    no. It may have gone out, so nothing sends it again by itself (T-0269)."""
+    s, over = None, False
     try:
-        s = _smtp(a)
         try:
-            s.send_message(msg, from_addr=env_from or a["email"], to_addrs=rcpts)
-        finally:
+            s = _smtp(a)
+            r = before() if before else None
+            if r is None:
+                hand = s.send
+
+                def watch(b):
+                    nonlocal over
+                    hand(b)
+                    over = over or isinstance(b, bytes) and b.endswith(b"\r\n.\r\n")      # the end of the message is with the server
+                s.send = watch
+                env = d["from"].get("email") if isinstance(d.get("from"), dict) else ""
+                r = {"ok": True, "refused": sorted(s.send_message(msg, from_addr=env or a["email"], to_addrs=rcpts))}
+        except StoreError:
+            raise                                # nothing was sent, and the server was not asked
+        except Exception as e:  # noqa: BLE001
+            if over and not isinstance(e, smtplib.SMTPResponseException):
+                r = {"ok": False, "kind": "unsure", "error": UNSURE}
+            else:
+                k, w = _err(e, "outgoing mail")
+                r = {"ok": False, "kind": k, "error": w}
+        if after:
+            after(r)
+        return r
+    finally:
+        if s is not None:
             try:
                 s.quit()
             except Exception:  # noqa: BLE001
                 pass
-    except StoreError:
-        raise                                    # nothing was sent, and the server was not asked
-    except Exception as e:  # noqa: BLE001
-        k, w = _err(e, "outgoing mail")
-        return {"ok": False, "kind": k, "error": w}
+
+
+def _after_sent(aid: str, a: dict, d: dict, msg: EmailMessage) -> dict:
+    """The copy in Sent, the answered mark, the people written to, the reminder. The message is sent already: nothing here
+    may make that look as if it was not, or it is sent twice."""
     saved, sent_uid = "", 0
     if a.get("provider") != "gmail" and not d.get("noSentCopy"):
-        sent = _use_folder(aid, "sent")
-        if sent:
-            try:
+        try:
+            sent = _use_folder(aid, "sent")
+            if sent:
                 m = _imap(a)
                 typ, data = m.append(_q(sent), "(\\Seen)", imaplib.Time2Internaldate(time.time()), msg.as_bytes())
                 um = re.search(rb"APPENDUID \d+ (\d+)", (data or [b""])[0] or b"")
                 sent_uid = int(um.group(1)) if um else 0
                 _bye(m)
                 saved = sent if typ == "OK" else ""
-            except Exception:  # noqa: BLE001
-                saved = ""
+        except Exception:  # noqa: BLE001
+            saved = ""
     if d.get("replyTo") and d.get("replyFolder"):
         try:
             cmd_flag(aid, d["replyFolder"], str(d["replyTo"]), "+", "answered")
         except Exception:  # noqa: BLE001
             pass
-    if d.get("draft"):
-        cmd_dropdraft(str(d["draft"]))
-    if not d.get("noLearn"):
-        _learn([(n, e) for f in ("to", "cc", "bcc") if d.get(f) for n, e in email.utils.getaddresses([d[f]]) if e])
-    if d.get("followUp"):
-        mk = _jload(STATE / "marks.json", {})
-        mk.setdefault("remind", []).append({"id": _nid(), "kind": "noreply", "acct": aid, "mid": msg["Message-ID"],
-                                            "thread": ((d.get("references") or "").split() or [d.get("inReplyTo") or msg["Message-ID"]])[0],
-                                            "subject": d.get("subject") or "", "to": d.get("to") or "", "at": time.time(),
-                                            "until": time.time() + float(d["followUp"]) * 86400, "folder": saved, "uid": sent_uid})
-        _jsave(STATE / "marks.json", mk)
-    return {"ok": True, "to": rcpts, "savedIn": saved, "mid": msg["Message-ID"]}
+    try:
+        if not d.get("noLearn"):
+            _learn([(n, e) for f in ("to", "cc", "bcc") if d.get(f) for n, e in email.utils.getaddresses([d[f]]) if e])
+        if d.get("followUp"):
+            with _marks_change() as mk:
+                mk["remind"].append({"id": _nid(), "kind": "noreply", "acct": aid, "mid": msg["Message-ID"],
+                                     "thread": ((d.get("references") or "").split() or [d.get("inReplyTo") or msg["Message-ID"]])[0],
+                                     "subject": d.get("subject") or "", "to": d.get("to") or "", "at": time.time(),
+                                     "until": time.time() + float(d["followUp"]) * 86400, "folder": saved, "uid": sent_uid})
+    except StoreError as e:                      # only the reminder can not be kept, and that is said
+        _tell(e.store)
+    except Exception:  # noqa: BLE001
+        _safe.log_exc("mail: after a message was sent")
+    return {"savedIn": saved, "mid": msg["Message-ID"]}
+
+
+def cmd_send(aid: str, blob: str) -> dict:
+    """Now. While it is on its way its draft says so: a program that ends in between leaves a draft that tells."""
+    a = _account(aid)
+    d = json.loads(blob)
+    got = _prepared(a, d)
+    if isinstance(got, dict):
+        return got
+    rcpts, msg = got
+    p = _letter_file("drafts", d["draft"]) if d.get("draft") else None
+    busy = None
+    if p:
+        try:
+            busy = _hold("drafts", fcntl.LOCK_SH, 2)
+        except OSError:
+            pass                                 # the draft can not tell then; the message goes all the same
+    try:
+        r = _transmit(a, d, rcpts, msg, before=lambda: _draft_state(p, None), after=lambda r: _draft_state(p, r))
+    finally:
+        if busy is not None:
+            os.close(busy)
+    return dict(r, to=rcpts, **_after_sent(aid, a, d, msg)) if r["ok"] else r
+
+
+def _draft_state(p: Path | None, r: dict | None) -> None:
+    """The draft of a message that is being sent (r None), or was: gone when it went out, else a draft again."""
+    if p is None:
+        return
+    with _safe.locked(p):
+        if r and r["ok"]:
+            _letter_gone(p)
+            return
+        try:
+            v = _letter(p)[1]
+            v.pop("sending", None)
+            if r is None:
+                v["sending"] = time.time()
+            elif r["kind"] == "unsure":
+                v["unsure"] = True
+            _jsave(p, v)
+        except (OSError, ValueError):
+            pass
+
+
+# ── what is kept here to be sent: the drafts, and the scheduled letters (the outbox) ──
+# A scheduled letter goes out at most once, and a cancelled one never (T-0269).
+#   One run at a time sends: it holds outbox.lock, which the system lets go of when the program ends, however it ends.
+#   The letter's file says `sending` before the server gets anything. If that can not be written, nothing is sent. So a
+#   letter that says so while nobody holds the lock may have gone out: `unsure`. It waits for the person, who is asked.
+#   Taking it back and changing it are one rename or one save under the lock of the folder, and the last look at the file
+#   before the server gets it is under the same lock: whatever the person did until then counts.
+def _letter_file(box: str, i) -> Path:
+    """Its file, by the name the file really has: a sync program gives a copy a name of its own."""
+    i = str(i)
+    if not i or i.startswith(".") or "/" in i or "\0" in i:
+        raise ValueError("That is not a message Mail keeps.")
+    return STATE / box / (i + ".json")
+
+
+def _letter(p: Path) -> tuple:
+    """(its bytes, the letter). OSError or ValueError when it can not be read."""
+    raw = p.read_bytes()
+    v = json.loads(raw.decode("utf-8"))
+    if not isinstance(v, dict) or not v:
+        raise ValueError("no letter")
+    return raw, v
+
+
+def _letter_gone(p: Path) -> None:
+    """It went out. When its file can not be removed it is written over in place, so it is no letter any more."""
+    try:
+        p.unlink(missing_ok=True)
+    except OSError:
+        try:
+            with open(p, "r+b") as f:
+                f.write(b'{"sent": 1}\n')
+                f.truncate()
+                os.fsync(f.fileno())
+        except OSError:
+            _safe.log_exc("mail: a sent message that can not be removed")
+
+
+def _hold(box: str, how: int, secs: float) -> int | None:
+    """The lock of those who send from `box`, for as long as this program lives. None: somebody else has it."""
+    fd = os.open(_private_dir(STATE) / (box + ".lock"), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+    end = time.monotonic() + secs
+    try:
+        while True:
+            try:
+                fcntl.flock(fd, how | fcntl.LOCK_NB)
+                return fd
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    os.close(fd)
+                    return None
+                time.sleep(0.05)
+    except OSError:
+        os.close(fd)
+        raise
+
+
+def _on_its_way(box: str) -> bool:
+    try:
+        fd = _hold(box, fcntl.LOCK_EX, 0)
+    except OSError:
+        return False
+    if fd is None:
+        return True
+    os.close(fd)
+    return False
+
+
+def _letters(d: Path) -> tuple:
+    """(the letters kept in one folder of ours, how many of its files can not be read). A folder that can not be opened is
+    an error: "there are none" is said only by somebody who looked (T-0269). `was`: the id it was saved under."""
+    rows, bad = [], 0
+    try:
+        names = sorted(n for n in os.listdir(d) if n.endswith(".json") and not n.startswith("."))
+    except FileNotFoundError:
+        return [], 0
+    for n in names:
+        p = d / n
+        try:
+            v = _letter(p)[1]
+            if v.get("sent"):
+                continue
+            v["was"], v["id"], v["mtime"] = v.get("id"), p.stem, p.stat().st_mtime
+            rows.append(v)
+        except FileNotFoundError:                # sent or dropped just now
+            continue
+        except (OSError, ValueError):
+            bad += 1
+    return rows, bad
+
+
+def _doubt(v: dict, was) -> bool:
+    """May it have gone out already? Also a copy under another name: the letter it was made from may be sent."""
+    return bool(v.get("unsure") or v.get("sending") or was and was != v["id"])
+
+
+def _when(v) -> float:
+    try:
+        return float(v or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _unsaved(e: OSError) -> dict:
+    return {"ok": False, "kind": "disk", "error": "It could not be saved (%s)." % (e.strerror or e)}
+
+
+GONE = {"ok": False, "kind": "gone", "error": "That message is not in Scheduled any more: it was sent or taken back."}
+BUSY = {"ok": False, "kind": "sending", "error": "It is being handed to the mail server right now. If that does not work, it is not sent again: it goes back to Drafts."}
+CLOSED = {"ok": False, "error": "That scheduled message can't be read right now, so it was left as it is."}
 
 
 def cmd_queue(aid: str, blob: str) -> dict:
+    """A letter for later. With the id of one that waits: that one, changed. One that may have gone out already takes
+    {"again": true}: the person was asked."""
     d = json.loads(blob)
     _account(aid)
-    if not float(d.get("sendAt") or 0):
+    if not _when(d.get("sendAt")):
         return {"ok": False, "error": "Pick when to send it."}
-    i = re.sub(r"[^\w-]", "", str(d.get("id") or "")) or ("q" + _nid())
-    d["id"], d["account"] = i, aid
-    _jsave(_private_dir(STATE / "outbox") / (i + ".json"), d)
+    again = d.pop("again", False)
+    for k in ("unsure", "sending", "stop", "mtime"):
+        d.pop(k, None)
+    _private_dir(STATE / "drafts")               # where it goes when it is taken back, also on a full disk
+    p = _letter_file("outbox", d["id"]) if d.get("id") else _private_dir(STATE / "outbox") / ("q" + _nid() + ".json")
+    with _safe.locked(p):
+        if d.get("id"):
+            try:
+                v = _letter(p)[1]
+            except FileNotFoundError:
+                return GONE
+            except (OSError, ValueError):
+                return CLOSED
+            if v.get("sent"):
+                return GONE
+            if v.get("sending") and _on_its_way("outbox"):
+                return dict(BUSY, error="It is being handed to the mail server right now, so it was not changed.")
+            if not again and _doubt(dict(v, id=p.stem), v.get("id")):
+                return {"ok": False, "kind": "unsure", "error": UNSURE}
+        d["id"], d["account"] = p.stem, aid
+        try:
+            _jsave(p, d)
+        except OSError as e:
+            return _unsaved(e)
     if d.get("draft"):
-        cmd_dropdraft(str(d["draft"]))
-    return {"ok": True, "id": i, "sendAt": d["sendAt"]}
+        _letter_gone(_letter_file("drafts", d["draft"]))
+    return {"ok": True, "id": p.stem, "sendAt": d["sendAt"]}
 
 
 def cmd_outbox() -> dict:
-    d = STATE / "outbox"
-    rows = []
-    if d.is_dir():
-        for p in d.glob("*.json"):
-            v = _jload(p, {})
-            if v:
-                v["id"] = p.stem
-                rows.append(v)
-    rows.sort(key=lambda r: float(r.get("sendAt") or 0))
-    return {"ok": True, "outbox": rows}
+    rows, bad = _letters(STATE / "outbox")
+    keep, back, busy = [], 0, any(r.get("sending") for r in rows) and _on_its_way("outbox")
+    for r in rows:
+        if r.get("stop") and not (r.get("sending") and busy) and cmd_unqueue(r["id"]).get("ok"):
+            back += 1                            # taken back while it was on its way, and that did not work
+            continue
+        was = r.pop("was")
+        r.pop("mtime")
+        if busy and r.get("sending"):
+            r["sending"] = True
+        elif _doubt(r, was):
+            r.pop("sending", None)
+            r["unsure"] = True
+        keep.append(r)
+    keep.sort(key=lambda r: _when(r.get("sendAt")))
+    return {"ok": True, "outbox": keep, "bad": bad, "back": back}
 
 
 def cmd_unqueue(i: str) -> dict:
-    p = STATE / "outbox" / (re.sub(r"[^\w-]", "", i) + ".json")
-    v = _jload(p, {})
-    if p.exists():
-        p.unlink()
-    return {"ok": True, "message": v}
+    """"Don't send it": the letter goes to the drafts, with one rename, so it is never nowhere and never in both. When it is
+    with the server at this very moment, this waits a little for what becomes of it, and leaves word that it is not to be
+    tried again."""
+    p, end = _letter_file("outbox", i), time.monotonic() + 6
+    back = _letter_file("drafts", "b" + p.stem)
+    while True:
+        with _safe.locked(p):
+            try:
+                v = _letter(p)[1]
+            except FileNotFoundError:
+                try:                             # somebody else read the word that was left, and moved it
+                    return {"ok": True, "message": dict(_letter(back)[1], id=back.stem), "draft": back.stem}
+                except (OSError, ValueError):
+                    return GONE
+            except (OSError, ValueError):        # it can not be read now: it may be the only copy of the letter
+                return CLOSED
+            if v.get("sent"):
+                return GONE
+            if not (v.get("sending") and _on_its_way("outbox")):
+                return _to_drafts(p, v, back)
+            if not v.get("stop"):
+                with contextlib.suppress(OSError):
+                    _jsave(p, dict(v, stop=True))
+        if time.monotonic() > end:
+            return BUSY
+        time.sleep(0.1)
+
+
+def _to_drafts(p: Path, v: dict, to: Path) -> dict:
+    unsure = _doubt(dict(v, id=p.stem), v.get("id"))
+    if os.path.lexists(to):
+        to = _letter_file("drafts", "d" + _nid())
+    try:
+        _private_dir(to.parent)
+        os.rename(p, to)                         # needs no room: it works on a full disk
+    except OSError as e:
+        return {"ok": False, "error": "It could not be taken back (%s), so it is still in Scheduled." % (e.strerror or e)}
+    v = {k: x for k, x in v.items() if k not in ("sendAt", "error", "tries", "stop", "sending", "unsure")}
+    v.update({"id": to.stem}, **({"unsure": True} if unsure else {}))
+    with contextlib.suppress(OSError):           # cmd_drafts reads it right without this too
+        _jsave(to, v)
+    return {"ok": True, "message": v, "draft": to.stem}
 
 
 def cmd_sendqueue() -> dict:
-    sent, failed = [], []
-    for v in cmd_outbox()["outbox"]:
-        if float(v.get("sendAt") or 0) > time.time():
+    try:
+        run = _hold("outbox", fcntl.LOCK_EX, 1)
+    except OSError as e:
+        return dict(_unsaved(e), error="Scheduled messages can't be sent right now (%s)." % (e.strerror or e))
+    if run is None:                              # another run is at it: it sends what is due
+        return {"ok": True, "sent": [], "failed": [], "unsure": [], "busy": True}
+    try:
+        return _send_due()
+    finally:
+        os.close(run)
+
+
+def _send_due() -> dict:
+    """Inside outbox.lock."""
+    ans = {"ok": True, "sent": [], "failed": [], "unsure": []}
+    for v in sorted(_letters(STATE / "outbox")[0], key=lambda r: _when(r.get("sendAt"))):
+        p = _letter_file("outbox", v["id"])
+        brief = {"id": v["id"], "subject": v.get("subject", ""), "to": v.get("to", "")}
+        if v.get("sending"):                     # nobody else sends now, so whoever wrote that has ended
+            _settle(p, b"", True, {"ok": False, "kind": "unsure", "error": UNSURE})
+            ans["unsure"].append(brief)
+            continue
+        if v.get("stop") or _doubt(v, v["was"]) or _when(v.get("sendAt")) > time.time():
             continue
         try:
-            r = cmd_send(v.get("account", ""), json.dumps(v)) if any(a["id"] == v.get("account") for a in _accounts()) \
-                else {"ok": False, "error": "Its account is no longer set up."}
+            r = _send_letter(p, brief)
         except StoreError as e:                  # it waits as it is: this says nothing about the message or its account
-            if e.store not in _NOTES:
-                _NOTES.append(e.store)
+            _tell(e.store)
             continue
+        except Exception as e:  # noqa: BLE001 - one odd letter does not hold up the others
+            _safe.log_exc("mail: a scheduled message")
+            r = {"ok": False, "kind": "other", "error": str(e)[:160]}
         if r.get("ok"):
-            cmd_unqueue(v["id"])
-            sent.append({"id": v["id"], "subject": v.get("subject", ""), "to": v.get("to", "")})
-        else:
+            ans["sent"].append(dict(brief, refused=r["refused"]))
+        elif r.get("kind") == "unsure":
+            ans["unsure"].append(brief)
+        elif r.get("kind") != "stopped":
+            ans["failed"].append(dict(brief, error=r.get("error", ""), kind=r.get("kind", "")))
+    return ans
+
+
+def _send_letter(p: Path, brief: dict) -> dict:
+    """One letter that is due. The run looked at all of them before it began, and the ones before this one took their time:
+    only what the file says now counts. `brief`, what is told about it, follows."""
+    stopped, claimed = {"ok": False, "kind": "stopped", "error": ""}, False
+    try:
+        raw, v = _letter(p)
+    except (OSError, ValueError):                # taken back, or it can not be read now: the next run looks again
+        return stopped
+    if v.get("sent") or v.get("stop") or _doubt(dict(v, id=p.stem), v.get("id")) or _when(v.get("sendAt")) > time.time():
+        return stopped
+    brief.update(subject=v.get("subject", ""), to=v.get("to", ""))
+    a = next((a for a in _accounts() if a["id"] == v.get("account")), None)
+    got = _prepared(a, v) if a else {"ok": False, "error": "Its account is no longer set up."}
+    if isinstance(got, dict):
+        _settle(p, raw, False, got)
+        return got
+
+    def last_look():
+        nonlocal claimed
+        with _safe.locked(p):
+            try:
+                if p.read_bytes() != raw:
+                    return stopped               # another time or other words: the next run reads it anew
+                _jsave(p, dict(v, sending=time.time()))
+                claimed = True
+                d = os.open(p.parent, os.O_RDONLY | os.O_DIRECTORY)
+                try:
+                    os.fsync(d)
+                finally:
+                    os.close(d)
+            except FileNotFoundError:
+                return stopped                   # taken back
+            except OSError as e:                 # then nobody could tell later that it was sent
+                return dict(_unsaved(e), error="It was not sent, because the disk does not take what has to be noted first (%s)." % (e.strerror or e))
+        return None
+    r = _transmit(a, v, got[0], got[1], before=last_look, after=lambda r: _settle(p, raw, claimed, r))
+    if r["ok"]:
+        _after_sent(a["id"], a, v, got[1])
+    return r
+
+
+def _settle(p: Path, raw: bytes, claimed: bool, r: dict) -> None:
+    """What became of a try. Not `claimed`: the server never got it, and only the letter as it was tried (raw) is changed;
+    one that was taken back or changed meanwhile stays as the person left it."""
+    if r.get("kind") == "stopped":
+        return
+    with _safe.locked(p):
+        if r["ok"]:
+            _letter_gone(p)
+            return
+        try:
+            now, v = _letter(p)
+            if not claimed and now != raw or r.get("kind") == "disk" and not v.get("sending"):
+                return
+            v.pop("sending", None)
             v["error"] = r.get("error", "")
-            v["tries"] = int(v.get("tries") or 0) + 1
-            v["sendAt"] = time.time() + min(3600, 60 * 2 ** min(v["tries"], 6))   # try again later, backing off
-            _jsave(STATE / "outbox" / (v["id"] + ".json"), v)
-            failed.append({"id": v["id"], "subject": v.get("subject", ""), "error": v["error"], "kind": r.get("kind", "")})
-    return {"ok": True, "sent": sent, "failed": failed}
+            if r.get("kind") == "unsure":
+                v["unsure"] = True
+            else:
+                v["tries"] = _number(v.get("tries")) + 1
+                v["sendAt"] = time.time() + min(3600, 60 * 2 ** min(v["tries"], 6))   # try again later, backing off
+            _jsave(p, v)
+        except (OSError, ValueError):
+            _safe.log_exc("mail: what became of a scheduled message")
 
 
 def cmd_drafts() -> dict:
-    d = STATE / "drafts"
-    rows = []
-    if d.is_dir():
-        for p in sorted(d.glob("*.json"), key=lambda q: q.stat().st_mtime, reverse=True):
-            v = _jload(p, {})
-            if v:
-                v["id"] = p.stem
-                v["mtime"] = p.stat().st_mtime
-                rows.append(v)
-    return {"ok": True, "drafts": rows}
+    rows, bad = _letters(STATE / "drafts")
+    busy = any(r.get("sending") for r in rows) and _on_its_way("drafts")
+    for r in rows:
+        if r.pop("sending", None) and not busy:
+            r["unsure"] = True
+        for k in ("was", "sendAt", "error", "tries", "stop"):
+            r.pop(k, None)
+    rows.sort(key=lambda r: r["mtime"], reverse=True)
+    return {"ok": True, "drafts": rows, "bad": bad}
 
 
 def cmd_savedraft(blob: str) -> dict:
     v = json.loads(blob)
-    i = re.sub(r"[^\w-]", "", str(v.get("id") or "")) or ("d" + _nid())
-    v["id"] = i
-    _jsave(_private_dir(STATE / "drafts") / (i + ".json"), v)
-    return {"ok": True, "id": i, "at": time.time()}
+    for k in ("sending", "sendAt", "error", "tries", "stop", "mtime"):
+        v.pop(k, None)
+    i = str(v.get("id") or "")
+    try:
+        p = _letter_file("drafts", i)
+        if not p.exists():
+            raise ValueError("a new one")
+    except ValueError:
+        p = _letter_file("drafts", re.sub(r"[^\w-]", "", i) or "d" + _nid())
+    v["id"] = p.stem
+    try:
+        _private_dir(p.parent)
+        with _safe.locked(p):
+            _jsave(p, v)
+    except OSError as e:
+        return _unsaved(e)
+    return {"ok": True, "id": p.stem, "at": time.time()}
 
 
 def cmd_dropdraft(i: str) -> dict:
-    p = STATE / "drafts" / (re.sub(r"[^\w-]", "", i) + ".json")
-    if p.exists():
-        p.unlink()
+    _letter_file("drafts", i).unlink(missing_ok=True)
     return {"ok": True}
 
 
@@ -3109,9 +3470,10 @@ def cmd_addword(word: str) -> dict:
     if not w or len(w) > 60 or re.search(r"\s", w):
         return {"ok": False, "error": "Only one word at a time."}
     p = _private_dir(CONF) / "words.txt"
-    have = p.read_text(encoding="utf-8").split("\n") if p.exists() else []
-    if w not in have:
-        _atomic(p, ("\n".join([x for x in have if x] + [w]) + "\n").encode(), 0o600)
+    with _safe.locked(p):
+        have = p.read_text(encoding="utf-8").split("\n") if p.exists() else []
+        if w not in have:
+            _atomic(p, ("\n".join([x for x in have if x] + [w]) + "\n").encode(), 0o600)
     return {"ok": True}
 
 
@@ -3182,16 +3544,46 @@ def cmd_setkv(name: str, blob: str, before: str = "") -> dict:
     return {"ok": True, "name": name, "value": v}
 
 
+def _mark(mk: dict, k: str, kind):
+    """One part of the marks. An entry nobody can use (text where a snooze belongs) does not stop the others."""
+    v = mk[k] if isinstance(mk.get(k), type(kind)) else kind
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else v
+
+
+@contextlib.contextmanager
+def _marks_change():
+    """marks.json for a change, by the rules of the other lists: one lock, a backup, and never over a file that can not be read."""
+    with _safe.locked(_list_file("marks")):
+        mk = _change_list("marks")[0] or {}
+        was = dict(mk)
+        for k, kind in (("flags", {}), ("muted", {}), ("snooze", []), ("remind", [])):
+            mk[k] = _mark(mk, k, kind)
+        if any(k in was and was[k] != mk[k] for k in was):       # the save drops what can not be used: a copy stays
+            _tell(_store(_list_file("marks"), "odd", _safe.keep_copy(_list_file("marks"))))
+        yield mk
+        _save(_list_file("marks"), mk)
+
+
+def _marks_out(mk: dict) -> dict:
+    return {"ok": True, "flags": _mark(mk, "flags", {}), "muted": _mark(mk, "muted", {}), "snooze": _mark(mk, "snooze", []), "remind": _mark(mk, "remind", [])}
+
+
 def cmd_marks() -> dict:
-    mk = _jload(STATE / "marks.json", {})
-    return {"ok": True, "flags": mk.get("flags", {}), "muted": mk.get("muted", {}), "snooze": mk.get("snooze", []), "remind": mk.get("remind", [])}
+    return _marks_out(_list("marks"))
 
 
 def cmd_setmark(blob: str) -> dict:
     """{op: flag|unflag|mute|unmute|snooze|unsnooze|remind|unremind, ...}"""
     v = json.loads(blob)
-    mk = _jload(STATE / "marks.json", {})
-    op = v.get("op")
+    if v.get("op") not in ("flag", "unflag", "mute", "unmute", "snooze", "unsnooze", "remind", "unremind"):
+        return {"ok": False, "error": "unknown mark"}
+    with _marks_change() as mk:
+        _set_mark(mk, v)
+    return _marks_out(mk)
+
+
+def _set_mark(mk: dict, v: dict) -> None:
+    op = v["op"]
     if op == "flag":
         for mid in v.get("mids") or []:
             mk.setdefault("flags", {})[mid] = int(v.get("colour", 0))
@@ -3223,10 +3615,6 @@ def cmd_setmark(blob: str) -> dict:
         ids = set(v.get("ids") or [])
         mids = set(v.get("mids") or [])
         mk["remind"] = [r for r in mk.get("remind", []) if r.get("id") not in ids and r.get("mid") not in mids]
-    else:
-        return {"ok": False, "error": "unknown mark"}
-    _jsave(STATE / "marks.json", mk)
-    return dict(cmd_marks(), ok=True)
 
 
 def _replied(rem: dict) -> bool:
@@ -3238,7 +3626,7 @@ def _replied(rem: dict) -> bool:
     me = {a["email"].lower()} | {i["email"].lower() for i in a.get("identities") or []}
     for p in _cdir(a["id"]).glob("h-*.json"):
         for r in _jload(p, []):
-            if float(r.get("date") or 0) <= float(rem.get("at") or 0):
+            if _when(r.get("date")) <= _when(rem.get("at")):
                 continue
             if (r.get("from") or {}).get("email", "").lower() in me:
                 continue
@@ -3248,22 +3636,24 @@ def _replied(rem: dict) -> bool:
 
 
 def cmd_due() -> dict:
-    mk = _jload(STATE / "marks.json", {})
     now = time.time()
-    woke = [s for s in mk.get("snooze", []) if float(s.get("until") or 0) <= now]
-    mk["snooze"] = [s for s in mk.get("snooze", []) if float(s.get("until") or 0) > now]
-    due, keep, answered = [], [], []
-    for r in mk.get("remind", []):
-        if r.get("kind") == "noreply" and _replied(r):
-            answered.append(r)
-            continue
-        keep.append(r)
-        if float(r.get("until") or 0) <= now and not r.get("told"):
-            r["told"] = now
-            due.append(r)
-    mk["remind"] = keep
-    _jsave(STATE / "marks.json", mk)
-    return {"ok": True, "woke": woke, "due": due, "answered": answered, "remind": keep, "snooze": mk["snooze"]}
+    look = _list("marks")                        # every minute: written only when something is over
+    if not any(_when(x.get("until")) <= now and not x.get("told") or x.get("kind") == "noreply" for x in _mark(look, "snooze", []) + _mark(look, "remind", [])):
+        return dict(_marks_out(look), woke=[], due=[], answered=[])
+    with _marks_change() as mk:
+        woke = [s for s in mk["snooze"] if _when(s.get("until")) <= now]
+        mk["snooze"] = [s for s in mk["snooze"] if _when(s.get("until")) > now]
+        due, keep, answered = [], [], []
+        for r in mk["remind"]:
+            if r.get("kind") == "noreply" and _replied(r):
+                answered.append(r)
+                continue
+            keep.append(r)
+            if _when(r.get("until")) <= now and not r.get("told"):
+                r["told"] = now
+                due.append(r)
+        mk["remind"] = keep
+    return dict(_marks_out(mk), woke=woke, due=due, answered=answered)
 
 
 # ── background: check + IDLE ────────────────────────────────────────────────────────────────────
@@ -3438,6 +3828,11 @@ def cmd_setprefs(blob: str) -> dict:
     return {"ok": True, "prefs": {k: p[k] for k in DEFAULT_PREFS}}
 
 
+def _long(s: str) -> str:
+    """A letter as an argument, or "-": on STDIN. The system takes no argument over 128 KB, and a letter can be longer."""
+    return sys.stdin.read() if s == "-" else s
+
+
 def main() -> int:
     op = sys.argv[1] if len(sys.argv) > 1 else ""
     a = sys.argv[2:]
@@ -3516,9 +3911,9 @@ def main() -> int:
         elif op == "unsub" and len(a) >= 3:
             out(cmd_unsub(a[0], a[1], a[2], a[3] if len(a) > 3 else "0"))
         elif op == "send" and len(a) >= 2:
-            out(cmd_send(a[0], a[1]))
+            out(cmd_send(a[0], _long(a[1])))
         elif op == "queue" and len(a) >= 2:
-            out(cmd_queue(a[0], a[1]))
+            out(cmd_queue(a[0], _long(a[1])))
         elif op == "outbox":
             out(cmd_outbox())
         elif op == "unqueue" and a:
@@ -3528,7 +3923,7 @@ def main() -> int:
         elif op == "drafts":
             out(cmd_drafts())
         elif op == "savedraft" and a:
-            out(cmd_savedraft(a[0]))
+            out(cmd_savedraft(_long(a[0])))
         elif op == "dropdraft" and a:
             out(cmd_dropdraft(a[0]))
         elif op == "fileinfo" and a:

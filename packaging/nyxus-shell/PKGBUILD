@@ -11,6 +11,9 @@
 #                                      (T-0234). The browser policies in /etc/chromium are not in any package
 #   /etc/xdg/autostart/nyxus-browser-look.desktop   gives them to the browser at sign-in. An account that is older
 #                                      than this keeps its own Hyprland files, and those do not do it
+#   /usr/share/nyxus/{signin,startup}{/,.sha256}   the sign-in screen and the start-up animation, and what is in them. Not
+#                                      where they are used: /usr/lib/nyxus/nyxus-signin-files (nyxus-tools) puts them
+#                                      there and tells why
 #
 # How a user ends up running it: Quickshell registers
 # <xdg dir>/quickshell/shell.qml as the "default" config and searches
@@ -41,7 +44,27 @@ install=nyxus-shell.install
 changelog=nyxus-shell.changelog
 source=(nyxus-src.tar)
 sha256sums=(SKIP)
+makedepends=(rsync)
 options=(!strip !debug)
+
+# The sign-in as the image has it: scripts/install-greeter.sh puts it together for both. Most of it is the desktop's own
+# files, and those become second names of them, so they are downloaded and stored once.
+_signin_and_startup() {
+  local to="${pkgdir}/usr/share/nyxus" f own d
+  NYXUS_GREETER_DEST="${to}/signin" bash "${srcdir}/nyxus/scripts/install-greeter.sh" --install >/dev/null
+  while IFS= read -r -d '' f; do
+    for own in "${to}/quickshell/${f}" "${to}/quickshell/greeter/${f}"; do
+      if [[ -f "${own}" && "$(stat -c %a "${own}")" == "$(stat -c %a "${to}/signin/${f}")" ]] && cmp -s "${own}" "${to}/signin/${f}"; then
+        ln -f "${own}" "${to}/signin/${f}"
+        break
+      fi
+    done
+  done < <(cd "${to}/signin" && find . -type f -printf '%P\0')
+  nyxus_copy_tree boot/plymouth/nyxus-earth "${to}/startup"
+  for d in signin startup; do
+    ( cd "${to}/${d}" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum ) > "${to}/${d}.sha256"
+  done
+}
 
 package() {
   nyxus_copy_tree quickshell "${pkgdir}/usr/share/nyxus/quickshell"
@@ -59,5 +82,6 @@ package() {
   done
   install -Dm644 "${srcdir}/nyxus/packaging/nyxus-shell/nyxus-browser-look.desktop" \
     "${pkgdir}/etc/xdg/autostart/nyxus-browser-look.desktop"
+  _signin_and_startup
   nyxus_license
 }

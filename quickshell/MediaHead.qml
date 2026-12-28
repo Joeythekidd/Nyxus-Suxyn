@@ -30,8 +30,8 @@ Item {
         if (!head.a.loaded) return "";
         switch (head.pg) {
         case "detail": return head.inner ? "" : head.songs(head.a.pinCounts[head.a.detail.key] || 0);
-        case "home": return (l.pending || 0) > 0 || head.a.enriching ? qsTr("Reading song lengths in the background…")
-                          : !l.trackCount ? "" : [head.songs(l.trackCount), head.albums(l.albumCount), head.artists(l.artistCount), qsTr("%1 of music").arg(ML.fmtLong(l.totalSec || 0))].join("  ·  ");
+        case "home": return l.trackCount > 0 && ((l.pending || 0) > 0 || head.a.enriching) ? qsTr("Reading song lengths…")
+                          : !l.trackCount ? "" : [head.songs(l.trackCount), head.albums(l.albumCount), head.artists(l.artistCount), l.totalSec > 0 ? qsTr("%1 of music").arg(ML.fmtLong(l.totalSec)) : ""].filter(function (x) { return x.length > 0; }).join("  ·  ");
         case "songs": return head.songs(l.trackCount || 0) + (l.totalSec > 0 ? "  ·  " + ML.fmtLong(l.totalSec) : "");
         case "albums": return head.albums(l.albumCount);
         case "artists": return head.artists(l.artistCount);
@@ -41,7 +41,7 @@ Item {
         case "kept": return head.songs(head.a.keptRows.length);
         case "history": return head.bare ? "" : head.songs(head.a.historyRows.length);
         case "radio": return ML.many((l.radio || []).length, qsTr("1 station"), qsTr("%1 stations"));
-        case "sources": case "care": return head.a.loaded ? head.songs(l.trackCount || 0) : "";
+        case "sources": case "care": return head.a.loaded && l.away !== true ? head.songs(l.trackCount || 0) : "";
         case "queue": return head.a.upNext.length ? head.a.comingWords : "";
         case "now": return head.a.playingFrom.length && head.a.viaIpc ? qsTr("Playing from %1").arg(head.a.playingFrom) : "";
         }

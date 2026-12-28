@@ -24,10 +24,17 @@ Item {
         id: card
         property string title: ""
         property string note: ""
+        // what stands there instead when the words do not fit (a small window, or a large size of text)
+        property string brief: ""
+        property string noteBrief: ""
+        TextMetrics { id: titleM; font.family: Theme.swaNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; text: card.title }
+        TextMetrics { id: noteM; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; text: card.note }
+        readonly property string shownTitle: card.brief.length && titleM.advanceWidth + 2 > card.width - 2 * cardFrame.lead ? card.brief : card.title
+        readonly property string shownNote: card.noteBrief.length && noteM.advanceWidth + 2 > cardFrame.noteRoom ? card.noteBrief : card.note
         default property alias body: cardCol.data
         readonly property int head: cardFrame.on ? cardFrame.inset + Theme.s4 : Theme.s5
         implicitHeight: cardCol.implicitHeight + card.head + Theme.s5
-        BoardFrame { id: cardFrame; anchors.fill: parent; pool: false; title: card.title; note: card.note }          // T-0218
+        BoardFrame { id: cardFrame; anchors.fill: parent; pool: false; title: card.shownTitle; note: card.shownNote }          // T-0218
         SwaSlab { visible: !cardFrame.on; anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.swaElevated }
         ColumnLayout {
             id: cardCol
@@ -151,7 +158,8 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 title: qsTr("Library folders")
-                note: src.a.loading ? qsTr("Scanning…") : (src.a.enriching ? qsTr("Reading song lengths…") : src.a.loadTried && !src.a.loaded ? qsTr("Could not be read") : qsTr("%1 songs").arg(src.a.lib.trackCount || 0))
+                note: src.a.looking ? src.a.lookWords : src.a.loading ? qsTr("Scanning…") : (src.a.enriching ? qsTr("Reading song lengths…") : src.a.loadTried && !src.a.loaded ? qsTr("Could not be read") : src.a.lib.away === true ? qsTr("Not found") : ML.many(src.a.lib.trackCount || 0, qsTr("1 song"), qsTr("%1 songs")))
+                noteBrief: src.a.looking || src.a.loading || src.a.enriching ? qsTr("Reading…") : ""
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("Media builds the library from these folders and their subfolders. Removing a folder only stops Media listing it; no file is touched.")
@@ -184,7 +192,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - foKeys.width - 2 * Theme.s3
                             Text { width: parent.width; textFormat: Text.PlainText; text: fo.modelData; color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
-                            Text { textFormat: Text.PlainText; text: fo.exists ? qsTr("%1 songs").arg(fo.songs) : qsTr("Not found — unplugged drive or moved folder"); color: fo.exists ? Theme.swaTextSoft : Theme.swaDangerMi; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; text: fo.exists ? ML.many(fo.songs, qsTr("1 song"), qsTr("%1 songs")) : qsTr("Not found — unplugged drive or moved folder"); color: fo.exists ? Theme.swaTextSoft : Theme.swaDangerMi; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                         }
                         Row {
                             id: foKeys
@@ -192,7 +200,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Theme.s2
                             AppGhost { compact: true; icon: "folder"; mark: qsTr("Open"); onTapped: Quickshell.execDetached(["xdg-open", fo.modelData]) }
-                            AppGhost { compact: true; icon: "x"; visible: (src.a.lib.folderCfg || []).length > 1 || fo.modelData.indexOf("/Music") < 0; onTapped: src.a.removeFolder(fo.modelData) }
+                            AppGhost { compact: true; icon: "x"; visible: (src.a.lib.folderCfg || []).length > 1 || fo.modelData !== src.a.lib.ownFolder; onTapped: src.a.removeFolder(fo.modelData) }
                         }
                         HoverHandler { id: foHov }
                     }
@@ -201,8 +209,8 @@ Item {
                     Layout.fillWidth: true
                     spacing: Theme.s3
                     AppGhost { compact: true; icon: "plus"; mark: qsTr("Add a folder…"); onTapped: src.a.addLibraryFolder() }
-                    AppGhost { compact: true; icon: "refresh"; mark: qsTr("Rescan"); onTapped: { src.a.refresh(); src.a.say(qsTr("Looking through your music folders…")); } }
-                    AppGhost { compact: true; icon: "restart"; mark: qsTr("Reset to ~/Music"); visible: (src.a.lib.folderCfg || []).length > 1; onTapped: src.a.run(["folders", "reset"], function () { src.a.refresh(); }) }
+                    AppGhost { compact: true; icon: "refresh"; mark: qsTr("Rescan"); onTapped: src.a.rescan() }
+                    AppGhost { compact: true; icon: "restart"; mark: qsTr("Only %1").arg(ML.lastPart(src.a.lib.ownFolder || "Music")); visible: (src.a.lib.folderCfg || []).length > 1; onTapped: src.a.run(["folders", "reset"], function () { src.a.look(); }) }
                 }
                 Item { Layout.fillHeight: true }
             }
@@ -211,6 +219,7 @@ Item {
                 Layout.maximumWidth: Layout.preferredWidth
                 Layout.fillHeight: true
                 title: qsTr("Players on this computer")
+                brief: qsTr("Players")
                 note: width < 340 ? String(MediaSource.players.length) : qsTr("%1 found").arg(MediaSource.players.length)
                 Text {
                     Layout.fillWidth: true
@@ -300,7 +309,8 @@ Item {
         spacing: Theme.s5
         // counted from the songs as the window lists them, so that a figure and the list under it are the same songs
         readonly property bool failed: src.a.loadTried && !src.a.loaded
-        readonly property bool known: src.a.loaded && src.a.care.total !== undefined       // the helper answered: before that a figure would be made up
+        readonly property bool away: src.a.loaded && src.a.lib.away === true         // the folder is not there: nobody can say what is in it
+        readonly property bool known: !careBox.away && src.a.loaded && src.a.care.total !== undefined       // the helper answered: before that a figure would be made up
         readonly property var bare: careBox.visible ? src.a.tracks.filter(function (t) { return !t.art; }) : []
         readonly property var untold: careBox.visible ? src.a.tracks.filter(function (t) { return !(t.artist && t.album); }) : []
         GridLayout {
@@ -313,22 +323,25 @@ Item {
                     { k: qsTr("On disk"), v: careBox.known ? ML.bytes(src.a.care.bytes || 0) : "–", warn: false },
                     { k: qsTr("Duplicate titles"), v: careBox.known ? String(src.a.care.dupGroups || 0) : "–", warn: (src.a.care.dupGroups || 0) > 0 },
                     { k: qsTr("Missing files"), v: careBox.known ? String(src.a.care.missingCount || 0) : "–", warn: (src.a.care.missingCount || 0) > 0 },
-                    { k: qsTr("Without cover art"), v: src.a.loaded ? String(careBox.bare.length) : "–", warn: careBox.bare.length > 0 },
-                    { k: qsTr("Missing artist or album"), v: src.a.loaded ? String(careBox.untold.length) : "–", warn: careBox.untold.length > 0 },
-                    { k: qsTr("Length unknown"), v: careBox.known ? String(src.a.care.noLength || 0) : "–", warn: (src.a.care.noLength || 0) > 0 },
-                    { k: qsTr("Kept from Tape"), v: careBox.known ? String(src.a.care.kept || 0) : "–", warn: false }
-                ]
+                    { k: qsTr("Without cover art"), v: src.a.loaded && !careBox.away ? String(careBox.bare.length) : "–", warn: careBox.bare.length > 0 },
+                    { k: qsTr("Missing artist or album"), v: src.a.loaded && !careBox.away ? String(careBox.untold.length) : "–", warn: careBox.untold.length > 0 },
+                    { k: qsTr("Length unknown"), v: careBox.known ? String(src.a.care.noLength || 0) : "–", warn: (src.a.care.noLength || 0) > 0 }
+                ].concat((src.a.care.kept || 0) > 0 ? [{ k: qsTr("Kept from Tape"), v: careBox.known ? String(src.a.care.kept) : "–", warn: false }] : [])      // songs of an older tool: only who has some
                 delegate: Item {
                     id: tile
                     required property var modelData
+                    required property int index
+                    Layout.columnSpan: tile.index === 6 && !((src.a.care.kept || 0) > 0) ? 2 : 1          // seven of them fill two rows of four
                     Layout.fillWidth: true
+                    Layout.preferredWidth: Layout.columnSpan
                     Layout.preferredHeight: 64
                     SwaSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.swaElevated }
                     Column {
                         anchors.left: parent.left; anchors.leftMargin: Theme.s4
+                        anchors.right: parent.right; anchors.rightMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { textFormat: Text.PlainText; text: tile.modelData.k; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
-                        Text { textFormat: Text.PlainText; text: tile.modelData.v; color: tile.modelData.warn ? Theme.swaWeaveGlow : Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tTitle; font.weight: Theme.swaHeroW(Font.DemiBold); renderType: Theme.textCrisp }
+                        Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: tile.modelData.k; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
+                        Text { width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText; text: tile.modelData.v; color: tile.modelData.warn ? Theme.swaWeaveGlow : Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tTitle; font.weight: Theme.swaHeroW(Font.DemiBold); renderType: Theme.textCrisp }
                     }
                 }
             }
@@ -391,7 +404,7 @@ Item {
                     spacing: Theme.s2
                     readonly property var rows: col.modelData.kind === "dups" ? (src.a.care.dups || [])
                         : (col.modelData.kind === "noart" ? careBox.bare : careBox.untold).slice(0, 200)
-                    AppCap { label: col.modelData.cap }
+                    AppCap { Layout.fillWidth: true; label: col.modelData.cap }
                     ListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -419,7 +432,7 @@ Item {
                             visible: col.rows.length === 0
                             anchors.centerIn: parent
                             textFormat: Text.PlainText
-                            text: careBox.failed ? qsTr("Could not be read") : src.a.tracks.length ? col.modelData.none : qsTr("No songs yet")
+                            text: careBox.failed ? qsTr("Could not be read") : careBox.away ? qsTr("Your music folder is not there") : src.a.tracks.length ? col.modelData.none : qsTr("No songs yet")
                             color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                         }
                     }
@@ -431,7 +444,7 @@ Item {
         anchors.fill: parent
         visible: src.pg === "care"
         spacing: Theme.s5
-        AppGhost { compact: true; icon: "refresh"; mark: qsTr("Check again"); onTapped: { src.a.refresh(); src.a.refreshCare(); } }
+        AppGhost { compact: true; icon: "refresh"; mark: qsTr("Check again"); onTapped: { src.a.look(); src.a.refreshCare(); } }
         CareBox { Layout.fillWidth: true; Layout.fillHeight: true }
     }
 }

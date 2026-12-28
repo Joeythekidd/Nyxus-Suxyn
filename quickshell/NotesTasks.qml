@@ -19,6 +19,7 @@ Item {
     id: tb
 
     property var groups: []
+    property var notes: []          // the whole notebook, for what stands beside the list
     property bool roomy: false
     property bool showDone: false
     property var now: new Date()
@@ -106,10 +107,27 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
 
-            BoardFrame { id: listFrame; anchors.fill: parent; pool: false }
+            // T-0264: with the width for it the days ahead and each note's own list stand beside the to-dos, so a name and its
+            // date are never a hand's width apart
+            BoardFrame {
+                id: planFrame
+                visible: Theme.mxBleed && parent.width >= 720 && parent.height >= 320 && plan.lists.length > 0
+                anchors.right: parent.right
+                width: Math.round(parent.width * 0.4); height: parent.height
+                pool: false
+            }
+            NotesPlan {
+                id: plan
+                anchors.fill: planFrame
+                anchors.margins: Theme.s6
+                opacity: planFrame.visible ? 1 : 0; enabled: planFrame.visible
+                notes: tb.notes; now: tb.now
+                onOpened: function (path, line) { tb.opened(path, line); }
+            }
+            BoardFrame { id: listFrame; anchors.fill: parent; anchors.rightMargin: planFrame.visible ? planFrame.width + Theme.s4 : 0; pool: false }
             Flickable {
                 id: fl
-                anchors.fill: parent
+                anchors.fill: listFrame
                 anchors.margins: listFrame.on ? Theme.s4 : 0
                 clip: true
                 contentWidth: width
@@ -153,7 +171,8 @@ Item {
                                     readonly property var note: row.modelData.note
                                     readonly property var prog: NM.progressOf(row.note.tasksOpen, row.note.tasksDone)
                                     readonly property int lvl: row.t.due !== "" ? NM.dueLevel(row.t.due, tb.now) : 0
-                                    readonly property color chipInk: row.lvl === 2 ? Theme.swaDangerMi : (row.lvl === 1 ? Theme.swaWarnMi : Theme.swaTextSoft)
+                                    readonly property color chipInk: row.lvl === 2 ? Theme.swaDangerMi : (row.lvl === 1 ? (Theme.mxBleed ? Theme.swaTextValue : Theme.swaWarnMi) : Theme.swaTextSoft)
+                                    readonly property bool wide: Theme.mxBleed && row.width >= 760      // the note gets a column of its own
                                     width: grp.width
                                     height: tb.rowH
 
@@ -268,9 +287,30 @@ Item {
                                         }
                                     }
 
+                                    Item {
+                                        id: of
+                                        visible: row.wide
+                                        x: Math.round(row.width * 0.5); width: Math.round(row.width * 0.28); height: parent.height
+                                        Text {
+                                            y: Theme.s4
+                                            width: parent.width - (ofN.visible ? ofN.implicitWidth + Theme.s4 : 0)
+                                            textFormat: Text.PlainText; elide: Text.ElideRight; maximumLineCount: 1; renderType: Theme.textCrisp
+                                            text: String(row.note.title || row.note.name) + (row.note.book && row.note.book !== "Notes" ? "  ·  " + row.note.book : "")
+                                            color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                        }
+                                        Text {
+                                            id: ofN
+                                            visible: row.prog.total > 1
+                                            y: Theme.s4; anchors.right: parent.right
+                                            textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                            text: row.prog.ratio
+                                            color: Theme.swaTextSoft; font.family: Theme.fUi; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
+                                        }
+                                        MbBar { visible: ofN.visible; y: parent.height - Theme.s5 - 1; width: parent.width; height: 3; meter: true; trackH: 3; value: row.prog.frac }
+                                    }
                                     Column {
                                         x: Theme.s6 + 18 + Theme.s5
-                                        width: acts.x - x - Theme.s5
+                                        width: (row.wide ? of.x : acts.x) - x - Theme.s5
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 1
                                         Text {
@@ -289,7 +329,7 @@ Item {
                                         Text {
                                             width: parent.width
                                             textFormat: Text.PlainText
-                                            text: String(row.note.title || row.note.name) + (row.note.book && row.note.book !== "Notes" ? "  ·  " + row.note.book : "")
+                                            text: row.wide ? String(row.note.snip || "") : String(row.note.title || row.note.name) + (row.note.book && row.note.book !== "Notes" ? "  ·  " + row.note.book : "")
                                                   + (row.prog.total > 1 ? "  ·  " + qsTr("%1 done").arg(row.prog.ratio) : "")
                                             color: Theme.swaTextSoft
                                             font.family: Theme.fUi

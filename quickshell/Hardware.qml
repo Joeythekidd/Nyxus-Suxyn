@@ -10,6 +10,7 @@ import QtQuick.Shapes
 import "./appkit"
 import "hardware"
 import "hardware/HwOwn.js" as Own
+import "appkit/CornerArtPlaces.js" as CornerArtPlaces
 
 AppWindow {
     id: win
@@ -28,6 +29,9 @@ AppWindow {
     implicitHeight: 948
     sizeKey: "hardware-3"               // a size saved for the old layout is not carried over (its file is left as it is)
     minimumSize: Qt.size(860, 560)
+    // the planet behind the corner stands where the instruments leave it room (vitalsStage.skyGap); else where its row says
+    readonly property var skyRow: CornerArtPlaces.WINDOWS["nyxus-control"]
+    sky: vitalsStage.skyShift !== 0 ? Object.assign({}, win.skyRow, { dx: vitalsStage.skyShift }) : win.skyRow
 
     property string tab: "Overview"
     // ids the tab files in hardware/ reach through win
@@ -709,10 +713,50 @@ AppWindow {
     }
     readonly property var rgbNames: ["Ice", "Glacier", "Magma", "Red", "Gold", "Green", "Azure", "Violet", "Plum", "White"]
 
-    onOpenChanged: {
-        if (open) {
+    // PRP-0531 / T-0305: poll only while the window can actually be seen.
+    // Minimised (special:minimized), on another desktop, or with every screen off
+    // (PowerState.allScreensOff), Qt still reports `open` and `visible` as true —
+    // without this gate the 2 s hardware-io.py snapshot and 4 s nyxus-hwcaps watch
+    // keep running in the background.
+    readonly property bool awayHidden: {
+        if (PowerState.allScreensOff)
+            return true;
+        var w = win.hyprWin;
+        if (w && (w.mini === true || w.vis === false))
+            return true;
+        var h = win.hyprTop;
+        if (h && h.workspace) {
+            var n = String(h.workspace.name || "");
+            if (n.indexOf("special:minimized") === 0)
+                return true;
+            if (h.workspace.active === false && n.indexOf("special") !== 0)
+                return !(w && w.pinned === true);
+            return false;
+        }
+        if (w && !w.pinned && !w.special) {
+            var m = WinCtl.monById(w.mon);
+            if (m && m.wsId !== w.wsId)
+                return true;
+        }
+        return false;
+    }
+    readonly property bool live: win.open && win.visible && !win.awayHidden
+    onLiveChanged: {
+        if (win.live) {
             HardwareCaps.watch();
             win.refresh();
+        } else {
+            HardwareCaps.unwatch();
+        }
+    }
+    Component.onDestruction: HardwareCaps.unwatch()
+
+    onOpenChanged: {
+        if (open) {
+            if (win.live) {
+                HardwareCaps.watch();
+                win.refresh();
+            }
             win.kick(invSnap);
             win.kick(rgbList);
             win.kick(profList);
@@ -758,8 +802,9 @@ AppWindow {
     }
 
     Timer {
+        id: pollTimer
         interval: win.pollMs
-        running: win.open
+        running: win.live
         repeat: true
         onTriggered: win.refresh()
     }
@@ -772,7 +817,8 @@ AppWindow {
         function ready(): string { return "ready"; }
         function engage(): string {
             Bus.hardwareOpen = true;
-            win.refresh();
+            if (win.live)
+                win.refresh();
             return "hardware";
         }
         function dismiss(): string { Bus.hardwareOpen = false; return "hidden"; }
@@ -3459,6 +3505,20 @@ AppWindow {
                                            : Math.max(vitalsStage.smallH, Math.min(148, Math.floor(vitalsStage.availH - vitalsStage.pageNeed - vitalsStage.gap)))
                 // a graphics card's name is long, so the Graphics card takes half as much room again where there is room to share
                 readonly property var weights: [1, win.gpuRows.length > 0 ? 1.5 : 1, 1, 1]
+                // ROOM FOR THE PLANET (T-0319): the sky behind the corner (AppWindow) shows between Memory and Storage, as it does
+                // between the tools of Files. Only in one row, and only where every card still has the width its words need. In
+                // a window of the usual size the Graphics card gives the room (its lanes leave out the memory column).
+                readonly property var skyWeights: [190, win.gpuRows.length > 0 ? 233 : 206, 206, 205]
+                readonly property int skyGap: {
+                    if (!win.skyOn || (vitalsStage.form !== "row" && vitalsStage.form !== "small") || vitalsStage.availW < 900) return 0;
+                    const w = vitalsStage.skyWeights, n = vitalsStage.needs("row", vitalsStage.cardH, [0, 1, 2, 3]), room = 86, total = vitalsStage.availW - 3 * vitalsStage.gap - room;
+                    let sum = 0;
+                    for (let i = 0; i < 4; i++) sum += w[i];
+                    for (let i = 0; i < 4; i++) if (total * w[i] / sum < n[i]) return 0;
+                    return room;
+                }
+                // how far the planet stands from its usual place, so that it is in the middle of that room (win.sky)
+                readonly property int skyShift: vitalsStage.skyGap > 0 ? Math.round(130 - (Theme.s5 + Theme.s4 + vitalsStage.cardW(3) + vitalsStage.gap / 2 + vitalsStage.skyGap / 2)) : 0
                 function needs(form, h, idx) {
                     var o = [];
                     for (var i = 0; i < idx.length; i++)
@@ -3491,7 +3551,7 @@ AppWindow {
                 // share (the Graphics card half as wide again) already gives every card its need, that is used: the
                 // cards then line up the same in every language.
                 function share(idx) {
-                    var n = vitalsStage.needs(vitalsStage.cardForm, vitalsStage.cardH, idx), total = vitalsStage.availW - (idx.length - 1) * vitalsStage.gap;
+                    var n = vitalsStage.needs(vitalsStage.cardForm, vitalsStage.cardH, idx), total = vitalsStage.availW - (idx.length - 1) * vitalsStage.gap - vitalsStage.skyGap;
                     var sumN = 0, sumW = 0, i, even = true, out = [], used = 0;
                     for (i = 0; i < idx.length; i++) { sumN += n[i]; sumW += vitalsStage.weights[idx[i]]; }
                     for (i = 0; i < idx.length; i++)
@@ -3504,15 +3564,28 @@ AppWindow {
                         out.push(Math.max(0, w));
                         used += w;
                     }
+                    // with the planet between them, Storage grows no wider than its words: the planet stays in the corner
+                    if (vitalsStage.skyGap > 0 && idx.length === 4 && out[3] > 290) {
+                        const more = Math.floor((out[3] - Math.max(290, n[3])) / 3);
+                        for (i = 0; i < 3; i++) out[i] += more;
+                        out[3] -= 3 * more;
+                    }
                     return out;
                 }
-                readonly property var rowA: vitalsStage.form === "none" ? [0, 0, 0, 0] : vitalsStage.share(vitalsStage.stacked ? [0, 1] : [0, 1, 2, 3])
+                // the same row with the planet in it, in a window of the usual size (skyGap has seen that every card keeps its need)
+                function skyShare() {
+                    const w = vitalsStage.skyWeights, total = vitalsStage.availW - 3 * vitalsStage.gap - vitalsStage.skyGap, sum = w[0] + w[1] + w[2] + w[3];
+                    const a = [0, 1, 2].map(i => Math.floor(total * w[i] / sum));
+                    return a.concat(total - a[0] - a[1] - a[2]);
+                }
+                readonly property var rowA: vitalsStage.form === "none" ? [0, 0, 0, 0] : vitalsStage.skyGap > 0 && vitalsStage.availW < 1100 ? vitalsStage.skyShare()
+                                          : vitalsStage.share(vitalsStage.stacked ? [0, 1] : [0, 1, 2, 3])
                 readonly property var rowB: vitalsStage.stacked ? vitalsStage.share([2, 3]) : []
                 function cardX(i) {
                     var row = (vitalsStage.stacked && i >= 2) ? vitalsStage.rowB : vitalsStage.rowA, k = (vitalsStage.stacked && i >= 2) ? i - 2 : i, x = 0;
                     for (var j = 0; j < k; j++)
                         x += row[j] + vitalsStage.gap;
-                    return x;
+                    return i === 3 && !vitalsStage.stacked ? x + vitalsStage.skyGap : x;
                 }
                 function cardW(i) { return (vitalsStage.stacked && i >= 2) ? vitalsStage.rowB[i - 2] : vitalsStage.rowA[i]; }
                 function cardY(i) { return (vitalsStage.stacked && i >= 2) ? vitalsStage.cardH + vitalsStage.gap : 0; }

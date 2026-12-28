@@ -188,14 +188,21 @@ class Header(unittest.TestCase):
         for script in [None] + ([REAL] if REAL.is_file() else []):
             t = self.term(script=script).until("READY> ")
             self.assertEqual(self.drawn(t), 1, str(script))
-            self.assertRegex(t.plain(), r"cpu \d+%   mem \d+\.\d/\d+\.\dG   up \d+h\d+m\n━{46}─{33}\nREADY> ")
+            # T-0317: 80 columns have the swirl left of the name; the numbers stand under the name and the wine line under both
+            self.assertRegex(t.plain(), r"\n {23}cpu \d+%   mem \d+\.\d/\d+\.\dG   up \d+h\d+m\n━{68}─{11}\nREADY> ")
             t.type("echo $MINE$MINE")
             self.assertIn("\n11\n", t.plain(), "~/.bashrc was read")
             self.assertEqual(self.drawn(t), 1, "not at every prompt")
-            # the six wide letters are white, the labels grey, the numbers light, and the line is wine and then dark wine
-            self.assertEqual(sorted(set(re.findall(r"38;2;(\d+;\d+;\d+)m", t.text()))),
-                             sorted(["255;255;255", "143;134;140", "221;214;218", "112;24;72", "44;26;36"]))
-            self.assertIn("\x1b[38;2;112;24;72m" + "━" * 46 + "\x1b[38;2;44;26;36m" + "─" * 33, t.text())
+            # the six wide letters are white, the labels grey, the numbers light, and the line is wine and then dark wine;
+            # every other colour is one of the swirl's, wine to cream: red its strongest part, never a blue or a green
+            own = {"255;255;255", "143;134;140", "221;214;218", "112;24;72", "44;26;36"}
+            seen = set(re.findall(r"38;2;(\d+;\d+;\d+)m", t.text()))
+            self.assertLessEqual(own, seen)
+            self.assertGreater(len(seen - own), 20, "the swirl has its own colours")
+            for c in seen - own:
+                r, g, b = map(int, c.split(";"))
+                self.assertTrue(r >= 150 and r > g and r > b, c)
+            self.assertIn("\x1b[38;2;112;24;72m" + "━" * 68 + "\x1b[38;2;44;26;36m" + "─" * 11, t.text())
             t.type("clear")
             self.assertEqual(self.drawn(t), 2, str(script))
             titles = re.findall(r"\x1b\]2;([^\a]*)\a", t.text())
@@ -278,15 +285,60 @@ class Header(unittest.TestCase):
                 self.assertEqual(bool(re.search(r"up \d+h", t.plain())), rows > 5, (rows, cols))
 
     def test_the_swirl(self):
-        """T-0218: the swirl stands beside the name in a window with the room, and never pushes a line past the header's width."""
-        for rows, cols, there in ((30, 92, 1), (30, 100, 1), (20, 200, 1), (30, 91, 0), (19, 120, 0), (30, 80, 0)):
+        """T-0218, T-0317: the swirl of the sign-in card stands LEFT of the name from 70 columns on (Ghostty's own window
+        is 87 to 91 wide: the swirl that needed 92 was never seen, PRP-0555), and never pushes a line past the width."""
+        for rows, cols, there in ((30, 70, 1), (30, 87, 1), (30, 91, 1), (30, 92, 1), (20, 200, 1), (14, 70, 1),
+                                  (30, 69, 0), (30, 50, 0), (13, 120, 0)):
             t = self.term(size=(rows, cols)).until("READY> ")
             dots = re.findall("[\u2801-\u28ff]", t.plain())
             self.assertEqual(bool(dots), bool(there), (rows, cols))
-            self.assertEqual(self.drawn(t), 1, (rows, cols))
             self.assertRegex(t.plain(), r"up \d+h", (rows, cols))
             for line in t.plain().splitlines():
                 self.assertLessEqual(len(line), min(cols, 92), (rows, cols, line))
+            if not there:
+                continue
+            self.assertEqual(self.drawn(t), 1, (rows, cols))
+            lines = t.plain().splitlines()
+            top = next(i for i, l in enumerate(lines) if "███╗   ██╗" in l)
+            for l in lines[top:top + 6]:                      # 2 + the swirl's 18 + 3, then the name: always at column 23
+                self.assertRegex(l[23:], r"^[█╚]", (rows, cols, l))
+                self.assertNotRegex(l[23:], "[\u2801-\u28ff]", (rows, cols, l))
+            self.assertEqual(sum(1 for l in lines[top:top + 6] if re.search("[\u2801-\u28ff]", l[:23])), 5, "five rows of dots")
+            self.assertRegex(t.plain(), r"\n {23}cpu \d+%", (rows, cols))
+        # dots need a terminal that can draw them: not the text console, and not a locale without UTF-8 (test_other_locales)
+        t = self.term(env={"TERM": "linux"}).until("READY> ")
+        self.assertEqual((self.drawn(t), re.findall("[\u2801-\u28ff]", t.plain())), (1, []))
+        self.assertIn("━" * 46 + "\x1b", t.text())
+        # without the swirl a wide window keeps the numbers beside the name, as before
+        t = self.term(size=(30, 120), env={"TERM": "linux"}).until("READY> ")
+        self.assertRegex(t.plain(), r"██║╚██╗██║  ╚██╔╝   ██╔██╗ ██║   ██║╚════██║     cpu \d+%")
+
+    def test_pinned(self):
+        """T-0317: with the header pinned the scene draws the swirl, the name and the line above the text, where they
+        stay. Here only the numbers are printed, once: under the name, or at the left where the window is too narrow for
+        the name. A terminal that only inherited the word (it draws no band) prints the whole header."""
+        for rows, cols, lead in ((30, 90, 23), (30, 70, 23), (30, 69, 2), (30, 30, 2), (9, 200, 23)):
+            for env in ({"TERM": "xterm-ghostty"}, {"TMUX": "/tmp/tmux-1000/default,1,0"}):
+                t = self.term(size=(rows, cols), env=dict(env, NYXUS_HEADER="pinned")).until("READY> ")
+                where = (rows, cols, env)
+                self.assertEqual(self.drawn(t), 0, where)
+                self.assertNotRegex(t.plain(), "[█━─\u2801-\u28ff]", where)
+                lines = [l for l in t.plain().splitlines() if l.strip()]
+                self.assertEqual(lines[-1], "READY> ", where)
+                self.assertRegex(lines[-2], r"^ {%d}cpu \d+%%(   mem [\d.]+/[\d.]+G)?(   up \d+h\d+m)?$" % lead, where)
+                self.assertEqual(len(lines), 2, where)
+                self.assertLessEqual(len(lines[-2]), cols, where)
+        # a sliver of a split keeps its lines for the work, pinned or not; NYXUS_BANNER=0 still means nothing at all
+        t = self.term(size=(7, 80), env={"TERM": "xterm-ghostty", "NYXUS_HEADER": "pinned"}).until("READY> ")
+        self.assertNotIn("cpu", t.plain())
+        t = self.term(env={"TERM": "xterm-ghostty", "NYXUS_HEADER": "pinned", "NYXUS_BANNER": "0"}).until("READY> ")
+        self.assertNotIn("cpu", t.plain())
+        # the word alone is not enough: another terminal started from a pinned one has no band, so it gets all of it
+        t = self.term(env={"NYXUS_HEADER": "pinned"}).until("READY> ")
+        self.assertEqual(self.drawn(t), 1)
+        # the numbers are in the title as before
+        t = self.term(env={"TERM": "xterm-ghostty", "NYXUS_HEADER": "pinned"}).until("READY> ")
+        self.assertRegex(t.text(), r"\x1b\]2;ℕ𝕪𝕩𝕦𝕤    cpu \d+%")
 
     def test_other_locales(self):
         for loc in ("C", "POSIX", "no_SUCH.ISO-8859-1"):

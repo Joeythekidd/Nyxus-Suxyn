@@ -41,6 +41,7 @@ ShellRoot {
 """
 PREFS = "pragma Singleton\nimport QtQuick\nQtObject { property bool swirlMusic: true }\n"
 AWAY = "pragma Singleton\nimport QtQuick\nQtObject { property bool away: false }\n"
+POWER = "pragma Singleton\nimport QtQuick\nQtObject { property bool allScreensOff: false }\n"
 # what the real probe answers, three lines: the output, 1 while something plays, the state
 TAP = '#!/bin/sh\ncat "$EAR/route"\n'
 PACTL = '''#!/usr/bin/env python3
@@ -86,7 +87,7 @@ class Session:
         (d / "run").chmod(0o700)
         for name in ("Beat.qml", "cava.raw.conf"):
             shutil.copyfile(QS / name, d / "shell" / name)
-        for name, text in (("shell.qml", SHELL), ("Prefs.qml", PREFS), ("AwayWatch.qml", AWAY)):
+        for name, text in (("shell.qml", SHELL), ("Prefs.qml", PREFS), ("AwayWatch.qml", AWAY), ("PowerState.qml", POWER)):
             (d / "shell" / name).write_text(text, encoding="utf-8")
         for f, text in ((d / "shell" / "nyxus-beat-tap.sh", TAP), (d / "bin" / "pactl", PACTL), (d / "bin" / "cava", CAVA), (d / "engine.off", ENGINE)):
             f.write_text(text, encoding="utf-8")

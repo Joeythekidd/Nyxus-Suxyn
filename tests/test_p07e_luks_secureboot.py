@@ -34,7 +34,7 @@ def conf(name):
 part = conf("modules/partition.conf")
 ok(part.get("enableLuksAutomatedPartitioning") is True, "partition.conf: Encrypt system is on offer")
 ok(part.get("luksGeneration") == "luks2", "partition.conf: LUKS2", part.get("luksGeneration"))
-ok("preCheckEncryption" not in part or part["preCheckEncryption"] is False, "the box starts unticked")
+ok(part.get("preCheckEncryption") is True, "the box starts ticked (T-0307); unticking it is still possible")
 # A swap PARTITION would be a second LUKS container that busybox `encrypt` never opens: resume could not find the image.
 ok(part.get("userSwapChoices") == ["file", "none"] and part.get("initialSwapChoice") == "file",
    "partition.conf: swap is a file inside the encrypted root or none, never a partition of its own", part.get("userSwapChoices"))

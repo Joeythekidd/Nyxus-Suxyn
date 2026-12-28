@@ -1645,7 +1645,25 @@ AppWindow {
                 Layout.leftMargin: Theme.s6
                 spacing: Theme.s5
 
-                StoreHeader { id: header; store: win; Layout.fillWidth: true }
+                StoreHeader {
+                    id: header; store: win; Layout.fillWidth: true
+                    // ROOM FOR THE PLANET (T-0319): the sky behind the corner (AppWindow) shows between the search field and the
+                    // two buttons, as it does between the tools of Files. The words on the left (the page's name, the status
+                    // line under it, each 360 px at most) and Back and Forward come first; the field gives 64 px in a window of
+                    // the usual size; under 100 px it is no room, and there is none.
+                    readonly property int fieldW: win.skyOn && header.width < 1000 ? 236 : 300
+                    readonly property int skyRoom: {
+                        if (!win.skyOn) return 0;
+                        const goes = (win.detailApp !== null || win.navStack.length > 0 || win.fwdStack.length > 0 ? 1 : 0) + (win.fwdStack.length > 0 ? 1 : 0);
+                        const words = Math.min(360, Math.ceil(Math.max(nameWide.advanceWidth, statusWide.advanceWidth)) + Theme.s4);
+                        const left = header.width - 2 * Theme.s5 - Theme.s6 - words - goes * 64 - header.fieldW - 2 * (48 + Theme.s4);
+                        return left < 100 ? 0 : Math.min(148, Math.floor(left));
+                    }
+                }
+                TextMetrics { id: nameWide; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; text: header.where }
+                TextMetrics { id: statusWide; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; text: win.status }
+                Binding { target: header.field.Layout; property: "rightMargin"; value: header.skyRoom }
+                Binding { target: header.field.Layout; property: "preferredWidth"; value: header.fieldW }
 
                 // TEST MODE: impossible to miss, so a screenshot never passes for the real thing
                 Item {

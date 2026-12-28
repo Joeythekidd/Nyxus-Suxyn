@@ -30,3 +30,10 @@ etc/calamares/branding/nyxus/
 
 This tree is not applied to a running system without root. The live stick
 still uses `/etc/calamares` until the next bake.
+
+## Where the installer's defaults are
+
+Not here. Which boxes are ticked, disk encryption among them, is decided in
+`iso-builder/profile/airootfs/etc/calamares/modules/`. **Encrypt system** is
+`preCheckEncryption` in `partition.conf`. The change that ticks it by default is
+in `docs/dev/SECURITY-HARDENING.md`.

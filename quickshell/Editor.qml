@@ -54,6 +54,15 @@ AppWindow {
                            currentLine: true, brackets: true, whitespace: false, autoIndent: true, autoClose: true, preview: false })
     property var recent: []
     property bool started: false            // the session is read once, the first time the window opens
+    property bool sessionLoaded: false      // that read has answered (well or not): until then the start page says it is loading
+    property bool sessionFailed: false      // the saved session could not be read: nothing is written over it (see saveSession)
+    property bool sessionDamaged: false     // that read answered with a damage note: the file itself is hurt, a re-read cannot help
+    property bool sessionRetrying: false    // a re-read is on its way (the helper gave no answer; the file may be fine)
+    property bool sessionUnsaved: false     // the last session write failed, and that was said
+    property bool tabsTouched: false        // the person opened or closed a tab in this window themselves
+    property bool recentFailed: false       // the list of recent files could not be read: an empty list must not claim "nothing yet"
+    property bool backupFailed: false       // the last crash copy of any tab failed: no promise for text still to come. Each tab knows about its own (copyFailed)
+    readonly property string statusWords: statusT.text
     property int tabIndex: -1
     property int untitledSeq: 0
     property var closedTabs: []             // [{ path, id, title, dirty }] newest last, for Ctrl+Shift+T
@@ -100,39 +109,102 @@ AppWindow {
     function newId() { return "t" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); }
 
     // ── helper calls: one at a time, each answer to its own callback ──
-    property var opQueue: []
-    property var opCb: null
-    property bool opBusy: false
-    function runOp(args, cb, stdinText) {
-        win.opQueue = win.opQueue.concat([{ args: args, cb: cb || null, input: stdinText === undefined ? null : String(stdinText) }]);
-        win.pump();
+    // Two lanes (T-0247 R5). What keeps the unsaved text (backup, unbackup, restore, orphans) has one of its own: a Save as
+    // dialog that stands open, or a file on a disk that does not answer, held every crash copy back for as long as it lasted.
+    // Within a lane the order is kept, so a copy is never put away or read before it is written.
+    readonly property var keepVerbs: ["backup", "unbackup", "restore", "orphans"]
+    function runOp(args, cb, stdinText, meta) {
+        (win.keepVerbs.indexOf(args[0]) >= 0 ? keepLane : workLane).add({ args: args, cb: cb || null, input: stdinText === undefined ? null : String(stdinText), meta: meta || null });
     }
-    function pump() {
-        if (win.opBusy || opProc.running || !win.opQueue.length) return;
-        var j = win.opQueue[0];
-        win.opQueue = win.opQueue.slice(1);
-        win.opCb = j.cb;
-        win.opBusy = true;
-        opProc.input = j.input;
-        opProc.stdinEnabled = j.input !== null;
-        opProc.command = ["python3", win.io].concat(j.args);
-        opProc.running = true;
-    }
-    function opDone(text) {
-        var r = { ok: false, error: qsTr("That did not work.") };
-        try { r = JSON.parse(String(text).trim().split("\n").pop()); } catch (e) { }
-        var cb = win.opCb;
-        win.opCb = null;
-        win.opBusy = false;
-        try { if (cb) cb(r); else if (!r.ok && r.error) win.say(r.error); } catch (e2) { console.warn("[Editor] " + e2); }
-        Qt.callLater(win.pump);
-    }
-    Process {
-        id: opProc
-        property var input: null
-        onStarted: { if (opProc.input !== null) { opProc.write(opProc.input); opProc.stdinEnabled = false; } }
-        stdout: StdioCollector { onStreamFinished: win.opDone(this.text) }
-        onExited: function (code) { if (win.opBusy && win.opCb === null) win.opBusy = false; Qt.callLater(win.pump); }
+    Lane { id: workLane }
+    Lane { id: keepLane }
+    component Lane: QtObject {
+        id: lane
+        property var queue: []
+        property var cb: null
+        property bool busy: false
+        // after a timed-out helper is stopped, the Process is not reused until that run has truly exited: a late
+        // exit or stream end of the killed run must never be taken as the NEXT op's answer
+        property bool zombie: false
+        readonly property bool idle: !lane.busy && lane.queue.length === 0
+        function add(job) { lane.queue = lane.queue.concat([job]); lane.pump(); }
+        function pump() {
+            if (lane.busy || run.running || lane.zombie || !lane.queue.length) return;
+            var j = lane.queue[0];
+            lane.queue = lane.queue.slice(1);
+            lane.cb = j.cb;
+            lane.busy = true;
+            run.input = j.input;
+            run.stdinEnabled = j.input !== null;
+            run.command = ["python3", win.io].concat(j.args);
+            // a pick dialog waits for the person as long as they like; every other command must answer.
+            // A save or crash copy carries the whole text, maybe to a slow disk: its time grows with its size
+            if (j.args[0] === "pick") lateT.stop();
+            else {
+                var load = j.input !== null ? j.input.length : 0;
+                lateT.interval = (j.args[0] === "save" || j.args[0] === "backup")
+                    ? Math.max(120000, 30000 + Math.ceil(load / 1048576) * 10000) : 30000;
+                lateT.restart();
+            }
+            run.running = true;
+        }
+        function done(text) {
+            if (!lane.busy) { Qt.callLater(lane.pump); return; }       // already failed (never started, or out of time): a late answer is not taken
+            lateT.stop();
+            var r = { ok: false, error: qsTr("That did not work.") };
+            try { r = JSON.parse(String(text).trim().split("\n").pop()); } catch (e) { }
+            var f = lane.cb;
+            lane.cb = null;
+            lane.busy = false;
+            try { if (f) f(r); else if (!r.ok && r.error) win.say(r.error); } catch (e2) { console.warn("[Editor] " + e2); }
+            Qt.callLater(lane.pump);
+        }
+        function fail(msg) {           // the op is answered without the helper, so the queue never waits for ever
+            if (!lane.busy) return;
+            lateT.stop();
+            var f = lane.cb;
+            lane.cb = null;
+            lane.busy = false;
+            try { if (f) f({ ok: false, error: msg }); else win.say(msg); } catch (e) { console.warn("[Editor] " + e); }
+            Qt.callLater(lane.pump);
+        }
+        // a command that never answers is given up on: the run is marked a zombie first, so nothing it still says is
+        // taken; then the helper is stopped (and killed, when it does not listen) and the op failed in plain words. The
+        // lane waits until that run has exited, or, if even its exit never comes, until `letGo` lets go of it
+        property Timer late: Timer {
+            id: lateT
+            interval: 30000
+            onTriggered: {
+                if (!lane.busy) return;
+                lane.zombie = true;
+                killT.restart();
+                letGoT.restart();
+                run.running = false;
+                lane.fail(qsTr("The editor helper did not answer in time."));
+            }
+        }
+        property Timer kill: Timer { id: killT; interval: 2000; onTriggered: if (lane.zombie && run.running) run.signal(9) }
+        property Timer letGo: Timer { id: letGoT; interval: 5000; onTriggered: { lane.zombie = false; lane.pump(); } }
+        property Process proc: Process {
+            id: run
+            property var input: null
+            // the helper may not start at all (audit F7, appkit/PrintSheet.qml Helper): Quickshell then only drops
+            // `running`, with no exit and no end of output — without `up` the queue waited for ever
+            property bool up: false
+            onStarted: { run.up = true; if (run.input !== null) { run.write(run.input); run.stdinEnabled = false; } }
+            onRunningChanged: {
+                if (run.running) return;
+                var was = run.up;
+                run.up = false;
+                if (!was) lane.fail(qsTr("The editor helper could not be started."));
+            }
+            stdout: StdioCollector { onStreamFinished: { if (lane.zombie) return; lane.done(this.text); } }
+            onExited: function (code) {
+                if (lane.zombie) { lane.zombie = false; killT.stop(); letGoT.stop(); }      // the killed run is truly over: the queue may go on
+                if (lane.busy && lane.cb === null) lane.busy = false;
+                Qt.callLater(lane.pump);
+            }
+        }
     }
 
     // ══ PREFS / SESSION ═════════════════════════════════════════════════════════════════════════
@@ -158,7 +230,7 @@ AppWindow {
         Menu.openAtPointer([
             { label: qsTr("Open"), icon: "note", enabled: f.exists, action: function () { win.openPath(p); } },
             { label: qsTr("Show in Files"), icon: "folder", action: function () { win.showInFiles(p); } },
-            { label: qsTr("Remove from this list"), icon: "x", action: function () { win.runOp(["forget", p], function (r) { win.recent = r.recent || []; }); } }
+            { label: qsTr("Remove from this list"), icon: "x", action: function () { win.runOp(["forget", p], function (r) { win.takeRecent(r); }); } }
         ], null, f.name, 0, 0);
     }
     function recentOpen(f) {
@@ -221,20 +293,214 @@ AppWindow {
             renderType: Theme.textCrisp
         }
     }
-    function loadRecent() { win.runOp(["recent"], function (r) { if (r.ok) win.recent = r.recent || []; }); }
+    // a recent-files answer is taken whenever it carries a value — also one that came from the backup of a
+    // damaged file, with its note said. Only an answer with no usable value leaves the old list alone (T-0247 R6)
+    function takeRecent(r) {
+        if (r && r.ok) {
+            win.recent = r.recent || [];
+            win.recentFailed = !!r.note && !(r.recent && r.recent.length);
+            if (r.note) win.say(r.note);
+        } else {
+            win.recentFailed = true;
+            if (r && r.error) win.say(r.error);
+        }
+    }
+    function loadRecent() { win.runOp(["recent"], function (r) { win.takeRecent(r); }); }
     function firstOpen() {
         if (win.started) return;
         win.started = true;
         win.runOp(["prefs"], function (r) {
-            if (r.ok) { win.prefs = Object.assign({}, win.prefs, r.prefs || {}); win.recent = r.recent || []; }
+            if (r.ok) win.prefs = Object.assign({}, win.prefs, r.prefs || {});
+            win.takeRecent(r);
         });
         win.runOp(["session"], function (r) {
-            var s = (r && r.ok && r.session) ? r.session : {};
-            var tabs = Array.isArray(s.tabs) ? s.tabs : [];
-            win.untitledSeq = Number(s.untitledSeq) || 0;
-            for (var i = 0; i < tabs.length; i++) win.restoreTab(tabs[i]);
-            if (tabsModel.count) win.setTab(Math.max(0, Math.min(tabsModel.count - 1, Number(s.current) || 0)));
+            win.sessionLoaded = true;
+            var s = r.ok ? (r.session || {}) : null;
+            win.takeLive(r);
+            if (r.ok && !r.note) {
+                // the ordinary answer: a saved session, or a fresh profile's empty one
+                win.restoreSession(s, false);
+                win.flushPending();
+                return;
+            }
+            if (r.ok && r.note && s && Array.isArray(s.tabs)) {
+                // a usable value that rode in with a damage note (it came from the backup):
+                // the tabs come back AND the note is said (T-0247 R6, finding 1)
+                win.sessionDamaged = true;
+                win.say(r.note);
+                win.restoreSession(s, false);
+                win.flushPending();
+                return;
+            }
+            // no usable value: nothing is restored, and nothing may be written over it
+            win.sessionFailed = true;
+            win.say(r.note || r.error || qsTr("The last session could not be read."));
+            if (r.note && !r.unread) { win.sessionDamaged = true; win.offerOrphans(); }     // the file itself is hurt, a re-read cannot help: its kept texts are all that is left
+            else sessionRetryT.start();                             // the helper failed, or the file is closed to us now: it may be fine — read it again
             win.flushPending();
+        });
+    }
+    // which buffers are there, as the answer with the session row says it. A row can be older than its buffer (it is written
+    // 1.2 s after a key, the buffer 0.4 s): "nothing unsaved" in the row is not taken for the truth (T-0247)
+    property var liveIds: ({})
+    property bool liveBad: false                // … and when the folder can not be listed, no id counts as free
+    function takeLive(r) {
+        var o = {}, l = r && Array.isArray(r.kept) ? r.kept : [];
+        for (var i = 0; i < l.length; i++) o[l[i]] = true;
+        win.liveIds = o;
+        win.liveBad = !!(r && r.keptBad);
+    }
+    function restoreSession(s, merge) {
+        var tabs = Array.isArray(s.tabs) ? s.tabs : [];
+        win.untitledSeq = merge ? Math.max(win.untitledSeq, Number(s.untitledSeq) || 0) : (Number(s.untitledSeq) || 0);
+        var brought = 0;
+        for (var i = 0; i < tabs.length; i++) {
+            var row = tabs[i];
+            if (!row || !row.id) continue;
+            var live = !!win.liveIds[row.id];
+            if (row.dirty || live) win.keptRows = win.keptRows.concat([String(row.id)]);
+            if (merge && row.path && win.indexOfPath(row.path) >= 0) {
+                // the same file is open already. The old row's unsaved text is never dropped into an
+                // orphan: it comes back in a tab of its own that says so (T-0247 R7, finding 5)
+                if (row.dirty || live) { win.recoverRow(row); brought++; }
+                continue;                       // an older copy it still answered for (keptOld) is offered with the orphans
+            }
+            win.keptRows = win.keptRows.concat([String(row.keptOld || "")]);
+            win.restoreTab(row, live);
+            brought++;
+        }
+        if (tabsModel.count && (!merge || win.tabIndex < 0)) win.setTab(Math.max(0, Math.min(tabsModel.count - 1, Number(s.current) || 0)));
+        if (merge && brought) win.say(qsTr("Your last session's tabs are back."));
+        Qt.callLater(win.offerOrphans);
+    }
+    // T-0247 R7: kept text of a row whose file is open in a tab already: it gets a tab of its own beside that one, which
+    // answers for the old copy (keptOld).
+    function recoverRow(row) {
+        win.runOp(["restore", row.id], function (r) {
+            var at = win.indexOfPath(row.path), p = at >= 0 ? stack.paneAt(at) : null, name = win.baseName(row.path) || String(row.title || "");
+            if (r.ok) {
+                if (p && p.fileSeen && !p.waiting && p.savedText === r.text) { win.runOp(["unbackup", row.id], function () { }); return; }     // exactly this is in the file: it was saved, only the copy was not put away yet
+                win.openRecovered(p ? p.tid : "", name, r.text, row.id);
+                return;
+            }
+            if (r.gone) { win.say(qsTr("Your unsaved changes to “%1” are no longer kept.").arg(name)); return; }
+            // it is there and can not be read now: an empty tab answers for it and offers to try again
+            var id = win.newId(), title = name.length ? qsTr("%1 — recovered").arg(name) : qsTr("Recovered text");
+            var i = win.addTab({ id: id, title: title });
+            Qt.callLater(function () {
+                var h = stack.paneAt(i);
+                if (!h) return;
+                h.setup({ id: id, title: title, untitled: true });
+                h.keptOld = String(row.id);
+                h.bannerErr = r.error || "";
+                h.banner = "unkept";
+                if (win.tabIndex < 0) win.setTab(i);
+            });
+            win.touchSession();
+        });
+    }
+    // kept text read back while this pane already holds something: it comes back in a tab of its own, right
+    // beside, dirty and under a fresh id — and that tab answers for the old copy from now on (T-0247 R4, R1)
+    function openRecovered(besideTid, name, text, keptId) {
+        var id = win.newId();
+        var title = String(name || "").length ? qsTr("%1 — recovered").arg(name) : qsTr("Recovered text");
+        var i = win.addTab({ id: id, title: title, dirty: true });
+        var at = win.indexOfTid(besideTid) + 1;
+        if (at > 0 && at < i) { tabsModel.move(i, at, 1); i = at; if (win.tabIndex >= at) win.tabIndex++; }     // the tab in front stays in front
+        Qt.callLater(function () {
+            var p = stack.paneAt(i);
+            if (!p) return;
+            p.setup({ id: id, title: title, untitled: true });
+            p.loadText(String(text || ""), true);
+            p.stands = "kept";
+            p.keptOld = String(keptId || "");
+            p.banner = "recovered";
+            p.backupNow(true);
+            if (win.tabIndex < 0) win.setTab(i);
+        });
+        win.touchSession();
+    }
+    // T-0247 E: an unread tab's file reads again while the tab holds typed or recovered text. The file is
+    // never loaded over it — this tab keeps the text and lets the file's name go, and the file itself opens
+    // in a tab of its own (R4)
+    function openFileBeside(p) {
+        var path = p.path;
+        if (!path.length) return;
+        p.releasePath();
+        win.openPath(path);
+    }
+    // ── T-0247 orphans: kept text that no row answers for any more is offered back, once ──
+    property bool orphansAsked: false
+    property var keptRows: []                   // every id (and keptOld) a restored session row named
+    function offerOrphans() {
+        if (win.orphansAsked) return;
+        win.orphansAsked = true;
+        win.runOp(["orphans"], function (r) {
+            var used = {}, i, p, wait = 0, brought = 0, lost = !r.ok;
+            for (i = 0; i < win.keptRows.length; i++) if (win.keptRows[i].length) used[win.keptRows[i]] = true;
+            for (i = 0; i < tabsModel.count; i++) {
+                used[tabsModel.get(i).tid] = true;
+                p = stack.paneAt(i);
+                if (p && p.keptOld.length) used[p.keptOld] = true;
+            }
+            for (i = 0; i < win.closedTabs.length; i++) used[String(win.closedTabs[i].id || "")] = true;
+            function told() {
+                if (wait) return;
+                if (lost) win.say((win.notice.length ? win.notice + " " : "") + qsTr("Unsaved text from an earlier session could not be read."));
+                else if (brought && !win.sessionDamaged) win.say(qsTr("Unsaved text from an earlier session."));     // with a damaged session that word stays; the tab says it itself
+            }
+            var lots = r.ok && Array.isArray(r.orphans) ? r.orphans : [], shut = r.ok && Array.isArray(r.unread) ? r.unread : [];
+            for (i = 0; i < shut.length; i++) if (!used[shut[i]]) lost = true;
+            for (i = 0; i < lots.length; i++) (function (o) {
+                if (!o || !o.id || used[o.id]) return;
+                used[o.id] = true;
+                wait++;
+                win.runOp(["restore", o.id], function (q) {
+                    wait--;
+                    if (!q.ok) { if (!q.gone) lost = true; told(); return; }
+                    brought++;
+                    win.tabsTouched = true;      // all that was kept is on the screen now: these tabs may be written down, also where the damaged session was (that file is set aside)
+                    var id = win.newId();
+                    var title = String(o.first || "").trim().substring(0, 40).trim() || qsTr("Untitled");
+                    var at = win.addTab({ id: id, title: title, dirty: true });
+                    Qt.callLater(function () {
+                        var pn = stack.paneAt(at);
+                        if (!pn) return;
+                        pn.setup({ id: id, title: title, untitled: true });
+                        pn.loadText(String(q.text || ""), true);
+                        pn.stands = "kept";
+                        pn.keptOld = o.id;
+                        pn.orphanKept = true;
+                        pn.banner = "recovered";
+                        pn.backupNow(true);
+                        if (win.tabIndex < 0) win.setTab(at);
+                    });
+                    win.touchSession();
+                    told();
+                });
+            })(lots[i]);
+            told();
+        });
+    }
+    // the first session read got no answer (a dead helper), though the file may be fine: read it once more, a few
+    // seconds later and at latest before anything would be written — a good answer brings the old tabs back
+    // alongside whatever was opened meanwhile, and only then are writes allowed again
+    Timer { id: sessionRetryT; interval: 3000; onTriggered: win.retrySession() }
+    function retrySession() {
+        if (win.sessionRetrying || !win.sessionFailed || win.sessionDamaged) return;
+        win.sessionRetrying = true;
+        win.runOp(["session"], function (r) {
+            win.sessionRetrying = false;
+            var s = r.ok ? (r.session || {}) : null;
+            win.takeLive(r);
+            if (r.ok && (!r.note || (s && Array.isArray(s.tabs)))) {
+                // a usable value — also one from the backup, with its note (R6)
+                win.sessionFailed = false;
+                if (r.note) { win.sessionDamaged = true; win.say(r.note); }
+                win.restoreSession(s || {}, true);
+                return;
+            }
+            if (r.note && !r.unread) { win.sessionDamaged = true; win.say(r.note); win.offerOrphans(); }
         });
     }
     // an open request that came before the session was read waits for it
@@ -254,7 +520,21 @@ AppWindow {
         }
         return JSON.stringify({ tabs: tabs, current: win.tabIndex, untitledSeq: win.untitledSeq, at: Date.now() });
     }
-    function saveSession() { if (win.started) win.runOp(["setsession", win.sessionBlob()], function () { }); }
+    function saveSession() {
+        if (!win.started || !win.sessionLoaded) return;             // never before the saved session was read
+        if (win.sessionRetrying || sessionRetryT.running) return;   // a session value may still arrive: nothing is written yet (R6)
+        if (win.sessionFailed) {
+            // the helper gave no answer: the saved session may be fine — read it again instead of writing over it
+            if (!win.sessionDamaged) { win.retrySession(); return; }
+            // the file itself is damaged and had no usable backup: only the person's own tab changes may replace it
+            if (!win.tabsTouched) return;
+        }
+        for (var i = 0; i < tabsModel.count; i++) { var pn = stack.paneAt(i); if (!pn || !pn.tid.length) { win.touchSession(); return; } }     // a tab that is only just being made would be missing in it
+        win.runOp(["setsession", win.sessionBlob()], function (r) {
+            if (!r.ok && !win.sessionUnsaved) win.say(r.error || qsTr("The open tabs could not be remembered."));       // said once, until it works again
+            win.sessionUnsaved = !r.ok;
+        });
+    }
     Timer { id: sessionT; interval: 1200; onTriggered: win.saveSession() }
     function touchSession() { sessionT.restart(); }
     function persistAll() {
@@ -274,6 +554,7 @@ AppWindow {
         Qt.callLater(function () { var p = stack.paneAt(win.tabIndex); if (p) p.takeFocus(); if (win.findOn) win.runFind(false); });
     }
     function newTab(text) {
+        win.tabsTouched = true;
         win.untitledSeq++;
         var id = win.newId(), t = win.untitledSeq === 1 ? qsTr("Untitled") : qsTr("Untitled %1").arg(win.untitledSeq);
         var i = win.addTab({ id: id, title: t });
@@ -292,6 +573,7 @@ AppWindow {
         p = String(p || "").replace(/^file:\/\//, "");
         if (!p.length) return;
         if (!win.started) { win.pendingOpen = win.pendingOpen.concat([p]); win.firstOpen(); return; }
+        win.tabsTouched = true;                  // an open the person asked for: the session may be written again
         var at = win.indexOfPath(p);
         if (at >= 0) { win.setTab(at); return; }
         win.runOp(["open", p], function (r) {
@@ -300,32 +582,39 @@ AppWindow {
             if (again >= 0) { win.setTab(again); return; }
             // a fresh, untouched Untitled tab in front is replaced, like Notepad
             var reuse = -1, c = win.cur;
-            if (c && c.untitled && !c.dirty && c.textLength() === 0) reuse = win.tabIndex;
+            if (c && c.untitled && !c.dirty && c.textLength() === 0 && !c.keptOld.length) reuse = win.tabIndex;
             var id = win.newId(), i;
             if (reuse >= 0) {
                 i = reuse;
                 tabsModel.set(i, { tid: tabsModel.get(i).tid, title: r.name, path: r.path, dirty: false, ro: !r.writable });
                 id = tabsModel.get(i).tid;
             } else i = win.addTab({ id: id, title: r.name, path: r.path });
-            Qt.callLater(function () {
+            var fill = function () {
                 var pn = stack.paneAt(i);
                 if (!pn) return;
                 pn.setup({ id: id, title: r.name, path: r.path });
                 pn.applyFile(r);
                 win.setTab(i);
-            });
+            };
+            if (reuse >= 0) fill(); else Qt.callLater(fill);        // the tab that is there takes it at once: no key can come in between
             Quickshell.execDetached(NyxOpen.note(r.path));
-            win.runOp(["addrecent", r.path], function (q) { if (q.ok) win.recent = q.recent || []; });
+            win.runOp(["addrecent", r.path], function (q) { win.takeRecent(q); });
         });
     }
-    function restoreTab(row) {
+    function restoreTab(row, live) {
         if (!row || !row.id) return;
-        var i = win.addTab({ id: row.id, title: row.title || win.baseName(row.path) || qsTr("Untitled"), path: row.path || "", dirty: !!row.dirty });
+        // "nothing unsaved" in the row, and yet a buffer is there: the shell ended before the row was written again (T-0247).
+        // An untitled tab simply is that text; beside a file it comes in a tab of its own (recoverRow, once the file is read),
+        // and this tab gets a fresh id so that nothing typed here is written over it
+        var beside = !!live && !row.dirty && !!row.path;
+        if (live && !row.dirty && !row.path) row = Object.assign({}, row, { dirty: true });
+        var id = beside || (win.liveBad && !row.dirty) ? win.newId() : row.id, as = id === row.id ? row : Object.assign({}, row, { id: id });
+        var i = win.addTab({ id: id, title: row.title || win.baseName(row.path) || qsTr("Untitled"), path: row.path || "", dirty: !!row.dirty });
         Qt.callLater(function () {
             var pn = stack.paneAt(i);
             if (!pn) return;
-            pn.setup({ id: row.id, title: row.title, path: row.path || "", untitled: !row.path });
-            pn.restoreFrom(row);
+            pn.setup({ id: id, title: row.title, path: row.path || "", untitled: !row.path });
+            pn.restoreFrom(as, beside ? function () { win.recoverRow(row); } : null);
         });
     }
     function closeTab(i, force) {
@@ -337,25 +626,38 @@ AppWindow {
                        detail: pn.path.length ? win.homeRel(pn.path) : qsTr("This text was never saved to a file."),
                        choices: [{ id: "save", label: pn.path.length ? qsTr("Save") : qsTr("Save as…") }, { id: "drop", label: qsTr("Don't save") }],
                        defaultId: "save" }, function (id) {
-                if (id === "save") pn.save(false, function (ok) { if (ok) win.closeTab(win.indexOfTid(pn.tid), true); });
-                else if (id === "drop") win.closeTab(i, true);
+                if (id === "save") pn.save(false, function (ok) { if (ok) win.closeTab(win.indexOfTid(pn.tid), false); });       // not by force: what was typed while it was saved is asked about again
+                else if (id === "drop") win.closeTab(win.indexOfTid(pn.tid), true);
             });
             return;
         }
         if (pn) {
             win.closedTabs = win.closedTabs.concat([{ path: pn.path, id: pn.tid, title: pn.title, dirty: pn.dirty, lang: pn.lang,
-                                                       enc: pn.enc, eol: pn.eol, bom: pn.bom, mtime: pn.mtime }]).slice(-20);
-            if (pn.dirty) pn.backupNow(true);       // what he chose to drop is still there for Ctrl+Shift+T
-            win.runOp(["unbackup", pn.tid], function () { });
+                                                       enc: pn.enc, eol: pn.eol, bom: pn.bom, mtime: pn.mtime,
+                                                       stands: pn.stands, fileSeen: pn.fileSeen, keptOld: pn.keptOld, orphan: pn.orphanKept }]).slice(-20);
+            if (pn.dirty) {
+                // closing a dirty tab without saving is the person's "don't save": the only unbackup beside a
+                // true save (T-0247 R1). What they chose to drop is still there for Ctrl+Shift+T.
+                pn.dropText();
+            }
+            // a clean tab keeps nothing under its id that a save did not already settle: no unbackup (R1).
+            // A tab that still answers for an unread kept copy (keptOld) leaves that copy in place:
+            // with its row gone, the orphan flow offers it back later.
         }
         var wasCur = i === win.tabIndex;
+        win.tabsTouched = true;
         tabsModel.remove(i);
         if (!tabsModel.count) win.tabIndex = -1;
         else if (i < win.tabIndex || (wasCur && win.tabIndex >= tabsModel.count)) win.tabIndex = Math.max(0, win.tabIndex - 1);
         win.setTab(win.tabIndex);
         win.touchSession();
     }
-    function indexOfTid(t) { for (var i = 0; i < tabsModel.count; i++) if (tabsModel.get(i).tid === t) return i; return -1; }
+    function indexOfTid(t) {
+        for (var i = 0; i < tabsModel.count; i++) if (tabsModel.get(i).tid === t) return i;
+        // a tab whose id moved on when its kept copy could not be read back still answers to the old one (T-0247 B)
+        for (var k = 0; k < tabsModel.count; k++) { var p = stack.paneAt(k); if (p && p.keptOld === t) return k; }
+        return -1;
+    }
     function closeOthers(i) {
         var keep = tabsModel.get(i).tid;
         for (var k = tabsModel.count - 1; k >= 0; k--) if (tabsModel.get(k).tid !== keep) { var pn = stack.paneAt(k); if (!pn || !pn.dirty) win.closeTab(k, false); }
@@ -372,14 +674,25 @@ AppWindow {
         win.closedTabs = win.closedTabs.slice(0, -1);
         if (c.dirty || !c.path) {
             win.runOp(["restore", c.id], function (r) {
-                if (!r.ok) { if (c.path) win.openPath(c.path); else win.say(r.error); return; }
+                if (!r.ok) {
+                    if (!r.gone) win.closedTabs = win.closedTabs.concat([c]);       // it is still there: Ctrl+Shift+T can try again
+                    else if (c.path) { win.openPath(c.path); return; }
+                    win.say(r.error);
+                    return;
+                }
                 var id = win.newId(), i = win.addTab({ id: id, title: c.title, path: c.path, dirty: true });
                 Qt.callLater(function () {
                     var pn = stack.paneAt(i);
                     pn.setup({ id: id, title: c.title, path: c.path, untitled: !c.path });
                     pn.enc = c.enc || "utf-8"; pn.eol = c.eol || "lf"; pn.bom = !!c.bom; pn.mtime = c.mtime || 0;
                     pn.loadText(r.text, true);
+                    // the tab stands for what it stood for when it was closed (T-0247 R2, R3)
+                    pn.stands = c.stands || (c.path ? "file" : "new");
+                    pn.fileSeen = c.fileSeen !== undefined ? !!c.fileSeen : !!c.path;
+                    pn.keptOld = String(c.keptOld || "");
+                    pn.orphanKept = !!c.orphan;
                     if (c.path) pn.savedText = null;            // compared with the file on the next save
+                    pn.backupNow(true);                         // under its new id nothing is kept yet
                     win.setTab(i);
                 });
             });
@@ -405,18 +718,36 @@ AppWindow {
     }
     function saveCur(as) { if (win.cur) win.cur.save(as, null); }
     function saveAll() {
-        var n = 0;
-        for (var i = 0; i < tabsModel.count; i++) { var pn = stack.paneAt(i); if (pn && pn.dirty && pn.path.length) { pn.save(false, null); n++; } }
-        var un = 0;
-        for (var k = 0; k < tabsModel.count; k++) { var q = stack.paneAt(k); if (q && q.dirty && !q.path.length) un++; }
-        win.say(un ? qsTr("Saved %1 file(s). %2 Untitled tab(s) still need a name — use Save as.").arg(n).arg(un) : qsTr("Saved %1 file(s).").arg(n));
+        // said only from the answers: what was truly saved, what was not, what still needs a name
+        var waiting = 0, saved = 0, failed = [], un = 0;
+        for (var i = 0; i < tabsModel.count; i++) {
+            var pn = stack.paneAt(i);
+            if (!pn || !pn.dirty) continue;
+            if (!pn.path.length) { un++; continue; }
+            waiting++;
+            (function (p) {
+                p.save(false, function (ok) {
+                    if (ok) saved++; else failed.push(p.title);
+                    waiting--;
+                    if (!waiting) win.savedAllSay(saved, failed, un);
+                });
+            })(pn);
+        }
+        if (!waiting) win.savedAllSay(saved, failed, un);
+    }
+    function savedAllSay(saved, failed, un) {
+        var parts = [];
+        if (saved) parts.push(saved === 1 ? qsTr("Saved 1 file.") : qsTr("Saved %1 files.").arg(saved));
+        if (failed.length) parts.push(qsTr("“%1” could not be saved.").arg(failed.join("”, “")));
+        if (un) parts.push(qsTr("%1 Untitled tab(s) still need a name — use Save as.").arg(un));
+        win.say(parts.length ? parts.join(" ") : qsTr("Nothing to save."));
     }
     function revertCur() {
         var c = win.cur;
         if (!c || !c.path.length) return;
         if (!c.dirty) { c.reload(); return; }
         ask.show({ title: qsTr("Go back to the saved “%1”?").arg(c.title), body: qsTr("The changes since the last save will be thrown away."),
-                   choices: [{ id: "rev", label: qsTr("Revert") }], defaultId: "rev" }, function (id) { if (id === "rev") c.reload(); });
+                   choices: [{ id: "rev", label: qsTr("Revert") }], defaultId: "rev" }, function (id) { if (id === "rev") c.reload(true); });
     }
     function printCur() {
         var c = win.cur;
@@ -632,8 +963,8 @@ AppWindow {
                 if (r.exists) rows.push({ label: r.name, icon: "note", hint: win.homeRel(r.dir), action: function () { win.openPath(r.path); } });
             })(win.recent[i]);
         }
-        if (rows.length) { rows.push({ separator: true }); rows.push({ label: qsTr("Clear recent files"), icon: "x", action: function () { win.runOp(["clearrecent"], function (r) { win.recent = r.recent || []; }); } }); }
-        else rows.push({ label: qsTr("Nothing opened yet"), icon: "info", action: function () { } });
+        if (rows.length) { rows.push({ separator: true }); rows.push({ label: qsTr("Clear recent files"), icon: "x", action: function () { win.runOp(["clearrecent"], function (r) { win.takeRecent(r); }); } }); }
+        else rows.push({ label: win.recentFailed ? qsTr("The list of recent files could not be read.") : qsTr("Nothing opened yet"), icon: "info", action: function () { } });
         return rows;
     }
     function langRows() {
@@ -750,7 +1081,7 @@ AppWindow {
     }
     readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     // AppSlot: a tab with unsaved text (a changed file, or an untitled one with words in it) keeps the window built, whatever the pressure
-    function slotUnsaved() { for (var i = 0; i < tabsModel.count; i++) { var p = stack.paneAt(i); if (p && (p.dirty || (p.untitled && p.textLength() > 0))) return true; } return false; }
+    function slotUnsaved() { if (!workLane.idle || !keepLane.idle) return true; for (var i = 0; i < tabsModel.count; i++) { var p = stack.paneAt(i); if (p && (p.dirty || p.keptOld.length > 0 || (p.untitled && p.textLength() > 0))) return true; } return false; }
     IpcHandler {
         id: ipcH
         enabled: false
@@ -1258,7 +1589,7 @@ AppWindow {
                                 spacing: Theme.s2
                                 Text { textFormat: Text.PlainText;
                                     Layout.fillWidth: true
-                                    text: win.started ? qsTr("Nothing open") : qsTr("Getting your files back…")
+                                    text: win.sessionLoaded ? qsTr("Nothing open") : qsTr("Getting your files back…")
                                     color: Theme.swaTextValue
                                     font.family: Theme.fUi; font.weight: Font.Light
                                     font.pixelSize: Theme.typePx(26)
@@ -1267,7 +1598,8 @@ AppWindow {
                                 Text { textFormat: Text.PlainText;
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
-                                    text: qsTr("Start a new file, open one, or drop files here. Unsaved text is kept safe even when you close the window.")
+                                    text: win.backupFailed ? qsTr("Start a new file, open one, or drop files here. The last crash copy failed, so unsaved text could NOT be kept safe.")
+                                                           : qsTr("Start a new file, open one, or drop files here. Unsaved text is kept safe even when you close the window.")
                                     color: Theme.swaTextSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
@@ -1525,14 +1857,15 @@ AppWindow {
                                 }
                             }
                         }
-                        EmptyArt { visible: Theme.mxBleed && win.started && win.recent.length === 0 && !desk.tight; Layout.alignment: Qt.AlignHCenter; Layout.topMargin: Theme.s4; name: "note" }
+                        EmptyArt { visible: Theme.mxBleed && win.sessionLoaded && win.recent.length === 0 && !desk.tight; Layout.alignment: Qt.AlignHCenter; Layout.topMargin: Theme.s4; name: "note" }
                         Text { textFormat: Text.PlainText
                             visible: win.recent.length === 0
                             Layout.fillWidth: true
                             horizontalAlignment: Theme.mxBleed ? Text.AlignHCenter : Text.AlignLeft
                             Layout.leftMargin: deskFlow.side; Layout.rightMargin: deskFlow.side
                             Layout.topMargin: Theme.s2; Layout.bottomMargin: Theme.mxBleed ? Theme.s7 : Theme.s4
-                            text: win.started ? qsTr("Nothing opened yet. The files you open will lie here, ready to pick up again.") : ""
+                            text: !win.sessionLoaded ? "" : win.recentFailed ? qsTr("The list of recent files could not be read.")
+                                                            : qsTr("Nothing opened yet. The files you open will lie here, ready to pick up again.")
                             color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                             wrapMode: Text.WordWrap
                         }
@@ -1557,9 +1890,16 @@ AppWindow {
             Layout.fillWidth: true
             Layout.preferredHeight: 26
             spacing: Theme.s1
-            Text { textFormat: Text.PlainText;
+            Text { id: statusT; textFormat: Text.PlainText;
                 Layout.fillWidth: true
-                text: win.notice.length ? win.notice : win.cur ? (win.cur.path.length ? win.homeRel(win.cur.path) : qsTr("Not saved yet — unsaved text is kept safe")) : qsTr("%1 recent files").arg(win.recent.length)
+                text: win.notice.length ? win.notice
+                    : win.cur && win.cur.notKept ? qsTr("Your text could NOT be kept safe.")
+                    : win.cur ? (win.cur.path.length ? win.homeRel(win.cur.path)
+                                 : win.backupFailed && !win.cur.unsaved ? win.cur.title      // nothing typed yet, and copies fail: no promise
+                                 : win.cur.copyPending ? qsTr("Not saved yet — keeping a copy…")
+                                 : qsTr("Not saved yet — unsaved text is kept safe"))
+                    : win.recentFailed ? qsTr("The list of recent files could not be read.")
+                    : qsTr("%1 recent files").arg(win.recent.length)
                 color: win.notice.length ? Theme.swaTextValue : Theme.swaTextLabel
                 elide: Text.ElideMiddle
                 font.family: Theme.fUi
@@ -1597,11 +1937,31 @@ AppWindow {
         property bool peek: false            // only the first part of a long file is here, to read: nothing may save or print that as the file
         property bool wantAll: false         // the person asked for all of it: stays so for this tab
         property int peekMb: 0
-        property string banner: ""           // changed | gone | readonly | latin | mixed | large
-        readonly property string shownBanner: pane.peek && pane.banner !== "changed" && pane.banner !== "gone" ? "peek" : pane.banner
+        property string banner: ""           // changed | gone | unread | unkept | canread | recovered | error | savefail | readonly | latin | mixed | large
+        readonly property bool bannerWarn: pane.banner === "changed" || pane.banner === "gone" || pane.banner === "unread" || pane.banner === "unkept" || pane.banner === "canread" || pane.banner === "error" || pane.banner === "savefail"
+        readonly property string shownBanner: pane.peek && !pane.bannerWarn ? "peek" : pane.banner
         property bool loading: false
-        property bool backedUp: false
-        readonly property bool readOnly: pane.peek || (!pane.writable && pane.path.length > 0)
+        // ── T-0247: what the shown text stands for, and what this tab still answers for ──
+        property string stands: "new"        // file (read; the text descends from it) | kept (kept text read back) | typed (only what was typed since a failed read) | new (fresh Untitled)
+        property bool fileSeen: false        // this tab has truly read this path's content (mtime known): a plain save keys on this, never on a banner (R3)
+        property string keptOld: ""          // an older kept copy (buffers/<keptOld>.txt) this tab still answers for: it leaves buffers/ only by rule C (R1)
+        property bool orphanKept: false      // this tab offers an orphaned kept copy back: declining records it, nothing lets the copy go
+        readonly property bool unread: pane.path.length > 0 && !pane.fileSeen       // no text here stands for the file, and nothing is saved over it
+        readonly property bool unrestored: pane.keptOld.length > 0 && pane.stands !== "kept"   // the old kept copy was not read back (yet)
+        property string bannerErr: ""        // the helper's own sentence about what went wrong (unread | unkept | error | savefail)
+        property bool waiting: false         // its text is on its way (a restored tab): until it is here nothing can be typed, saved or copied, and the row stays as it was
+        property var waitRow: null           // … that row
+        property int edits: 0                // counts every change made here: an answer that took a while can tell whether something was typed meanwhile
+        property int copiedEdit: -1          // the `edits` count whose crash copy has truly landed on disk (PRP-0503)
+        property bool backed: false          // buffers/<tid>.txt holds a copy
+        property bool copyFailed: false      // the last crash copy of THIS tab failed: tried again below until one lands
+        readonly property bool unsaved: pane.dirty || (pane.untitled && edit.length > 0)
+        readonly property bool notKept: pane.copyFailed && pane.unsaved
+        readonly property bool copyPending: pane.unsaved && pane.copiedEdit !== pane.edits
+        property bool saving: false          // a save of this tab is in flight: never queue a second with the old mtime (PRP-0504)
+        property var pendingSave: null       // { p, isNew, absent, cbs } coalesced while a save is in flight
+        property real diskMtime: 0           // the version of the file on the disk that the "changed" banner speaks of
+        readonly property bool readOnly: pane.waiting || pane.peek || (!pane.writable && pane.path.length > 0)
         readonly property bool highlighting: pane.lang !== "plain" && !pane.large
         // Where the lines start, in two halves that meet at the last change: `above` has the ones down to it, counted from the
         // top; `below` the ones after it, counted from the END of the text, the last line first. So typing moves no number, a new
@@ -1634,8 +1994,12 @@ AppWindow {
             if (!pane.langPinned) pane.lang = Syn.langFor(pane.path || pane.title, "");
         }
         function sessionRow() {
+            // stands / fileSeen / keptOld / banner survive a restart with the tab (T-0247 R2); keptOld keeps the
+            // old kept copy referenced whatever this pane holds, so the row never needs to lie about dirty
+            if (pane.waiting && pane.waitRow) return pane.waitRow;
             return { id: pane.tid, title: pane.title, path: pane.path, dirty: pane.dirty, enc: pane.enc, bom: pane.bom, eol: pane.eol,
-                     mtime: pane.mtime, lang: pane.langPinned ? pane.lang : "", all: pane.wantAll, cursor: edit.cursorPosition, scroll: flick.contentY };
+                     mtime: pane.mtime, lang: pane.langPinned ? pane.lang : "", all: pane.wantAll, cursor: edit.cursorPosition, scroll: flick.contentY,
+                     stands: pane.stands, fileSeen: pane.fileSeen, keptOld: pane.keptOld, banner: pane.banner, orphan: pane.orphanKept };
         }
         // READING THE TEXT (audit E8). TextEdit says that something changed, never what. To find out, every key read the whole
         // text, compared it with the one before and looked for every line break again (4 ms per MB), and every pause counted the
@@ -1655,7 +2019,7 @@ AppWindow {
         function redo() { pane.anywhere = true; edit.redo(); pane.anywhere = false; }
         function cut() { edit.cut(); }
         function copy() { edit.copy(); }
-        function paste() { edit.paste(); }
+        function paste() { if (!pane.readOnly) edit.paste(); }
         function selectAll() { edit.selectAll(); }
         function takeFocus() { edit.forceActiveFocus(); }
         function setLang(l) { pane.lang = l; pane.langPinned = true; pane.resetStates(); pane.updateRows(); win.touchSession(); }
@@ -1691,6 +2055,7 @@ AppWindow {
         // ── loading ──
         function loadText(t, dirtyNow) {
             pane.loading = true;
+            pane.copiedEdit = -1;
             if (t.length > win.largeFrom) pane.large = true;           // a crash copy does not say how long it is
             edit.text = t;
             pane.rebuildLines();
@@ -1715,66 +2080,249 @@ AppWindow {
             pane.writable = r.writable !== false; pane.large = !!r.large || longest > win.largeLine; pane.path = r.path; pane.title = r.name; pane.untitled = false;
             if (!pane.langPinned) pane.lang = Syn.langFor(r.path, String(r.text || "").substring(0, 200).split("\n")[0]);
             pane.loadText(t, false);
+            pane.fileSeen = true;                // the file is truly here now: this tab has seen this path's content (R3)
+            pane.stands = "file";
+            pane.bannerErr = "";
             pane.banner = !pane.writable ? "readonly" : r.mixedEol ? "mixed" : pane.enc === "latin-1" ? "latin" : pane.large ? "large" : "";
+            if (pane.unrestored) pane.banner = "unkept";     // the old kept copy is still unread: that word stands over this one
             watch.path = pane.path;
         }
         // what is not possible with a part of the file: says so and answers true
         function peekOnly() {
+            if (pane.waiting) { win.say(qsTr("“%1” is still being opened.").arg(pane.title)); return true; }
             if (pane.peek) win.say(qsTr("This is only the first part of “%1”. Open all of it first.").arg(pane.title));
             return pane.peek;
         }
         function openAll() { pane.wantAll = true; pane.reload(); win.touchSession(); }
-        function restoreFrom(row) {
+        function settled() { pane.waiting = false; pane.waitRow = null; }
+        function restoreFrom(row, beside) {
             pane.wantAll = !!row.all || !!row.dirty;                   // unsaved text is always all there
             pane.enc = row.enc || "utf-8"; pane.bom = !!row.bom; pane.eol = row.eol || "lf"; pane.mtime = row.mtime || 0;
             if (row.lang) { pane.lang = row.lang; pane.langPinned = true; }
+            // the tab knows again what its text stands for (T-0247 R2); rows from before T-0247 carry none of
+            // these fields and mean what they always did: a path was read, an untitled tab was typed
+            pane.keptOld = String(row.keptOld || "");
+            pane.orphanKept = !!row.orphan;
+            pane.fileSeen = row.fileSeen !== undefined ? !!row.fileSeen : !!(row.path && String(row.path).length);
+            pane.stands = ["file", "kept", "typed", "new"].indexOf(row.stands) >= 0 ? row.stands : (row.path ? "file" : "new");
             var after = function () {
                 edit.cursorPosition = Math.max(0, Math.min(edit.length, Number(row.cursor) || 0));
                 flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), Number(row.scroll) || 0));
                 pane.updateRows();
             };
-            if (row.dirty || !row.path) {
-                win.runOp(["restore", row.id], function (r) {
-                    if (r.ok) {
-                        pane.loadText(r.text, !!row.dirty);
-                        if (row.path) { pane.savedText = null; pane.checkDisk(); }
-                        after();
-                    } else if (row.path) pane.reload();
-                });
+            if (row.dirty) {
+                pane.waiting = true; pane.waitRow = row;
+                pane.savedText = null; pane.dirty = true;             // it has unsaved text, also while that is read: closing it asks
+                win.runOp(["restore", row.id], function (r) { pane.settled(); pane.tookRestore(r, row, after); });
                 if (row.path) watch.path = row.path;
-            } else {
+            } else if (row.path) {
+                pane.waiting = true; pane.waitRow = row;
                 win.runOp(["open", row.path], function (r) {
-                    if (r.ok) { pane.applyFile(r); after(); }
-                    else { pane.loadText("", false); pane.banner = "gone"; win.say(r.error); }
+                    pane.settled();
+                    if (beside) Qt.callLater(beside);
+                    if (r.ok) {
+                        pane.applyFile(r);
+                        if (!pane.unrestored && (row.banner === "recovered" || row.banner === "canread")) pane.banner = row.banner;
+                        after();
+                    } else {
+                        // the file could not be read: no empty text stands in for it, and nothing may be saved over it
+                        pane.fileSeen = false;
+                        pane.bannerErr = r.error || "";
+                        pane.banner = pane.keptOld.length ? "unkept" : "unread";
+                        win.say(r.error || qsTr("“%1” could not be read.").arg(pane.title));
+                    }
                 });
+                watch.path = row.path;           // so the tab heals itself when the file comes back (checkDisk)
+            } else {
+                // a clean Untitled row holds nothing kept: it is just an empty tab, and no restore is asked
+                // for (finding 7) — only what it still answers for (keptOld) keeps its word on the banner
+                if (pane.unrestored) pane.banner = "unkept";
+                else if (row.banner === "recovered") pane.banner = "recovered";
             }
         }
-        function reload() {
-            if (!pane.path.length) return;
-            var keep = edit.cursorPosition, y = flick.contentY, part = pane.peek;
+        // the answer to the boot-time restore of this tab's own kept copy. Only the helper's own "no longer
+        // kept" (r.gone) may let a buffer go; a dead helper or an unreadable copy moves the pane to a fresh id
+        // and keeps the old copy untouched under the old one (T-0247 B)
+        function tookRestore(r, row, after) {
+            if (r.ok) {
+                pane.loadText(r.text, !!row.dirty);
+                if (row.path) pane.savedText = null;                 // compared with the file on the next save
+                pane.backed = true;
+                if (r.from === "discarded") pane.backupNow(true);    // it was put away and the row not written any more: it is unsaved text again
+                else pane.copiedEdit = pane.edits;                   // live crash copy is already on disk in buffers/
+                // what this text stands for was written in the row (R2): the crash copy only carried it
+                pane.bannerErr = "";
+                pane.banner = String(row.banner || "");
+                if (pane.unrestored && !pane.banner.length) pane.banner = "unkept";
+                else if (pane.unread && !pane.banner.length) pane.banner = "unread";
+                if (after) after();
+                if (row.path && pane.fileSeen) pane.checkDisk();
+                return;
+            }
+            pane.dirty = false; pane.savedText = "";                 // nothing came back: this pane is empty
+            pane.stands = row.path ? "file" : "new";
+            pane.syncTab();
+            if (r.gone) {
+                // truly not kept any more: nothing left to protect
+                if (row.path) {
+                    pane.fileSeen = false;       // and the file is not here yet either: if it can not be read, nothing is saved over it (R3)
+                    pane.showFile(after);        // the file is all there is now
+                    win.say(qsTr("Your unsaved changes to “%1” are no longer kept.").arg(pane.title));
+                } else if (pane.keptOld.length) pane.retryRestore();     // the older copy it came from is still answered for
+                else win.say(r.error || qsTr("That unsaved text is no longer kept."));
+                return;
+            }
+            // the kept copy is there but could not be read back: this pane moves to a fresh id at once, so what
+            // is typed gets crash copies of its own (R5) and the old copy is never written over (R1)
+            pane.takeKeptOld(r.error || "", after);
+        }
+        // T-0247 B: the pane's id moves on; the unreadable kept copy stays under the old id, which keptOld
+        // (written to the session row) keeps referenced. A copy that was already held keeps its place: the
+        // id this pane gives up is then named by no row, and the orphan flow offers it back later.
+        function takeKeptOld(err, after) {
+            if (!pane.keptOld.length) pane.keptOld = pane.tid;
+            var fresh = win.newId();
+            pane.tid = fresh;
+            var i = pane.paneIndex;
+            if (i >= 0 && i < tabsModel.count) tabsModel.setProperty(i, "tid", fresh);
+            pane.bannerErr = err || "";
+            pane.banner = "unkept";
+            win.touchSession();
+            if (pane.path.length) { pane.fileSeen = false; pane.showFile(after); }    // show the saved file meanwhile, without letting the copy go
+        }
+        // Try again on the old kept copy. What it brings back never replaces anything (R4): an empty, clean
+        // pane shows it in place; any other pane gets it in a tab of its own beside, which answers for the
+        // copy from then on. The copy itself leaves buffers/ only by rule C.
+        function retryRestore() {
+            var old = pane.keptOld;
+            if (!old.length || pane.stands === "kept" || pane.waiting) return;         // already shown here: nothing left to try
+            win.runOp(["restore", old], function (r) {
+                if (pane.keptOld !== old || pane.stands === "kept") return;            // pressed twice: the first answer did it
+                if (!r.ok) {
+                    if (r.gone) {
+                        pane.keptOld = "";
+                        pane.orphanKept = false;
+                        if (pane.banner === "unkept") { pane.banner = pane.unread ? "unread" : ""; pane.bannerErr = ""; }
+                        win.say(r.error || qsTr("That unsaved text is no longer kept."));
+                        win.touchSession();
+                    } else {
+                        pane.bannerErr = r.error || "";
+                        if (pane.banner !== "unread") pane.banner = "unkept";
+                        win.say(r.error || qsTr("That text could not be read back."));
+                    }
+                    return;
+                }
+                if (pane.dirty || edit.length > 0) {
+                    // something was typed or restored into this pane: never load over it (R4)
+                    var kid = pane.keptOld;
+                    pane.keptOld = "";
+                    pane.orphanKept = false;
+                    if (pane.banner === "unkept") { pane.banner = pane.unread ? "unread" : ""; pane.bannerErr = ""; }
+                    win.openRecovered(pane.tid, pane.path.length ? win.baseName(pane.path) : pane.title, r.text, kid);
+                    win.touchSession();
+                    return;
+                }
+                pane.loadText(r.text || "", true);
+                if (pane.path.length) pane.savedText = null;
+                pane.stands = "kept";
+                pane.bannerErr = "";
+                pane.banner = pane.unread ? "unread" : "recovered";  // the file itself was still not read: that is still said (E)
+                pane.backupNow(true);
+                win.touchSession();
+            });
+        }
+        // this tab keeps only what was typed or brought back: the file's name goes to a tab of its own (E)
+        function releasePath() {
+            var name = win.baseName(pane.path);
+            pane.path = "";
+            pane.untitled = true;
+            if (name.length) pane.title = qsTr("%1 — unsaved").arg(name);
+            watch.path = "";
+            pane.banner = pane.unrestored ? "unkept" : "";
+            pane.bannerErr = "";
+            pane.mtime = 0;
+            pane.fileSeen = false;
+            pane.syncTab();
+            win.touchSession();
+        }
+        // for a tab whose kept copy did not come back: shows the file, and never lets the copy go. It stays on the
+        // disk until it is truly read back, truly saved on, or truly "no longer kept"
+        function showFile(after) {
+            pane.waiting = true;
             win.runOp(["open", pane.path], function (r) {
-                if (!r.ok) { pane.banner = "gone"; win.say(r.error); return; }
+                pane.settled();
+                if (r.ok) { pane.applyFile(r); if (after) after(); return; }                       // re-asserts the "unkept" banner while unrestored
+                if (!pane.keptOld.length) pane.bannerErr = r.error || "";
+                pane.banner = pane.keptOld.length ? "unkept" : "unread";       // neither readable: everything stays put
+            });
+        }
+        // `theirs`: the person said to put the file in the place of their text. Without that word, and for what is typed after
+        // it, nothing they typed is ever replaced (R4). `quiet`: nobody asked, so a failure is only shown on the banner.
+        function reload(theirs, quiet) {
+            if (!pane.path.length || pane.waiting) return;
+            var keep = edit.cursorPosition, y = flick.contentY, part = pane.peek, at = pane.edits;
+            win.runOp(["open", pane.path], function (r) {
+                if (!r.ok) {
+                    // only a missing file is "moved or deleted"; anything else is told in the helper's own words
+                    pane.bannerErr = r.gone ? "" : (r.error || "");
+                    pane.banner = pane.unread ? (pane.keptOld.length ? "unkept" : "unread") : (r.gone ? "gone" : "error");
+                    if (!quiet) win.say(r.error || qsTr("“%1” could not be read.").arg(pane.title));
+                    return;
+                }
+                var mine = pane.dirty || (pane.unread && edit.length > 0);
+                if (mine && !(theirs && pane.edits === at)) {
+                    if (pane.unread) {
+                        // nothing here stands for the file: it reads again, and is offered in a tab beside instead
+                        pane.bannerErr = "";
+                        pane.banner = "canread";
+                    } else if (r.mtime !== pane.mtime) { pane.diskMtime = r.mtime; pane.banner = "changed"; }
+                    else if (pane.banner === "error" || pane.banner === "gone" || pane.banner === "changed") { pane.bannerErr = ""; pane.banner = pane.unrestored ? "unkept" : ""; }
+                    return;
+                }
+                if (mine) pane.dropText();
                 pane.applyFile(r);
                 edit.cursorPosition = Math.min(keep, edit.length);
                 flick.contentY = Math.min(y, Math.max(0, flick.contentHeight - flick.height));
-                win.runOp(["unbackup", pane.tid], function () { });
-                pane.backedUp = false;
                 win.say((part && !pane.peek ? qsTr("All of “%1” is open now.") : qsTr("Reloaded “%1” from the disk.")).arg(pane.title));
             });
         }
+        // "don't save", said by the person (closing, Revert, Load theirs): what is here goes to discarded/, and so does the
+        // older copy it came from, if this text is that copy (an orphan's stays and is only marked as offered)
+        function dropText() {
+            pane.backupNow(true);
+            if (pane.keptOld.length && pane.stands === "kept") {
+                win.runOp([pane.orphanKept ? "orphans" : "unbackup", pane.keptOld], function () { });
+                pane.keptOld = "";
+                pane.orphanKept = false;
+            }
+            pane._dropPendingSave();
+            win.runOp(["unbackup", pane.tid], function () { });
+            pane.backed = false;
+            pane.copiedEdit = -1;
+        }
         function checkDisk() {
-            if (!pane.path.length) return;
+            if (!pane.path.length || pane.waiting) return;
             win.runOp(["stat", pane.path], function (r) {
                 var s = r.ok ? r.files[pane.path] : null;
-                if (!s) return;
-                if (!s.exists) { pane.banner = "gone"; return; }
-                if (pane.mtime && s.mtime !== pane.mtime) {
+                if (!s || pane.waiting) return;
+                if (!s.exists) {
+                    if (pane.unread) { if (pane.banner === "canread") pane.banner = pane.keptOld.length ? "unkept" : "unread"; }
+                    else if (s.unread) { pane.bannerErr = s.unread; pane.banner = "error"; }     // not seen is not "moved or deleted"
+                    else pane.banner = "gone";
+                    return;
+                }
+                // the file is there again. Whether it can be read only reading it tells: an empty, clean pane heals in place,
+                // over anything typed or brought back it is NEVER loaded, the banner offers it in a tab beside (R4, E)
+                if (pane.unread) { pane.reload(false, true); return; }
+                if (s.mtime !== pane.mtime) {
                     if (!pane.dirty) pane.reload();             // untouched here: just follow the disk, like VS Code
-                    else pane.banner = "changed";
+                    else { pane.diskMtime = s.mtime; pane.banner = "changed"; }
                 } else if (pane.banner === "gone" || pane.banner === "changed") pane.banner = "";
                 if (s.exists && !s.writable && pane.writable) { pane.writable = false; pane.banner = "readonly"; }
             });
         }
+        // "Keep mine": my text stands, against the version that was spoken of. If the file changes once more, that is asked again
+        function keepMine() { pane.banner = ""; pane.savedText = null; pane.mtime = pane.diskMtime || pane.mtime; win.touchSession(); }
         // ── saving ──
         function save(as, done) {
             if (pane.peekOnly()) { if (done) done(false); return; }
@@ -1791,35 +2339,83 @@ AppWindow {
             var l = pane.lineText(0).replace(/^[#\s\/*-]+/, "").replace(/[\/\\:*?"<>|]+/g, " ").trim();
             return l.substring(0, 40).trim();
         }
-        function writeTo(p, isNew, done) {
+        function _dropPendingSave() {
+            var pend = pane.pendingSave;
+            pane.pendingSave = null;
+            if (pend) for (var k = 0; k < pend.cbs.length; k++) pend.cbs[k](false);
+        }
+        // absent: the person was told that the file is gone and wants it written there again; one that is back is asked about
+        function writeTo(p, isNew, done, absent) {
             if (pane.peekOnly()) { if (done) done(false); return; }
-            var meta = { encoding: pane.enc, bom: pane.bom, eol: pane.eol, mtime: isNew ? 0 : pane.mtime, force: isNew };
+            if (!isNew && !pane.fileSeen && pane.path.length) {
+                // this tab has not seen this file's content (R3): a plain save would write over the unknown —
+                // in this session and after a restart alike, whatever banner is or is not shown
+                win.say(qsTr("“%1” could not be read, so it is not saved over. Reload it, or use Save as….").arg(pane.title));
+                if (done) done(false);
+                return;
+            }
+            // PRP-0504: never enqueue a second save while one is already in flight for this tab;
+            // a queued save would carry the pre-save mtime and trip a false "changed on disk" conflict.
+            if (pane.saving) {
+                var cbs = pane.pendingSave ? pane.pendingSave.cbs : [];
+                if (done) cbs.push(done);
+                pane.pendingSave = { p: p, isNew: !!isNew, absent: !!absent, cbs: cbs };
+                return;
+            }
+            var meta = { encoding: pane.enc, bom: pane.bom, eol: pane.eol, mtime: isNew ? 0 : pane.mtime, force: isNew, check: !isNew, absent: !!absent };
             var snapshot = edit.text;
+            meta.len = snapshot.length;
+            var stood = pane.stands;                                   // what the snapshot stood for when it left
+            pane.saving = true;
             win.runOp(["save", p, JSON.stringify(meta)], function (r) {
+                if (!pane) { if (done) done(!!r.ok); return; }
+                pane.saving = false;
                 if (r.ok) {
                     pane.path = r.path; pane.title = r.name; pane.mtime = r.mtime; pane.untitled = false; pane.writable = true;
                     pane.savedText = snapshot;
                     pane.dirty = edit.text !== snapshot;
-                    if (pane.banner !== "large") pane.banner = "";
+                    pane.fileSeen = true;                              // what the file holds now is exactly what left here
+                    if (stood === "kept" && pane.keptOld.length) {
+                        // the saved text descends from the old kept copy: only now may that copy go (R1, rule C)
+                        win.runOp(["unbackup", pane.keptOld], function () { });
+                        pane.keptOld = "";
+                        pane.orphanKept = false;
+                    }
+                    pane.stands = "file";
+                    pane.bannerErr = "";
+                    if (pane.banner !== "large") pane.banner = pane.unrestored ? "unkept" : "";
                     if (!pane.langPinned) { pane.lang = Syn.langFor(r.path, pane.lineText(0)); pane.resetStates(); pane.updateRows(); }
                     watch.path = r.path;
                     pane.syncTab();
-                    if (!pane.dirty) { win.runOp(["unbackup", pane.tid], function () { }); pane.backedUp = false; }
+                    if (!pane.dirty) { win.runOp(["unbackup", pane.tid], function () { }); pane.backed = false; pane.copiedEdit = -1; }
+                    else pane.backupSoon();                            // typed or undone while it was saved: what is here now needs a copy of its own
                     win.say(qsTr("Saved “%1”").arg(r.name));
                     Quickshell.execDetached(NyxOpen.note(r.path));
                     win.loadRecent();
                     win.touchSession();
+                    var pend = pane.pendingSave;
+                    pane.pendingSave = null;
                     if (done) done(true);
+                    if (pend) {
+                        var finishPend = function (ok) { for (var k = 0; k < pend.cbs.length; k++) pend.cbs[k](ok); };
+                        if (pane && (pend.isNew || pend.p !== pane.path || pane.dirty))
+                            pane.writeTo(pend.p, pend.isNew, finishPend, pend.absent);
+                        else
+                            finishPend(true);
+                    }
                     return;
                 }
+                pane._dropPendingSave();
                 if (r.conflict) {
                     ask.show({ title: r.gone ? qsTr("“%1” is gone from the disk").arg(pane.title) : qsTr("“%1” changed on the disk").arg(pane.title),
                                body: r.gone ? qsTr("Another program moved or deleted it. Save your text there again?") : qsTr("Another program changed this file after you opened it. Saving now replaces its version with yours."),
                                choices: [{ id: "over", label: r.gone ? qsTr("Save again") : qsTr("Save mine anyway") }, { id: "as", label: qsTr("Save as…") }, { id: "reload", label: qsTr("Load theirs") }],
                                defaultId: "as" }, function (id) {
-                        if (id === "over") { pane.mtime = 0; pane.writeTo(p, true, done); }
+                        // over the version they were told about: one that came after it is asked about again
+                        if (id === "over") { if (!r.gone) pane.mtime = r.mtime || 0; pane.writeTo(p, false, done, !!r.gone); }
                         else if (id === "as") pane.save(true, done);
-                        else if (id === "reload") { pane.dirty = false; pane.reload(); if (done) done(false); }
+                        // the tab stays dirty until the reload truly answers with theirs: a failed one must still ask before closing
+                        else if (id === "reload") { autoSaveT.stop(); pane.reload(true); if (done) done(false); }
                         else if (done) done(false);
                     });
                     return;
@@ -1830,7 +2426,10 @@ AppWindow {
                     });
                     return;
                 }
-                win.say(r.error || qsTr("“%1” could not be saved.").arg(pane.title));
+                // a failed save stands as a banner on the tab, with a way to try again, not only a passing notice
+                pane.bannerErr = r.error || qsTr("“%1” could not be saved.").arg(pane.title);
+                pane.banner = "savefail";
+                win.say(pane.bannerErr);
                 if (done) done(false);
             }, snapshot);
         }
@@ -1842,14 +2441,30 @@ AppWindow {
             if (m.title !== pane.title) tabsModel.setProperty(i, "title", pane.title);
             if (m.path !== pane.path) tabsModel.setProperty(i, "path", pane.path);
             if (m.dirty !== pane.dirty) tabsModel.setProperty(i, "dirty", pane.dirty);
-            if (m.ro !== pane.readOnly) tabsModel.setProperty(i, "ro", pane.readOnly);
+            var ro = pane.readOnly && !pane.waiting;
+            if (m.ro !== ro) tabsModel.setProperty(i, "ro", ro);
         }
         function backupNow(evenClean) {
-            if (!pane.tid.length || pane.peek) return;
+            if (!pane.tid.length || pane.peek || pane.waiting) return;
+            // T-0247 R5: what is typed is ALWAYS copied — a pane whose old kept copy could not be read moved to a
+            // fresh id (takeKeptOld), so this write can never land on that copy
             if (!pane.dirty && !evenClean && !(pane.untitled && edit.length)) return;
-            var q = win.opQueue, txt = edit.text;
-            for (var i = 0; i < q.length; i++) if (q[i].args[0] === "backup" && q[i].args[1] === pane.tid) { q[i].input = txt; return; }   // still waiting: newer text, one write
-            win.runOp(["backup", pane.tid], function (r) { if (r.ok && pane) pane.backedUp = true; }, txt);   // the tab may be closed by the time it answers
+            var q = keepLane.queue, txt = edit.text, atEdit = pane.edits;
+            pane.backed = true;
+            for (var i = q.length - 1; i >= 0; i--) if (q[i].args[1] === pane.tid) {
+                if (q[i].args[0] !== "backup") break;                  // the copy is put away after that one: this is a new one, behind it
+                q[i].input = txt; q[i].args[2] = String(txt.length);   // still waiting: newer text, one write
+                if (q[i].meta) q[i].meta.atEdit = atEdit;
+                return;
+            }
+            var rec = { atEdit: atEdit };
+            win.runOp(["backup", pane.tid, String(txt.length)], function (r) {           // a failed copy is said, once, and the promise is withdrawn
+                win.backupFailed = !r.ok;
+                if (!pane) return;                                     // the tab was closed meanwhile
+                if (r.ok && rec.atEdit > pane.copiedEdit) pane.copiedEdit = rec.atEdit;
+                if (!r.ok && !pane.copyFailed && r.error) win.say(r.error);
+                pane.copyFailed = !r.ok;
+            }, txt, rec);
         }
         // ── text changes ──
         // crash copy: 400 ms after typing stops, AND at most backupMaxT after the first unsaved key, even while the
@@ -1859,11 +2474,17 @@ AppWindow {
         function backupSoon() { backupT.restart(); if (!backupMaxT.running) { backupMaxT.interval = Math.max(1000, Math.min(15000, edit.length / 1000)); backupMaxT.start(); } }
         Timer { id: backupT; interval: 400; onTriggered: pane.backupTick() }
         Timer { id: backupMaxT; interval: 1000; onTriggered: pane.backupTick() }
-        Timer { id: autoSaveT; interval: 2000; onTriggered: if (win.prefs.autosave && pane.dirty && pane.path.length && !pane.readOnly && pane.banner !== "changed") pane.writeTo(pane.path, false, null) }
+        Timer { interval: 10000; repeat: true; running: pane.notKept; onTriggered: pane.backupNow(false) }     // a disk that was full may have room again
+        Timer { id: autoSaveT; interval: 2000; onTriggered: if (win.prefs.autosave && pane.dirty && pane.path.length && !pane.readOnly && !pane.unread && !ask.shown && pane.banner !== "changed") pane.writeTo(pane.path, false, null) }
         // back to the saved text (undone, or typed back)? Only a text of the same length can be, and it is only asked in a pause
-        Timer { id: dirtyT; interval: 300; onTriggered: if (pane.dirty && pane.savedText !== null && edit.length === pane.savedText.length && edit.text === pane.savedText) { pane.dirty = false; pane.syncTab(); } }
+        Timer { id: dirtyT; interval: 300; onTriggered: if (pane.dirty && pane.savedText !== null && edit.length === pane.savedText.length && edit.text === pane.savedText) {
+            pane.dirty = false; pane.syncTab();
+            if (pane.backed) { win.runOp(["unbackup", pane.tid], function () { }); pane.backed = false; pane.copiedEdit = -1; }     // nothing unsaved any more: a copy left there would come back as if it were
+        } }
         function onEdited() {
             if (pane.loading) return;
+            pane.edits++;
+            if (pane.unread && pane.stands !== "kept") pane.stands = "typed";   // only what was typed stands here now (R2)
             var n = pane.lineCount, l = pane.follow();                 // the first line that is different: states above it stay valid
             // … and so do the ones behind the last one, if the state between them comes out as it was (stateAt finds out)
             if (n !== pane.lineCount) pane.statesWere = 0;
@@ -2245,10 +2866,12 @@ AppWindow {
             if (ctrl && k === Qt.Key_Y) { pane.redo(); return true; }
             if (ctrl && !shift && k === Qt.Key_L) { var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]); edit.select(sp[0], Math.min(edit.length, sp[1] + 1)); return true; }
             if (alt && !ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) {
-                if (shift) { var lr2 = pane.lineRange(), sp2 = pane.blockSpan(lr2[0], lr2[1]), blk = pane.part(sp2[0], sp2[1]); pane.put(sp2[0], blk + "\n"); if (k === Qt.Key_Down) edit.select(sp2[1] + 1, sp2[1] + 1 + blk.length); }
+                if (shift && pane.readOnly) { }
+                else if (shift) { var lr2 = pane.lineRange(), sp2 = pane.blockSpan(lr2[0], lr2[1]), blk = pane.part(sp2[0], sp2[1]); pane.put(sp2[0], blk + "\n"); if (k === Qt.Key_Down) edit.select(sp2[1] + 1, sp2[1] + 1 + blk.length); }
                 else pane.moveLines(k === Qt.Key_Up ? -1 : 1);
                 return true;
             }
+            if (pane.waiting && ev.text.length) pane.peekOnly();
             if (pane.readOnly) return false;
             if (k === Qt.Key_Tab && !ctrl) {
                 if (pane.lineOf(edit.selectionStart) !== pane.lineOf(edit.selectionEnd)) { pane.indentLines(1); return true; }
@@ -2309,15 +2932,15 @@ AppWindow {
                 radius: Theme.r1
                 color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
                 border.width: Theme.hair
-                border.color: Theme.mxBleed ? "transparent" : pane.shownBanner === "changed" || pane.shownBanner === "gone" ? Theme.swaWarnMi : Theme.swaSeamInk
-                BoardFrame { anchors.fill: parent; pool: false; level: pane.shownBanner === "changed" || pane.shownBanner === "gone" ? 1 : 0 }      // T-0218: warm when the file needs an answer
+                border.color: Theme.mxBleed ? "transparent" : pane.bannerWarn ? Theme.swaWarnMi : Theme.swaSeamInk
+                BoardFrame { anchors.fill: parent; pool: false; level: pane.bannerWarn ? 1 : 0 }      // T-0218: warm when the file needs an answer
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
                     anchors.rightMargin: Theme.s2
                     spacing: Theme.s3
                     NyxIcon { name: pane.shownBanner === "readonly" ? "lock" : pane.shownBanner === "peek" || pane.shownBanner === "large" || pane.shownBanner === "latin" || pane.shownBanner === "mixed" ? "info" : "warn"; size: 16
-                              color: pane.shownBanner === "changed" || pane.shownBanner === "gone" ? Theme.swaWarnMi : Theme.swaAccInk }
+                              color: pane.bannerWarn ? Theme.swaWarnMi : Theme.swaAccInk }
                     Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap; maximumLineCount: 2          // two lines in a narrow window, so the words are whole
@@ -2329,15 +2952,26 @@ AppWindow {
                         text: pane.shownBanner === "peek" ? qsTr("A long file (%1 MB): this is its first part, to read. Typing in all of it can be slow.").arg(pane.peekMb)
                             : pane.shownBanner === "changed" ? qsTr("Another program changed this file. Your version is unsaved.")
                             : pane.shownBanner === "gone" ? qsTr("This file was moved or deleted outside the editor. Your text is still here.")
+                            : pane.shownBanner === "unread" ? (qsTr("This file could not be read.") + (pane.bannerErr.length ? " " + pane.bannerErr : ""))
+                            : pane.shownBanner === "unkept" ? ((pane.path.length ? qsTr("Your unsaved changes could not be read back.") : qsTr("This tab's kept text could not be read.")) + (pane.bannerErr.length ? " " + pane.bannerErr : ""))
+                            : pane.shownBanner === "canread" ? qsTr("The file can be read now. Your text here was not replaced.")
+                            : pane.shownBanner === "recovered" ? qsTr("Unsaved text brought back from an earlier session.")
+                            : pane.shownBanner === "error" ? (pane.bannerErr.length ? pane.bannerErr : qsTr("“%1” could not be read again.").arg(pane.title))
+                            : pane.shownBanner === "savefail" ? (pane.bannerErr.length ? pane.bannerErr : qsTr("“%1” could not be saved.").arg(pane.title))
                             : pane.shownBanner === "readonly" ? qsTr("You can't change this file (it is read-only). Save a copy to keep your edits.")
                             : pane.shownBanner === "latin" ? qsTr("Opened as Western (Latin-1) because it isn't UTF-8. It is saved the same way.")
                             : pane.shownBanner === "mixed" ? qsTr("This file mixed Windows and Linux line endings. It will be saved with %1.").arg(pane.eol.toUpperCase())
                             : pane.shownBanner === "large" ? qsTr("A large file: colours are off so typing stays fast.") : ""
                     }
-                    Tool { visible: pane.shownBanner === "changed"; mark: qsTr("Load theirs"); onTapped: { pane.dirty = false; pane.reload(); } }
-                    Tool { visible: pane.shownBanner === "changed"; mark: qsTr("Keep mine"); onTapped: { pane.banner = ""; pane.mtime = 0; } }
-                    Tool { visible: pane.shownBanner === "gone" || pane.shownBanner === "readonly"; mark: qsTr("Save as…"); onTapped: pane.save(true, null) }
-                    Tool { visible: pane.shownBanner === "gone"; mark: qsTr("Save again"); onTapped: { pane.mtime = 0; pane.writeTo(pane.path, true, null); } }
+                    // the tab stays dirty until the reload truly answers with theirs (loadText clears it then)
+                    Tool { visible: pane.shownBanner === "changed"; mark: qsTr("Load theirs"); onTapped: { autoSaveT.stop(); pane.reload(true); } }
+                    Tool { visible: pane.shownBanner === "changed"; mark: qsTr("Keep mine"); onTapped: pane.keepMine() }
+                    Tool { visible: pane.shownBanner === "gone" || pane.shownBanner === "readonly" || pane.shownBanner === "unread" || pane.shownBanner === "canread"; mark: qsTr("Save as…"); onTapped: pane.save(true, null) }
+                    Tool { visible: pane.shownBanner === "gone"; mark: qsTr("Save again"); onTapped: pane.writeTo(pane.path, false, null, true) }
+                    Tool { visible: pane.shownBanner === "unread" || pane.shownBanner === "error"; mark: qsTr("Try again"); onTapped: pane.reload() }
+                    Tool { visible: pane.unrestored && (pane.shownBanner === "unread" || pane.shownBanner === "unkept"); mark: pane.shownBanner === "unread" ? qsTr("Try the kept text") : qsTr("Try again"); onTapped: pane.retryRestore() }
+                    Tool { visible: pane.shownBanner === "canread"; mark: qsTr("Open it beside"); onTapped: win.openFileBeside(pane) }
+                    Tool { visible: pane.shownBanner === "savefail"; mark: qsTr("Try again"); onTapped: pane.save(false, null) }
                     Tool { visible: pane.shownBanner === "peek"; mark: qsTr("Open all of it"); tip: qsTr("This can take a few seconds"); onTapped: pane.openAll() }
                     Tool { visible: pane.shownBanner !== "peek"; icon: "x"; tip: qsTr("Dismiss"); onTapped: pane.banner = "" }
                 }

@@ -793,7 +793,7 @@ QtObject {
     property Timer _lyricPos: Timer {
         interval: 1000
         repeat: true
-        running: src.lyricLoaded && src.playing
+        running: src.lyricLoaded && src.playing && !PowerState.allScreensOff
         triggeredOnStart: true
         onTriggered: {
             src._posBase = src.positionSec();
@@ -805,7 +805,7 @@ QtObject {
     property Timer _lyricTick: Timer {
         interval: 100
         repeat: true
-        running: src.lyricLoaded && src.playing
+        running: src.lyricLoaded && src.playing && !PowerState.allScreensOff
         onTriggered: {
             const w = src._lyricUnits;
             const pos = src._posBase + (Date.now() - src._posBaseMs) / 1000;

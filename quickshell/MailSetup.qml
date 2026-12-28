@@ -179,7 +179,8 @@ ColumnLayout {
     component Title: Text { textFormat: Text.PlainText;
         color: Theme.swaTextValue
         font.family: Theme.fUiTitle
-        font.pixelSize: 22
+        font.pixelSize: Theme.typePx(26)
+        font.weight: Theme.swaHeroW(Font.Medium)
         renderType: Theme.textCrisp
         elide: Text.ElideRight
         Layout.fillWidth: true

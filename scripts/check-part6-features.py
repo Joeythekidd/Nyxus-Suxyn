@@ -6,10 +6,11 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SCRATCH = REPO / "scripts" / ".part6-check"
+SCRATCH: Path = Path()
 STORE = REPO / "quickshell" / "store-io.py"
 STORE_INSTALL = REPO / "bin" / "nyxus-store-install"
 SESSION = REPO / "bin" / "nyxus-session-layout"
@@ -131,16 +132,14 @@ def check_portal() -> None:
 
 
 def main() -> int:
-    if SCRATCH.exists():
-        shutil.rmtree(SCRATCH)
+    global SCRATCH
+    SCRATCH = Path(tempfile.mkdtemp(prefix="nyxus-part6-check-"))
     try:
-        SCRATCH.mkdir(parents=True)
         check_store()
         check_session()
         check_portal()
     finally:
-        if SCRATCH.exists():
-            shutil.rmtree(SCRATCH)
+        shutil.rmtree(SCRATCH, ignore_errors=True)
     return 0
 
 

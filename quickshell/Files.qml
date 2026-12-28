@@ -54,6 +54,10 @@ AppWindow {
     implicitWidth: 1180
     implicitHeight: 760
     minimumSize: Qt.size(900, 560)
+    // T-0317: the moon behind the corner shows down to the cards, behind the toolbar (AppWindow "the sky behind the corner")
+    skyFloor: win.headerH + win.edge + body.y + body.skyFloor - Theme.s2
+    skyCovers: body.skyCovers
+    skyKey: body.skyKey
 
     // ── sidebar data ─────────────────────────────────────────────────
     property var places: []

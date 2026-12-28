@@ -30,7 +30,7 @@ mapfile -t POOL < <(
 )
 
 if [[ ${#POOL[@]} -eq 0 ]]; then
-  notify-send -u critical "NYXUS Wallpaper" "No wallpapers found to cycle to" 2>/dev/null
+  notify-send "NYXUS Wallpaper" "No wallpapers found to cycle to" 2>/dev/null
   exit 1
 fi
 
