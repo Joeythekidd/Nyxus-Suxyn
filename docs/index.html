@@ -189,6 +189,7 @@
     /* what it is worth: large figures under a wine line */
     .nums { list-style: none; margin: 0; padding: 0; display: grid; gap: 30px clamp(14px, 2vw, 34px); grid-template-columns: 1fr; }
     @media (min-width: 700px) { .nums { grid-template-columns: repeat(3, 1fr); } }
+    #laptops .nums b { font-size: clamp(26px, 2.7vw, 44px); line-height: 1.12; }
     #bench .nums b { font-size: clamp(38px, 4.6vw, 82px); }
     .nums li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16px; line-height: 1.4; }
     .nums b { display: block; color: var(--light); font-size: clamp(40px, 5.4vw, 96px); font-weight: 600; line-height: 1; letter-spacing: -.05em; margin-left: -.03em; margin-bottom: 10px; }
@@ -369,14 +370,27 @@
     <div class="say"><h2>Bare-Metal Benchmarks (MSI).</h2>
       <p>v2.1, in development. Core i7-12700H, 8&nbsp;GB RAM, encrypted disk.</p></div>
     <ul class="nums">
-      <li><b>3–4%</b>CPU at rest (144 Hz, live sky)</li>
-      <li><b>5.02%</b>while recording the screen in 1080p</li>
+      <li><b>3.6%</b>CPU at rest, 144&nbsp;Hz, with the smoke moving</li>
+      <li><b>5.8%</b>CPU while recording the screen in 1080p</li>
       <li><b>3.01&nbsp;s</b>to the desktop, after firmware, bootloader and kernel</li>
-      <li><b>1.6&nbsp;GB/s</b>written through LUKS2 and Btrfs</li>
-      <li><b>6.1&nbsp;GB/s</b>read back, likely from memory</li>
-      <li><b>7.5&nbsp;ms</b>median answer from Hyprland. Best: 5.9&nbsp;ms</li>
+      <li><b>1.2&nbsp;GB/s</b>written through LUKS2 and Btrfs</li>
+      <li><b>2.9&nbsp;GB/s</b>read from the drive, past the memory</li>
+      <li><b>0.2&nbsp;ms</b>median answer from Hyprland</li>
     </ul>
-    <p class="small"><a href="#film">In the film</a> at 2:31. <a href="built/#bench">Every figure explained</a>.</p>
+    <p class="small">The smoke is drawn live, so the graphics chip works for it: 57% of the Intel chip at rest. Reduce motion holds the smoke still. <a href="#film">In the film</a> at 2:31. <a href="built/#bench">Every figure explained</a>.</p>
+  </div>
+</section>
+
+<section id="laptops">
+  <div class="wrap">
+    <div class="say"><h2>Installed on three real laptops.</h2>
+      <p>Each from a Nyxus image, with its own installer. Not only in a virtual machine.</p></div>
+    <ul class="nums">
+      <li><b>MSI Stealth GS77</b>Core i7-12700H, RTX&nbsp;3060, 8&nbsp;GB. Installed from the public 2.0.0 image, with the disk encrypted</li>
+      <li><b>Alienware 15</b>Ryzen&nbsp;7&nbsp;260, Radeon&nbsp;780M, RTX&nbsp;5050. Installed from an early image. Nyxus is made on it, every day</li>
+      <li><b>Lenovo IdeaPad 1</b>Ryzen&nbsp;3&nbsp;7320U, Radeon&nbsp;610M, 6&nbsp;GB usable. Installed from a 2.1 test image, with the disk encrypted</li>
+    </ul>
+    <p class="small">The smoke in the bar is hard work for a small graphics chip like the IdeaPad&rsquo;s. Reduce motion, in Settings, holds it still. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/TEST-MATRIX.md">What was tested, and where</a>.</p>
   </div>
 </section>
 
@@ -562,7 +576,7 @@
     </ul>
     <p class="small">Code and 2.0 artwork: GPL-3.0-or-later. New 2.1 artwork, names and logos: all rights reserved. More in <a href="news/">News</a> and <a href="security/">Security</a>.</p>
     <div class="shots gap">
-      <figure><div class="frame"><img src="built/msi-benchmark.jpg" alt="Live bare-metal benchmark on an MSI laptop: System Monitor on the left showing 6 percent CPU load while recording, and Ghostty terminal on the right listing 3.010 seconds to graphical.target, 5.02 percent live load and 1.6 GB/s encrypted LUKS2 write." width="1920" height="1080" loading="lazy" /></div><figcaption><strong>Live MSI benchmark.</strong> 3–4% awake idle, 1.6 GB/s LUKS2 write.</figcaption></figure>
+      <figure><div class="frame"><img src="built/msi-benchmark.jpg" alt="Benchmark on a real MSI laptop: System Monitor on the left, and in front of it a terminal listing 3.01 seconds to the desktop target, 3.6 percent processor load at rest, 5.8 percent while recording, and 1.2 GB/s written to the encrypted disk." width="1920" height="1080" loading="lazy" /></div><figcaption><strong>Live MSI benchmark.</strong> 3.6% CPU at rest, 1.2 GB/s LUKS2 write.</figcaption></figure>
       <figure><div class="frame"><img src="security/card-luks2.jpg" alt="Full-disk LUKS2 encryption on by default, with custom Secure Boot keys and TPM2 with a PIN in the server installer, beside an ASCII padlock." width="1600" height="900" loading="lazy" /></div><figcaption><strong>Full-disk encryption.</strong> LUKS2 on by default.</figcaption></figure>
       <figure><div class="frame"><img src="security/card-shield.jpg" alt="Live Shield security guardian with four watchers for downloads, autostart, open ports and USB, nine kernel protections and key-only SSH, beside an ASCII shield." width="1600" height="900" loading="lazy" /></div><figcaption><strong>Live Shield.</strong> Four watchers, nine kernel protections.</figcaption></figure>
       <figure><div class="frame"><img src="news/terminal-sky.jpg" alt="Ghostty terminal with NYXUS and its swirl pinned at the top, and a shooting-star night sky behind the text." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Terminal sky.</strong> Shooting stars and a pinned swirl.</figcaption></figure>
@@ -575,7 +589,7 @@
 <section id="get">
   <div class="wrap">
     <div class="say"><h2>Get it.</h2>
-      <p>Version 2.0.0, with public source. Early software, tested in a virtual machine and on its author&rsquo;s own laptops.</p></div>
+      <p>Version 2.0.0, with public source. Early software, tested in a virtual machine and on <a href="#laptops">its author&rsquo;s three laptops</a>.</p></div>
 
     <!-- release:image-html -->
     <div class="note">

@@ -79,15 +79,27 @@ memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in 
 | | Measured | |
 |---|---|---|
 | **Start** | 3.01 s | From the start of userspace to `graphical.target`. The firmware, the boot menu and the kernel run before that and are not in it |
-| **At rest (144 Hz, screen on)** | 3.1–4.4% CPU | Awake desktop with live sky; 1.3–1.4% on screensaver, 0.5–0.6% display off |
-| **While recording** | 5.02% CPU | A 1080p recording (VAAPI), System Monitor and the terminal running |
-| **Writing** | 1.6 GB/s | 512 MiB through LUKS2 and Btrfs, until the drive has it |
-| **Reading back** | 6.1 GB/s | The same file right after. It most likely came from memory then, so this is not the speed of the drive |
-| **Hyprland's answer** | 7.5 ms median, 5.9 ms at best | Asked with `hyprctl`, at rest |
-| **Memory at rest** | 26.7 MiB and 29.8 MiB | Hyprland; PipeWire with WirePlumber. Resident memory once settled; both need more while they work |
-| **Swap** | 0 KiB | On a fresh start |
-| **Boot image** | 154 MB → 83 MB | With only the drivers this hardware needs |
+| **At rest** | 3.6% CPU | Median of six 10 s samples (3.2 to 4.0%): nothing open, 144 Hz screen on, the smoke in the bar moving. About 0.5% with the screen off |
+| **Graphics at rest** | 57% of the Intel chip | Most of it is the smoke, worked out live. Reduce motion in Settings holds it still and brings this close to zero |
+| **While recording** | 5.8% CPU | A 1080p recording (VAAPI), System Monitor and the terminal running. The Intel chip is at 82% then |
+| **Writing** | 1.2 GB/s | 512 MiB of random data through LUKS2 and Btrfs, until the drive has it. Median of three |
+| **Reading** | 2.9 GB/s | From the drive itself, past the memory. Median of three |
+| **Hyprland's answer** | 0.2 ms | Median of 100, asked over its own socket |
+| **Memory at rest** | 3.5 of 7.4 GiB | Nothing open, after eight hours of running. The Nyxus shell holds 1.2 GiB of it |
+| **Boot image** | 154 MB → 83 MB | With only the drivers one Intel laptop needs, new in 2.1. The start above still used a larger one |
 | **Power cuts** | 7 of 7 survived | On an encrypted disk, in a virtual machine and not on this laptop |
+
+## Installed on real hardware
+
+Three laptops run Nyxus Suxyn, each installed from a Nyxus image, not only a virtual machine:
+
+| Laptop | Inside | Installed from |
+|---|---|---|
+| **MSI Stealth GS77** | Core i7-12700H, Intel graphics and RTX 3060, 8 GB | The public 2.0.0 image, with the disk encrypted. The benchmark above is this one |
+| **Alienware 15** | Ryzen 7 260, Radeon 780M and RTX 5050 | An early image of September 2026, updated since. Nyxus is made on it, every day |
+| **Lenovo IdeaPad 1** | Ryzen 3 7320U, Radeon 610M, 6 GB usable | A 2.1 test image, with the disk encrypted |
+
+The smoke in the bar is hard work for a small graphics chip like the IdeaPad's. Reduce motion in Settings holds it still.
 
 ## New in version 2.0
 
@@ -214,7 +226,7 @@ From before 2.0, and in an older look: the [tour of version 1.0](https://youtu.b
 [first Control Hub tour](https://youtu.be/duV3TDRZ49k) (0:44).
 
 **Status: early software.** It has been tested in a QEMU/KVM virtual machine (UEFI) and on its
-author's own laptops, and nowhere else (`iso-builder/RELEASE-NOTES.md`, "Known limitations"). Expect rough edges
+author's [three laptops](#installed-on-real-hardware), and nowhere else (`iso-builder/RELEASE-NOTES.md`, "Known limitations"). Expect rough edges
 on other hardware, and please report them.
 
 **Secure Boot must be off to install**: the USB image is not signed for it. Once the system is installed,

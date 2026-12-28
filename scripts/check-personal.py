@@ -25,6 +25,11 @@ PAT = re.compile("|".join([os.environ.get("NYX_PERSONAL_WORDS") or r"(?!)"] + pr
 # Machine / nickname words: a DEFAULT or user-visible string naming one of the owner's machines is a finding;
 # a code comment saying where something was measured is narrative and is not.
 SOFT = re.compile(r"\bmsi\b|\bideapad\b|\balienware\b|\bjoey", re.I)
+# The owner's own statement of what Nyxus was installed and measured on (Dec 28, 2026): the product names of the laptops may stand on these
+# public pages. Nowhere else, and PAT (names, addresses, private words) still holds there.
+HARDWARE_PAGES = {"README.md", "docs/index.html", "docs/built/index.html", "docs/details/index.html", "docs/news/index.html",
+                  "docs/help/index.html", "docs/PICTURES.md", "docs/TEST-MATRIX.md", "docs/ASSET-MANIFEST.md", "docs/ASSET-LICENCES.md"}
+HARDWARE = re.compile(r"\bmsi\b|\bideapad\b|\balienware\b", re.I)
 COMMENT = re.compile(r"^\s*(#|//|\*|/\*|\"\"\"|<!--)")
 SKIP = ("personal/", "machines/", ".preview-home/", "REDESIGN/", "archive/", "ledger-src/", "quickshell/i18n/",
         "LEDGER.md", "HEAD_REPORT.md", "HEAD_AGENT_BRIEF.md", "COMPLETE_OS_PLAN.md", "RESUME_STATE.md", "MAINTAINING.md",
@@ -60,7 +65,8 @@ def main():
         except (UnicodeDecodeError, OSError):
             continue
         for n, line in enumerate(text.split("\n"), 1):
-            hit = PAT.search(line) or (SOFT.search(line) and not COMMENT.match(line))
+            soft = HARDWARE.sub("", line) if f in HARDWARE_PAGES else line
+            hit = PAT.search(line) or (SOFT.search(soft) and not COMMENT.match(line))
             if hit and not COPYRIGHT.search(line) \
                and not any(fnmatch.fnmatch(f, g) and rx.search(line) for g, rx in allow):
                 bad += 1
