@@ -68,7 +68,7 @@ pictures of it on the [News](https://nyxussuxyn.com/news/) page.
 **In development: Nyxus Twin.** A project of its own, in pure Rust without outside crates. It rehearses an update on a throwaway,
 offline copy of a system before the real one is touched. It is in its first stage and not part of 2.1.
 
-**Licence.** Version 2.0.0 is the public source release. From v2.1 on, Nyxus Suxyn has a private licence, all rights reserved.
+**Licence.** Open source under the GNU General Public License, version 3 or later (`GPL-3.0-or-later`). The Nyxus and Nyxus Suxyn names and logos remain reserved.
 See [Licence](#licence).
 
 ## Bare-Metal Benchmarks (MSI)
@@ -348,12 +348,9 @@ help in one page.
 
 ## Licence
 
-**Version 2.0.0** is the public source release on GitHub. Its code and first-party artwork are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
+Code and first-party artwork are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
 [`LICENSE`](LICENSE) and [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) for the exceptions it records.
 Copyright (C) 2026 Joseph Anthony.
-
-**From v2.1 on**, Nyxus Suxyn has a private licence: all rights reserved. What was released as 2.0.0 keeps its licence, and
-the parts that come from other projects keep theirs.
 
 The names "Nyxus" and "Nyxus Suxyn" and their logos are the project's marks and are not covered by that licence: a
 modified version needs a name of its own. `LICENSE` has the details, and the notices of third-party code.
