@@ -734,11 +734,18 @@ them out.
 
   Pictures and films of the web site, in docs/:
 
+    docs/assets/clip-msi-benchmark.jpg
+    docs/assets/clip-msi-benchmark.mp4
     docs/assets/clip-real-idle.jpg
     docs/assets/clip-real-idle.mp4
     docs/assets/film-nyxus-2.jpg
     docs/assets/film-nyxus-2.mp4
     docs/built/msi-benchmark.jpg
+    docs/built/test-disk.jpg
+    docs/built/test-hyprland.jpg
+    docs/built/test-now.jpg
+    docs/built/test-rest.jpg
+    docs/built/test-start.jpg
     docs/news/media-equalizer.jpg
     docs/news/terminal-sky.jpg
     docs/news/wall-characters.jpg

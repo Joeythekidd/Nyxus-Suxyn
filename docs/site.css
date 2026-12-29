@@ -17,7 +17,7 @@ a:hover { text-decoration-color: var(--light); }
 a:focus-visible, summary:focus-visible { outline: 2px solid var(--light); outline-offset: 3px; border-radius: 3px; }
 .skip { position: absolute; left: -9999px; top: 0; background: var(--light); color: #000; padding: 12px 18px; font-weight: 700; z-index: 100; }
 .skip:focus { left: 0; }
-img { display: block; width: 100%; height: auto; }
+img, video { display: block; width: 100%; height: auto; }
 figure { margin: 0; }
 .wrap { width: min(1680px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
 
@@ -75,6 +75,9 @@ h3 { margin: 1.7em 0 .35em; font-size: clamp(19px, 1.5vw, 24px); font-weight: 60
 .wide { padding-top: 0; }
 .frame { border: 1px solid var(--rim); border-radius: clamp(10px, 1vw, 16px); overflow: hidden; background: #000; }
 .body figure { margin: clamp(22px, 2.2vw, 34px) 0; }
+/* a strip that plays by itself, and its still for whoever asked for less motion */
+.moves img { display: none; }
+@media (prefers-reduced-motion: reduce) { .moves img { display: block; } .moves video { display: none; } }
 figcaption { margin-top: 12px; color: var(--dim); font-size: 15px; line-height: 1.45; }
 .sub { color: var(--dim) !important; font-size: 15px; }
 

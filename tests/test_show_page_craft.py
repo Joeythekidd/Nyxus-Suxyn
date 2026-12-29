@@ -290,7 +290,7 @@ def main() -> int:
     names = [ln.strip() for ln in read("quickshell", "wallpaper-set.list").splitlines() if ln.strip() and not ln.startswith("#")]
     big = {n[len("nyxus-"):-len("-4k")] for n in names if show.image_size(REPO / "hypr" / "walls" / f"{n}.png") == (3840, 2400)}
     gallery = set(re.findall(r"craft-wall-([a-z0-9-]+)\.jpg", sky.html))
-    check(len(names) == 17 and len(big) == 12 and gallery == big and "Seventeen wallpapers come with the source. Twelve of them are 4K pictures, 3840 by 2400" in sky.text,
+    check(len(names) == 23 and len(big) == 12 and gallery == big and "Twenty-three wallpapers come with the source. Twelve of them are 4K pictures, 3840 by 2400" in sky.text,
           "the gallery shows each 4K wallpaper of the set, and the page counts the set right", f"{len(names)} in the set; {sorted(gallery ^ big)}")
     manifest = re.sub(r"\s+", " ", read("docs", "ASSET-MANIFEST.md"))
     check("no photograph or stock art was used" in manifest and "their scene harnesses are not committed" in manifest and "cannot be rebuilt from the source alone" in sky.text,
@@ -313,7 +313,7 @@ def main() -> int:
     check(f"Settings has {pages_shown} pages" in windows.text and f"{pages_shown} Settings pages" in windows.text and "36 of them were corrected" in windows.text
           and (REPO / "tests" / "test_settings_truth_audit.py").is_file(), "the Settings page count is the catalog's, and the audit's test is in the tree")
     wall = read("quickshell", "SetPageWallpaper.qml")
-    check('heading: qsTr("Desktop sky")' in wall and "saver_on" in wall and "All seventeen are on one page" in sky.text, "the sky, the picture and the screensaver are set on the Wallpaper page")
+    check('heading: qsTr("Desktop sky")' in wall and "saver_on" in wall and "All twenty-three are on one page" in sky.text, "the sky, the picture and the screensaver are set on the Wallpaper page")
 
     # ── safety ────────────────────────────────────────────────────────────────────────────────────────────────────────
     rules = {}

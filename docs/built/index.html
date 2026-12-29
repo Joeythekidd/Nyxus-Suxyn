@@ -53,6 +53,17 @@
     <figcaption>The desktop, taken apart: the sky, the widgets, a window, Start and the bar.</figcaption></figure>
   </div>
 </section>
+<section id="proud">
+  <div class="wrap line">
+    <h2>What we are proud of</h2>
+    <ul class="cards four">
+      <li><a href="#smoke"><div class="frame"><img src="../assets/shot-start.jpg" alt="Start open on the desktop, a panel of black glass above the bar, with the dark smoke in the glass below it." width="1600" height="1000" loading="lazy" /></div><b>One look, everywhere</b><span>Start, the bar, 58 Settings pages and 17 apps share the same black glass.</span></a></li>
+      <li><a href="../news/"><div class="frame"><img src="../news/terminal-sky.jpg" alt="The terminal with NYXUS and its swirl pinned at the top, and a night sky with shooting stars behind the text." width="1600" height="1000" loading="lazy" /></div><b>A terminal under the stars</b><span>Shooting stars pass behind your words while you work.</span></a></li>
+      <li><a href="../news/"><div class="frame"><img src="../news/wall-characters.jpg" alt="A black hole with a glowing ring, drawn entirely in small characters, as the wallpaper above the bar." width="1600" height="1000" loading="lazy" /></div><b>Skies made of letters</b><span>Six wallpapers in 4K. Come close, and every star is a character.</span></a></li>
+      <li><a href="../details/#apps"><div class="frame"><img src="../news/media-equalizer.jpg" alt="The equalizer in Media: a white curve over ten bands, with a grid of presets beside it." width="1600" height="1000" loading="lazy" /></div><b>Sound you can shape</b><span>A media engine of our own, with a 10-band equalizer and a peak limiter.</span></a></li>
+    </ul>
+  </div>
+</section>
 <section id="layers">
   <div class="wrap two">
     <h2>Layer by layer</h2>
@@ -117,6 +128,24 @@
     </div>
   </div>
 </section>
+<section id="smoke">
+  <div class="wrap two">
+    <h2>How the smoke was made</h2>
+    <div class="body">
+      <p>The smoke in the bar is not a video and not a loop. It is a real fluid, worked out on the graphics card while you look. Point at the bar, and you push it.</p>
+      <figure><div class="frame moves"><img src="../assets/shot-bar-swirl.jpg" alt="The bar, a strip of dark glass with soft, matte smoke in black and dark wine drifting through it." width="1920" height="92" loading="lazy" /><video src="../assets/clip-bar-swirl.mp4" poster="../assets/shot-bar-swirl.jpg" width="1920" height="92" autoplay loop muted playsinline preload="metadata" aria-label="Eight seconds of the bar: soft, matte smoke in black and dark wine lies in the glass, and trails after the pointer as it glides along."></video></div>
+      <figcaption>Eight seconds of the bar, with the pointer moving through it.</figcaption></figure>
+      <dl class="rows">
+        <div><dt>Where it began</dt><dd>As a port of Pavel Dobryakov&rsquo;s open WebGL fluid simulation. It was then rebuilt for this desktop, and his licence is kept in the source.</dd></div>
+        <div><dt>Thirteen tries</dt><dd>We drew the same flow in thirteen ways, side by side. Black smoke won: you see it by the light it blocks.</dd></div>
+        <div><dt>Ten stages</dt><dd>Each step of the fluid goes through ten stages, and one more pass draws it. Pressure alone is solved in 22 rounds.</dd></div>
+        <div><dt>Made lighter</dt><dd>Those 22 rounds now run in 6 passes. A test compares the result with the long way, bit for bit.</dd></div>
+        <div><dt>From silk to matte</dt><dd>It once shone like silk. Now the wine colour sits in the smoke itself, wide and quiet.</dd></div>
+      </dl>
+      <p>Every stage, with the code behind it, is in <a href="#craft">A closer look</a>.</p>
+    </div>
+  </div>
+</section>
 <section id="checked">
   <div class="wrap two">
     <h2>Checked three times</h2>
@@ -158,8 +187,8 @@
     <h2>Bare-Metal Benchmarks (MSI)</h2>
     <div class="body">
       <p>Version 2.1, measured on a real laptop on December 28, 2026, the day it came out. It has an Intel Core i7-12700H, an RTX 3060, 8 GB of memory and an NVMe drive. The whole disk is encrypted with LUKS2.</p>
-      <figure><img src="msi-benchmark.jpg" alt="The desktop of the MSI laptop during the test. System Monitor stands on the left; in front of it a terminal under a night sky lists the results: 3.01 seconds to the desktop target, 3.6 percent processor load and 57 percent graphics at rest, 5.8 and 82 percent while recording, 1.2 gigabytes a second written and 2.9 read, and an answer from Hyprland in 0.2 milliseconds." width="1920" height="1080" loading="lazy" />
-      <figcaption>The test, as it ran. You can watch it <a href="../#film">in the film</a>, at 2:31.</figcaption></figure>
+      <figure><div class="frame"><video src="../assets/clip-msi-benchmark.mp4" poster="../assets/clip-msi-benchmark.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-label="Twenty seconds of the benchmark on the MSI laptop, without sound. System Monitor runs on the left. In front of it a terminal prints the results one after another, while smoke drifts through the bar below."></video></div>
+      <figcaption>The whole test, 20 seconds, no sound. <a href="#tested">Step by step below</a>, and <a href="../#film">in the film</a> at 2:31.</figcaption></figure>
       <dl class="rows">
         <div><dt>Start</dt><dd>3.01 s from the start of userspace to <code>graphical.target</code>, the desktop. <small>The firmware, the boot menu and the kernel run before that and are not in this number. With all of them, the time you type the disk passphrase included, this start took 1 min 18 s; the laptop&rsquo;s own firmware took 33 s of it.</small></dd></div>
         <div><dt>At rest</dt><dd>3.6% processor load: the median of six samples of 10 s, from 3.2 to 4.0%. Nothing was open, the 144 Hz screen was on and the smoke was moving. <small>With the screen off it is about 0.5%.</small></dd></div>
@@ -172,6 +201,34 @@
         <div><dt>Boot image</dt><dd>83 MB with only the drivers one Intel laptop needs. It was 154 MB. <small>A test of the smaller image that comes with 2.1; the start above still used a larger one.</small></dd></div>
         <div><dt>Power cuts</dt><dd>7 of 7 survived, on an encrypted disk. <small>This one was tested in a virtual machine, not on the laptop.</small></dd></div>
       </dl>
+    </div>
+  </div>
+</section>
+<section id="tested">
+  <div class="wrap two">
+    <h2>How we tested it</h2>
+    <div class="body">
+      <p>We did not want numbers from a virtual machine. So we put Nyxus Suxyn on a real MSI laptop, encrypted the whole disk and recorded the screen. These are the five steps, cut from <a href="#bench">that recording</a>.</p>
+      <h3>1. The start</h3>
+      <p>The system keeps its own record of every start. We read the times from there.</p>
+      <figure><div class="frame"><img src="test-start.jpg" alt="From the test: desktop target 3.01 seconds from the start of userspace; the whole start 1 minute 18 seconds, with 33.3 seconds of firmware and 27.1 seconds of boot menu and unlock." width="860" height="88" loading="lazy" /></div></figure>
+      <h3>2. At rest</h3>
+      <p>Every window closed, the screen on, the smoke moving. We measured six times, ten seconds each, and took the middle.</p>
+      <figure><div class="frame"><img src="test-rest.jpg" alt="From the test, at rest: processor 3.6 percent, from 3.2 to 4.0; graphics 57 percent of the Intel chip; memory 3.5 of 7.4 gibibytes." width="860" height="106" loading="lazy" /></div></figure>
+      <h3>3. At work</h3>
+      <p>Then we opened System Monitor and a terminal, started a 1080p recording and measured again.</p>
+      <figure><div class="frame"><img src="test-now.jpg" alt="From the test, while recording in 1080p with System Monitor and the terminal open: processor 5.8 percent, graphics 82 percent." width="860" height="86" loading="lazy" /></div></figure>
+      <h3>4. The encrypted disk</h3>
+      <p>We wrote 512 MiB of random data and waited until the drive really had it. Then we read it back past the memory. Three times each, and the middle counts.</p>
+      <figure><div class="frame"><img src="test-disk.jpg" alt="From the test, the encrypted disk with LUKS2 and Btrfs: 1.2 gigabytes a second written, 2.9 gigabytes a second read." width="860" height="88" loading="lazy" /></div></figure>
+      <h3>5. Hyprland</h3>
+      <p>Last, we asked the compositor 100 questions while the screen was still being recorded. The middle answer took 0.2 ms.</p>
+      <figure><div class="frame"><img src="test-hyprland.jpg" alt="From the test: Hyprland answers in 0.2 milliseconds, the middle of 100 questions asked over its socket." width="860" height="66" loading="lazy" /></div></figure>
+      <h3>And we pulled the plug</h3>
+      <p>In a virtual machine, we cut the power seven times in the middle of a kernel update. Four of the cuts hit the repair itself. The desktop came back all seven times.</p>
+      <figure><div class="frame"><img src="../security/card-powercut.jpg" alt="Power-cut-safe kernel updates: seven of seven cuts survived on an encrypted disk in a virtual machine, four of them mid-repair, beside a ringed planet drawn in characters." width="1600" height="900" loading="lazy" /></div>
+      <figcaption>Seven cuts, seven times back to the desktop.</figcaption></figure>
+      <p class="sub">The screen says &ldquo;in development&rdquo; because we measured a 2.1 build on the day of the release, before the final image was signed.</p>
     </div>
   </div>
 </section>
@@ -203,7 +260,7 @@
     <a href="../story/">Story</a>
     <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">Source</a>
   </nav>
-    <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented.</p>
+    <p>The pictures show the real system in a closed demo session. The names, the files and the computer in them are invented. The benchmark is the exception: it ran on a real laptop.</p>
     <p>Created by Joseph Anthony. Copyright &copy; 2026 Joseph Anthony. Code, and the artwork released with 2.0: GPL-3.0-or-later. Artwork new in 2.1, names and logos: all rights reserved. See the <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a>.</p>
     <p>This page runs no script, loads nothing from anywhere else and stores nothing.</p>
   </div>

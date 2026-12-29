@@ -1121,7 +1121,7 @@ def made(name, src, tree, out):
         return "ok" if dst.stat().st_size < 5 * 1000 * 1000 else "over 5 MB"
     im = Image.open(src).convert("RGB").resize((1280, 640), Image.LANCZOS)
     pen = ImageDraw.Draw(im)
-    for text, size, weight, top in (("VERSION 2.0", 28, 400, 146), ("NYXUS SUXYN", 78, 700, 186), ("A GLASS DESKTOP ON ARCH LINUX", 28, 400, 300)):
+    for text, size, weight, top in (("VERSION 2.1", 28, 400, 146), ("NYXUS SUXYN", 78, 700, 186), ("A GLASS DESKTOP ON ARCH LINUX", 28, 400, 300)):
         face = ImageFont.truetype(str(tree / "fonts" / "nyxus" / "Orbitron.ttf"), size)
         face.set_variation_by_axes([weight])
         pen.text((78, top), text, font=face, fill=(255, 255, 255))

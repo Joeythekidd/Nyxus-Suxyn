@@ -20,7 +20,8 @@ Every file in `docs/assets/`, for whoever takes it again. The names stay: the pa
   `shot-curtain.jpg` is a screen of the finished image, installed in an empty virtual machine at 1920×1200.
   `clip-earth.mp4` is drawn by `docs/dev/draw-boot-clip.py` from the boot theme's own files. `craft-black-glass.jpg` and
   `craft-star-zoom.png` are older; what they show has not changed since. `clip-real-idle.mp4` and its still `clip-real-idle.jpg`
-  are recorded directly on a real bare-metal laptop (12th Gen Intel Core i7-12700H, 8 GB RAM), unedited, with no sound.
+  are recorded directly on a real bare-metal laptop (12th Gen Intel Core i7-12700H, 8 GB RAM), unedited, with no sound. So are
+  `clip-msi-benchmark.mp4` and its still, on the day 2.1 came out.
 - **While System Monitor is filmed the computer really works**: its load is that of the session itself. The processor's time spent on
   anything outside the session is not shown to it as the demo user's.
 - **When a page's words describe a picture** (the `alt` text and the line under it), change them together with the picture.
@@ -111,6 +112,8 @@ below is one of Every detail; "front" means the front page as well, or only.
 | `clip-bar-swirl.mp4` | Eight seconds, no music: the pointer glides along the bar and back, and the paint trails after it. | Bar, front | `quickshell/Bar.qml` `quickshell/Swirl.qml` `quickshell/shaders/swirl_*.frag` |
 | `clip-real-idle.mp4` | Twenty-three seconds, unedited, no sound, on a real bare-metal laptop (12th Gen Intel Core i7-12700H, 8 GB RAM): live desktop with five-layer glass, Navier-Stokes bar swirls and System Monitor holding 4–5% CPU (avg 4%) and 3.7 GiB memory (0 swap) while recording at 1080p. | On real hardware (front) | `quickshell/Sysmon.qml` `quickshell/Bar.qml` `quickshell/Swirl.qml` |
 | `clip-real-idle.jpg` | A still of `clip-real-idle.mp4`, 1920×1080. | On real hardware (front) | `docs/assets/clip-real-idle.mp4` |
+| `clip-msi-benchmark.mp4` | Twenty seconds, no sound, of the benchmark on the same real laptop (28 December 2026): System Monitor on the left, and in front of it a terminal that prints the start, the load at rest and while recording, the encrypted disk and Hyprland's answer. | Bare-Metal Benchmarks (front), How it's built | `quickshell/Sysmon.qml` `quickshell/Bar.qml` `quickshell/Swirl.qml` |
+| `clip-msi-benchmark.jpg` | A still of `clip-msi-benchmark.mp4`, 1920×1080, with every result on it. | Bare-Metal Benchmarks (front), How it's built | `docs/assets/clip-msi-benchmark.mp4` |
 
 ## The films (their stills also in `README.md`)
 
@@ -180,5 +183,5 @@ The glass and the stars are the shaders' own output, the wallpapers are the file
 
 | File | Must show | Where | What it depends on |
 |---|---|---|---|
-| `social-cover.png` | The share picture, 1280×640: the desktop on a screen twice as wide as it is high, with the name and "Version 2.0" over it. The page names it as `og:image`; it is also the picture to set as the repository's social preview. | the head of both pages | `docs/assets/shot-desktop.jpg` |
+| `social-cover.png` | The share picture, 1280×640: the desktop on a screen twice as wide as it is high, with the name and "Version 2.1" over it. The page names it as `og:image`; it is also the picture to set as the repository's social preview. | the head of both pages | `docs/assets/shot-desktop.jpg` |
 | `../readme/moving-settings.webp` | The README's moving picture, in `docs/readme/`: `clip-settings-walk.mp4` as an animated WebP, 1000 px wide, under 5 MB. | the README | `docs/assets/clip-settings-walk.mp4` |

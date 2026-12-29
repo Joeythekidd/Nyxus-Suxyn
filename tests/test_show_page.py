@@ -451,8 +451,8 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
         if not said_len or abs(int(said_len[1]) * 60 + int(said_len[2]) - secs) > 1:
             click_bad.append(f"{name}: the page gives its length as {said_len and said_len[0][:20]}, it is {secs:.1f} s")
     shown.update(f"assets/{n}{e}" for n in click_names for e in (".mp4", ".jpg"))
-    check(click_names == ["clip-real-idle"] and not click_bad and 'id="real-idle"' in front and 'href="details/#real-idle"' in front,
-          "the real-hardware idle clip is a small silent MP4 beside the page with its 1080p still, described, with its true length, and loads only when asked",
+    check(click_names == ["clip-real-idle", "clip-msi-benchmark"] and not click_bad and 'id="real-idle"' in front and 'href="details/#real-idle"' in front,
+          "the two clips from a real laptop, at rest and in the benchmark, are small silent MP4s beside the page with their 1080p stills, described, with their true lengths, and load only when asked",
           "\n     ".join(click_bad))
     film_bad, film_names = film_checks(front, films)
     shown.update(f"assets/{n}{e}" for n in film_names for e in (".mp4", ".jpg"))

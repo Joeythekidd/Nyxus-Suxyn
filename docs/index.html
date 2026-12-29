@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
   <title>Nyxus Suxyn: a complete desktop operating system on Arch Linux</title>
-  <meta name="description" content="Nyxus Suxyn is a complete desktop operating system built on Arch Linux, Hyprland, Qt 6 and Quickshell: 17 native apps and 58 Settings pages in black glass." />
+  <meta name="description" content="Nyxus Suxyn 2.1 is a complete desktop operating system built on Arch Linux, Hyprland, Qt 6 and Quickshell: 17 native apps and 58 Settings pages in black glass." />
   <meta name="theme-color" content="#030203" />
   <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
   <meta property="og:type" content="website" />
@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
-  <meta property="og:image:alt" content="The Nyxus Suxyn desktop: a starry sky, widgets on the right and the bar along the bottom, with the name Nyxus Suxyn 2.0 over it." />
+  <meta property="og:image:alt" content="The Nyxus Suxyn desktop: a starry sky, widgets on the right and the bar along the bottom, with the name Nyxus Suxyn and Version 2.1 over it." />
   <meta property="og:url" content="https://nyxussuxyn.com/" />
   <meta property="og:video" content="https://nyxussuxyn.com/assets/film-nyxus-2.mp4" />
   <meta property="og:video:type" content="video/mp4" />
@@ -190,6 +190,7 @@
     .nums { list-style: none; margin: 0; padding: 0; display: grid; gap: 30px clamp(14px, 2vw, 34px); grid-template-columns: 1fr; }
     @media (min-width: 700px) { .nums { grid-template-columns: repeat(3, 1fr); } }
     #laptops .nums b { font-size: clamp(26px, 2.7vw, 44px); line-height: 1.12; }
+    #bench .film { margin-bottom: clamp(28px, 3vw, 52px); }
     #bench .nums b { font-size: clamp(38px, 4.6vw, 82px); }
     .nums li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--label); font-size: 16px; line-height: 1.4; }
     .nums b { display: block; color: var(--light); font-size: clamp(40px, 5.4vw, 96px); font-weight: 600; line-height: 1; letter-spacing: -.05em; margin-left: -.03em; margin-bottom: 10px; }
@@ -368,7 +369,10 @@
 <section id="bench">
   <div class="wrap">
     <div class="say"><h2>Bare-Metal Benchmarks (MSI).</h2>
-      <p>Version 2.1. Core i7-12700H, 8&nbsp;GB RAM, encrypted disk.</p></div>
+      <p>Version 2.1. Core i7-12700H, 8&nbsp;GB RAM, encrypted disk. The smoke moves all the while, and the processor hardly notices.</p></div>
+    <div class="frame film" data-say="Watch the test" data-len="0:20, no sound"><video class="clip-v" src="assets/clip-msi-benchmark.mp4" poster="assets/clip-msi-benchmark.jpg" width="1920" height="1080"
+        controls playsinline preload="none"
+        aria-label="Twenty seconds of the benchmark on a real MSI laptop, without sound. System Monitor runs on the left, and in front of it a terminal prints the results one after another while smoke drifts through the bar."></video></div>
     <ul class="nums">
       <li><b>3.6%</b>CPU at rest, 144&nbsp;Hz, with the smoke moving</li>
       <li><b>5.8%</b>CPU while recording the screen in 1080p</li>
@@ -377,7 +381,7 @@
       <li><b>2.9&nbsp;GB/s</b>read from the drive, past the memory</li>
       <li><b>0.2&nbsp;ms</b>median answer from Hyprland</li>
     </ul>
-    <p class="small">The smoke is drawn live, so the graphics chip works for it: 57% of the Intel chip at rest. Reduce motion holds the smoke still. <a href="#film">In the film</a> at 2:31. <a href="built/#bench">Every figure explained</a>.</p>
+    <p class="small">The smoke is drawn live, so the graphics chip works for it: 57% of the Intel chip at rest. Reduce motion holds the smoke still. <a href="#film">In the film</a> at 2:31. <a href="built/#bench">Every figure explained</a>, and <a href="built/#tested">how we tested it</a>.</p>
   </div>
 </section>
 
@@ -498,7 +502,7 @@
 <section id="bar">
   <div class="wrap">
     <div class="say"><h2>Smoke in the bar.</h2>
-      <p>A real fluid, solved on your graphics card. Point at it, and it moves.</p></div>
+      <p>Not a video. A real fluid, solved on your graphics card. Point at it, and it moves. <a href="built/#smoke">How it was made</a>.</p></div>
   </div>
   <div class="strip"><video data-late src="assets/clip-bar-swirl.mp4" poster="assets/shot-bar-swirl.jpg" width="1920" height="92"
       loop muted playsinline preload="none"
