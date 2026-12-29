@@ -11,6 +11,9 @@ Nyxus Suxyn is a complete Linux desktop operating system: Arch Linux, the Hyprla
 written with Qt 6 and Quickshell (bar, Start menu, lock screen, Settings, widgets), 17 apps of its own and a Calamares installer, all
 baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland system you already have.
 
+I've been building this since April 2026, using my own skills + AI. It grew out of an earlier build, NyX OS. This version was started in
+August 2026, and the public code starts with version 2.0, on December 27, 2026.
+
 ## What it has
 
 | | |
@@ -101,7 +104,7 @@ Three laptops run Nyxus Suxyn, each installed from a Nyxus image, not only a vir
 
 | Laptop | Inside | Nyxus since | Installed from |
 |---|---|---|---|
-| **MSI Stealth GS77** | Core i7-12700H, Intel graphics and RTX 3060, 8 GB | Fall 2026 | The public 2.0.0 image, with the disk encrypted. The benchmark above is this one |
+| **MSI Stealth GS77** | Core i7-12700H, Intel graphics and RTX 3060, 8 GB | April 2026, first as NyX OS | The public 2.0.0 image, with the disk encrypted. The benchmark above is this one |
 | **Alienware 15** | Ryzen 7 260, Radeon 780M and RTX 5050, 24 GB | September 2026 | An early image of September 2026, updated since. Nyxus is made on it, every day |
 | **Lenovo IdeaPad 1** | Ryzen 3 7320U, Radeon 610M, 6 GB usable | December 28, 2026 | A 2.1 test image, with the disk encrypted |
 
@@ -366,6 +369,18 @@ help in one page.
 | [`docs/dev/BUILDING.md`](docs/dev/BUILDING.md), [`docs/dev/REPO-OVERVIEW.md`](docs/dev/REPO-OVERVIEW.md) | Building from source; what is where |
 | [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) | Where every bundled image, sound and icon came from |
 
+## Help out
+
+Nyxus Suxyn is free. If you like it and want to help, here is what helps the most:
+
+- **Try it** and tell me how it runs on your computer.
+- **Found a bug?** [Open an issue](https://github.com/Joeythekidd/Nyxus-Suxyn/issues). Say which computer you have and what you did right before it happened.
+- **Found a security problem?** Please report it privately: [`SECURITY.md`](SECURITY.md) says how.
+- **Got an idea or a question?** Post it in [Discussions](https://github.com/Joeythekidd/Nyxus-Suxyn/discussions).
+- **Tell a friend**, or give it a star.
+
+Every bug you report makes it better for the next person. Thank you!
+
 ## Licence
 
 Code and the first-party artwork released with version 2.0 are under the GNU General Public License, version 3 or later (GPL-3.0-or-later); see
@@ -375,7 +390,7 @@ Copyright (C) 2026 Joseph Anthony.
 First-party artwork new in v2.1 onward (such as the six 4K character wallpapers and new v2.1 cosmic art), together with the names "Nyxus" and "Nyxus Suxyn" and their logos, are all rights reserved and are not covered by that licence: a
 modified version needs a name and branding of its own. `LICENSE` has the details, and the notices of third-party code.
 
-Created by Joseph Anthony.
+Made by Joseph Anthony, with the help of AI.
 
 Shared as-is, without warranty. The ISO and installer install an operating system and modify the boot
 chain: use them deliberately, and back up first.

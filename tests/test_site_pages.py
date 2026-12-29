@@ -444,7 +444,7 @@ class Story(unittest.TestCase):
         "The hardest part",
         "I was learning it while I was building it. Every time I got one thing working, there was something new I had to understand first. It's hard to put into words, but that was the hardest part: building something and learning how to build it, at the same time.",
         "Where it is now",
-        "I built Nyxus Suxyn over the last year, with the help of AI. It's still growing, and there will always be something to make better.",
+        "I've been building Nyxus Suxyn since April 2026, using my own skills + AI. It's still growing, and there will always be something to make better.",
         "It's free. Try it, look around, and tell me what you think.",
         "Joseph Anthony",
     )
