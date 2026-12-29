@@ -47,7 +47,10 @@ The black glass is what you see first. This is what works underneath it:
 | **Text Editor, Reader, Archive, Calculator, Screenshot, Help** | The small ones that are always needed |
 | **Terminal** | Ghostty, in the colours of the desktop |
 | **Desktop** | Seven widgets in three styles, 4K wallpapers, two screensavers and a lock screen with the Earth in real daylight |
-| **A way back** | Btrfs and Snapper keep a restore point for each update, and you can undo just that update |
+| **Accessibility** | Text up to 130%, high contrast, less motion, less transparency, filters for three kinds of colour blindness, zoom with Super + Alt + scroll, an on-screen keyboard, mono sound and the Orca screen reader. All on one page in Settings |
+| **Gaming** | Game Mode (Super + Alt + G) silences notifications, sets blur, shadows and animations aside, and asks for full power. When it ends, your own settings come back. GameMode, MangoHud and gamescope are included. Steam is in the Store |
+| **A second kernel** | The long-term kernel is installed beside the newest one |
+| **A way back** | Btrfs and Snapper keep a restore point for each update, and you can undo just that update. The boot menu lists the restore points too |
 | **Protection** | LUKS2 disk encryption, a firewall, AppArmor, signed packages, Secure Boot with your own keys, no telemetry |
 
 ## What it is built with
