@@ -172,7 +172,7 @@ class EveryPage(unittest.TestCase):
                         self.assertIn(m[2], heads, href)
                     continue
                 if re.match(r"(https?|mailto):", href):
-                    self.assertRegex(href, r"^(%s(#readme|/issues|/security/advisories/new)?$|https://(download\.)?nyxussuxyn\.com/|https://www\.youtube\.com/@NyxusSuxyn$|https://joeythekidd\.github\.io/Nyxus-Control-Hub/$|mailto:Nyxus\.Suxyn@gmail\.com$)" % re.escape(GH))
+                    self.assertRegex(href, r"^(%s(#readme|/issues|/discussions|/security/advisories/new)?$|https://(download\.)?nyxussuxyn\.com/|https://www\.youtube\.com/@NyxusSuxyn$|https://joeythekidd\.github\.io/Nyxus-Control-Hub/$|mailto:Nyxus\.Suxyn@gmail\.com$)" % re.escape(GH))
                     continue
                 part, _, name = href.partition("#")
                 target = (p.path.parent / part).resolve() if part else p.path

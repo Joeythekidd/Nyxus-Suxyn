@@ -13,9 +13,8 @@ you when something **new** happens that you should know about. It has four watch
 The first look at each one only learns what is there. After that, anything new is written to a log and shown once: what it
 is, where it is, why it matters and what you can do.
 
-This page says what it reports and how to answer, how it is built and what that costs, what it cannot tell you, and what is
-proposed for the v2.0 image. **Nothing starts it by itself yet.** That needs a file in `systemd/`, which the owner decides
-on in a separate ticket ([below](#proposed-for-the-v20-image-lock-system-owner-approval-needed)).
+This page says what it reports and how to answer, how it is built and what that costs, what it cannot tell you, and how it
+starts. **From version 2.1 on it starts by itself** when you sign in ([below](#how-it-starts)).
 
 ## The rules it keeps
 
@@ -416,11 +415,11 @@ To make it forget everything, delete the folder. It learns the computer again, a
 
 ---
 
-## Proposed for the v2.0 image (`[LOCK: SYSTEM]`: owner approval needed)
+## How it starts
 
-Nothing in this part is in the tree. Two changes make the guardian start for every person who signs in.
+Two files make the guardian start for every person who signs in. Both came with version 2.1.
 
-**1. A new file, `systemd/user/nyxus-shieldd.service`:**
+**1. The unit, `systemd/user/nyxus-shieldd.service`:**
 
 ```ini
 [Unit]
@@ -432,19 +431,31 @@ ConditionUser=!@system
 ConditionPathExists=!%h/.config/nyxus/shieldd.disabled
 # not on the live medium: there is nothing to compare with
 ConditionPathExists=!/run/archiso
+# a computer without the program skips this, instead of failing at every sign-in
+ConditionFileIsExecutable=/usr/local/bin/nyxus-shieldd
 
 [Service]
-Type=simple
+Type=exec
 ExecStart=/usr/local/bin/nyxus-shieldd --daemon
+ExecReload=/usr/bin/kill -HUP $MAINPID
 Restart=always
+# 10 seconds at first, then longer each time, up to 10 minutes: one that cannot start must not fill the journal
 RestartSec=10
+RestartSteps=6
+RestartMaxDelaySec=600
 # 3: one is running already
 RestartPreventExitStatus=3
+# only the guardian is told to stop; it ends its own helpers, and writes down that it stopped
+KillMode=mixed
+TimeoutStopSec=15
+UMask=0077
 Nice=5
 TasksMax=64
 # the guardian needs 12 MB; clamscan, when it is switched on, needs 1 GB
 MemoryMax=2G
 OOMPolicy=continue
+# No Protect...= or Private...= line here: in a user's service they need a user namespace, and from inside one the
+# kernel does not say which program has a port. The guardian holds itself with Landlock instead.
 NoNewPrivileges=true
 RestrictAddressFamilies=AF_UNIX AF_NETLINK
 RestrictNamespaces=true
@@ -459,9 +470,9 @@ StandardError=journal
 WantedBy=default.target
 ```
 
-**2. One more line in `systemd/user-preset/80-nyxus.preset`:** `enable nyxus-shieldd.service`
+**2. A line in `systemd/user-preset/80-nyxus.preset`:** `enable nyxus-shieldd.service`
 
-`iso-builder/build-iso.sh` needs no change: it already copies `bin/` and `systemd/user/`, and enables what the preset lists.
+`iso-builder/build-iso.sh` copies `bin/` and `systemd/user/`, and enables what the preset lists.
 
 **Do not add `ProtectSystem=`, `ProtectHome=`, `PrivateTmp=` or any other `Protect…=` or `Private…=` line.** In a user's own
 service these need a user namespace, and from inside one the kernel does not say which program has a port. The guardian would

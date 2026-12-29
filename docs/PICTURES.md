@@ -14,7 +14,9 @@ Every file in `docs/assets/`, for whoever takes it again. The names stay: the pa
   Settings are 2400×1376, their clips 2000×1146, and a close-up has twice the pixels of its place in the window, which the front page names in
   `data-at`. A clip is a silent MP4 of at most 3 MB, a film an MP4 with sound of at most 17 MB. No metadata. A picture that shows less than its
   row says is not done.
-- **Taken for 2.0** (December 2026, by the script): every row below but these. The clips and stills of System Monitor, Hardware, the
+- **Taken for 2.1** (28 December 2026): the desktop, the bar, the pages of Settings, Hardware, System Monitor, the walk through Settings, and the
+  apps that carry a picture in characters in their corner. The rest was taken for 2.0 and has not changed since.
+- **Where they come from:** by the script, every row below but these. The clips and stills of System Monitor, Hardware, the
   widgets and the walk through Settings, and `shot-lock.jpg`, and the clip and still of the bar with music are cut from the takes of the film, made in the same session on a 4K screen.
   `shot-login.jpg` is the shipped sign-in screen in that session, with a stand-in where the password is checked.
   `shot-curtain.jpg` is a screen of the finished image, installed in an empty virtual machine at 1920×1200.
@@ -22,6 +24,10 @@ Every file in `docs/assets/`, for whoever takes it again. The names stay: the pa
   `craft-star-zoom.png` are older; what they show has not changed since. `clip-real-idle.mp4` and its still `clip-real-idle.jpg`
   are recorded directly on a real bare-metal laptop (12th Gen Intel Core i7-12700H, 8 GB RAM), unedited, with no sound. So are
   `clip-msi-benchmark.mp4` and its still, on the day 2.1 came out.
+- **Killed on the same laptop**: `docs/built/clip-msi-crash.mp4` and its still, 28 December 2026, 10:07 PM, a recording of the
+  laptop's own screen (wf-recorder). `kill -9` ends the desktop shell while a job counts in a terminal; it is back after 5.8 seconds.
+  No cuts, nothing sped up. The picture moves closer for some seconds, which keeps the town in the clock widget out of it. Two
+  other tries that evening took 5.9 seconds, and 7.7 when it was killed again after about a minute.
 - **While System Monitor is filmed the computer really works**: its load is that of the session itself. The processor's time spent on
   anything outside the session is not shown to it as the demo user's.
 - **When a page's words describe a picture** (the `alt` text and the line under it), change them together with the picture.
@@ -86,7 +92,7 @@ below is one of Every detail; "front" means the front page as well, or only.
 | `shot-settings-storage.jpg` | Settings > Storage: the drive and how full it is. | Settings | `quickshell/SetPageStorage.qml` `quickshell/SetCard.qml` `quickshell/Settings.qml` |
 | `shot-settings-usb.jpg` | Settings > USB & removable devices: three devices on the line, one stick with two parts. | Settings | `quickshell/SetPageUsb.qml` `quickshell/SetCard.qml` `quickshell/Settings.qml` |
 | `shot-settings-notifications.jpg` | Settings > Notifications, headed "Nothing is waiting". | Settings | `quickshell/SetPageNotifications.qml` `quickshell/SetCard.qml` `quickshell/Settings.qml` |
-| `shot-settings-walk.jpg` | The first of the five pages in `clip-settings-walk.mp4`, 2400×1376: its still. | Settings, front | `quickshell/Settings.qml` `quickshell/SetPageAppearance.qml` |
+| `shot-settings-walk.jpg` | The first of the four pages in `clip-settings-walk.mp4`, 2400×1376: its still. | Settings, front | `quickshell/Settings.qml` `quickshell/SetPageStorage.qml` `quickshell/AppCornerArt.qml` |
 
 ## The clips
 
@@ -94,7 +100,7 @@ below is one of Every detail; "front" means the front page as well, or only.
 |---|---|---|---|
 | `clip-earth.mp4` | The boot theme's loop of ninety frames, twice, drawn by the theme's own script. | Power on, front | `boot/plymouth/nyxus-earth` `boot/render-earth-v6.py` |
 | `clip-sky.mp4` | Six seconds of a 960×600 piece of the live sky at its real size, with nothing in front of it. | The look | `quickshell/Headliner.qml` `quickshell/shaders/headliner.frag` |
-| `clip-settings-walk.mp4` | Eleven seconds: five pages of Settings (Appearance, Wallpaper, Storage, Printers & scanners, USB & removable devices), each once it has loaded, one fading into the next and the last into the first. | Settings, front | `quickshell/Settings.qml` `quickshell/SetPagePrinters.qml` `quickshell/SetPageStorage.qml` `quickshell/SetPageUsb.qml` |
+| `clip-settings-walk.mp4` | Eleven seconds: four pages of Settings (Storage, Weather, Display, Terminal), each once it has loaded, with its picture in characters at the upper right and the constellation at the lower left, one fading into the next and the last into the first. | Settings, front | `quickshell/Settings.qml` `quickshell/SetPageStorage.qml` `quickshell/AppCornerArt.qml` `quickshell/appkit/CornerArtPlaces.js` |
 | `clip-system-monitor.mp4` | Fourteen seconds of System Monitor, whole, its curves moving. It ends as it begins, like every clip below. | front | `quickshell/Sysmon.qml` `quickshell/BoardFrame.qml` |
 | `clip-monitor-load.mp4` | The same moments from close by: the processor. | front | `quickshell/Sysmon.qml` `quickshell/BoardFrame.qml` |
 | `clip-monitor-rest.mp4` | The same moments from close by: memory, graphics, storage, network. | front | `quickshell/Sysmon.qml` `quickshell/BoardFrame.qml` |
@@ -126,10 +132,14 @@ grown old, and the last column names only the films themselves. Look at them aga
 
 | File | Must show | Section | What it depends on |
 |---|---|---|---|
-| `film-nyxus-2.mp4` | Version 2.0 and what v2.1 adds, in 3:12: start-up, sign-in, the desktop, the smoke in the bar, the three styles of the widgets, Start, six wallpapers drawn in characters, the terminal, Files and five more apps, Settings, Media and its equalizer, System Monitor, Hardware, Photos, six cards of text, a benchmark recorded on a real MSI laptop (Intel Core i7-12700H, 8 GB RAM; about two and a half seconds of waiting left out, a bar with the results laid over the foot), the Earth as a time-lapse, the lock screen. | The film | `quickshell/WidgetColumn.qml` `quickshell/shaders/swirl_*.frag` `boot/plymouth/nyxus-earth/grub-splash.jpg` |
+| `film-nyxus-2.mp4` | Version 2.0 and what v2.1 adds, in 4:12: start-up, sign-in, the desktop, the smoke in the bar, the three styles of the widgets, Start, six wallpapers drawn in characters, the terminal, Files and five more apps, Settings, Media and its equalizer, System Monitor, Hardware, Photos, cards of text, the security scenes (the installer, the locked disk, Shield and a harmless test file, the firewall, the security score: the released 2.1.0 image in a virtual machine, waiting left out), a benchmark recorded on a real MSI laptop (Intel Core i7-12700H, 8 GB RAM; about two and a half seconds of waiting left out, a bar with the results laid over the foot), a card with the three laptops, the Earth as a time-lapse, the lock screen. | The film | `quickshell/WidgetColumn.qml` `quickshell/shaders/swirl_*.frag` `boot/plymouth/nyxus-earth/grub-splash.jpg` |
 | `film-nyxus-2.jpg` | A still of it, 1920×1080. | The film, the README | `docs/assets/film-nyxus-2.mp4` |
 | `film-control-hub.mp4` | Nyxus Control Hub on an invented project, 58 seconds. | The board | `docs/assets/film-control-hub.mp4` |
 | `film-control-hub.jpg` | A still of it, 1920×1080. | The board, the README | `docs/assets/film-control-hub.mp4` |
+| `film-app-photos.mp4` | The Photos app being used, 40 seconds, 1080p at 60 frames, with a piano piece of our own. | The front page | the Photos app in a demo session; the picture is `hypr/walls/nyxus-ringed-eclipse-4k.png` |
+| `film-app-photos.jpg` | A still of it, 1920×1080. | The front page | `docs/assets/film-app-photos.mp4` |
+| `film-app-media.mp4` | The Media app being used, 45 seconds, 1080p at 60 frames, with the sound of the player itself, recorded in the same session. | The front page | the Media app (`quickshell/Media.qml`) in a demo session; the bands and covers are invented, the beat is our own |
+| `film-app-media.jpg` | A still of it, 1920×1080. | The front page | `docs/assets/film-app-media.mp4` |
 | `film-pocket.mp4` | Nyxus Pocket on a phone, on the same kind of invented project, 48 seconds. | The phone | `docs/assets/film-pocket.mp4` |
 | `film-pocket.jpg` | A still of it, 1920×1080. | The phone, the README | `docs/assets/film-pocket.mp4` |
 

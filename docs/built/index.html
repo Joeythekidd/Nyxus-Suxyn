@@ -156,6 +156,12 @@
         <li><b>Independent check</b><span>It is tested again from the start, apart from the place where it was made.</span></li>
         <li><b>Last check</b><span>It is looked at once more before it goes in.</span></li>
       </ul>
+      <p>From December 18 to 28, 2026, 227 pieces of work went in. 99 of them were sent back at least once first, and went in only after they passed.</p>
+      <p>No system has zero bugs, and neither does this one. This is how we catch as many as we can before you get them.</p>
+      <h3 id="control-hub">We built the board for it too</h3>
+      <p><a href="../control-hub/">Nyxus Control Hub</a> keeps the order. It shows what is being worked on, who checks it, and what may go in. It is free and open source, and you can use it for your own project.</p>
+      <figure><div class="frame"><img src="../assets/film-control-hub.jpg" alt="Nyxus Control Hub on a large screen: a board with its build lanes, messages and tasks." width="1920" height="1080" loading="lazy" /></div>
+      <figcaption>The board, on a demo project. <a href="../control-hub/#film">Watch the film</a>, 58 seconds.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -188,7 +194,7 @@
     <div class="body">
       <p>Version 2.1, measured on a real laptop on December 28, 2026, the day it came out. It has an Intel Core i7-12700H, an RTX 3060, 8 GB of memory and an NVMe drive. The whole disk is encrypted with LUKS2.</p>
       <figure><div class="frame"><video src="../assets/clip-msi-benchmark.mp4" poster="../assets/clip-msi-benchmark.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-label="Twenty seconds of the benchmark on the MSI laptop, without sound. System Monitor runs on the left. In front of it a terminal prints the results one after another, while smoke drifts through the bar below."></video></div>
-      <figcaption>The whole test, 20 seconds, no sound. <a href="#tested">Step by step below</a>, and <a href="../#film">in the film</a> at 2:31.</figcaption></figure>
+      <figcaption>The whole test, 20 seconds, no sound. <a href="#tested">Step by step below</a>, and <a href="../#film">in the film</a> at 3:24.</figcaption></figure>
       <dl class="rows">
         <div><dt>Start</dt><dd>3.01 s from the start of userspace to <code>graphical.target</code>, the desktop. <small>The firmware, the boot menu and the kernel run before that and are not in this number. With all of them, the time you type the disk passphrase included, this start took 1 min 18 s; the laptop&rsquo;s own firmware took 33 s of it.</small></dd></div>
         <div><dt>At rest</dt><dd>3.6% processor load: the median of six samples of 10 s, from 3.2 to 4.0%. Nothing was open, the 144 Hz screen was on and the smoke was moving. <small>With the screen off it is about 0.5%.</small></dd></div>
@@ -224,6 +230,10 @@
       <h3>5. Hyprland</h3>
       <p>Last, we asked the compositor 100 questions while the screen was still being recorded. The middle answer took 0.2 ms.</p>
       <figure><div class="frame"><img src="test-hyprland.jpg" alt="From the test: Hyprland answers in 0.2 milliseconds, the middle of 100 questions asked over its socket." width="860" height="66" loading="lazy" /></div></figure>
+      <h3 id="crash">Then we crashed it, on purpose</h3>
+      <p>On the same laptop, we killed the program that draws the bar, the widgets, Start and the notifications, with <code>kill -9</code> and no warning. It was back by itself in 5.8 seconds. The job in the terminal never stopped, and Nyxus offered to reopen the window that had closed.</p>
+      <figure><div class="frame"><video src="clip-msi-crash.mp4" poster="clip-msi-crash.jpg" width="1920" height="1080" controls muted playsinline preload="none" aria-label="Twenty-two seconds on the MSI laptop, without sound. A job counts in a terminal. The desktop is killed: the bar and System Monitor vanish and only the wallpaper is left. Seconds later the bar is back, and a message offers to reopen System Monitor. The job has kept counting."></video></div>
+      <figcaption>22 seconds, no cuts, nothing sped up. No sound.</figcaption></figure>
       <h3>And we pulled the plug</h3>
       <p>In a virtual machine, we cut the power seven times in the middle of a kernel update. Four of the cuts hit the repair itself. The desktop came back all seven times.</p>
       <figure><div class="frame"><img src="../security/card-powercut.jpg" alt="Power-cut-safe kernel updates: seven of seven cuts survived on an encrypted disk in a virtual machine, four of them mid-repair, beside a ringed planet drawn in characters." width="1600" height="900" loading="lazy" /></div>

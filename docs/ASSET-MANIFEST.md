@@ -53,7 +53,7 @@ is *not* proof of origin on its own, and it is not treated as proof below.
 | `archive/alien-1224/` | 6 | Authored — two fields of the old mark and the four `companion-*` pictures, in `quickshell/` until 2026-12-24 (T-0207); archived, not shipped; `RESTORE.md` beside them. The four are not settled: see *Authored assets* | GPL-3.0-or-later |
 | `quickshell/art-plate.svg` | 1 | Authored — the app plate of the Nyxus 4K theme on its own: the tile under the pictures Settings draws (T-0184) | GPL-3.0-or-later |
 | `quickshell/textures/ocular-tile-*`, `crystal-well` | 3 | Authored — generated/painted for this build | GPL-3.0-or-later |
-| `docs/assets/`, `docs/from-msi/` | 98 | Authored — pictures and recordings of this build (the web page's 53 pictures, 20 clips, three films with their stills, and share picture, taken in a sealed demo session; the craft pages' 14 pictures; 3 MAGMA captures from the author's other machine) | GPL-3.0-or-later |
+| `docs/assets/`, `docs/from-msi/` | 102 | Authored — pictures and recordings of this build (the web page's 53 pictures, 20 clips, five films with their stills, and share picture, taken in a sealed demo session; the craft pages' 14 pictures; 3 MAGMA captures from the author's other machine) | GPL-3.0-or-later |
 | `installer/calamares/branding/nyxus/*.png` | 2 | Authored — project artwork | GPL-3.0-or-later |
 | `quickshell/textures/earth-*`, `moon-*` | 6 | Third-party, public domain | NASA — see *Resolved* |
 | `fonts/nyxus/Orbitron.ttf` | 1 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — see *Fonts* |
@@ -61,6 +61,7 @@ is *not* proof of origin on its own, and it is not treated as proof below.
 | `docs/live/earth*.webp` | 4 | Third-party — NASA Blue Marble and Black Marble (public domain) and a cloud composite from NASA GIBS (GOES of NOAA/NASA, Himawari of the Japan Meteorological Agency; free to use, source named), for the web page's Earth | NASA — see `ASSET-LICENCES.md`, section B |
 | `docs/live/*` (the rest) | 12 | Generated — own pictures of the running system for the touchable desktop of the web page | GPL-3.0-or-later |
 | `docs/built/layers.jpg` | 1 | Generated — own picture of the glass and its layers, for the page "How it's built" | GPL-3.0-or-later |
+| `docs/built/clip-msi-crash.{jpg,mp4}` | 2 | Authored — a real-speed screen recording and still of desktop shell crash recovery on a real laptop (2026-12-28), for the page "How it's built" | LicenseRef-Nyxus-Artwork, all rights reserved |
 | `docs/built/msi-benchmark.jpg` | 1 | Authored — a still from the maintainer's own screen recording of the benchmark on a real MSI laptop (2026-12-28), for the page "How it's built" | LicenseRef-Nyxus-Artwork, all rights reserved |
 | `docs/built/test-*.jpg` | 5 | Authored — five details from the last picture of the same recording, for the page "How it's built" | LicenseRef-Nyxus-Artwork, all rights reserved |
 | `docs/news/*.jpg` | 3 | Authored — three stills from the film of the show page (the terminal, a wallpaper, the equalizer), taken in a sealed demo session | GPL-3.0-or-later |

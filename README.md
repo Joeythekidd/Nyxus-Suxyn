@@ -4,8 +4,8 @@
 
 [![The Nyxus Suxyn desktop: a starry sky, a column of widgets on the right, and the bar along the bottom with its white icons](docs/assets/shot-desktop.jpg)](docs/assets/shot-desktop.jpg)
 
-**[Watch the film](https://nyxussuxyn.com/#film)** (3:12, with sound): the whole desktop, from the first light to the lock screen,
-with what v2.1 brings and a benchmark on a real laptop. It plays on the project's own page, and nothing is loaded before you press play.
+**[Watch the film](https://nyxussuxyn.com/#film)** (4:12, with sound): the whole desktop, from the first light to the lock screen,
+with its security at work and a benchmark on a real laptop. It plays on the project's own page, and nothing is loaded before you press play.
 
 Nyxus Suxyn is a complete Linux desktop operating system: Arch Linux, the Hyprland Wayland compositor, a desktop shell of its own
 written with Qt 6 and Quickshell (bar, Start menu, lock screen, Settings, widgets), 17 apps of its own and a Calamares installer, all
@@ -46,6 +46,8 @@ baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland sy
 | **Rust** | [Nyxus Twin](#new-in-version-21), a project of its own that is in development: standard library only, no outside crates |
 
 Every change passes three separate stages: build and test, an independent check, and a last check before it goes in.
+From December 18 to 28, 2026, 227 pieces of work went in, and 99 of them were sent back at least once first. The board that keeps
+this order is ours too: [Nyxus Control Hub](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source.
 
 ## New in version 2.1
 
@@ -77,7 +79,7 @@ See [Licence](#licence).
 ## Bare-Metal Benchmarks (MSI)
 
 Version 2.1, measured on December 28, 2026 on a real laptop: an MSI with an Intel Core i7-12700H, an RTX 3060, 8 GB of
-memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in [the film](https://nyxussuxyn.com/#film), at 2:31.
+memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in [the film](https://nyxussuxyn.com/#film), at 3:24.
 
 | | Measured | |
 |---|---|---|
@@ -90,19 +92,22 @@ memory and an NVMe drive, the whole disk encrypted with LUKS2. The test runs in 
 | **Hyprland's answer** | 0.2 ms | Median of 100, asked over its own socket |
 | **Memory at rest** | 3.5 of 7.4 GiB | Nothing open, after eight hours of running. The Nyxus shell holds 1.2 GiB of it |
 | **Boot image** | 154 MB → 83 MB | With only the drivers one Intel laptop needs, new in 2.1. The start above still used a larger one |
+| **Desktop killed** | Back in 5.8 s | `kill -9` on the desktop shell while a job ran in a terminal. It came back by itself and the job never stopped. [Watch it](https://nyxussuxyn.com/built/#crash) |
 | **Power cuts** | 7 of 7 survived | On an encrypted disk, in a virtual machine and not on this laptop |
 
 ## Installed on real hardware
 
 Three laptops run Nyxus Suxyn, each installed from a Nyxus image, not only a virtual machine:
 
-| Laptop | Inside | Installed from |
-|---|---|---|
-| **MSI Stealth GS77** | Core i7-12700H, Intel graphics and RTX 3060, 8 GB | The public 2.0.0 image, with the disk encrypted. The benchmark above is this one |
-| **Alienware 15** | Ryzen 7 260, Radeon 780M and RTX 5050 | An early image of September 2026, updated since. Nyxus is made on it, every day |
-| **Lenovo IdeaPad 1** | Ryzen 3 7320U, Radeon 610M, 6 GB usable | A 2.1 test image, with the disk encrypted |
+| Laptop | Inside | Nyxus since | Installed from |
+|---|---|---|---|
+| **MSI Stealth GS77** | Core i7-12700H, Intel graphics and RTX 3060, 8 GB | Fall 2026 | The public 2.0.0 image, with the disk encrypted. The benchmark above is this one |
+| **Alienware 15** | Ryzen 7 260, Radeon 780M and RTX 5050, 24 GB | September 2026 | An early image of September 2026, updated since. Nyxus is made on it, every day |
+| **Lenovo IdeaPad 1** | Ryzen 3 7320U, Radeon 610M, 6 GB usable | December 28, 2026 | A 2.1 test image, with the disk encrypted |
 
 The smoke in the bar is hard work for a small graphics chip like the IdeaPad's. Reduce motion in Settings holds it still.
+
+What do you run it on? Tell us, ask anything or show your setup in the **[discussions](https://github.com/Joeythekidd/Nyxus-Suxyn/discussions)**.
 
 ## New in version 2.0
 
@@ -129,13 +134,13 @@ See [`docs/UPGRADING.md`](docs/UPGRADING.md).
 
 | | | |
 |---|---|---|
-| [![Settings, Printers and scanners: a drawing of the printer with a bar for each of its four inks](docs/assets/shot-settings-printers.jpg)](docs/assets/shot-settings-printers.jpg) | [![Files on a folder of wallpapers, with what the folder holds and how full the drive is at the top](docs/assets/shot-files.jpg)](docs/assets/shot-files.jpg) | [![Clock on its World clock page: the time, an arc of the day with the cities on it, and a row for each city](docs/assets/shot-clock.jpg)](docs/assets/shot-clock.jpg) |
+| [![Settings, Printers and scanners: a drawing of the printer with a bar for each of its four inks](docs/assets/shot-settings-printers.jpg)](docs/assets/shot-settings-printers.jpg) | [![Files on a folder of wallpapers, with what the folder holds and how full the drive is at the top, a planet's edge drawn in characters in the corner](docs/assets/shot-files.jpg)](docs/assets/shot-files.jpg) | [![Clock on its World clock page: the time, an arc of the day with the cities on it, and a row for each city, a half moon drawn in characters in the corner](docs/assets/shot-clock.jpg)](docs/assets/shot-clock.jpg) |
 | Settings → Printers & scanners | Files | Clock |
-| [![Media, its home page with albums and playlists](docs/assets/shot-media.jpg)](docs/assets/shot-media.jpg) | [![Calendar on the month, with two events and the day at the side](docs/assets/shot-calendar.jpg)](docs/assets/shot-calendar.jpg) | [![Photos with a picture open for editing: crop, light, colour and filters](docs/assets/shot-photo-editor.jpg)](docs/assets/shot-photo-editor.jpg) |
-| Media | Calendar | Photos, editing a picture |
-| [![Weather on an invented town: the sky behind the page, the hours, the week and the rain to come](docs/assets/shot-weather.jpg)](docs/assets/shot-weather.jpg) | [![System Monitor: the processor's curve with a bar for each thread, memory, storage, temperatures and alerts](docs/assets/shot-system-monitor.jpg)](docs/assets/shot-system-monitor.jpg) | [![The Store on its home page, with a featured app and collections](docs/assets/shot-store.jpg)](docs/assets/shot-store.jpg) |
+| [![Media, its home page with albums and playlists](docs/assets/shot-media.jpg)](docs/assets/shot-media.jpg) | [![Calendar on the month, with two events and the day at the side, a moon drawn in characters in the corner](docs/assets/shot-calendar.jpg)](docs/assets/shot-calendar.jpg) | [![Photos with a picture open for editing: crop, light, colour and filters](docs/assets/shot-photo-editor.jpg)](docs/assets/shot-photo-editor.jpg) |
+| Media ([hear it](https://nyxussuxyn.com/#apps)) | Calendar | Photos, editing a picture |
+| [![Weather on an invented town: the sky behind the page, the hours, the week and the rain to come](docs/assets/shot-weather.jpg)](docs/assets/shot-weather.jpg) | [![System Monitor: the processor's curve with a bar for each thread, memory, storage, temperatures and alerts, a black hole drawn in characters behind the cards](docs/assets/shot-system-monitor.jpg)](docs/assets/shot-system-monitor.jpg) | [![The Store on its home page, with a featured app and collections, a planet drawn in characters in the corner](docs/assets/shot-store.jpg)](docs/assets/shot-store.jpg) |
 | Weather | System Monitor | Store |
-| [![Hardware on an invented computer: its parts, their load and their heat, with lines that move](docs/assets/shot-hardware.jpg)](docs/assets/shot-hardware.jpg) | [![Start, open over the desktop with its search box and the pinned apps](docs/assets/shot-start.jpg)](docs/assets/shot-start.jpg) | [![The lock screen: the Earth beside the time and the password field](docs/assets/shot-lock.jpg)](docs/assets/shot-lock.jpg) |
+| [![Hardware on an invented computer: its parts, their load and their heat, with lines that move, a planet drawn in characters behind the gauges](docs/assets/shot-hardware.jpg)](docs/assets/shot-hardware.jpg) | [![Start, open over the desktop with its search box and the pinned apps](docs/assets/shot-start.jpg)](docs/assets/shot-start.jpg) | [![The lock screen: the Earth beside the time and the password field](docs/assets/shot-lock.jpg)](docs/assets/shot-lock.jpg) |
 | Hardware | Start | Lock screen |
 
 ### The widgets, in three styles
@@ -147,9 +152,9 @@ See [`docs/UPGRADING.md`](docs/UPGRADING.md).
 The same desktop three times, with Clock, Weather, Sticky note, Calendar and Photos switched on. Classic takes more room, so its
 column runs on below and scrolls. Vitals and Now Playing are the other two. You change the style in Settings → Desktop widgets.
 
-### Settings, five pages one after another (the picture moves)
+### Settings, four pages one after another (the picture moves)
 
-![Settings moving through five of its pages: Appearance, Wallpaper, Storage, Printers and scanners, and USB, each with its own drawing at the top](docs/readme/moving-settings.webp)
+![Settings moving through four of its pages: Storage, Weather, Display and Terminal, each with its own picture of space drawn in characters](docs/readme/moving-settings.webp)
 
 More pictures and short clips are on the show page, **[NyxusSuxyn.com](https://nyxussuxyn.com/)** (the same page is in this
 repository as [`docs/index.html`](docs/index.html)). [How it's built](https://nyxussuxyn.com/built/) shows what is
@@ -219,7 +224,7 @@ Each film stands on a page of the project, as a file beside it and not in an out
 
 | [![A still from the film of Nyxus Suxyn](docs/assets/film-nyxus-2.jpg)](https://nyxussuxyn.com/#film) | [![A still from the Control Hub film: the board with its build lanes, messages and tasks](docs/assets/film-control-hub.jpg)](https://nyxussuxyn.com/control-hub/#film) | [![A still from the Pocket film: the board on a phone](docs/assets/film-pocket.jpg)](https://nyxussuxyn.com/pocket/#film) |
 |---|---|---|
-| **[Nyxus Suxyn](https://nyxussuxyn.com/#film)** (3:12), with what v2.1 brings. Real desktop, demo computer; the benchmark is a real MSI laptop. The Earth in it is a time-lapse. The [film of 2.0](https://www.youtube.com/watch?v=itlI8ZPJXSk) is on YouTube. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
+| **[Nyxus Suxyn](https://nyxussuxyn.com/#film)** (4:12), with what v2.1 brings. Real desktop, demo computer; the security scenes are the released 2.1.0 in a virtual machine, the benchmark is a real MSI laptop. The Earth in it is a time-lapse. The [film of 2.0](https://www.youtube.com/watch?v=itlI8ZPJXSk) is on YouTube. | **[Nyxus Control Hub](https://nyxussuxyn.com/control-hub/#film)** (0:58). Nyxus's multi-stage engineering control board for isolated builds, independent verification gates, and release governance. Real program, demo project. | **[Nyxus Pocket](https://nyxussuxyn.com/pocket/#film)** (0:48). The same board on a phone. Real program, demo project. |
 
 [Control Hub](https://nyxussuxyn.com/control-hub/) and [Pocket](https://nyxussuxyn.com/pocket/) are a
 [project of their own](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source. More films are on the

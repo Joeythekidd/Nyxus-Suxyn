@@ -456,8 +456,8 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
           "\n     ".join(click_bad))
     film_bad, film_names = film_checks(front, films)
     shown.update(f"assets/{n}{e}" for n in film_names for e in (".mp4", ".jpg"))
-    check(film_names == ["film-nyxus-2"] and not film_bad,
-          "the film of 2.0 is a file beside the page, described, with its true length, and it loads and plays only when asked", "\n     ".join(film_bad))
+    check(film_names == ["film-nyxus-2", "film-app-photos", "film-app-media"] and not film_bad,
+          "the film and the two of the apps are files beside the page, described, with their true lengths, and they load and play only when asked", "\n     ".join(film_bad))
     marks = [float(x) for x in re.findall(r'<li data-at="([\d.]+)">', front)]
     check(len(marks) >= 8 and marks == sorted(marks) and marks[-1] < clip_seconds(REPO / "docs" / "assets" / "film-nyxus-2.mp4")
           and all(f'<li data-at="{x}"><b>{int(float(x)) // 60}:{int(float(x)) % 60:02d}</b>' in front for x in re.findall(r'<li data-at="([\d.]+)">', front)),
