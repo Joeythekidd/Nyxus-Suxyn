@@ -430,13 +430,13 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
     check(len(videos) - len(films) - len(click_clips) >= 8 and not clip_bad, "the front page's clips are small, silent and described, and each waits until it is seen", "\n     ".join(clip_bad))
     click_bad, click_names = [], []
     for tag in click_clips:
-        src, still = re.search(r'\bsrc="assets/(clip-[a-z0-9-]+)\.mp4"', tag), re.search(r'\bposter="assets/(clip-[a-z0-9-]+)\.jpg"', tag)
+        src, still = re.search(r'\bsrc="((?:assets|built)/clip-[a-z0-9-]+)\.mp4"', tag), re.search(r'\bposter="((?:assets|built)/clip-[a-z0-9-]+)\.jpg"', tag)
         if not (src and still and src.group(1) == still.group(1)):
-            click_bad.append(f"{tag[:80]}: needs a clip in docs/assets/ and a still of the same name")
+            click_bad.append(f"{tag[:80]}: needs a clip in docs/assets/ or docs/built/ and a still of the same name")
             continue
         name = src.group(1)
         click_names.append(name)
-        mp4, jpg = DOCS / "assets" / f"{name}.mp4", DOCS / "assets" / f"{name}.jpg"
+        mp4, jpg = DOCS / f"{name}.mp4", DOCS / f"{name}.jpg"
         if not (mp4.is_file() and jpg.is_file() and image_size(jpg) == (1920, 1080) and 'width="1920" height="1080"' in tag):
             click_bad.append(f"{name}: the clip or its still is missing, or is not 1920 by 1080")
             continue
@@ -447,12 +447,12 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
             click_bad.append(f"{name}: a click-to-play clip has controls, loads nothing by itself and never starts by itself")
         if len((re.search(r'aria-label="([^"]*)"', tag) or [None, ""])[1].split()) < 25:
             click_bad.append(f"{name}: not described for people who cannot see it")
-        secs, said_len = clip_seconds(mp4), re.search(r'data-len="(\d):(\d\d), no sound"><video class="clip-v" src="assets/%s\.mp4"' % name, front)
+        secs, said_len = clip_seconds(mp4), re.search(r'data-len="(\d):(\d\d), no sound"><video class="clip-v" src="%s\.mp4"' % name, front)
         if not said_len or abs(int(said_len[1]) * 60 + int(said_len[2]) - secs) > 1:
             click_bad.append(f"{name}: the page gives its length as {said_len and said_len[0][:20]}, it is {secs:.1f} s")
-    shown.update(f"assets/{n}{e}" for n in click_names for e in (".mp4", ".jpg"))
-    check(click_names == ["clip-real-idle", "clip-msi-benchmark"] and not click_bad and 'id="real-idle"' in front and 'href="details/#real-idle"' in front,
-          "the two clips from a real laptop, at rest and in the benchmark, are small silent MP4s beside the page with their 1080p stills, described, with their true lengths, and load only when asked",
+    shown.update(f"{n}{e}" for n in click_names for e in (".mp4", ".jpg"))
+    check(click_names == ["built/clip-msi-crash", "assets/clip-real-idle", "assets/clip-msi-benchmark"] and not click_bad and 'id="real-idle"' in front and 'href="details/#real-idle"' in front,
+          "the three clips from a real laptop, crashed on purpose, at rest and in the benchmark, are small silent MP4s beside the page with their 1080p stills, described, with their true lengths, and load only when asked",
           "\n     ".join(click_bad))
     film_bad, film_names = film_checks(front, films)
     shown.update(f"assets/{n}{e}" for n in film_names for e in (".mp4", ".jpg"))

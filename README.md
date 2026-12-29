@@ -1,6 +1,6 @@
 # Nyxus Suxyn
 
-**A desktop operating system on Arch Linux with one look of its own: black layered glass with a little wine in it, pure white icons, and a dark wine accent on the small things.**
+**A complete desktop operating system on Arch Linux, built to hold up: updates you can take back, a disk that is encrypted from the start, and a desktop that comes back by itself after a crash. All of it in one look, black glass with a little wine in it.**
 
 [![The Nyxus Suxyn desktop: a starry sky, a column of widgets on the right, and the bar along the bottom with its white icons](docs/assets/shot-desktop.jpg)](docs/assets/shot-desktop.jpg)
 
@@ -18,7 +18,7 @@ August 2026, and the public code starts with version 2.0, on December 27, 2026.
 
 ## More than looks
 
-The black glass is what you see first. This is what works underneath it:
+The glass is what you see first. This is what works underneath it:
 
 1. **An update you don't like can be undone.** On a system installed from the image, a restore point is made before and after
    each one, and you can take back just that update.
@@ -31,6 +31,8 @@ The black glass is what you see first. This is what works underneath it:
    runs as root, and nothing leaves your computer.
 6. **Every system job has its own permission.** There are 66 named jobs, and saying yes to one does not open the others.
 7. **It runs on real computers.** Three laptops so far, with more than 370 tests behind it and a [benchmark](#bare-metal-benchmarks-msi) from a real one.
+8. **Nothing goes in on trust.** One person's own skills and AI build it, so each change is tested, checked on its own, and looked at once
+   more. From December 18 to 28, 2026, 99 of 227 changes were sent back at least once before they went in.
 
 ## What it has
 

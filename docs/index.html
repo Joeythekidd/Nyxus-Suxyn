@@ -4,14 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="color-scheme" content="dark" />
-  <title>Nyxus Suxyn: a complete desktop operating system on Arch Linux</title>
-  <meta name="description" content="Nyxus Suxyn 2.1 is a complete desktop operating system built on Arch Linux, Hyprland, Qt 6 and Quickshell: 17 native apps and 58 Settings pages in black glass." />
+  <title>Nyxus Suxyn: a complete Arch Linux desktop, built to hold up</title>
+  <meta name="description" content="A complete desktop system on Arch Linux. Undo an update, keep your disk encrypted, get the desktop back after a crash. 17 apps, one look. Free, public source." />
   <meta name="theme-color" content="#030203" />
   <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Nyxus Suxyn" />
-  <meta property="og:title" content="Nyxus Suxyn: a complete desktop operating system on Arch Linux" />
-  <meta property="og:description" content="A complete desktop in black glass, built with Arch Linux, Hyprland, Qt 6, Quickshell and C++20. Files, Media with a 10-band equalizer, Mail, Notes, Photos, System Monitor, Settings and more: 17 apps, one look." />
+  <meta property="og:title" content="Nyxus Suxyn: a complete Arch Linux desktop, built to hold up" />
+  <meta property="og:description" content="Updates you can take back, encryption ticked from the start, and a desktop that comes back by itself after a crash. 17 apps of its own in black glass, on Arch Linux. Free, with public source." />
   <meta property="og:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="640" />
@@ -22,8 +22,8 @@
   <meta property="og:video:width" content="1920" />
   <meta property="og:video:height" content="1080" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Nyxus Suxyn: a complete desktop operating system on Arch Linux" />
-  <meta name="twitter:description" content="A desktop in black glass with 17 apps of its own, built with Arch Linux, Hyprland, Qt 6 and Quickshell." />
+  <meta name="twitter:title" content="Nyxus Suxyn: a complete Arch Linux desktop, built to hold up" />
+  <meta name="twitter:description" content="Updates you can take back, encryption ticked from the start, and a desktop that comes back after a crash. 17 apps in black glass, on Arch Linux." />
   <meta name="twitter:image" content="https://nyxussuxyn.com/assets/social-cover.png" />
 
   <!-- The front page shows; details/ explains. No web fonts, no CDN, no analytics, no outside scripts: one small script is
@@ -217,6 +217,10 @@
     pre { background: #040204; border: 1px solid var(--rim-soft); border-radius: 12px; padding: 15px 17px; font-size: 13px; line-height: 1.7; margin: 0 0 14px; }
     pre code { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+    #holds .under { margin-bottom: clamp(34px, 4vw, 64px); }
+    .facts { margin: 0; } .facts div { display: grid; gap: 2px 24px; border-top: 1px solid var(--line); padding: 14px 0; }
+    .facts dt { color: var(--light); font-weight: 600; } .facts dd { margin: 0; color: var(--label); font-size: clamp(16px, 1.3vw, 20px); line-height: 1.45; }
+    @media (min-width: 760px) { .facts div { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); } }
     .links2 { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 clamp(18px, 2.4vw, 44px); }
     @media (min-width: 760px) { .links2 { grid-template-columns: 1fr 1fr; } }
     .links2 a { display: block; border-top: 1px solid var(--rim-soft); padding: 18px 0; text-decoration: none; font-size: clamp(18px, 1.7vw, 25px); font-weight: 600; letter-spacing: -.012em; }
@@ -272,7 +276,7 @@
     <img class="still" src="live/horizon.webp" alt="" width="1920" height="380" />
     <div class="copy wrap">
       <h1>Nyxus Suxyn</h1>
-      <p class="lede">A complete desktop operating system, in black glass.</p>
+      <p class="lede">A complete desktop operating system in black glass, built to hold up.</p>
       <div class="cta">
         <a class="btn primary" href="#film">Watch the film</a>
         <a class="btn" href="#get">Get version 2.1</a>
@@ -287,6 +291,42 @@
 
 <main id="main">
 
+<section id="holds">
+  <div class="wrap">
+    <div class="say"><h2>Built to hold up.</h2>
+      <p>The glass is what you see first. This is what works underneath it.</p></div>
+    <div class="frame film" data-say="Watch us crash it" data-len="0:22, no sound"><video class="clip-v" src="built/clip-msi-crash.mp4" poster="built/clip-msi-crash.jpg" width="1920" height="1080"
+        controls playsinline preload="none"
+        aria-label="Twenty-two seconds on a real MSI laptop, without sound. A job counts in a terminal. The desktop is killed on purpose: the bar and System Monitor vanish and only the wallpaper is left. Seconds later the bar is back by itself, and a message offers to reopen System Monitor. The job has kept counting."></video></div>
+    <p class="small under">A real laptop. No cuts, nothing sped up.</p>
+    <ul class="updates">
+      <li><b>An update you can take back</b>A restore point is made before and after each one. Undo just that update, and your documents stay as they are.</li>
+      <li><b>A power cut in the middle of one</b>Seven cuts during a kernel update, in a virtual machine. Seven times the desktop came back. A fresh install gets this with its first update.</li>
+      <li><b>A crash that fixes itself</b>We killed the desktop on purpose, in the clip above. It was back by itself in 5.8 seconds, and the job in the terminal never stopped. <a href="built/#crash">How we did it</a>.</li>
+      <li><b>A locked disk</b>Full-disk LUKS2 encryption, ticked from the start. The server installer can add the TPM2 chip, with a PIN.</li>
+      <li><b>A guardian that only watches</b>Shield looks at downloads, autostart, open ports and USB. It never runs as the administrator, and nothing leaves your computer.</li>
+      <li><b>One permission for each job</b>66 system jobs, each with a name. Saying yes to one does not open the others.</li>
+    </ul>
+    <p class="small">What each part protects, and where it stops: <a href="security/">Security</a>.</p>
+  </div>
+</section>
+
+<section id="glance">
+  <div class="wrap">
+    <div class="say"><h2>At a glance.</h2></div>
+    <dl class="facts">
+      <div><dt>What</dt><dd>A complete desktop: bar, Start, widgets, lock screen, 58 Settings pages, 17 apps and an installer</dd></div>
+      <div><dt>Base</dt><dd>Arch Linux, with the newest kernel and the long-term one</dd></div>
+      <div><dt>Window manager</dt><dd>Hyprland, on Wayland</dd></div>
+      <div><dt>Updates</dt><dd>A restore point before and after each one</dd></div>
+      <div><dt>Protection</dt><dd>Disk encryption, a firewall, AppArmor, signed packages</dd></div>
+      <div><dt>Runs on</dt><dd>64-bit PCs with UEFI, 4&nbsp;GB of memory, 25&nbsp;GB of disk</dd></div>
+      <div><dt>Price</dt><dd>Free. Code: GPL-3.0-or-later</dd></div>
+      <div><dt>Stage</dt><dd>Early software, by one person, on three real laptops</dd></div>
+    </dl>
+  </div>
+</section>
+
 <section id="film">
   <div class="wrap">
     <div class="say"><h2>See it in motion.</h2>
@@ -296,37 +336,91 @@
         aria-label="Four minutes of Nyxus Suxyn, with music. Light rises over a planet and the name appears. A password is typed and the desktop opens. The pointer moves through the smoke in the bar, the widgets change their style, and Start finds an app after a few letters. Six pictures of space drawn in characters follow, the wallpapers of v2.1. A falling star crosses the terminal behind the words. Files, Calendar, Weather, Clock, the Store and Notes open one after another, then Settings with a constellation in its corner. The music app plays, and its equalizer changes with each preset. System Monitor, Hardware and the photo editor come next. Then security, recorded in a virtual machine: the installer with encryption ticked, a disk that stays locked until the passphrase is typed, Shield warning about a harmless test file dressed up as an invoice, the firewall, and the security score with its twelve layers. Cards of text with drawings in characters tell of updates that survive a power cut, a faster start and Nyxus Twin. A recording of a real MSI laptop follows: System Monitor and a terminal side by side while a benchmark runs, with the results in a dark wine bar below. Two more cards name the three laptops Nyxus runs on and what the system is built with. The Earth turns in time-lapse, and the lock screen closes the film."></video></div>
     <ol class="marks" aria-label="What comes when in the film">
       <li data-at="0"><b>0:00</b>The horizon</li>
-      <li data-at="6"><b>0:06</b>Sign-in</li>
       <li data-at="11.25"><b>0:11</b>The desktop</li>
-      <li data-at="19.2"><b>0:19</b>The bar</li>
-      <li data-at="26.4"><b>0:26</b>Widgets</li>
-      <li data-at="38.4"><b>0:38</b>Start</li>
       <li data-at="43.2"><b>0:43</b>New wallpapers</li>
       <li data-at="57.6"><b>0:57</b>The terminal</li>
-      <li data-at="67.2"><b>1:07</b>Files and more apps</li>
       <li data-at="84"><b>1:24</b>Settings</li>
       <li data-at="96"><b>1:36</b>Media</li>
-      <li data-at="100.8"><b>1:40</b>The equalizer</li>
-      <li data-at="108"><b>1:48</b>System Monitor</li>
-      <li data-at="115.2"><b>1:55</b>Hardware</li>
       <li data-at="122.4"><b>2:02</b>Photos</li>
       <li data-at="127.2"><b>2:07</b>Encryption</li>
-      <li data-at="132"><b>2:12</b>The installer</li>
-      <li data-at="144"><b>2:24</b>The locked disk</li>
       <li data-at="153.6"><b>2:33</b>Shield</li>
       <li data-at="158.4"><b>2:38</b>A fake invoice, caught</li>
       <li data-at="172.8"><b>2:52</b>Firewall</li>
-      <li data-at="180"><b>3:00</b>The security score</li>
       <li data-at="189.6"><b>3:09</b>Power cuts</li>
-      <li data-at="194.4"><b>3:14</b>Fast start</li>
-      <li data-at="199.2"><b>3:19</b>Nyxus Twin</li>
       <li data-at="204"><b>3:24</b>Benchmark</li>
       <li data-at="216"><b>3:36</b>Three laptops</li>
-      <li data-at="223.2"><b>3:43</b>Built with</li>
-      <li data-at="230.4"><b>3:50</b>The Earth, in time-lapse</li>
-      <li data-at="240"><b>4:00</b>Lock screen</li>
     </ol>
     <p class="small">The <a href="https://www.youtube.com/watch?v=itlI8ZPJXSk">film of version 2.0</a> is on YouTube.</p>
+  </div>
+</section>
+
+<section id="built">
+  <div class="wrap">
+    <div class="say"><h2>Nothing goes in on&nbsp;trust.</h2>
+      <p>One person&rsquo;s own skills and AI build it. So each change is tested, checked on its own, and looked at once more.</p></div>
+    <ul class="nums">
+      <li><b>99 of 227</b>changes were sent back at least once before they went in, December 18 to 28, 2026</li>
+      <li><b>370+</b>tests, and one command runs them all</li>
+      <li><b>0</b>telemetry. <a href="details/#privacy">What goes online, and when</a></li>
+    </ul>
+    <p class="small">575k+ lines, with tests and comments. The source is public. No system has zero bugs, this one included. <a href="built/#checked">How a change gets in</a>.</p>
+  </div>
+</section>
+
+<section id="real-idle">
+  <div class="wrap">
+    <div class="say"><h2>On real hardware.</h2>
+      <p>A Core i7-12700H with 8&nbsp;GB, recorded as it runs.</p></div>
+    <div class="frame film" data-say="Play the clip" data-len="0:23, no sound"><video class="clip-v" src="assets/clip-real-idle.mp4" poster="assets/clip-real-idle.jpg" width="1920" height="1080"
+        controls playsinline preload="none"
+        aria-label="Twenty-three seconds of the live Nyxus Suxyn desktop on a real bare-metal laptop, without sound. Against the starry sky, System Monitor is open in black glass above the bottom bar with dark wine smoke drifting through it. On a 12th Gen Intel Core i7-12700H with 8 GB of RAM, total processor load holds at four to five percent with an average of four percent, and memory sits at 3.7 GiB with zero swap, even while System Monitor and 1080p hardware screen recording run live."></video></div>
+    <p class="small">Processor load holds at 4&ndash;5% and memory at 3.7&nbsp;GiB while it records. <a href="details/#real-idle">How it was recorded</a>.</p>
+  </div>
+</section>
+
+<section id="bench">
+  <div class="wrap">
+    <div class="say"><h2>Bare-Metal Benchmarks (MSI).</h2>
+      <p>Version 2.1. Core i7-12700H, 8&nbsp;GB RAM, encrypted disk.</p></div>
+    <div class="frame film" data-say="Watch the test" data-len="0:20, no sound"><video class="clip-v" src="assets/clip-msi-benchmark.mp4" poster="assets/clip-msi-benchmark.jpg" width="1920" height="1080"
+        controls playsinline preload="none"
+        aria-label="Twenty seconds of the benchmark on a real MSI laptop, without sound. System Monitor runs on the left, and in front of it a terminal prints the results one after another while smoke drifts through the bar."></video></div>
+    <ul class="nums">
+      <li><b>3.6%</b>CPU at rest, 144&nbsp;Hz, with the smoke moving</li>
+      <li><b>5.8%</b>CPU while recording the screen in 1080p</li>
+      <li><b>3.01&nbsp;s</b>to the desktop, after firmware, bootloader and kernel</li>
+      <li><b>1.2&nbsp;GB/s</b>written through LUKS2 and Btrfs</li>
+      <li><b>2.9&nbsp;GB/s</b>read from the drive, past the memory</li>
+      <li><b>0.2&nbsp;ms</b>median answer from Hyprland</li>
+    </ul>
+    <p class="small">The smoke is drawn live, so the graphics chip works for it: 57% of the Intel chip at rest. Reduce motion holds the smoke still. <a href="#film">In the film</a> at 3:24. <a href="built/#bench">Every figure explained</a>, and <a href="built/#tested">how we tested it</a>.</p>
+  </div>
+</section>
+
+<section id="laptops">
+  <div class="wrap">
+    <div class="say"><h2>Installed on three real laptops.</h2>
+      <p>Each from a Nyxus image, with its own installer.</p></div>
+    <ul class="nums">
+      <li><b>MSI Stealth GS77</b>Core i7-12700H, RTX&nbsp;3060, 8&nbsp;GB. It started here in April 2026, as NyX OS. Now from the public 2.0.0 image, with the disk encrypted</li>
+      <li><b>Alienware 15</b>Ryzen&nbsp;7&nbsp;260, Radeon&nbsp;780M, RTX&nbsp;5050, 24&nbsp;GB. Nyxus since September 2026. It is made on this one, every day</li>
+      <li><b>Lenovo IdeaPad 1</b>Ryzen&nbsp;3&nbsp;7320U, Radeon&nbsp;610M, 6&nbsp;GB usable. Nyxus since December 28, 2026, from a 2.1 test image, with the disk encrypted</li>
+    </ul>
+    <p class="small">The smoke in the bar is hard work for a small graphics chip like the IdeaPad&rsquo;s. Reduce motion, in Settings, holds it still. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/TEST-MATRIX.md">What was tested, and where</a>. <a href="built/#crash">Watch us crash one</a>. Running it on yours? <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/discussions">Tell us</a>.</p>
+  </div>
+</section>
+
+<section id="with">
+  <div class="wrap">
+    <div class="say"><h2>What it&rsquo;s built with.</h2>
+      <p>Arch Linux and Hyprland underneath. A desktop of its own on top.</p></div>
+    <ul class="updates">
+      <li><b>Qt 6 and Quickshell</b>The bar, Start, the widgets, Settings and the apps, written in QML.</li>
+      <li><b>C++20</b>The media engine: library, playback and analysis.</li>
+      <li><b>Python and Bash</b>The tools behind the pages.</li>
+      <li><b>PipeWire and Easy Effects</b>The sound, and what shapes it.</li>
+    </ul>
+    <p class="small"><a href="built/">Layer by layer</a>.</p>
   </div>
 </section>
 
@@ -358,49 +452,6 @@
       loop muted playsinline preload="none"
       aria-label="Heat and limits in System Monitor from close by: a bar for each part of the computer, with a mark at its limit."></video></div><figcaption><strong>Heat and limits.</strong> The mark on each bar is yours to set.</figcaption></figure>
     </div>
-  </div>
-</section>
-
-<section id="real-idle">
-  <div class="wrap">
-    <div class="say"><h2>On real hardware.</h2>
-      <p>A real bare-metal laptop running the five-layer glass desktop and the Navier&ndash;Stokes fluid swirls in the bar.</p></div>
-    <div class="frame film" data-say="Play the clip" data-len="0:23, no sound"><video class="clip-v" src="assets/clip-real-idle.mp4" poster="assets/clip-real-idle.jpg" width="1920" height="1080"
-        controls playsinline preload="none"
-        aria-label="Twenty-three seconds of the live Nyxus Suxyn desktop on a real bare-metal laptop, without sound. Against the starry sky, System Monitor is open in black glass above the bottom bar with dark wine smoke drifting through it. On a 12th Gen Intel Core i7-12700H with 8 GB of RAM, total processor load holds at four to five percent with an average of four percent, and memory sits at 3.7 GiB with zero swap, even while System Monitor and 1080p hardware screen recording run live."></video></div>
-    <p class="small">On a 12th Gen Intel Core i7-12700H with 8&nbsp;GB RAM. While it records, processor load holds at 4&ndash;5% and memory at 3.7&nbsp;GiB. <a href="details/#real-idle">How it was recorded</a>.</p>
-  </div>
-</section>
-
-<section id="bench">
-  <div class="wrap">
-    <div class="say"><h2>Bare-Metal Benchmarks (MSI).</h2>
-      <p>Version 2.1. Core i7-12700H, 8&nbsp;GB RAM, encrypted disk. The smoke moves all the while, and the processor hardly notices.</p></div>
-    <div class="frame film" data-say="Watch the test" data-len="0:20, no sound"><video class="clip-v" src="assets/clip-msi-benchmark.mp4" poster="assets/clip-msi-benchmark.jpg" width="1920" height="1080"
-        controls playsinline preload="none"
-        aria-label="Twenty seconds of the benchmark on a real MSI laptop, without sound. System Monitor runs on the left, and in front of it a terminal prints the results one after another while smoke drifts through the bar."></video></div>
-    <ul class="nums">
-      <li><b>3.6%</b>CPU at rest, 144&nbsp;Hz, with the smoke moving</li>
-      <li><b>5.8%</b>CPU while recording the screen in 1080p</li>
-      <li><b>3.01&nbsp;s</b>to the desktop, after firmware, bootloader and kernel</li>
-      <li><b>1.2&nbsp;GB/s</b>written through LUKS2 and Btrfs</li>
-      <li><b>2.9&nbsp;GB/s</b>read from the drive, past the memory</li>
-      <li><b>0.2&nbsp;ms</b>median answer from Hyprland</li>
-    </ul>
-    <p class="small">The smoke is drawn live, so the graphics chip works for it: 57% of the Intel chip at rest. Reduce motion holds the smoke still. <a href="#film">In the film</a> at 3:24. <a href="built/#bench">Every figure explained</a>, and <a href="built/#tested">how we tested it</a>.</p>
-  </div>
-</section>
-
-<section id="laptops">
-  <div class="wrap">
-    <div class="say"><h2>Installed on three real laptops.</h2>
-      <p>Each from a Nyxus image, with its own installer. Not only in a virtual machine.</p></div>
-    <ul class="nums">
-      <li><b>MSI Stealth GS77</b>Core i7-12700H, RTX&nbsp;3060, 8&nbsp;GB. It started here in April 2026, as NyX OS. Now from the public 2.0.0 image, with the disk encrypted</li>
-      <li><b>Alienware 15</b>Ryzen&nbsp;7&nbsp;260, Radeon&nbsp;780M, RTX&nbsp;5050, 24&nbsp;GB. Nyxus since September 2026. It is made on this one, every day</li>
-      <li><b>Lenovo IdeaPad 1</b>Ryzen&nbsp;3&nbsp;7320U, Radeon&nbsp;610M, 6&nbsp;GB usable. Nyxus since December 28, 2026, from a 2.1 test image, with the disk encrypted</li>
-    </ul>
-    <p class="small">The smoke in the bar is hard work for a small graphics chip like the IdeaPad&rsquo;s. Reduce motion, in Settings, holds it still. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/TEST-MATRIX.md">What was tested, and where</a>. <a href="built/#crash">Watch us crash one</a>. Running it on yours? <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/discussions">Tell us</a>.</p>
   </div>
 </section>
 
@@ -532,57 +583,14 @@
   <div class="wrap"><p class="small">Play music, and the bar draws it.</p></div>
 </section>
 
-<section id="built">
-  <div class="wrap">
-    <ul class="nums">
-      <li><b>575k+</b>lines, with tests and comments</li>
-      <li><b>370+</b>tests, and one command runs them all</li>
-      <li><b>0</b>telemetry. <a href="details/#privacy">What goes online, and when</a></li>
-    </ul>
-  </div>
-</section>
-
 <section id="has">
   <div class="wrap">
-    <div class="say"><h2>What it has.</h2>
-      <p>A whole desktop, ready when the installer is done.</p></div>
+    <div class="say"><h2>For everyone, and for&nbsp;games.</h2>
+      <p>Ready when the installer is done.</p></div>
     <ul class="updates">
-      <li><b>Files</b>Folders, drives and archives, and how full the disk is.</li>
-      <li><b>Media</b>Your songs, albums and radio, with a 10-band equalizer.</li>
-      <li><b>Mail, Calendar and Notes</b>Your letters, your days and your thoughts.</li>
-      <li><b>Photos</b>A library and an editor that keeps the original.</li>
-      <li><b>System Monitor and Hardware</b>Load, heat, fans, memory and battery, live.</li>
-      <li><b>Settings</b>58 pages in one app, with a search for all of them.</li>
-      <li><b>Weather and Clock</b>The sky outside, alarms, timers and world time.</li>
-      <li><b>Store</b>Programs from Arch, Flathub and the AUR.</li>
-      <li><b>Terminal</b>Ghostty, dressed like the rest of the desktop.</li>
-      <li><b>The small ones</b>Text Editor, Reader, Archive, Calculator, Screenshot and Help.</li>
       <li><b>Accessibility</b>Larger text, high contrast, colour filters, zoom, an on-screen keyboard, mono sound and the Orca screen reader.</li>
       <li><b>Game Mode</b>Super + Alt + G. Notes go quiet, effects step aside, and a gamepad shows in the bar. MangoHud and gamescope come with it.</li>
-      <li><b>A second kernel</b>The long-term one is installed beside the newest.</li>
-      <li><b>A way back</b>Btrfs and Snapper keep a restore point for each update, and the boot menu lists them.</li>
-      <li><b>Protection</b>Disk encryption, a firewall, AppArmor and signed packages.</li>
     </ul>
-  </div>
-</section>
-
-<section id="with">
-  <div class="wrap">
-    <div class="say"><h2>What it&rsquo;s built with.</h2>
-      <p>Known, open parts, and a desktop of its own on top.</p></div>
-    <ul class="updates">
-      <li><b>Arch Linux</b>The base: the kernel, the drivers, the packages.</li>
-      <li><b>Hyprland</b>The Wayland compositor that places and moves the windows.</li>
-      <li><b>Qt 6 and Quickshell</b>The bar, Start, the widgets, Settings and the apps, written in QML.</li>
-      <li><b>C++20</b>The media engine: library, playback and analysis.</li>
-      <li><b>Python and Bash</b>The tools behind the pages.</li>
-      <li><b>Btrfs and Snapper</b>Snapshots before and after an update.</li>
-      <li><b>LUKS2, TPM2 and Secure Boot</b>The locks on the disk and on the start. TPM2 joins with v2.1, in the server installer.</li>
-      <li><b>PipeWire and Easy Effects</b>The sound, and what shapes it.</li>
-      <li><b>Polkit</b>66 named jobs, each with a permission of its own.</li>
-      <li><b>Rust</b>Nyxus Twin, a project of its own, still in development.</li>
-    </ul>
-    <p class="small">Each change passes three separate stages: build, independent check, last check. <a href="built/">Layer by layer</a>.</p>
   </div>
 </section>
 
@@ -591,23 +599,17 @@
     <div class="say"><h2>New in 2.1.</h2>
       <p>Out now. <a href="#get">Get it</a>.</p></div>
     <ul class="updates">
-      <li><b>Encryption, ticked by default</b>Full-disk LUKS2. The server installer can add the TPM2 chip, with a PIN.</li>
-      <li><b>Shield, a guardian</b>It watches downloads, autostart, open ports and USB from sign-in on. Never as the administrator.</li>
-      <li><b>Updates that survive a power cut</b>Seven cuts, on an encrypted disk in a virtual machine. Seven times the desktop came back.</li>
       <li><b>A faster start</b>Only the drivers your computer needs. On one Intel laptop the boot image went from 154 to 83&nbsp;MB.</li>
-      <li><b>A terminal under a night sky</b>Falling stars pass behind your words, and NYXUS with its swirl can stay pinned at the top.</li>
-      <li><b>Six wallpapers drawn in characters</b>All in 4K. The apps carry small pieces of that sky in their corners.</li>
-      <li><b>New presets for the 10-band equalizer</b>Deep Bass, Club / Trap, Vocal Clarity, Late Night and more, with automatic headroom and a peak limiter.</li>
-      <li><b>Nyxus Twin, in development</b>A Rust engine without outside crates. It rehearses an update on an offline copy of the system. Not part of 2.1.</li>
+      <li><b>A terminal under a night sky</b>Falling stars pass behind your words.</li>
+      <li><b>Six wallpapers drawn in characters</b>All in 4K.</li>
+      <li><b>New presets for the 10-band equalizer</b>With automatic headroom and a peak limiter.</li>
     </ul>
-    <p class="small">Code and 2.0 artwork: GPL-3.0-or-later. New 2.1 artwork, names and logos: all rights reserved. More in <a href="news/">News</a> and <a href="security/">Security</a>.</p>
+    <p class="small">More in <a href="news/">News</a>.</p>
     <div class="shots gap">
-      <figure><div class="frame"><img src="built/msi-benchmark.jpg" alt="Benchmark on a real MSI laptop: System Monitor on the left, and in front of it a terminal listing 3.01 seconds to the desktop target, 3.6 percent processor load at rest, 5.8 percent while recording, and 1.2 GB/s written to the encrypted disk." width="1920" height="1080" loading="lazy" /></div><figcaption><strong>Live MSI benchmark.</strong> 3.6% CPU at rest, 1.2 GB/s LUKS2 write.</figcaption></figure>
       <figure><div class="frame"><img src="security/card-luks2.jpg" alt="Full-disk LUKS2 encryption on by default, with custom Secure Boot keys and TPM2 with a PIN in the server installer, beside an ASCII padlock." width="1600" height="900" loading="lazy" /></div><figcaption><strong>Full-disk encryption.</strong> LUKS2 on by default.</figcaption></figure>
       <figure><div class="frame"><img src="security/card-shield.jpg" alt="Live Shield security guardian with four watchers for downloads, autostart, open ports and USB, nine kernel protections and key-only SSH, beside an ASCII shield." width="1600" height="900" loading="lazy" /></div><figcaption><strong>Live Shield.</strong> Four watchers, nine kernel protections.</figcaption></figure>
       <figure><div class="frame"><img src="news/terminal-sky.jpg" alt="Ghostty terminal with NYXUS and its swirl pinned at the top, and a shooting-star night sky behind the text." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Terminal sky.</strong> Shooting stars and a pinned swirl.</figcaption></figure>
       <figure><div class="frame"><img src="news/wall-characters.jpg" alt="A 4K black hole wallpaper drawn entirely in characters, with the Nyxus bar along the bottom." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>Character wallpapers.</strong> Six 4K skies and corner art.</figcaption></figure>
-      <figure><div class="frame"><img src="news/media-equalizer.jpg" alt="The 10-band Media equalizer showing presets from Deep Bass to Late Night with automatic headroom." width="1600" height="1000" loading="lazy" /></div><figcaption><strong>10-band equalizer.</strong> New presets with automatic headroom.</figcaption></figure>
     </div>
   </div>
 </section>
