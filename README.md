@@ -158,11 +158,18 @@ See [`docs/UPGRADING.md`](docs/UPGRADING.md).
 | [![Settings, Printers and scanners: a drawing of the printer with a bar for each of its four inks](docs/assets/shot-settings-printers.jpg)](docs/assets/shot-settings-printers.jpg) | [![Files on a folder of wallpapers, with what the folder holds and how full the drive is at the top, a planet's edge drawn in characters in the corner](docs/assets/shot-files.jpg)](docs/assets/shot-files.jpg) | [![Clock on its World clock page: the time, an arc of the day with the cities on it, and a row for each city, a half moon drawn in characters in the corner](docs/assets/shot-clock.jpg)](docs/assets/shot-clock.jpg) |
 | Settings → Printers & scanners | Files | Clock |
 | [![Media, its home page with albums and playlists](docs/assets/shot-media.jpg)](docs/assets/shot-media.jpg) | [![Calendar on the month, with two events and the day at the side, a moon drawn in characters in the corner](docs/assets/shot-calendar.jpg)](docs/assets/shot-calendar.jpg) | [![Photos with a picture open for editing: crop, light, colour and filters](docs/assets/shot-photo-editor.jpg)](docs/assets/shot-photo-editor.jpg) |
-| Media ([hear it](https://nyxussuxyn.com/#apps)) | Calendar | Photos, editing a picture |
+| Media ([hear it](https://nyxussuxyn.com/#apps)) | Calendar | Photos, editing a picture ([watch a whole edit](https://nyxussuxyn.com/#photo-edit)) |
 | [![Weather on an invented town: the sky behind the page, the hours, the week and the rain to come](docs/assets/shot-weather.jpg)](docs/assets/shot-weather.jpg) | [![System Monitor: the processor's curve with a bar for each thread, memory, storage, temperatures and alerts, a black hole drawn in characters behind the cards](docs/assets/shot-system-monitor.jpg)](docs/assets/shot-system-monitor.jpg) | [![The Store on its home page, with a featured app and collections, a planet drawn in characters in the corner](docs/assets/shot-store.jpg)](docs/assets/shot-store.jpg) |
 | Weather | System Monitor | Store |
 | [![Hardware on an invented computer: its parts, their load and their heat, with lines that move, a planet drawn in characters behind the gauges](docs/assets/shot-hardware.jpg)](docs/assets/shot-hardware.jpg) | [![Start, open over the desktop with its search box and the pinned apps](docs/assets/shot-start.jpg)](docs/assets/shot-start.jpg) | [![The lock screen: the Earth beside the time and the password field](docs/assets/shot-lock.jpg)](docs/assets/shot-lock.jpg) |
 | Hardware | Start | Lock screen |
+
+### One picture, from almost black
+
+[![One picture of a mountain lake at night, before on the left, almost black, and after on the right, with blue in the shadows and gold on the peaks](docs/assets/film-photo-edit.jpg)](https://nyxussuxyn.com/#photo-edit)
+
+Before on the left, after on the right, edited in the Photos app that comes with the system. **[Watch the whole edit](https://nyxussuxyn.com/#photo-edit)**
+(1:09, with sound). It is saved as a copy, and the original stays as it was.
 
 ### The widgets, in three styles
 

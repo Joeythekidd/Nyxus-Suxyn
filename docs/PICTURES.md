@@ -140,6 +140,8 @@ grown old, and the last column names only the films themselves. Look at them aga
 | `film-app-photos.jpg` | A still of it, 1920×1080. | The front page | `docs/assets/film-app-photos.mp4` |
 | `film-app-media.mp4` | The Media app being used, 45 seconds, 1080p at 60 frames, with the sound of the player itself, recorded in the same session. | The front page | the Media app (`quickshell/Media.qml`) in a demo session; the bands and covers are invented, the beat is our own |
 | `film-app-media.jpg` | A still of it, 1920×1080. | The front page | `docs/assets/film-app-media.mp4` |
+| `film-photo-edit.mp4` | One picture edited in the Photos app from start to finish, 69 seconds, 1080p at 60 frames, with music. | The front page | the Photos app (`quickshell/Viewer.qml` `quickshell/ViewerEdit.qml`) in a demo session; the picture is Tatra Nocturne, a wallpaper that comes with the system |
+| `film-photo-edit.jpg` | Before and after in one picture, 1920×1080: the left half of the film at 0:00.5 and the right half at 0:02.5. | The front page, the README | `docs/assets/film-photo-edit.mp4` |
 | `film-pocket.mp4` | Nyxus Pocket on a phone, on the same kind of invented project, 48 seconds. | The phone | `docs/assets/film-pocket.mp4` |
 | `film-pocket.jpg` | A still of it, 1920×1080. | The phone, the README | `docs/assets/film-pocket.mp4` |
 
