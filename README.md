@@ -14,6 +14,24 @@ baked into a bootable ISO. You can also lay the shell over an Arch + Hyprland sy
 I've been building this since April 2026, using my own skills + AI. It grew out of an earlier build, NyX OS. This version was started in
 August 2026, and the public code starts with version 2.0, on December 27, 2026.
 
+**[Install it](#install-it-yourself)** · **[Website](https://nyxussuxyn.com/)** · **[What it has](#what-it-has)** · **[Benchmarks](#bare-metal-benchmarks-msi)** · **[How it is made](#how-it-is-made)** · **[Security](SECURITY.md)** · **[User guide](docs/USER-GUIDE.md)** · **[Help out](#help-out)**
+
+## More than looks
+
+The black glass is what you see first. This is what works underneath it:
+
+1. **An update you don't like can be undone.** On a system installed from the image, a restore point is made before and after
+   each one, and you can take back just that update.
+2. **A power cut in the middle of an update.** We cut the power seven times during a kernel update, in a virtual machine. It came back to
+   the desktop by itself each time. A fresh install gets this with its first update.
+3. **If the desktop crashes, it starts again.** Your open windows stay where they were.
+4. **Your disk is encrypted unless you say no.** The installer has it ticked from the start. A firewall, AppArmor and signed packages
+   come with it, and there is no telemetry.
+5. **Shield keeps watch.** It looks at downloads, programs that start by themselves, open ports and USB devices. It only watches, it never
+   runs as root, and nothing leaves your computer.
+6. **Every system job has its own permission.** There are 66 named jobs, and saying yes to one does not open the others.
+7. **It runs on real computers.** Three laptops so far, with more than 370 tests behind it and a [benchmark](#bare-metal-benchmarks-msi) from a real one.
+
 ## What it has
 
 | | |
