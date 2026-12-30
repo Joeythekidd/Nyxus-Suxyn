@@ -24,7 +24,8 @@ The glass is what you see first. This is what works underneath it:
    each one, and you can take back just that update.
 2. **A power cut in the middle of an update.** We cut the power seven times during a kernel update, in a virtual machine. It came back to
    the desktop by itself each time. A fresh install gets this with its first update.
-3. **If the desktop crashes, it starts again.** Your open windows stay where they were.
+3. **If the program that draws the desktop crashes, it starts again.** Your other programs keep running, and Nyxus offers to reopen its
+   own windows.
 4. **Your disk is encrypted unless you say no.** The installer has it ticked from the start. A firewall, AppArmor and signed packages
    come with it, and there is no telemetry.
 5. **Shield keeps watch.** It looks at downloads, programs that start by themselves, open ports and USB devices. It only watches, it never
@@ -240,7 +241,7 @@ failed, are in the source. The size of it: 17 apps, 58 Settings pages, 7 desktop
 - **The lock** ([`nyxus-lock-guard`](bin/nyxus-lock-guard)). It never locks an account that has no password, because nobody could
   open it again. If the lock screen does not answer that it is ready, a second, plainer lock takes over.
 - **The supervisor** ([`nyxus-shell-supervisor`](bin/nyxus-shell-supervisor)). If the desktop's program crashes or hangs, it is
-  started again, and if a new copy will not start, the last one that worked is used. Your windows stay where they were.
+  started again, and if a new copy will not start, the last one that worked is used. Your other programs keep running.
 - **The image and its updates.** Built with archiso, installed with Calamares, with signed packages. On a system installed from the
   image, a snapshot is taken before and after each update, and you can undo just that one. Each job that touches the system has a
   permission of its own.
