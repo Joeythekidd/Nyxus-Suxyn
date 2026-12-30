@@ -875,7 +875,12 @@ function Smoke(cv) {
     if (asp < 1) { dx *= asp; } else { dy /= asp; }
     slots[i] = [[x0, y0, x1, y1], [n, r, dx * vs, dy * vs], [ds, Math.random() * 97, 0, 0]]; if (ds > .002) { painted = time; }
   }
-  var hand = null;       // where the pointer was, 0 to 1
+  var hand = null, last = null, felt = -1e9;       // where the pointer is and was along the bar, 0 to 1
+  function pointer() {      // once a step, as Swirl.qml does it: one stroke from where it was to where it is
+    slots[0] = null; if (hand === null) { return; }
+    if (last !== null && hand !== last) { var dx = hand - last; stroke(0, last, .32, hand, .32, dx, 0, Math.min(1.3, .5 + 5 * Math.abs(dx * asp)), 1.21); }
+    last = hand;
+  }
   function io(u) { return u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2; }
   var PATHS = [[4, 0, .55, function (e) { return [.04 + .92 * io(e), .5 + .30 * Math.sin(e * 6.5)]; }], [5, .06, .62, function (e) { return [.96 - .92 * io(e), .5 - .28 * Math.sin(e * 7 + .8)]; }],
                [4, .58, 1, function (e) { return [.04 + .92 * e, .5 + .20 * Math.sin(e * 11) * (1 - .4 * e)]; }]], DROPS = [[.42, .22, .50], [.62, .52, .45], [.86, .78, .55]];
@@ -884,7 +889,7 @@ function Smoke(cv) {
     for (i = 0; i < 3; i++) {
       s = stir[i]; env = .3 + .7 * (.5 + .5 * Math.sin(.09 * time + s.c));
       x = .5 + .46 * (2 / Math.PI) * Math.asin(Math.sin(s.wx * time * 6.28 + s.a)); y = .5 + .32 * Math.sin(s.wy * time * 6.28 + s.b);
-      if (s.on) { var vx = x - s.x, vy = y - s.y, at = painted; stroke(1 + i, s.x, s.y, x, y, vx * .1 - vy * .9 + .042, vy * .1 + vx * .9 + .032, .48 * env, .86 * env * damp, 1.15); painted = at; }
+      if (s.on) { var vx = x - s.x, vy = y - s.y; stroke(1 + i, s.x, s.y, x, y, vx * .1 - vy * .9 + .042, vy * .1 + vx * .9 + .032, .48 * env, .86 * env * damp, 1.15); }
       s.x = x; s.y = y; s.on = true;
     }
     if (time > next) { next = time + 2.2 + Math.random() * 3.6; s = stir[Math.floor(Math.random() * 3)]; pulse = [s.x, s.y, DYE, SPOT]; }
@@ -900,13 +905,13 @@ function Smoke(cv) {
   }
   function step(real) {
     var dt = Math.min(real, 1 / 30) * .4, i, s, u, x; time += dt;                                   // 0.4: the speed the bar ships with
-    ambient(); opening();
+    pointer(); ambient(); opening();
     var tx = [1 / F.v.w, 1 / F.v.h, 0, 0];
     u = { aspect: asp, time: time, sweep: [0, 1, 1.35, 0], tank: tank, bed: zero, heat: [1, 0, -.09, .16],
           dolA: drop ? [drop[0], drop[1], drop[2], Math.random() * 97] : zero, dolB: drop ? [SPOT, 0, 0, DYE * drop[2]] : zero, pls: pulse || zero };
     for (i = 0; i < 7; i++) { u["r" + i] = RAMP[i].concat(1); }
     for (i = 0; i < 6; i++) { s = slots[i]; u["sA" + i] = s ? s[0] : zero; u["sB" + i] = s ? s[1] : zero; u["sC" + i] = s ? s[2] : zero; }
-    slots[0] = null; drop = pulse = null;
+    drop = pulse = null;
     g.disable(g.BLEND);
     u.mode = 0; u.uTarget = F.v; P.splat(u, F.v1);
     P.curl({ texel: tx, uVelocity: F.v1 }, F.c);
@@ -926,17 +931,17 @@ function Smoke(cv) {
              contourTint: [1, .34, .70, 1], contourTint2: [1, 24 / 112, 72 / 112, 1], veil: [HIGH, 170] }, null, [0, (HEAD + 84) / HIGH, 1, -84 / HIGH]);
   }
   return {
-    size: function (w, fine) { if (Math.abs(w - wide) > 2 || fine) { build(w, fine || 1); this.fine = fine || 1; } }, fine: 1,
+    size: function (w, fine) { if (Math.abs(w - wide) > 2 || fine !== this.fine) { build(w, fine); this.fine = fine; } }, fine: 1,
     light: function () { burst = { at: time + .02, last: {}, done: {} }; },
-    feel: function (x, y) { if (hand) { var dx = x - hand[0], dy = y - hand[1]; if (dx || dy) { stroke(0, hand[0], hand[1], x, y, dx, dy, Math.min(1.3, .5 + 5 * Math.hypot(dx * asp, dy)), 1.21); } } hand = [x, y]; },
-    leave: function () { hand = null; }, step: step, show: show, ready: function () { return !!F; }, lost: function () { return g.isContextLost(); }, finish: function () { g.finish(); }
+    feel: function (x) { var t = performance.now(); if (t - felt >= 80) { felt = t; hand = x; } },      // BarSeam.qml: at most every 80 ms, and always at one height
+    leave: function () { hand = last = null; }, step: step, show: show, ready: function () { return !!F; }, lost: function () { return g.isContextLost(); }, finish: function () { g.finish(); }
   };
 }
 
 /* ── the sky: the stars of the desktop, and before them the horizon of the sign-in screen ────────────────────────────────── */
 function Sky(cv) {
   var G = Glass(cv, false); if (!G) { throw new Error("no webgl2"); }
-  var g = G.g, stars = G.program(FS.sky), horizon = G.program(FS.horizon), pic = g.createTexture(), has = false, t = 0;
+  var g = G.g, stars = G.program(FS.sky), horizon = G.program(FS.horizon), pic = g.createTexture(), has = false, t = 0, dens = 1.65, size = 1;
   g.bindTexture(g.TEXTURE_2D, pic); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
   g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.LINEAR);
   g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
@@ -944,10 +949,27 @@ function Sky(cv) {
     put: function (src) { g.bindTexture(g.TEXTURE_2D, pic); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, src); has = true; },
     has: function () { return has; },
     draw: function (dt, bright, hz) {
-      var s = [cv.width, cv.height, 1, 0]; t = (t + dt) % 3600;
-      g.disable(g.BLEND); stars({ uTime: t, uRes: s, uLook: [.45, 1.65, 1.18 * bright, 0] }, null);
+      var s = [cv.width, cv.height, size, 0]; t = (t + dt) % 3600;
+      g.disable(g.BLEND); stars({ uTime: t, uRes: s, uLook: [.45, dens, 1.6 * bright, 0] }, null);
       g.enable(g.BLEND);
       if (hz) { g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); horizon({ pic: pic, at: [cv.width, cv.height, hz.y, hz.s], look: [hz.reach, hz.light, hz.ground, hz.flat], fade: hz.fade }, null); }
+    },
+    few: function (d, s) { dens = d; size = s; },
+    find: function (pts, far) {      // the stars that are there: for each place the best bright one close to it, none twice
+      var x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0, w, h, px, used = {};
+      pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+      x0 = Math.max(0, Math.floor(x0 - far)); y0 = Math.max(0, Math.floor(y0 - far)); w = Math.min(cv.width, Math.ceil(x1 + far)) - x0; h = Math.min(cv.height, Math.ceil(y1 + far)) - y0;
+      if (w < 1 || h < 1) { return pts; } px = new Uint8Array(w * h * 4);
+      g.disable(g.BLEND); stars({ uTime: 0, uRes: [cv.width, cv.height, size, 0], uLook: [0, dens, 1, 0] }, null);
+      g.readPixels(x0, cv.height - y0 - h, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
+      return pts.map(function (p) {
+        var best = null, top = -1, x, y, a = Math.max(0, Math.floor(p[0] - far) - x0), b = Math.min(w - 1, Math.ceil(p[0] + far) - x0), c = Math.max(0, Math.floor(p[1] - far) - y0), d = Math.min(h - 1, Math.ceil(p[1] + far) - y0);
+        for (y = c; y <= d; y++) { for (x = a; x <= b; x++) {
+          var l = px[((h - 1 - y) * w + x) * 4 + 2], q = Math.hypot(x + x0 - p[0], y + y0 - p[1]) / far; if (l < 140 || q > 1 || used[(x >> 2) + " " + (y >> 2)]) { continue; }
+          if (l / 255 - .8 * q > top) { top = l / 255 - .8 * q; best = [x, y]; }
+        } }
+        if (!best) { return null; } used[(best[0] >> 2) + " " + (best[1] >> 2)] = true; return [best[0] + x0 + .5, best[1] + y0 + .5];
+      }).filter(Boolean);
     },
     lost: function () { return g.isContextLost(); }
   };
@@ -1168,7 +1190,7 @@ var CARDS = {
 function Desk() {
   var el = doc.createElement("div"); el.className = "desk"; el.setAttribute("role", "group"); el.setAttribute("aria-label", "The desktop of Nyxus Suxyn, running in this page: the clock and other widgets over small stars, and the bar with smoke in its glass");
   el.innerHTML = "<div class=\"col\" aria-hidden=\"true\"></div><div class=\"bar\" aria-hidden=\"true\"><i class=\"glass\"></i><canvas></canvas><img class=\"l\" alt=\"\" data-src=\"" + A + "bar-left.webp\"><img class=\"r\" alt=\"\" data-src=\"" + A + "bar-right.webp\"><div class=\"clk\"><b></b><span></span><span class=\"re\"></span></div></div>"
-    + "<div class=\"tell\"><p>This one runs in your browser. <span>Move your mouse through the bar.</span></p><small>Stars and smoke run the system\u2019s own shader code.</small><div class=\"pick\" role=\"group\" aria-label=\"Style of the widgets\"></div></div>";
+    + "<div class=\"tell\"><p>This one runs in your browser. <span>Move your mouse through the bar.</span></p><small>Stars and smoke run the system\u2019s own shader code.<span class=\"who\"> And two are hiding in the stars.</span></small><div class=\"pick\" role=\"group\" aria-label=\"Style of the widgets\"></div></div>";
   var col = el.querySelector(".col"), bar = el.querySelector(".bar"), clk = el.querySelector(".clk"), tell = el.querySelector(".tell"), pick = el.querySelector(".pick"), style = "classic", cols = {}, shown = "", hands = null;
   if (window.matchMedia && window.matchMedia("(hover: none)").matches) { tell.querySelector("span").textContent = "Draw a finger through the bar."; }
   Object.keys(CARDS).forEach(function (k) {
@@ -1236,7 +1258,7 @@ function Earth() {
       x = mix(W * .5, x, w); y = mix(H * (narrow ? .80 : .74) + big, y, w); la = mix(-22, 18, u) * Math.PI / 180; rad = r;
       late.forEach(function (el, i) { var a = ease(.46 + i * .05, .70 + i * .05, q); el.style.opacity = a.toFixed(3); el.style.transform = "translate3d(0," + ((1 - a) * H * .05).toFixed(1) + "px,0)"; });
     }
-    seconds += dt; g.disable(g.BLEND); stars({ uTime: seconds, uRes: [cv.width, cv.height, 1, 0], uLook: [.45, 1.65, 1.18, 0] }, null);
+    seconds += dt; g.disable(g.BLEND); stars({ uTime: seconds, uRes: [cv.width, cv.height, 1, 0], uLook: [.45, 1.65, 1.6, 0] }, null);
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     globe({ uRes: [cv.width, cv.height, x * D, y * D], uGlobe: [rad * D, seconds, 0, 1.04], uSun: sun(now()), uGeo: [la, lon, la, lon], uBox: [9, 1, 0, 0], uOpt: [-75.2 * Math.PI / 180, 0, 0, 1], dayTex: tex.day, nightTex: tex.night, irTex: tex.cloud, geoTex: tex.cloud, radTex: tex.cloud }, null);
   }
@@ -1255,23 +1277,47 @@ function Earth() {
 }
 Earth();
 
+/* ── Nyx and Erebus, hidden among the stars. Nothing is added to the sky: thirteen of the stars that the shader has drawn, the ones nearest to
+      the edge of our crescent moon, are joined by a line, as on a star map: Nyx. Beside her nine more, in a ring: Erebus, the darkness, a moon
+      without its light. On the desktop above the lines show only while a hand is near ── */
+function Nyx(sky) {
+  var el = doc.createElement("div"), pts = [], ring = [], EX = 1.62, EY = -.5, ER = .6, x = 0, y = 0, r = 0, near = false, i;
+  function at(cx, cy, rad, deg) { pts.push([(cx - 193 + rad * Math.cos(deg * Math.PI / 180)) / 139, (cy - 203 + rad * Math.sin(deg * Math.PI / 180)) / 139]); }
+  for (i = 0; i < 9; i++) { at(193, 203, 139, -78.5 - 35.86 * i); }          // the outer edge, from tip to tip
+  for (i = 1; i < 5; i++) { at(216.6, 182.9, 113.2, 3.6 + 52.88 * i); }      // and back along the inner one
+  for (i = 0; i < 9; i++) { ring.push([EX + ER * Math.cos(i * .698 + .2), EY + ER * Math.sin(i * .698 + .2)]); }
+  function join(want, far, dpr) {
+    var s = sky.find(want.map(function (q) { return [(x + q[0] * r) * dpr, (y + q[1] * r) * dpr]; }), r * far * dpr).map(function (q) { return [q[0] / dpr, q[1] / dpr]; }), d = "";
+    s.forEach(function (a, n) { var b = s[(n + 1) % s.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (b[0] - a[0]) / l * 5, v = (b[1] - a[1]) / l * 5; if (l > 12) { d += "M" + (a[0] + u).toFixed(1) + " " + (a[1] + v).toFixed(1) + "L" + (b[0] - u).toFixed(1) + " " + (b[1] - v).toFixed(1); } });
+    return "<path d=\"" + d + "\"/>";
+  }
+  el.className = "nyx"; el.setAttribute("aria-hidden", "true");
+  return { el: el,
+    place: function (W, H, cx, cy, rad, dpr) {
+      r = rad; x = cx; y = cy; el.textContent = ""; if (!r) { return; }
+      el.innerHTML = "<svg width=\"" + W + "\" height=\"" + H + "\">" + join(pts, .15, dpr) + join(ring, .2, dpr) + "</svg>";
+    },
+    hand: function (hx, hy) { var on = r > 0 && (Math.hypot(hx - x, hy - y) < r * 1.25 || Math.hypot(hx - x - EX * r, hy - y - EY * r) < r * .85); if (on !== near) { near = on; el.classList.toggle("found", on); } }
+  };
+}
+
 /* ── the opening, bound to scrolling ─────────────────────────────────────────────────────────────────────────────────────── */
 var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (calm) { root.classList.add("calm"); return; }
-var skyCv = doc.createElement("canvas"), sky, smoke, desk;
-try { skyCv.className = "sky"; sky = Sky(skyCv); desk = Desk(); smoke = Smoke(desk.cv); }
+var skyCv = doc.createElement("canvas"), sky, smoke, desk, nyx;
+try { skyCv.className = "sky"; sky = Sky(skyCv); desk = Desk(); smoke = Smoke(desk.cv); nyx = Nyx(sky); }
 catch (e) { root.classList.add("calm"); if (window.console) { console.info("Nyxus Suxyn: this browser shows the still pictures (" + e.message + ")"); } return; }
-stage.insertBefore(skyCv, stage.firstChild); stage.appendChild(desk.el); root.classList.add("live");
-var copy = stage.querySelector(".copy"), film = null, W = 0, H = 0, U = 1, DPR = 1, p = 0, want = 0, born = 0, last = 0, starAt = 0, smokeAt = 0, lit = false, seen = true, cost = [], level = 0, landed = false, filmAt = -1;
+stage.insertBefore(nyx.el, stage.firstChild); stage.insertBefore(skyCv, nyx.el); stage.appendChild(desk.el); root.classList.add("live");
+var copy = stage.querySelector(".copy"), film = null, W = 0, H = 0, U = 1, DPR = 1, p = 0, want = 0, born = 0, last = 0, starAt = 0, smokeAt = 0, lit = false, seen = true, cost = [], level = 0, landed = false, filmAt = -1, calmAt = 0;
 var pic = new Image(); pic.onload = function () { if (!sky.has()) { sky.put(pic); } born = born || performance.now(); }; pic.onerror = function () { born = born || performance.now(); };
 pic.src = hero.getAttribute("data-horizon");
 window.setTimeout(function () { born = born || performance.now(); }, 700);              // a slow line: the name does not wait for the picture
 function measure() {
   var r = stage.getBoundingClientRect(); W = Math.round(r.width); H = Math.round(r.height); DPR = Math.min(window.devicePixelRatio || 1, level > 0 ? 1 : 2);
   var w = Math.round(W * DPR), h = Math.round(H * DPR); if (skyCv.width !== w || skyCv.height !== h) { skyCv.width = w; skyCv.height = h; }
-  U = W < 700 ? clamp(Math.min((H - 140) / 688, W / 372), .56, 1.4) : clamp(Math.min(H / 985, W / 1060), .6, 2.4); desk.size(W, H, U);
+  U = W < 700 ? clamp(Math.min((H - 140) / 688, W / 372), .56, 1.4) : clamp(Math.min(H / 985, W / 1060), .6, 2.4); desk.size(W, H, U); if (nyx.at !== [W, H, DPR].join()) { nyx.at = [W, H, DPR].join(); nyx.place(W, H, W * .36, H * .36, W < 700 ? 0 : Math.min(H * .25, W * .17), DPR); }
   var c = desk.cv; w = Math.round(W * DPR); h = Math.round(84 * U * DPR); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  smoke.size(W / U, level > 0 ? .5 : 0); if (smoke.ready() && landed) { smoke.show(); }
+  smoke.size(W / U, level > 0 ? .5 : 1); if (smoke.ready() && landed) { smoke.show(); }
 }
 function scrolled() { var r = hero.getBoundingClientRect(); want = clamp(-r.top / Math.max(1, (r.height - H) * .82), 0, 1); if (menu) { menu.classList.toggle("away", r.top < -24 && r.bottom > H * .55); } }
 function moveFilm() {
@@ -1292,36 +1338,51 @@ function frame(now) {
   if (film && !film.dead) { if (hz && film.paused) { film.play().catch(function () { film.dead = true; }); } else if (!hz && !film.paused) { film.pause(); } }
   if (busy ? now - starAt > 15 : now - starAt > 39) { sky.draw(starAt ? Math.min((now - starAt) / 1000, .1) : .016, ease(.5, 2, t), hz); starAt = now; }
   copy.style.opacity = (1 - ease(.03, .26, p)).toFixed(3); copy.style.transform = "translate3d(0," + (-p * H * .42).toFixed(1) + "px,0)"; copy.style.visibility = p > .27 ? "hidden" : "visible";
-  desk.pose(p, line - (H - bar));
+  desk.pose(p, line - (H - bar)); nyx.el.style.opacity = ease(.5, .75, p).toFixed(3);
   if (p > .26 && !lit) { lit = true; smoke.light(); } else if (p < .02) { lit = false; }
   landed = p > .22;
-  if (landed && now - smokeAt > 12) {
+  if (landed && now - smokeAt > (level > 1 ? 30 : 10.5)) {      // 72 steps a second on a fast screen, 30 on the light setting, as in the bar
     var a = performance.now(); smoke.step(smokeAt ? Math.min((now - smokeAt) / 1000, 1 / 30) : 1 / 60); smoke.show(); smokeAt = now;
-    cost.push(dt); if (cost.length === 90) { judge(); }
+    if (p !== want) { calmAt = now; } if (now - calmAt > 1500) { cost.push(dt); if (cost.length === 90) { judge(); } }
   }
 }
-// not smooth here: first fewer points, then the smoke stands still. The stars and the clock go on.
-var still = false;
+// not smooth here: first fewer points, then the bar's own light setting, 30 steps a second. Never while the page loads or scrolls, and it goes back up,
+// once, when there is room again. It stands still only where a picture takes longer than an eighth of a second: a computer without a graphics chip.
+var still = false, back = true;
 function judge() {
-  var s = cost.slice().sort(function (a, b) { return a - b; }), mid = s[45]; cost = [];
-  if (mid > .024 && level < 2) { level++; if (level === 1) { measure(); } else { still = true; } }
+  var s = cost.slice().sort(function (a, b) { return a - b; }), mid = s[45], was = level; cost = [];
+  if (mid > .125 && level > 1) { still = true; }
+  else if (mid > .024 && level < 2) { level++; }
+  else if (mid < .0175 && level > 0 && back) { back = false; level = 0; }
+  if (level !== was) { measure(); }
   root.setAttribute("data-pace", (1 / mid).toFixed(0) + " " + level);
 }
 var stepReal = smoke.step; smoke.step = function (x) { if (!still) { stepReal(x); } };
-function wake() { if (!seen) { seen = true; } last = 0; starAt = smokeAt = 0; window.requestAnimationFrame(frame); }
+function wake() { if (!seen) { seen = true; } calmAt = performance.now(); cost = []; last = 0; starAt = smokeAt = 0; window.requestAnimationFrame(frame); }
 if (window.IntersectionObserver) {
   new IntersectionObserver(function (e) { var on = e[e.length - 1].isIntersecting && !doc.hidden; if (on && !seen) { wake(); } else if (!on) { seen = false; if (film) { film.pause(); } } }).observe(stage);
 }
 doc.addEventListener("visibilitychange", function () { var r = stage.getBoundingClientRect(); if (doc.hidden) { seen = false; if (film) { film.pause(); } } else if (!seen && r.bottom > 0 && r.top < innerHeight) { wake(); } });
 window.addEventListener("scroll", scrolled, { passive: true });
 window.addEventListener("resize", function () { measure(); scrolled(); starAt = 0; });
-function hand(e) {
-  if (p < .3) { return; } var r = desk.cv.getBoundingClientRect(), y = (e.clientY - r.top) / r.height; if (y < -.35 || y > 1.2) { smoke.leave(); return; }
-  smoke.feel((e.clientX - r.left) / r.width, clamp(y, 0, 1) * .5);
+function hand(e) {      // a mouse stirs only on the bar itself, a finger may be a little beside it
+  if (p < .3) { return; } var o = stage.getBoundingClientRect(); nyx.hand(e.clientX - o.left, e.clientY - o.top); var r = desk.cv.getBoundingClientRect(), y = (e.clientY - r.top) / r.height, near = e.pointerType === "mouse" ? 0 : .35; if (y < -near || y > 1 + near) { return; }
+  smoke.feel(clamp((e.clientX - r.left) / r.width, 0, 1));
 }
-stage.addEventListener("pointermove", hand, { passive: true }); stage.addEventListener("pointerdown", function (e) { smoke.leave(); hand(e); }, { passive: true });
-["pointerleave", "pointercancel", "pointerup"].forEach(function (n) { stage.addEventListener(n, function (e) { if (n !== "pointerup" || e.pointerType !== "mouse") { smoke.leave(); } }); });
+stage.addEventListener("pointermove", hand, { passive: true }); stage.addEventListener("pointerdown", function (e) { if (e.pointerType !== "mouse") { smoke.leave(); } hand(e); }, { passive: true });
+["pointerleave", "pointercancel", "pointerup"].forEach(function (n) { stage.addEventListener(n, function (e) { if (e.pointerType !== "mouse") { smoke.leave(); } }); });
 [skyCv, desk.cv].forEach(function (c) { c.addEventListener("webglcontextlost", function () { seen = false; root.classList.remove("live"); root.classList.add("calm"); }); });
+/* ── her map beside the story of the name: a small sky of its own, the same shader with fewer and larger points ─────────────────────────────── */
+(function Map() {
+  var box = doc.querySelector("#name .map"), cv, sky3, her, on = false, at = 0, w = 0; if (!box || !window.IntersectionObserver) { return; }
+  function fit() { var d = Math.min(window.devicePixelRatio || 1, 2), n = box.offsetWidth, h = box.offsetHeight; if (n === w || !n) { return; } w = n; cv.width = Math.round(w * d); cv.height = Math.round(h * d); sky3.few(.32, 3); her.place(w, h, w * .325, h * .56, w * .27, d); }
+  function tick(ms) { if (!on) { at = 0; return; } window.requestAnimationFrame(tick); if (at && ms - at < 39) { return; } sky3.draw(at ? Math.min((ms - at) / 1000, .1) : .016, 1, null); at = ms; }
+  new IntersectionObserver(function (e) {
+    var now = e[e.length - 1].isIntersecting; if (now && !cv) { try { cv = doc.createElement("canvas"); cv.setAttribute("aria-hidden", "true"); sky3 = Sky(cv); her = Nyx(sky3); box.textContent = ""; box.appendChild(cv); box.appendChild(her.el); her.el.classList.add("found"); fit(); } catch (x) { return; } }
+    if (now && !on && sky3) { on = true; window.requestAnimationFrame(tick); } else if (!now) { on = false; }
+  }, { rootMargin: "200px" }).observe(box);
+  window.addEventListener("resize", function () { if (sky3) { fit(); } });
+})();
 /* ── the close: the horizon once more, and the name ──────────────────────────────────────────────────────────────────────── */
 (function Close() {
   var box = doc.querySelector(".finale"), cv, sky2, on = false, T = 0, w = 0, h = 0, copy2, at = 0, drawn = 0, here = false; if (!box || !S || !window.IntersectionObserver) { return; } copy2 = Array.prototype.slice.call(box.querySelector(".copy").children);

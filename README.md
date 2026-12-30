@@ -210,23 +210,45 @@ failed, are in the source. The size of it: 17 apps, 58 Settings pages, 7 desktop
 **What you see**
 
 - **The sky** ([`headliner.frag`](quickshell/shaders/headliner.frag)). Every star is a hard point of light, with no glow and no
-  blur. The stars lie in layers that never line up, so no pattern shows, and each twinkles at its own pace. Between them the
+  blur. The stars lie in seven layers, each turned by its own angle, so no pattern shows. Each twinkles at its own pace, in two
+  waves set apart by the golden ratio. Between them the
   picture is exact black: on an OLED screen those pixels are off.
 - **The black glass** ([`mbglass.frag`](quickshell/shaders/mbglass.frag)). For each pixel it works out how much dark glass you are
-  looking through, and takes light away by the same law that makes deep water dark. It stands still, so it costs nothing until
-  something changes.
-- **The smoke in the bar** ([`Swirl.qml`](quickshell/Swirl.qml) and 11 shaders). A real fluid, solved on the graphics card in ten
-  stages, with 22 rounds of pressure in every step, in time with your screen. It was rebuilt again and again. One version bent
-  light through the smoke; it was built, measured and removed, because smooth black has nothing in it to bend. The last change
-  took the shine off and made the smoke matte.
-- **The music** ([`BarSpectrum.qml`](quickshell/BarSpectrum.qml)). 384 levels of sound behind your apps, drawn in one go. This is
+  looking through, and takes light away by the Beer-Lambert law, the one that makes deep water dark. It stands still, so it costs
+  nothing until something changes.
+- **The blacks and the wine** ([`Theme.qml`](quickshell/Theme.qml)). Black is not a color, it is light that is missing. Onyx
+  (`#050407`) is for the deep places and Jet (`#0E0C11`) for sheets and tiles, both under half a percent of the light of white.
+  The wine is not painted on: three soft pools of light, rose, darker rose and a breath of teal, are
+  [added inside the glass](quickshell/shaders/sept/bleed.frag), one over the other. The thin lines are one tone, `#701848`. It is in no
+  rainbow: no single wave of light has it. The screen sends red, some blue and almost no green, and your eye makes the wine.
+- **One look everywhere**. The bar, Start, the widgets, the lock screen, Settings and the apps are written with Quickshell, from
+  the same parts, and more than 600 files read the look from that one `Theme.qml`. The sign-in screen is
+  [built out of the desktop's own files](scripts/install-greeter.sh).
+- **The smoke in the bar** ([`Swirl.qml`](quickshell/Swirl.qml) and 11 shaders). A real fluid: the Navier-Stokes
+  equations, the same ones engineers use to study air flowing over a wing, in a small 2D version solved live on the graphics card in ten
+  stages, with 22 rounds of pressure in every step, in time with your screen. It began as a port of Pavel Dobryakov's open WebGL
+  fluid simulation, and was rebuilt again and again. One version bent light through the smoke; it was built, measured and
+  removed, because smooth black has nothing in it to bend. The last change took the shine off and made the smoke matte.
+- **The music** ([`BarSpectrum.qml`](quickshell/BarSpectrum.qml)). A Fourier transform takes the sound apart
+  about 94 times a second. 384 levels of it stand behind your apps, drawn in one go. This is
   the third version: the first had bars that were too wide, the second was too stiff and would have taken about a whole
   processor core.
+- **The music player** ([`Media.qml`](quickshell/Media.qml)). The record turns at 33⅓ rounds a minute, only while the music
+  plays. The bars are measured from the sound. The equalizer makes room before it lifts the bass, and a limiter guards the peaks.
+  Words follow the song, and it was tried with 30,000 songs.
 - **The planet at start-up** ([`render-earth-v6.py`](boot/render-earth-v6.py)). A script turns one still picture into ninety
   frames, with the desktop's own stars around it. The same planet is there while the computer starts, while you sign in and
   while the desktop loads.
-- **The Earth on the lock screen** ([`LockEarth.qml`](quickshell/LockEarth.qml)). The ground and the city lights are NASA's, the
-  daylight is where the sun is this minute, and the clouds come from weather satellites.
+- **The Earth on the lock screen** ([`LockEarth.qml`](quickshell/LockEarth.qml)). Tell Weather your place, and the
+  globe faces it. Every minute the line between day and night moves on with the real sun. The ground and the city lights are
+  NASA's, and the clouds come from weather satellites.
+- **Your password draws a constellation** ([`StarTrack.qml`](quickshell/StarTrack.qml)). On the lock screen each letter becomes a star, and a
+  line joins it to the last. The stars know how many letters there are, never which. It fits the name: Nyx is the Greek night,
+  Erebus, her husband, the darkness. Nyx and the end of Erebus make Nyxus. Read it backwards, and you get Suxyn.
+- **Hemera** ([`nyxus-hemera`](bin/nyxus-hemera)). The virus scanner carries the name of their daughter, the day. She uses ClamAV, locks
+  what she finds in a vault, and asks you. She never deletes anything on her own.
+- **The Moon on the lock screen** ([`LockMoon.qml`](quickshell/LockMoon.qml), off until you switch it on). Nobody drew the
+  crescent. It is a ball with the craters NASA measured, lit from where the sun is, so tonight's phase comes out by itself.
 - **Weather** ([`weather_atmos.frag`](quickshell/shaders/weather_atmos.frag)). One shader holds eight kinds of weather, and a change
   slides from one to the next.
 

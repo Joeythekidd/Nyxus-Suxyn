@@ -46,6 +46,11 @@ below is one of Every detail; "front" means the front page as well, or only.
 | `shot-boot.jpg` | The first frame of the boot theme. Byte for byte `grub-splash.jpg`: copy it, do not photograph it. | Power on, front | `boot/plymouth/nyxus-earth/grub-splash.jpg` |
 | `shot-login.jpg` | The sign-in screen: the NYXUS mark, the black-glass card with the demo user, the planet below. | Power on, front | `quickshell/greeter/Greeter.qml` `quickshell/greeter/GreeterChrome.qml` `quickshell/greeter/greetbleed` |
 | `shot-lock.jpg` | The lock screen: the Earth with the Americas in morning light, the time, the card with the weather of the next hours, the card with the password field. | Power on, front | `quickshell/Lock.qml` `quickshell/LockEarth.qml` `quickshell/LockWeather.qml` |
+| `shot-science-glass.jpg` | Quick settings from close by: the tiles of black glass, cut from a picture of the side panel. | front | `quickshell/shaders/mbglass.frag` `quickshell/MbPool.qml` `quickshell/FlyCard.qml` |
+| `shot-science-stars.jpg` | A piece of the sky, three times enlarged, drawn by the shader alone with the desktop's own values. | front | `quickshell/shaders/headliner.frag` `quickshell/Headliner.qml` |
+| `shot-science-earth.jpg` | The Earth, cut from `shot-lock.jpg`. | front | `quickshell/LockEarth.qml` `quickshell/shaders/lockearth.frag` |
+| `shot-science-moon.jpg` | The Moon, a little less than half lit, drawn large by the lock screen's shader alone. | front | `quickshell/LockMoon.qml` `quickshell/shaders/lockmoon.frag` |
+| `shot-science-media.jpg` | Now Playing from close by, cut from `shot-media-now.jpg`. | front | `quickshell/MediaNow.qml` `quickshell/MediaDisc.qml` |
 | `shot-curtain.jpg` | The sign-in curtain: the planet alone under the stars. | Power on | `quickshell/LoginCurtain.qml` |
 | `shot-welcome.jpg` | Welcome, step 1 of 8, "Before anything else". | Power on | `quickshell/Welcome.qml` |
 | `shot-welcome-wallpaper.jpg` | Welcome, step 5, "Pick a wallpaper", with eight wallpapers in the grid, 4K ones among them. | Power on | `quickshell/Welcome.qml` `quickshell/wallpaper-set.list` |

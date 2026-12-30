@@ -60,6 +60,7 @@
     header.open { position: relative; background: #000; }
     .stage { position: relative; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; background: #000; }
     .stage .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .nyx { position: absolute; inset: 0; opacity: 0; pointer-events: none; } .nyx svg { display: block; } .nyx path { fill: none; stroke: #c98aa9; stroke-width: 1; opacity: 0; transition: opacity .9s; } .nyx.found path { opacity: .6; } @media (max-width: 699px) { .desk .who { display: none; } }
     .stage .still { position: absolute; left: 50%; bottom: 0; width: max(100%, 101svh); max-width: none; height: auto; transform: translateX(-50%); }
     .stage .copy { position: absolute; left: 0; right: 0; top: 0; height: 80%; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; will-change: transform, opacity; }
     #desktop { position: absolute; left: 0; bottom: 0; }
@@ -175,6 +176,15 @@
     @media (max-width: 999px) { .shots .half { grid-column: 1 / -1; } .shots figcaption { font-size: 14px; } }
     .two { display: grid; gap: clamp(16px, 2vw, 34px); }
     @media (min-width: 900px) { .two { grid-template-columns: 1fr 1fr; } }
+    #science h3 { margin: 0; color: var(--light); font-size: clamp(26px, 2.6vw, 44px); font-weight: 600; letter-spacing: -.03em; line-height: 1.1; } #science .law { margin: 8px 0 0; color: #c98aa9; font-size: clamp(16px, 1.2vw, 19px); }
+    .piece { display: grid; gap: 14px clamp(28px, 5vw, 90px); padding: clamp(22px, 2.6vw, 44px) 0 clamp(26px, 5vw, 80px); } .piece > p, .sci figure > p:last-child, .player li { margin: 0; color: var(--label); font-size: clamp(16px, 1.2vw, 19px); line-height: 1.5; max-width: 60ch; }
+    .sci { row-gap: clamp(44px, 5vw, 84px); } .sci h3 { padding-top: 22px; } .sci figure > p:last-child { margin-top: 12px; } .sci img { aspect-ratio: 8 / 5; object-fit: cover; }
+    .inks { list-style: none; margin: 0; padding: 0; display: grid; gap: 34px clamp(14px, 2vw, 34px); } .inks i { display: block; height: clamp(130px, 15vw, 280px); border: 1px solid var(--rim); border-radius: clamp(10px, 1.2vw, 18px); margin-bottom: 18px; } .inks b { color: var(--light); font-size: clamp(20px, 1.6vw, 26px); font-weight: 600; letter-spacing: -.015em; } .inks code { margin-left: .7em; color: var(--dim); font-size: 14px; } .inks p { margin: 8px 0 0; color: var(--label); font-size: 16px; line-height: 1.5; }
+    #colours .how { margin: clamp(56px, 7vw, 120px) 0 clamp(22px, 2.4vw, 40px); max-width: 22em; color: var(--light); font-size: clamp(24px, 2.4vw, 40px); font-weight: 600; letter-spacing: -.03em; line-height: 1.12; } .laid i { height: auto; aspect-ratio: 8 / 5; } .laid b { font-size: clamp(16px, 1.2vw, 20px); }
+    #name .sky { display: grid; gap: clamp(28px, 5vw, 90px); align-items: center; } #name .map { position: relative; width: min(100%, 620px); aspect-ratio: 5 / 4; margin: 0 auto; } #name .map canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #name .map > svg { display: block; width: 100%; } #name .map .nyx { opacity: 1; } #name .map .nyx path { stroke-width: 1; stroke-opacity: 1; opacity: .8; } #name .map canvas { -webkit-mask-image: radial-gradient(closest-side, #000 78%, transparent); mask-image: radial-gradient(closest-side, #000 78%, transparent); } #name path { fill: none; stroke: #c98aa9; stroke-opacity: .5; stroke-width: .8; } #name circle { fill: #f6f4f7; } #name .sky p { margin: 0 0 1em; color: var(--label); font-size: clamp(17px, 1.35vw, 21px); line-height: 1.5; max-width: 46ch; } #name b { color: var(--light); font-weight: 600; } @media (min-width: 900px) { #name .sky { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 620px) { .inks { grid-template-columns: 1fr 1fr; } } @media (min-width: 1100px) { .inks { grid-template-columns: repeat(4, 1fr); } }
+    .player { display: grid; gap: 10px clamp(28px, 4vw, 70px); padding-top: clamp(30px, 4vw, 66px); } .player ul { margin: 20px 0 0; padding: 0; list-style: none; } .player li { border-top: 1px solid var(--line); padding: 12px 0; }
+    @media (min-width: 900px) { .piece { grid-template-columns: 1fr 1fr; } .player { grid-template-columns: 1.35fr 1fr; align-items: center; } .player h3 { padding-top: 0; } }
 
     /* the wallpapers, edge to edge */
     .walls { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; grid-template-columns: 1fr; }
@@ -271,7 +281,7 @@
   </div></div>
 </nav>
 
-<header class="hero open" data-horizon="live/horizon.webp" data-moving="live/horizon.mp4">
+<header class="hero open" data-horizon="live/horizon.webp" data-moving="live/horizon.mp4" id="live">
   <div class="stage">
     <img class="still" src="live/horizon.webp" alt="" width="1920" height="380" />
     <div class="copy wrap">
@@ -351,6 +361,98 @@
       <li data-at="216"><b>3:36</b>Three laptops</li>
     </ol>
     <p class="small">The <a href="https://www.youtube.com/watch?v=itlI8ZPJXSk">film of version 2.0</a> is on YouTube.</p>
+  </div>
+</section>
+
+<section id="science">
+  <div class="wrap">
+    <div class="say"><h2>Not a video. Real&nbsp;science.</h2>
+      <p>What moves here is worked out while you look. And this is what is under it.</p></div>
+  </div>
+  <div id="bar">
+  <div class="strip"><video data-late src="assets/clip-bar-swirl.mp4" poster="assets/shot-bar-swirl.jpg" width="1920" height="92"
+      loop muted playsinline preload="none"
+      aria-label="Eight seconds of the bar with no music and the pointer on it, near the left end. Soft, matte smoke in black and dark wine lies in the bar's glass. The pointer glides to the right along the bar and back again, and the smoke gathers where it passes and trails after it."></video></div>
+  <div class="wrap piece">
+    <div><h3>The smoke</h3><p class="law">Navier-Stokes equations</p></div>
+    <p>Engineers use the same equations to study air flowing over an airplane wing. This is a small 2D version of them. A real fluid, solved on your graphics card, live. Each step takes ten stages and 22 rounds of pressure. No film, no loop. Touch the bar, and you push it. Here you see a recording. <a href="#live">At the top of this page it runs live</a>, for you to stir. <a href="built/#smoke">How it was made</a>.</p>
+  </div>
+  <div class="strip"><video data-late src="assets/clip-bar-music.mp4" poster="assets/shot-bar-music.jpg" width="1920" height="92"
+      loop muted playsinline preload="none"
+      aria-label="Nine seconds of the bar at rest while music plays: the spectrum of thin white lines moves with the beat and small notes drift across."></video></div>
+  <div class="wrap piece">
+    <div><h3>The music in the bar</h3><p class="law">Fourier transform</p></div>
+    <p>About 94 times a second, the sound is taken apart into its low and high notes. 384 levels of it rise behind your apps. In silence they lie flat, because nothing here is made up.</p>
+  </div>
+  </div>
+  <div class="wrap">
+    <div class="two sci">
+      <figure><div class="frame"><img src="assets/shot-science-glass.jpg" alt="Quick settings from close by: tiles of deep black glass that melt into the darker wine glass of the panel, each with a white sign and a word or two under it." width="1280" height="800" loading="lazy" /></div>
+        <h3>The glass</h3><p class="law">Beer-Lambert law</p><p>The law that makes deep water dark. Along its curved edge, the glass works out how far the light has to travel through it. The longer the way, the darker it gets, down to pure black. Then it stands still, so it costs nothing until something changes.</p></figure>
+      <figure><div class="frame"><img src="assets/shot-science-stars.jpg" alt="A piece of the star sky, three times enlarged: small hard points of white and grey light, scattered unevenly over pure black." width="1280" height="800" loading="lazy" /></div>
+        <h3>The stars</h3><p class="law">Seven layers, no photo</p><p>Each layer is turned by its own angle, so you never find a grid. Each star is a hard point, with its own light and its own pace: two waves, set apart by the golden ratio, so the twinkle never falls into a beat. Between them is true black. No glow, no blur.</p></figure>
+      <figure><div class="frame"><img src="assets/shot-science-earth.jpg" alt="The Earth from the lock screen from close by: the Americas in daylight under white clouds, against black space with stars." width="1280" height="800" loading="lazy" /></div>
+        <h3>The Earth</h3><p class="law">The sun&rsquo;s real place</p><p>Tell Weather your place, and the globe faces it. Every minute, the line between day and night moves on with the real sun: when it gets dark where you live, it gets dark there. The ground and the city lights are NASA&rsquo;s. The clouds come from weather satellites, and how cold they are says how high they stand.</p></figure>
+      <figure><div class="frame"><img src="assets/shot-science-moon.jpg" alt="The Moon as the lock screen draws it, large: a little less than half of it lit from the right, with long shadows in the craters along the line between day and night." width="1600" height="1000" loading="lazy" /></div>
+        <h3>The Moon</h3><p class="law">Tonight&rsquo;s phase, worked out</p><p>Nobody drew that shadow. It is a ball with the craters NASA measured, lit from where the sun is, so the phase comes out by itself. Low in the sky, it turns orange. Switch it on in Settings, Lock screen.</p></figure>
+    </div>
+    <figure class="gap sci player"><div class="frame"><img src="assets/shot-science-media.jpg" alt="Media from close by: the cover of First Light with its record halfway out, the next covers beside it, and the name of the song, Night Drive, in large thin letters." width="1280" height="800" loading="lazy" /></div>
+      <div><h3>The music player</h3><p class="law">Built like a real one</p>
+        <ul>
+          <li>The record turns at 33&#8531; rounds a minute, and stops when the music does.</li>
+          <li>The bars are measured from the sound you hear. They are not an animation.</li>
+          <li>Turn up the bass, and the equalizer first makes room for it. A limiter guards the peaks.</li>
+          <li>One song runs into the next without a gap.</li>
+          <li>The words follow the song. Click a line, and it plays from there.</li>
+          <li>Tried with 30,000 songs, so a big collection does not hold it up.</li>
+        </ul></div></figure>
+    <p class="small">The code for all of it is public. <a href="details/#parts">Every part, taken apart</a>.</p>
+  </div>
+</section>
+
+<section id="colours">
+  <div class="wrap">
+    <div class="say"><h2>Black is not a color. Neither is this&nbsp;wine.</h2>
+      <p>The whole system is made of almost no light. That is why the little light there is stands out.</p></div>
+    <ul class="inks">
+      <li><i style="background:#000"></i><b>Nothing</b><code>#000000</code><p>Black is what you see when no light comes. Between the stars, every pixel is exactly zero. On an OLED screen it is off.</p></li>
+      <li><i style="background:#050407"></i><b>Onyx</b><code>#050407</code><p>The deep places: wells, tracks, the beds you read on. About a tenth of one percent of the light of white.</p></li>
+      <li><i style="background:#0e0c11"></i><b>Jet</b><code>#0E0C11</code><p>The body: sheets, tiles, buttons. Less than half a percent. Your eye still tells it from Onyx.</p></li>
+      <li><i style="background:#701848"></i><b>Wine</b><code>#701848</code><p>Not in the rainbow. No single wave of light has this color. The screen sends red and some blue, almost no green, and your eye makes the wine.</p></li>
+    </ul>
+    <h3 class="how">And the wine in the glass is not painted on. It is layers of light.</h3>
+    <ul class="inks laid">
+      <li><i style="background:#050407"></i><b>The black glass</b></li>
+      <li><i style="background:radial-gradient(ellipse 62% 48% at 17% 11%, rgba(174,32,108,.44), transparent),#050407"></i><b>Rose light, in one corner</b></li>
+      <li><i style="background:radial-gradient(ellipse 62% 48% at 17% 11%, rgba(174,32,108,.44), transparent),radial-gradient(ellipse 72% 38% at 52% 97%, rgba(137,25,85,.37), transparent),#050407"></i><b>Darker rose, along the foot</b></li>
+      <li><i style="background:radial-gradient(ellipse 62% 48% at 17% 11%, rgba(174,32,108,.44), transparent),radial-gradient(ellipse 72% 38% at 52% 97%, rgba(137,25,85,.37), transparent),radial-gradient(ellipse 44% 58% at 83% 74%, rgba(10,162,214,.06), transparent),#050407"></i><b>A breath of teal, for depth</b></li>
+    </ul>
+    <p class="small">Three pools of light, added inside the glass, each fading out so softly that you never find its edge. Shown here about five times as bright as they are, so you can see them. In the bar, the smoke makes its own: how thick it is at each spot decides where the wine shows. Only the thin lines are one plain tone.</p>
+  </div>
+</section>
+
+<section id="name">
+  <div class="wrap">
+    <div class="say"><h2>Night, and the dark. Nyxus.</h2>
+      <p>In the Greek stories, Nyx is the night. Her husband, Erebus, is the darkness. Nyx, and the last two letters of Erebus: that is Nyxus. Read it backwards, and you get Suxyn.</p></div>
+    <div class="sky"><div class="map" role="img" aria-label="Two constellations on black, joined by thin wine lines. Nyx: thirteen stars in the shape of a crescent moon. Beside her Erebus: nine stars in a ring."><svg viewBox="16 -10 530 424" aria-hidden="true"><g opacity=".6"><circle cx="180" cy="224" r=".5"/><circle cx="332" cy="194" r=".5"/><circle cx="198" cy="233" r=".5"/><circle cx="93" cy="209" r=".5"/><circle cx="237" cy="299" r=".5"/><circle cx="64" cy="142" r=".5"/><circle cx="63" cy="305" r=".5"/><circle cx="257" cy="57" r=".5"/><circle cx="350" cy="355" r=".5"/><circle cx="245" cy="242" r=".5"/><circle cx="85" cy="49" r=".5"/><circle cx="204" cy="63" r=".5"/><circle cx="95" cy="122" r=".5"/><circle cx="44" cy="193" r=".5"/><circle cx="176" cy="315" r=".5"/><circle cx="201" cy="250" r=".5"/><circle cx="195" cy="257" r=".5"/><circle cx="181" cy="134" r=".5"/><circle cx="355" cy="365" r=".5"/><circle cx="305" cy="272" r=".5"/><circle cx="136" cy="118" r=".5"/><circle cx="127" cy="67" r=".5"/><circle cx="281" cy="173" r=".5"/><circle cx="307" cy="168" r=".5"/><circle cx="342" cy="317" r=".5"/><circle cx="34" cy="112" r=".5"/><circle cx="327" cy="195" r=".5"/><circle cx="350" cy="172" r=".5"/><circle cx="58" cy="247" r=".5"/><circle cx="285" cy="131" r=".5"/><circle cx="62" cy="151" r=".5"/><circle cx="344" cy="288" r=".5"/><circle cx="72" cy="123" r=".5"/><circle cx="67" cy="63" r=".5"/><circle cx="291" cy="101" r=".5"/><circle cx="214" cy="188" r=".5"/><circle cx="95" cy="280" r=".5"/><circle cx="76" cy="251" r=".5"/><circle cx="72" cy="179" r=".5"/><circle cx="103" cy="131" r=".5"/><circle cx="347" cy="303" r=".5"/><circle cx="132" cy="329" r=".5"/><circle cx="102" cy="171" r=".5"/><circle cx="309" cy="251" r=".5"/><circle cx="66" cy="363" r=".5"/><circle cx="103" cy="127" r=".5"/><circle cx="351" cy="71" r=".7"/><circle cx="69" cy="31" r="1"/><circle cx="116" cy="181" r="1"/><circle cx="79" cy="253" r=".5"/><circle cx="58" cy="38" r=".7"/><circle cx="448" cy="29" r=".5"/><circle cx="112" cy="276" r=".7"/><circle cx="80" cy="283" r=".5"/><circle cx="248" cy="316" r="1"/><circle cx="83" cy="289" r="1"/><circle cx="426" cy="19" r=".5"/><circle cx="67" cy="279" r=".5"/><circle cx="316" cy="208" r=".5"/><circle cx="140" cy="286" r=".7"/><circle cx="205" cy="46" r="1"/><circle cx="212" cy="184" r=".5"/><circle cx="84" cy="282" r=".5"/><circle cx="230" cy="248" r="1"/><circle cx="457" cy="391" r=".7"/><circle cx="496" cy="293" r=".7"/><circle cx="390" cy="147" r=".5"/><circle cx="204" cy="351" r=".5"/><circle cx="103" cy="288" r=".7"/><circle cx="526" cy="169" r="1"/><circle cx="479" cy="141" r="1"/><circle cx="94" cy="54" r="1"/><circle cx="448" cy="78" r=".7"/><circle cx="175" cy="244" r=".7"/><circle cx="60" cy="336" r=".5"/><circle cx="341" cy="168" r="1"/><circle cx="378" cy="298" r=".7"/><circle cx="487" cy="29" r=".5"/><circle cx="296" cy="236" r="1"/><circle cx="86" cy="25" r="1"/><circle cx="337" cy="325" r="1"/><circle cx="476" cy="139" r="1"/><circle cx="415" cy="336" r=".7"/><circle cx="43" cy="230" r=".7"/><circle cx="192" cy="306" r=".5"/><circle cx="525" cy="24" r=".5"/><circle cx="314" cy="60" r="1"/><circle cx="273" cy="197" r=".7"/><circle cx="528" cy="35" r=".5"/><circle cx="479" cy="199" r="1"/><circle cx="304" cy="64" r=".7"/><circle cx="305" cy="355" r=".7"/><circle cx="387" cy="343" r=".7"/><circle cx="256" cy="71" r=".5"/><circle cx="200" cy="71" r=".5"/><circle cx="258" cy="0" r=".7"/><circle cx="206" cy="128" r=".7"/><circle cx="24" cy="68" r=".7"/><circle cx="398" cy="306" r="1"/><circle cx="346" cy="58" r="1"/><circle cx="75" cy="227" r="1"/><circle cx="421" cy="197" r=".7"/><circle cx="423" cy="47" r=".7"/><circle cx="430" cy="25" r=".5"/><circle cx="88" cy="100" r=".7"/><circle cx="186" cy="50" r=".7"/></g><path d="M214 68L143 76M130 81L78 129M71 141L56 211M58 224L87 290M96 299L158 335M171 338L242 331M254 326L308 278M314 267L330 197M328 196L283 271M272 278L186 289M174 285L114 222M110 211L123 125M130 115L215 70"/><circle cx="220.7" cy="66.8" r="3.6"/><circle cx="135.7" cy="76.4" r="2.3"/><circle cx="72.4" cy="134.0" r="2.9"/><circle cx="54.8" cy="217.7" r="2.4"/><circle cx="89.6" cy="295.9" r="3.2"/><circle cx="163.7" cy="338.9" r="2.3"/><circle cx="248.8" cy="330.3" r="2.9"/><circle cx="312.8" cy="273.5" r="2.4"/><circle cx="331.4" cy="189.9" r="3.6"/><circle cx="279.1" cy="277.3" r="2.4"/><circle cx="179.1" cy="289.7" r="2.8"/><circle cx="108.8" cy="217.4" r="2.3"/><circle cx="124.0" cy="117.8" r="2.7"/><path d="M497 155L474 192M463 201L422 215M409 214L371 197M361 188L340 152M337 139L342 96M349 85L385 61M398 56L441 52M453 57L486 89M492 101L499 142"/><circle cx="500.7" cy="149.4" r="2.4"/><circle cx="470.5" cy="199.0" r="2.4"/><circle cx="416.0" cy="217.8" r="3.2"/><circle cx="365.4" cy="194.2" r="2.8"/><circle cx="336.7" cy="146.1" r="3.2"/><circle cx="343.8" cy="89.6" r="2.8"/><circle cx="391.7" cy="57.5" r="2.8"/><circle cx="448.6" cy="52.1" r="3.2"/><circle cx="491.3" cy="94.3" r="2.4"/></svg></div>
+      <div><p>At dusk she draws the night across the sky like a dark veil, and every constellation moves across it. None of the official ones is hers, or his. So we gave them theirs. She is thirteen stars along the edge of our own crescent moon. He is nine more beside her, in a ring: a moon without its light. The idea comes from an early design for the sign-in screen. On a larger screen the two also hide <a href="#live">at the top of this page</a>. No star was added for them. We only joined the ones that are there. On the lock screen you draw one yourself. Each letter of your password becomes a star, and a line joins it to the last.</p>
+      <p>Nyx and Erebus have two children. <b>Aether</b>, the bright upper air, is our name for the guard at the start. If the power goes out in the middle of a kernel update, it brings the computer back up.</p>
+      <p><b>Hemera</b>, the day, is our security. The Greek poet Hesiod says that mother and daughter are never at home together: they greet each other at the door, and one goes out as the other comes in. The virus scanner carries her name: what she finds, she locks away, and then she asks you. She never deletes anything on her own. <a href="security/#hemera">More about her</a>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="onelook">
+  <div class="wrap">
+    <div class="say"><h2>One look, from sign&#8209;in to the last&nbsp;app.</h2>
+      <p>Many Linux desktops are put together from parts: a bar from one place, a menu from another, a lock screen from a third. This one was made as one thing.</p></div>
+    <ul class="updates">
+      <li><b>One toolkit</b>The bar, Start, the widgets, the lock screen, Settings and all 17 apps are written with Quickshell, for this desktop. No part was borrowed from another desktop and painted over.</li>
+      <li><b>One file</b>The blacks, the wine, the glass, the round corners and the letters live in one place. More than 600 files read them from there, so they all stay one thing.</li>
+      <li><b>The sign-in screen too</b>It is built out of the desktop&rsquo;s own files. The planet you see while the computer starts is still there when you sign in.</li>
+      <li><b>Programs from elsewhere</b>The terminal, and apps made with GTK or Qt, are given the same dark look, as far as they let us.</li>
+    </ul>
   </div>
 </section>
 
@@ -567,20 +669,6 @@
     <li><img src="assets/craft-wall-glass-bridge.jpg" alt="The Glass Bridge wallpaper. A road of glass to the vanishing point." width="960" height="600" loading="lazy" /></li>
     <li><img src="assets/craft-wall-ringed-eclipse.jpg" alt="The Ringed Eclipse wallpaper. A star just clearing the edge of a planet." width="960" height="600" loading="lazy" /></li>
   </ul>
-</section>
-
-<section id="bar">
-  <div class="wrap">
-    <div class="say"><h2>Smoke in the bar.</h2>
-      <p>Not a video. A real fluid, solved on your graphics card. Point at it, and it moves. <a href="built/#smoke">How it was made</a>.</p></div>
-  </div>
-  <div class="strip"><video data-late src="assets/clip-bar-swirl.mp4" poster="assets/shot-bar-swirl.jpg" width="1920" height="92"
-      loop muted playsinline preload="none"
-      aria-label="Eight seconds of the bar with no music and the pointer on it, near the left end. Soft, matte smoke in black and dark wine lies in the bar's glass. The pointer glides to the right along the bar and back again, and the smoke gathers where it passes and trails after it."></video></div>
-  <div class="strip"><video data-late src="assets/clip-bar-music.mp4" poster="assets/shot-bar-music.jpg" width="1920" height="92"
-      loop muted playsinline preload="none"
-      aria-label="Nine seconds of the bar at rest while music plays: the spectrum of thin white lines moves with the beat and small notes drift across."></video></div>
-  <div class="wrap"><p class="small">Play music, and the bar draws it.</p></div>
 </section>
 
 <section id="has">

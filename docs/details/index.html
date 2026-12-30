@@ -412,28 +412,47 @@
     <div class="pieces">
       <article class="part"><h3>The sky</h3>
         <p class="key">Every star is a hard point of light. There is no glow and no blur in it.</p>
-        <p>A shader scatters the stars in layers that never line up, so no pattern shows. Each one twinkles at its own pace. Between them the picture is exact black, and an OLED screen turns those pixels off.</p>
+        <p>A shader scatters the stars in seven layers. Each layer has its own spacing and is turned by its own angle, so they never line up and no grid shows. Where a star falls, how bright it is and how fast it twinkles comes from its own place in the sky. The twinkle is two waves set apart by the golden ratio, so it never falls into a beat.</p>
+        <p>On the two nearest layers, red runs a little ahead and blue a little behind, as when starlight crosses the air. Between the stars the picture is exact black, and an OLED screen turns those pixels off.</p>
         <p class="in"><code>shaders/headliner.frag</code> &middot; <a href="../craft/living-sky-and-4k.html">more on the sky</a></p></article>
       <article class="part"><h3>The glass</h3>
         <p class="key">For each pixel, it works out how much dark glass you are looking through.</p>
-        <p>More glass in the way means less light, by the same law that makes deep water dark. The edge curves, the back wall sits a little inside the front, and a fine dither keeps the dark fades free of steps. It stands still, so it costs nothing until something changes.</p>
+        <p>More glass in the way means less light, by the Beer-Lambert law, the one that makes deep water dark. It is the glass of the buttons, fields and tiles that lie in a panel. The edge curves, the back wall sits a little inside the front, and a fine dither keeps the dark fades free of steps. It stands still, so it costs nothing until something changes.</p>
         <p class="in"><code>shaders/mbglass.frag</code> &middot; <a href="../craft/glass-and-swirls.html">take the glass apart</a></p></article>
+      <article class="part"><h3>The blacks and the wine</h3>
+        <p class="key">Black is no light. And no rainbow has this wine in it.</p>
+        <p>Black is not a color, it is light that is missing. The system has two blacks with names. <b>Onyx</b>, <code>#050407</code>, is for the deep places: wells, tracks and the beds you read on. It gives about 0.13 percent of the light of white. <b>Jet</b>, <code>#0E0C11</code>, is for sheets, tiles and buttons, at about 0.4 percent. Under both is plain zero, in the sky and in the deepest glass.</p>
+        <p>The wine in the glass is not painted on. It is three pools of light, one over the other: rose in the upper left corner, a darker rose along the foot, and a breath of teal at the right, for depth. They are added to the black as light inside the glass, each at less than a tenth of its strength, and each fades out so softly that it has no edge. Real thick glass gathers its color like that. In the bar the smoke does it: a shader asks how thick the smoke is at each pixel, and the middle thickness gets the wine.</p>
+        <p>The thin lines are one plain tone, <code>#701848</code>, and that is not a color of light either. Every color in a rainbow has a wave of its own. Wine has none: it lies in the gap between red and violet, where the rainbow has already ended. The screen sends red, some blue and almost no green, and your eye makes the wine out of that. We worked it out from the standard chart of what the eye sees, and it holds for each wine and plum the look is made of.</p>
+        <p class="in"><code>Theme.qml</code>, <code>shaders/sept/bleed.frag</code>, <code>shaders/swirl_view.frag</code></p></article>
+      <article class="part"><h3>One look everywhere</h3>
+        <p class="key">One file holds the look. More than 600 others read it.</p>
+        <p>Many Linux desktops are put together from separate programs, each with its own settings and its own idea of a button. Here the bar, Start, the widgets, notifications, the lock screen, Settings and the apps are all written with Quickshell, a toolkit for building a desktop out of Qt&nbsp;6 and QML. It gives us windows, layers and the lock. How all of it looks and works is written here.</p>
+        <p>The blacks, the wine, the glass, the corners, the letters and the speed of each movement stand in <code>Theme.qml</code>. The sign-in screen used to be a copy made by hand, and it drifted. Now a script builds it out of the desktop&rsquo;s own files. The terminal and apps made with GTK or Qt are given the same dark look, as far as they let us.</p>
+        <p class="in"><code>Theme.qml</code>, <code>scripts/install-greeter.sh</code>, <code>gtk-4.0/gtk.css</code></p></article>
       <article class="part"><h3>The smoke in the bar</h3>
-        <p class="key">A real fluid, solved on the graphics card in ten stages.</p>
-        <p>Each step pushes the flow, keeps the small whirls alive, and solves the pressure in 22 rounds. The smoke is then carried along and lit: black, with a soft, matte body of dark wine. It rests when nobody can see it.</p>
+        <p class="key">A real fluid: the Navier-Stokes equations, solved live on the graphics card.</p>
+        <p>Engineers use the same equations to study air flowing over a wing. This is a small 2D version, in ten stages. Each step pushes the flow, keeps the small whirls alive, and solves the pressure in 22 rounds. The smoke is then carried along and lit: black, with a soft, matte body of dark wine. It rests when nobody can see it.</p>
         <p class="in"><code>Swirl.qml</code> and 11 <code>swirl_</code> shaders &middot; <a href="../craft/glass-and-swirls.html#made">how it was made, again and again</a></p></article>
       <article class="part"><h3>The music</h3>
         <p class="key">384 levels of sound, drawn in one go. This is the third version.</p>
-        <p>The first had bars that were too wide. The second was too stiff, and drawing 384 columns its way would have taken about a whole processor core. Now the 384 levels and their peaks go to the graphics card in one small packet, and a shader cuts the columns. In silence, nothing moves.</p>
+        <p>A Fourier transform takes the sound apart about 94 times a second. The first version had bars that were too wide. The second was too stiff, and drawing 384 columns its way would have taken about a whole processor core. Now the 384 levels and their peaks go to the graphics card in one small packet, and a shader cuts the columns. In silence, nothing moves.</p>
         <p class="in"><code>BarSpectrum.qml</code>, <code>shaders/spectrum_view.frag</code></p></article>
+      <article class="part"><h3>The music player</h3>
+        <p class="key">What moves in it is measured from the sound, not made up.</p>
+        <p>The record turns at 33&#8531; rounds a minute, and only while the music plays. The bars come from the same Fourier transform as the ones in the bar. When the song has words with times, they follow along; click a line, and it plays from there. One song runs into the next without a gap.</p>
+        <p>The equalizer looks at your biggest boost first and turns the sound down by that much, so there is room for the bass. A limiter then guards the peaks at one decibel under the top. With 30,000 songs, one list used to hold the desktop up for ten seconds. So the library is now read and sorted in small slices, between one picture and the next.</p>
+        <p class="in"><code>Media.qml</code>, <code>MediaViz.qml</code>, <code>media-io.py</code>, <code>nyxus-beat-engine</code></p></article>
       <article class="part"><h3>The planet at start-up</h3>
         <p class="key">One still picture, turned into ninety frames by a script.</p>
         <p>The script turns the surface under its thin rim of light, lays the desktop's own wine and copper over it, and adds the stars. They use the same arithmetic as the desktop's sky, carried over line for line. The same planet is there while the computer starts, while you sign in and while the desktop loads.</p>
         <p class="in"><code>boot/render-earth-v6.py</code></p></article>
       <article class="part"><h3>The Earth on the lock screen</h3>
         <p class="key">The real planet, lit by where the sun is this minute.</p>
-        <p>The ground and the city lights are NASA's. Clouds come from weather satellites, and rain over the United States from the radar. The hardest part was the Arctic: snow is cold and white, so it was first drawn as cloud that never cleared.</p>
-        <p class="in"><code>LockEarth.qml</code>, <code>shaders/lockearth.frag</code></p></article>
+        <p>Tell Weather your place, and the globe faces it. Once a minute it works out where the sun stands from the date and the time, and the line between day and night moves on. When it gets dark where you live, it gets dark there, and the city lights come on.</p>
+        <p>The ground and the city lights are NASA's. Clouds come from weather satellites. The colder a cloud top is, the higher it stands, and that gives the clouds their shadows. Rain over the United States comes from the radar. The hardest part was the Arctic: snow is cold and white, so it was first drawn as cloud that never cleared.</p>
+        <p>There is a Moon too, if you switch it on. Its phase is not drawn: it is a ball with the craters NASA measured, lit from where the sun is tonight. The math was tried on a known new moon and a known full moon first.</p>
+        <p class="in"><code>LockMoon.qml</code>, <code>LockEarth.qml</code>, <code>shaders/lockearth.frag</code></p></article>
       <article class="part"><h3>Weather</h3>
         <p class="key">One shader holds eight kinds of weather, from a clear day to fog.</p>
         <p>It never switches from one to the next. Each is a set of amounts of sun, cloud, rain and mist, and a change slides from one set to the other. The light is held down behind the words, so you can always read them.</p>
@@ -448,6 +467,7 @@
         <p class="in"><code>CalendarApp.qml</code>, <code>Notes.qml</code>, <code>Weather.qml</code> &middot; <a href="#apps">see them</a></p></article>
       <article class="part"><h3>The lock</h3>
         <p class="key">Before it locks, it makes sure you can get back in.</p>
+        <p>Each letter you type becomes a star, and a line joins it to the last, so your password draws a constellation. The stars only know how many letters there are. Their height, size and pace are random, never made from what you typed.</p>
         <p>An account without a password is never locked, because nobody could open it again. The lock screen has to answer that it is ready before it is used. If it does not, a second, plainer lock takes over. That rule came from a real lock-out while this was being built.</p>
         <p class="in"><code>Lock.qml</code>, <code>bin/nyxus-lock-guard</code></p></article>
       <article class="part"><h3>The part that never sleeps</h3>

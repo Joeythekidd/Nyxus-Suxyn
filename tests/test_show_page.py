@@ -775,7 +775,9 @@ def main() -> int:
             # T-0271: Hardware, and the three styles of the widgets
             "shot-hardware", "shot-widgets-classic", "shot-widgets-open", "shot-widgets-board",
             # and from close by: System Monitor's graphs, Hardware's threads and its battery, with the page behind each; the first of the five pages of Settings
-            "shot-monitor-load", "shot-monitor-rest", "shot-monitor-heat", "shot-hardware-cpu", "shot-hardware-cores", "shot-hardware-power-page", "shot-hardware-power", "shot-settings-walk"}
+            "shot-monitor-load", "shot-monitor-rest", "shot-monitor-heat", "shot-hardware-cpu", "shot-hardware-cores", "shot-hardware-power-page", "shot-hardware-power", "shot-settings-walk",
+            # the Owner, 12-29: what is behind the glass, the sky, the Earth, the Moon and the player, on the front page
+            "shot-science-glass", "shot-science-stars", "shot-science-earth", "shot-science-moon", "shot-science-media"}
     have = {Path(x).stem for x in shown | front_shown if x.startswith("assets/shot-") and "shot-close-" not in x}
     check(have == want, "the two pages show each of the twenty-three pictures the Owner's list calls for (the look, the sky, the bar, "
           "Settings, sign-in and lock, the apps, the boot art), the still of the bar's paint (T-0058), the eleven of version 2.0 (T-0174), four more apps (T-0221), Hardware, the three styles of the widgets and Media while it plays (T-0271)", f"missing {sorted(want - have)}; extra {sorted(have - want)}")
@@ -808,7 +810,7 @@ def main() -> int:
     check("The one script it runs is written into the page" in text and "sends nothing and stores nothing" in text
           and "With scripts turned off, every picture is still on the page" in text, "the footer says what the script is and does")
     check("<canvas" not in page and not re.search(r"shoot|meteor|comet|streak", js, flags=re.I), "nothing on this page is drawn by its script: every picture is a picture")
-    # T-0221: "The desktop, taken apart": twelve pieces, each held to the source it names.
+    # T-0221: "The desktop, taken apart": fifteen pieces (the Owner, 12-29: the blacks and the wine, one look, the music player), each held to the source it names.
     parts = re.search(r'<section id="parts">(.*?)</section>', page, flags=re.S)
     said = visible_text(parts.group(1)) if parts else ""
     names = re.findall(r'<article class="part"><h3>([^<]+)</h3>', parts.group(1) if parts else "")
@@ -816,7 +818,7 @@ def main() -> int:
     lines = {n: len((qs / f"{n}.qml").read_text(encoding="utf-8").splitlines()) for n in ("CalendarApp", "Notes", "Weather")}
     src = {n: (qs / n).read_text(encoding="utf-8") for n in ("shaders/headliner.frag", "shaders/mbglass.frag", "shaders/lockearth.frag", "shaders/weather_atmos.frag",
                                                              "BarSpectrum.qml")}
-    check(len(names) == 12 and len(set(names)) == 12, "the desktop is taken apart into twelve pieces", str(names))
+    check(len(names) == 15 and len(set(names)) == 15, "the desktop is taken apart into fifteen pieces", str(names))
     check("NO BLOOM, NO DIFFRACTION SPIKES" in src["shaders/headliner.frag"] and "no glow and no blur" in said
           and "Beer-Lambert" in src["shaders/mbglass.frag"] and "STATIC" in src["shaders/mbglass.frag"] and "It stands still" in said,
           "what the page says of the sky and the glass is what their shaders say of themselves")

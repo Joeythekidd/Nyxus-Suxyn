@@ -54,6 +54,7 @@ is *not* proof of origin on its own, and it is not treated as proof below.
 | `quickshell/art-plate.svg` | 1 | Authored — the app plate of the Nyxus 4K theme on its own: the tile under the pictures Settings draws (T-0184) | GPL-3.0-or-later |
 | `quickshell/textures/ocular-tile-*`, `crystal-well` | 3 | Authored — generated/painted for this build | GPL-3.0-or-later |
 | `docs/assets/`, `docs/from-msi/` | 102 | Authored — pictures and recordings of this build (the web page's 53 pictures, 20 clips, five films with their stills, and share picture, taken in a sealed demo session; the craft pages' 14 pictures; 3 MAGMA captures from the author's other machine) | GPL-3.0-or-later |
+| `docs/assets/shot-science-*.jpg` | 5 | Authored — five close-up captures for the front page's "Real science" section (`earth`, `glass`, `media`, `moon`, `stars`), taken in a sealed demo session (2026-12-30) | LicenseRef-Nyxus-Artwork, all rights reserved |
 | `installer/calamares/branding/nyxus/*.png` | 2 | Authored — project artwork | GPL-3.0-or-later |
 | `quickshell/textures/earth-*`, `moon-*` | 6 | Third-party, public domain | NASA — see *Resolved* |
 | `fonts/nyxus/Orbitron.ttf` | 1 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — see *Fonts* |
