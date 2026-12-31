@@ -174,8 +174,6 @@ the image is the one that was built.
 - **Disk encryption** is on unless you untick **Encrypt system** in the
   installer. There is no way into the disk without its passphrase: write it
   down before you install.
-- **System Monitor on laptops with Intel graphics** can show the graphics chip
-  busier than it is. The repair is ready and comes as an update.
 - **"Restart shell" can, rarely, leave the shell down** until the fallback
   card is closed. It needs the button to be pressed in a window of about a
   millisecond while the shell is already being restarted. Closing the card
