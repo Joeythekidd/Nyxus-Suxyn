@@ -1,19 +1,31 @@
-# Nyxus Suxyn 2.1.0 — release notes
+# Nyxus Suxyn 2.1.1 — release notes
 
 <!-- release:image -->
-Version 2.1.0 is the signed image `nyxus-suxyn-2026.12.28-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `3ad5e1f4` with 380 packages on its list.
+Version 2.1.1 is the signed image `nyxus-suxyn-2026.12.31-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `cd1112dd` with 380 packages on its list.
 
 | File | |
 |---|---|
-| [`nyxus-suxyn-2026.12.28-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso) | the image |
-| [`.sha256`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2) | checksums |
-| [`.sig`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig) | the signature |
-| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo) | how it was made |
+| [`nyxus-suxyn-2026.12.31-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso) | the image |
+| [`.sha256`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.b2) | checksums |
+| [`.sig`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.sig) | the signature |
+| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.buildinfo) | how it was made |
 
-SHA-256: `bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890`
+SHA-256: `c1d6acb5d39fb9fdfdddb488270911df98a1943d3c03ede21a0387e46299f08e`
 <!-- /release:image -->
 
 **Signed by:** Nyxus OS Packaging, key `7537 EEED 1D9F CC21 0A36  B386 6E39 E1D8 D3AE 8D40`
+
+## Since 2.1.0
+
+The whole list is in [`CHANGELOG.md`](../CHANGELOG.md). In short:
+
+- **For new installations:** the protection against a power cut during a kernel update is there from the first start (until now it came
+  with the first update), and the installer no longer cuts off the text in the passphrase boxes.
+- **Faster apps**, Calendar most of all, and separate screen-off and sleep times on battery.
+- **Shield's alerts** show in Settings and on the Ctrl+Alt+Del screen.
+- **Repaired:** clicks near the top of the screen, the smoke in the bar, network speed and Intel graphics load.
+
+Whoever has 2.1.0 does not need this image: the update comes through Settings > Updates.
 
 ## Since 2.0.0
 
@@ -38,7 +50,7 @@ Three things matter most to people who have 1.0.0:
 
 ## Version scheme
 
-The release has a number, `MAJOR.MINOR.PATCH`: this one is 2.1.0. The image
+The release has a number, `MAJOR.MINOR.PATCH`: this one is 2.1.1. The image
 file has a date in its name instead, `nyxus-suxyn-YYYY.MM.DD-x86_64.iso`: the
 UTC date of the commit being baked. That is the date `archiso` stamps into the
 image (`iso_version` in `iso-builder/profile/profiledef.sh`). A second image
@@ -106,10 +118,10 @@ The public key is not kept beside the image. It is in the source tree, `packagin
 
 <!-- release:check -->
 ```bash
-sha256sum -c nyxus-suxyn-2026.12.28-x86_64.iso.sha256      # integrity
+sha256sum -c nyxus-suxyn-2026.12.31-x86_64.iso.sha256      # integrity
 gpg --import nyxus-signing.asc      # once
 gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40 # must match a fingerprint you got from a second source
-gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64.iso
+gpg --verify nyxus-suxyn-2026.12.31-x86_64.iso.sig nyxus-suxyn-2026.12.31-x86_64.iso
 ```
 <!-- /release:check -->
 

@@ -2,10 +2,10 @@
 
 Newest first. How a release is made: [`docs/RELEASING.md`](docs/RELEASING.md).
 
-## 2.1.1 (2026-12-31)
+## 2.1.1 <!-- release:date -->(2026-12-31)<!-- /release:date -->
 
 An update for everyone on 2.1.0. It comes through the signed update channel (Settings > Updates), so there is nothing to install
-again. There is no new image yet: the download is still 2.1.0.
+again. For new installations there is a 2.1.1 image.
 
 ### Faster
 
@@ -34,7 +34,7 @@ again. There is no new image yet: the download is still 2.1.0.
 
 - What the Shield guardian finds stands in Settings > Security, and on the Ctrl+Alt+Del screen.
 - The repair after a cut-off kernel update can use a kernel that is already downloaded. An AppArmor rule was in its way.
-- In the next image: the protection against a power cut during a kernel update is there from the first start (until now it came
+- In the 2.1.1 image: the protection against a power cut during a kernel update is there from the first start (until now it came
   with the first update), and the installer no longer cuts off the text in the passphrase boxes.
 
 ### New in Settings
@@ -59,7 +59,7 @@ again. There is no new image yet: the download is still 2.1.0.
 - Notes says so when a note cannot be saved. A new USB device is announced once, not twice.
 - A backup of your settings leaves out files that belong to Nyxus itself.
 
-## 2.1.0 <!-- release:date -->(2026-12-28)<!-- /release:date -->
+## 2.1.0 (2026-12-28)
 
 What it has that 2.0.0 does not.
 

@@ -311,7 +311,7 @@
     <p class="small under">A real laptop. No cuts, nothing sped up.</p>
     <ul class="updates">
       <li><b>An update you can take back</b>A restore point is made before and after each one. Undo just that update, and your documents stay as they are.</li>
-      <li><b>A power cut in the middle of one</b>Seven cuts during a kernel update, in a virtual machine. Seven times the desktop came back. A fresh install gets this with its first update.</li>
+      <li><b>A power cut in the middle of one</b>Seven cuts during a kernel update, in a virtual machine. Seven times the desktop came back. A fresh install of 2.1.1 has this from its first start.</li>
       <li><b>A crash that fixes itself</b>In the clip we kill the program that draws the bar, Start and the Nyxus apps. It comes back by itself, the job in the terminal never stops, and Nyxus offers to reopen its own windows. <a href="built/#crash">How we did it</a>.</li>
       <li><b>A locked disk</b>Full-disk LUKS2 encryption, ticked from the start. The server installer can add the TPM2 chip, with a PIN.</li>
       <li><b>A guardian that only watches</b>Shield looks at downloads, autostart, open ports and USB. It never runs as the administrator, and nothing leaves your computer.</li>
@@ -713,16 +713,16 @@
 <section id="get">
   <div class="wrap">
     <div class="say"><h2>Get it.</h2>
-      <p>Version 2.1.0, with public source. Early software, tested in a virtual machine and on <a href="#laptops">its author&rsquo;s three laptops</a>.</p></div>
+      <p>Version 2.1.1. Early software, tested in a virtual machine and on <a href="#laptops">its author&rsquo;s three laptops</a>.</p></div>
 
     <!-- release:image-html -->
     <div class="note">
-      <b>Version 2.1.0, image <code>2026.12.28</code>.</b>
-      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso">nyxus-suxyn-2026.12.28-x86_64.iso</a>,
+      <b>Version 2.1.1, image <code>2026.12.31</code>.</b>
+      <a href="https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso">nyxus-suxyn-2026.12.31-x86_64.iso</a>,
       6.1&nbsp;GiB, for x86-64 PCs. It is signed.
     </div>
     <!-- /release:image-html -->
-    <p class="small"><!-- release:sum-html -->The SHA-256 is <code class="long">bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890</code>.<!-- /release:sum-html --></p>
+    <p class="small"><!-- release:sum-html -->The SHA-256 is <code class="long">c1d6acb5d39fb9fdfdddb488270911df98a1943d3c03ede21a0387e46299f08e</code>.<!-- /release:sum-html --></p>
 
     <ol class="steps">
       <li><h3>Write it to a USB stick</h3>8&nbsp;GB or larger. Writing erases the stick.</li>
@@ -736,23 +736,23 @@
     <!-- release:files-html -->
     <p class="sub">
       The files beside it:
-      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256">.sha256</a>,
-      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig">.sig</a>,
-      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2">.b2</a> (a second checksum) and
-      <a href="https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo">.buildinfo</a> (how the image was made).
+      <a href="https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.sha256">.sha256</a>,
+      <a href="https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.sig">.sig</a>,
+      <a href="https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.b2">.b2</a> (a second checksum) and
+      <a href="https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.buildinfo">.buildinfo</a> (how the image was made).
     </p>
     <!-- /release:files-html -->
     <!-- release:check-html -->
-    <pre><code>sha256sum -c nyxus-suxyn-2026.12.28-x86_64.iso.sha256
+    <pre><code>sha256sum -c nyxus-suxyn-2026.12.31-x86_64.iso.sha256
 gpg --import nyxus-signing.asc
 gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40
-gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64.iso</code></pre>
+gpg --verify nyxus-suxyn-2026.12.31-x86_64.iso.sig nyxus-suxyn-2026.12.31-x86_64.iso</code></pre>
     <!-- /release:check-html -->
     </details>
     <details><summary>Write the stick by hand</summary>
     <p><code>/dev/sdX</code> must be the whole stick. Look with <code>lsblk</code> first.</p>
     <!-- release:write-html -->
-    <pre><code>sudo dd if=nyxus-suxyn-2026.12.28-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
+    <pre><code>sudo dd if=nyxus-suxyn-2026.12.31-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
     <!-- /release:write-html -->
     </details>
     <details><summary>Upgrading from an earlier version, or already on Arch with Hyprland?</summary>
@@ -936,8 +936,8 @@ gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64
    "applicationCategory": "OperatingSystem",
    "applicationSubCategory": "Linux desktop operating system",
    "operatingSystem": "Arch Linux (x86-64, UEFI)",
-   "softwareVersion": "2.1.0",
-   "datePublished": "2026-12-28",
+   "softwareVersion": "2.1.1",
+   "datePublished": "2026-12-31",
    "url": "https://nyxussuxyn.com/",
    "downloadUrl": "https://nyxussuxyn.com/#get",
    "releaseNotes": "https://nyxussuxyn.com/news/",

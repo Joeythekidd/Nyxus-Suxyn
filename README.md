@@ -23,7 +23,7 @@ The glass is what you see first. This is what works underneath it:
 1. **An update you don't like can be undone.** On a system installed from the image, a restore point is made before and after
    each one, and you can take back just that update.
 2. **A power cut in the middle of an update.** We cut the power seven times during a kernel update, in a virtual machine. It came back to
-   the desktop by itself each time. A fresh install gets this with its first update.
+   the desktop by itself each time. A fresh install from the 2.1.1 image has this from its first start.
 3. **If the program that draws the desktop crashes, it starts again.** Your other programs keep running, and Nyxus offers to reopen its
    own windows.
 4. **Your disk is encrypted unless you say no.** The installer has it ticked from the start. A firewall, AppArmor and signed packages
@@ -79,7 +79,7 @@ this order is ours too: [Nyxus Control Hub](https://github.com/Joeythekidd/Nyxus
 ## New in update 2.1.1
 
 Faster apps (Calendar opens in less than half the time), separate screen-off and sleep times on battery, and Shield's security alerts in
-Settings and on the Ctrl+Alt+Del screen. Already on 2.1.0? Go to Settings > Updates. No reinstall needed; the image to download is still 2.1.0.
+Settings and on the Ctrl+Alt+Del screen. Already on 2.1.0? Go to Settings > Updates. No reinstall needed. New here? [Download](#install-it-yourself) the 2.1.1 image.
 
 [What's new](https://nyxussuxyn.com/news/#v211) · [The full list](CHANGELOG.md)
 
@@ -318,16 +318,16 @@ stick. See [`docs/ISO.md`](docs/ISO.md) for the full requirements.
 ### 1. Download the ISO and verify it
 
 <!-- release:image -->
-Version 2.1.0 is the signed image `nyxus-suxyn-2026.12.28-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `3ad5e1f4` with 380 packages on its list.
+Version 2.1.1 is the signed image `nyxus-suxyn-2026.12.31-x86_64.iso`: 6.1 GiB (6,503,493,632 bytes), built from commit `cd1112dd` with 380 packages on its list.
 
 | File | |
 |---|---|
-| [`nyxus-suxyn-2026.12.28-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso) | the image |
-| [`.sha256`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.b2) | checksums |
-| [`.sig`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.sig) | the signature |
-| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.0/nyxus-suxyn-2026.12.28-x86_64.iso.buildinfo) | how it was made |
+| [`nyxus-suxyn-2026.12.31-x86_64.iso`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso) | the image |
+| [`.sha256`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.sha256), [`.b2`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.b2) | checksums |
+| [`.sig`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.sig) | the signature |
+| [`.buildinfo`](https://download.nyxussuxyn.com/v2.1.1/nyxus-suxyn-2026.12.31-x86_64.iso.buildinfo) | how it was made |
 
-SHA-256: `bf5694d92982e95caae24500b9641dae9d6a20065c43719188ad7f7c22acd890`
+SHA-256: `c1d6acb5d39fb9fdfdddb488270911df98a1943d3c03ede21a0387e46299f08e`
 <!-- /release:image -->
 
 Check it before you write it to a stick. From a checkout of this repository, with the files above in one folder:
@@ -335,7 +335,7 @@ Check it before you write it to a stick. From a checkout of this repository, wit
 <!-- release:tool -->
 ```bash
 gpg --import packaging/keys/nyxus-signing.asc   # once
-bin/nyxus-iso-verify path/to/nyxus-suxyn-2026.12.28-x86_64.iso
+bin/nyxus-iso-verify path/to/nyxus-suxyn-2026.12.31-x86_64.iso
 ```
 <!-- /release:tool -->
 
@@ -345,10 +345,10 @@ the `.iso`, `.iso.sha256`, `.iso.sig` and the public key in one folder:
 
 <!-- release:check -->
 ```bash
-sha256sum -c nyxus-suxyn-2026.12.28-x86_64.iso.sha256      # integrity
+sha256sum -c nyxus-suxyn-2026.12.31-x86_64.iso.sha256      # integrity
 gpg --import nyxus-signing.asc      # once
 gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40 # must match a fingerprint you got from a second source
-gpg --verify nyxus-suxyn-2026.12.28-x86_64.iso.sig nyxus-suxyn-2026.12.28-x86_64.iso
+gpg --verify nyxus-suxyn-2026.12.31-x86_64.iso.sig nyxus-suxyn-2026.12.31-x86_64.iso
 ```
 <!-- /release:check -->
 
@@ -361,7 +361,7 @@ Writing erases the stick, and `/dev/sdX` must be the whole stick, not a partitio
 
 <!-- release:write -->
 ```bash
-sudo dd if=nyxus-suxyn-2026.12.28-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress
+sudo dd if=nyxus-suxyn-2026.12.31-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress
 ```
 <!-- /release:write -->
 
