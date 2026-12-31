@@ -527,7 +527,7 @@ def front_page(front: str, readme: str, image: dict | None) -> set[str]:
     check(not dead, "every link inside the site leads to a page, and to a place on it that is there", str(dead))
     hosts = sorted(set(re.findall(r'href="https?://([^/"]+)', static)))
     host = [image["url"].split("/")[2]] if image else []
-    check(set(hosts) <= {"github.com", "www.youtube.com", "joeythekidd.github.io", *host} and set(host) <= set(hosts), "the front page's outside links go to the project, its channel and the place the image is kept", str(hosts))
+    check(set(hosts) <= {"github.com", "www.youtube.com", "joeythekidd.github.io", "distrowatch.com", *host} and set(host) <= set(hosts), "the front page's outside links go to the project, its channel, the DistroWatch waiting list and the place the image is kept", str(hosts))
     for name in ("docs/index.html", "docs/details/index.html", "README.md", "docs/control-hub/index.html", "docs/pocket/index.html", *(f"docs/craft/{f.name}" for f in sorted((DOCS / "craft").glob("*.html")))):
         named = [w for w in HELD_BACK if w in (REPO / name).read_text(encoding="utf-8")]
         check(not named, f"{name}: names no document or folder the public repository does not carry", str(named))

@@ -76,6 +76,15 @@ Every change passes three separate stages: build and test, an independent check,
 From December 18 to 28, 2026, 227 pieces of work went in, and 99 of them were sent back at least once first. The board that keeps
 this order is ours too: [Nyxus Control Hub](https://github.com/Joeythekidd/Nyxus-Control-Hub), free and open source.
 
+## New in update 2.1.1
+
+Faster apps (Calendar opens in less than half the time), separate screen-off and sleep times on battery, and Shield's security alerts in
+Settings and on the Ctrl+Alt+Del screen. Already on 2.1.0? Go to Settings > Updates. No reinstall needed; the image to download is still 2.1.0.
+
+[What's new](https://nyxussuxyn.com/news/#v211) · [The full list](CHANGELOG.md)
+
+Noticed something, or have an idea? [Tell us](#help-out). The more we know, the better it gets for everyone.
+
 ## New in version 2.1
 
 **Out now:** [download it](#install-it-yourself). There are pictures on the [News](https://nyxussuxyn.com/news/) page, and the whole
@@ -94,8 +103,7 @@ list is in [`CHANGELOG.md`](CHANGELOG.md).
 - **New presets for the 10-band equalizer** (Deep Bass, Bass Max, Club / Trap, Balanced, Vocal Clarity, Podcast / Speech, Late Night, Flat),
   automatic headroom and a peak limiter.
 
-**Known fault.** On laptops with Intel graphics, System Monitor can show the graphics chip busier than it is. The repair is ready and
-comes as an update.
+**Known fault, repaired in 2.1.1.** On laptops with Intel graphics, System Monitor could show the graphics chip busier than it is.
 
 **In development: Nyxus Twin.** A project of its own, in pure Rust without outside crates. It rehearses an update on a throwaway,
 offline copy of a system before the real one is touched. It is in its first stage and not part of 2.1.
@@ -431,6 +439,8 @@ Nyxus Suxyn is free. If you like it and want to help, here is what helps the mos
 - **Found a security problem?** Please report it privately: [`SECURITY.md`](SECURITY.md) says how.
 - **Got an idea or a question?** Post it in [Discussions](https://github.com/Joeythekidd/Nyxus-Suxyn/discussions).
 - **Tell a friend**, or give it a star.
+- **Recommend it on DistroWatch.** Nyxus Suxyn is currently on the DistroWatch waiting list. If you've tried it and enjoyed it, clicking
+  Recommend next to Nyxus Suxyn on the [waiting list](https://distrowatch.com/dwres.php?resource=links#new) helps move it toward a full listing.
 
 Every bug you report makes it better for the next person. Thank you!
 

@@ -2,12 +2,69 @@
 
 Newest first. How a release is made: [`docs/RELEASING.md`](docs/RELEASING.md).
 
+## 2.1.1 (2026-12-31)
+
+An update for everyone on 2.1.0. It comes through the signed update channel (Settings > Updates), so there is nothing to install
+again. There is no new image yet: the download is still 2.1.0.
+
+### Faster
+
+- Calendar opens more than twice as fast: 0.95 s instead of 2.60 s until the month is complete, and 1.97 s instead of 3.74 s on a
+  busy computer (one laptop with a Ryzen 7 260, software drawing).
+- Condition, Hardware, Weather and Mail open faster too, and so does Photos when the computer is busy. What nobody sees yet is
+  loaded after the window.
+- System Monitor reads the slow sensors of some Dell laptops less often, which costs less processor time.
+
+### Repaired: the desktop
+
+- An invisible layer at the top of the screen could take clicks meant for the window under it, Electron apps among them. The
+  title bars and the pull-down edge now take only the clicks that are theirs.
+- The smoke in the bar no longer freezes. A safety stop could switch on and never switch off again; that is fixed. As a backup, the bar
+  also starts the smoke again if it ever stands still.
+- Game Mode ends properly when you turn Do Not Disturb off by hand. Notes that are over leave the screen.
+
+### Repaired: what the computer says about itself
+
+- Network speed was far too low on connections with a name of six letters or more, such as `enp2s0` or `wlp3s0`: packets were
+  counted instead of bytes.
+- System Monitor shows how hard an Intel graphics chip works, not how long it was awake. This was the known fault of 2.1.0.
+- With several NVIDIA cards, each reading belongs to its own card. A graphics chip that sleeps no longer shows an old temperature.
+
+### Security and reliability
+
+- What the Shield guardian finds stands in Settings > Security, and on the Ctrl+Alt+Del screen.
+- The repair after a cut-off kernel update can use a kernel that is already downloaded. An AppArmor rule was in its way.
+- In the next image: the protection against a power cut during a kernel update is there from the first start (until now it came
+  with the first update), and the installer no longer cuts off the text in the passphrase boxes.
+
+### New in Settings
+
+- Settings > Power: times of their own for screen off and sleep while on battery.
+- Search in Settings finds the new battery and guardian controls.
+
+### Store
+
+- Apps whose developer Flathub has verified carry a "Verified" badge on Home, in Updates and in Search.
+- When something cannot be uninstalled because the system protects it, the Store says so, and says which package.
+- Uninstall from Start also works when the Store has not been open yet.
+
+### Apps
+
+- Photos keeps your edits when a save does not work.
+- Media reads the tags of FLAC and WAV files better.
+- Mail no longer risks its list of accounts when the file cannot be read for a moment.
+- Text Editor keeps special spaces and line marks as they are, does not damage a file whose encoding it cannot read, and Replace
+  works on the text as it is now.
+- Calculator fits into a short window. In Files, Esc closes an open sheet, and the keyboard focus can be seen.
+- Notes says so when a note cannot be saved. A new USB device is announced once, not twice.
+- A backup of your settings leaves out files that belong to Nyxus itself.
+
 ## 2.1.0 <!-- release:date -->(2026-12-28)<!-- /release:date -->
 
 What it has that 2.0.0 does not.
 
-**Known fault:** on laptops with Intel graphics, System Monitor can show the graphics chip busier than it is. The repair is ready
-and comes as an update.
+**Known fault:** on laptops with Intel graphics, System Monitor can show the graphics chip busier than it is. Repaired
+in 2.1.1.
 
 ### Licence
 
