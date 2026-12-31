@@ -608,8 +608,12 @@ kernel_package_files() { # package files (each with its .sig) that put kernel $1
     done
     if [[ -z "${f}" ]]; then
       url="$(pacman -Sp "${p}" 2>/dev/null | tail -n 1)"
-      if [[ "${url}" == *"/${p}-"*.pkg.tar.* ]] && curl -fsS --proto '=http,https,file' -o "$2/${url##*/}" "${url}" \
-         && curl -fsS --proto '=http,https,file' -o "$2/${url##*/}.sig" "${url}.sig"; then f="$2/${url##*/}"; fi
+      # On the disk already, the usual case when a new kernel was cut off: taken from there. AppArmor's rules for curl
+      # let it read no file of the system, so it cannot fetch this one (T-0350).
+      if [[ "${url}" == file:///*"/${p}-"*.pkg.tar.* ]]; then
+        [[ ! -s "${url#file://}" || ! -s "${url#file://}.sig" ]] || f="${url#file://}"
+      elif [[ "${url}" == *"/${p}-"*.pkg.tar.* ]] && curl -fsS --proto '=http,https' -o "$2/${url##*/}" "${url}" \
+         && curl -fsS --proto '=http,https' -o "$2/${url##*/}.sig" "${url}.sig"; then f="$2/${url##*/}"; fi
     fi
     if [[ -n "${f}" ]]; then printf '%s\n' "${f}"; elif [[ "${p}" == "$1" || ! -s "${e}/desc" || ! -s "${e}/files" ]]; then return 1; fi
   done

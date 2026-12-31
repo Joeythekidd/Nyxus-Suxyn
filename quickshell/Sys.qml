@@ -729,13 +729,22 @@ Singleton {
         }
     }
 
+    function _endGameMode() {
+        if (!sys.owner)
+            return;
+        Quickshell.execDetached(["nyxus-gamemode", "off"]);
+    }
+
     function hydrateDnd() {
-        sys.dnd = SettingsStore.boolValue("notify_dnd", false);
-        sys._dndReady = true;
+        var savedDnd = SettingsStore.boolValue("notify_dnd", false);
         // a mode that was on when the shell last ran is still on: it takes DND again over the saved choice
         var f = SettingsStore.boolValue("focus_mode_on", false), g = SettingsStore.boolValue("game_mode_on", false);
-        sys._modeBusy = true; sys.focusMode = f; sys.gameMode = g; sys._modeBusy = false;
-        if (f || g) { sys._dndBeforeMode = sys.dnd; sys.dnd = true; }
+        sys._modeBusy = true;
+        sys.focusMode = f; sys.gameMode = g;
+        if (f || g) { sys._dndBeforeMode = savedDnd; sys.dnd = true; }
+        else { sys.dnd = savedDnd; }
+        sys._dndReady = true;
+        sys._modeBusy = false;
         var q = sys._modeQueue; sys._modeQueue = [];
         for (var i = 0; i < q.length; i++) sys.applyModeAction(q[i].which, q[i].action);
     }
@@ -746,9 +755,15 @@ Singleton {
         if (sys.modeHold) {
             // DND switched off by hand while a mode holds it: the person wants notifications back, so the mode ends.
             if (!sys.dnd) {
+                var wasGame = sys.gameMode;
+                sys._modeBusy = true;
                 sys.focusMode = false; sys.gameMode = false;
+                sys._dndBeforeMode = false;
+                sys._modeBusy = false;
                 SettingsStore.setValue("focus_mode_on", false); SettingsStore.setValue("game_mode_on", false);
                 SettingsStore.setValue("notify_dnd", false);
+                if (wasGame)
+                    sys._endGameMode();
             }
             return;
         }

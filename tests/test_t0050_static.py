@@ -272,7 +272,7 @@ noshebang = [f for f in execs if f not in data_exec and open(repo / f, "rb").rea
 ok(not noshebang, "every file that keeps the bit is a script with a first line that says what runs it (%s)" % (noshebang or "%d scripts" % (len(execs) - len(data_exec))))
 with tempfile.TemporaryDirectory() as t:
     r = subprocess.run(["bash", str(repo / "scripts/install-greeter.sh"), "--install"], capture_output=True, text=True,
-                       env={"PATH": os.environ.get("PATH", "/usr/bin"), "HOME": t, "NYXUS_GREETER_DEST": t + "/g"})
+                       env={"PATH": os.environ.get("PATH", "/usr/bin"), "HOME": t, "TMPDIR": t, "NYXUS_GREETER_DEST": t + "/g"})
     out = pathlib.Path(t) / "g"
     files = [p for p in out.rglob("*") if p.is_file()] if out.is_dir() else []
     ok(r.returncode == 0 and len(files) > 300, "the login-screen tree composes (rc %d, %d files)%s" % (r.returncode, len(files), "" if r.returncode == 0 else "\n" + (r.stdout + r.stderr)[-600:]))

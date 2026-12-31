@@ -30,11 +30,12 @@ function push(arr, v, cap) {
 function ingest(h, j) {
     h = h || {};
     var g = j && j.gpu && j.gpu.present ? j.gpu : null;
+    var gAwake = g && !g.asleep && !g.sleeping;
     var d = j && j.disk ? j.disk : {}, n = j && j.net ? j.net : {}, m = j && j.mem ? j.mem : {};
     var t = j && j.temps ? j.temps : {};
     return {
         gpu:   push(h.gpu,   g ? num(g.utilPct) : null, CAP_SNAP),
-        gpuT:  push(h.gpuT,  g ? num(g.tempC) : null, CAP_SNAP),
+        gpuT:  push(h.gpuT,  gAwake ? num(g.tempC) : null, CAP_SNAP),
         cpuT:  push(h.cpuT,  num(t.cpuC), CAP_SNAP),
         swap:  push(h.swap,  m.swapTotalKb > 0 ? num(m.swapPct) : null, CAP_SNAP),
         rx:    push(h.rx,    num(n.rxBps), CAP_SNAP),
@@ -186,9 +187,12 @@ function build(s) {
             tg.series.push({ tone: 0, area: true, cap: CAP_SNAP, pts: ax(h.cpuT) });
             tg.legend.push({ tone: 0, text: "CPU " + Math.round(last(h.cpuT)) + "\u00b0", band: tempBand(last(h.cpuT)) });
         }
-        if (gpu && h.gpuT && h.gpuT.length > 1) {
+        // PRP-0399 / T-0344: never show a stale historical GPU temperature when the current reading
+        // is absent (e.g. a sleeping dGPU with tempC === null).
+        var gpuTempNow = (gpu && !gpu.asleep && !gpu.sleeping) ? num(gpu.tempC) : null;
+        if (gpuTempNow !== null && h.gpuT && h.gpuT.length > 1) {
             tg.series.push({ tone: 1, area: false, cap: CAP_SNAP, pts: ax(h.gpuT) });
-            tg.legend.push({ tone: 1, text: "GPU " + Math.round(last(h.gpuT)) + "\u00b0", band: tempBand(last(h.gpuT)) });
+            tg.legend.push({ tone: 1, text: "GPU " + Math.round(gpuTempNow) + "\u00b0", band: tempBand(gpuTempNow) });
         }
         if (tH.length > 1) tg.legend.push({ tone: 2, text: "max " + Math.round(last(tH)) + "\u00b0", band: tempBand(last(tH)) });
         graphs.push(tg);

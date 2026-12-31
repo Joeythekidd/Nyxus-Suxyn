@@ -591,23 +591,69 @@ def _eight(im):
     return out
 
 
-def _open_pil(p: Path):
+class _DownscaleRefused(RuntimeError):
+    """Saving this picture would silently shrink it via the MAX_EDGE fallback (PRP-0453)."""
+
+
+def _downscale_msg(for_replace: bool, orig: tuple[int, int] = (0, 0)) -> str:
+    dims = (" (%d × %d px)" % orig) if orig[0] > 0 and orig[1] > 0 else ""
+    if for_replace:
+        return (
+            "This picture%s is too large to replace at full size without shrinking it to %d px. "
+            "The original was left untouched. Save a copy with a smaller size instead."
+            % (dims, MAX_EDGE)
+        )
+    return (
+        "This picture%s is too large to save at full size without shrinking it to %d px. "
+        "Set a saved size of %d px or less to save a smaller copy."
+        % (dims, MAX_EDGE, MAX_EDGE)
+    )
+
+
+def _open_pil_info(p: Path, *, allow_downscale: bool = True, for_replace: bool = False):
     """Open `p` with PIL, turned upright by its EXIF orientation. Types PIL cannot read (HEIC, AVIF,
     JXL, SVG ...) go through the same cached conversion the Viewer already uses to DRAW them.
-    Returns (image, source_exif_or_None, icc_or_None). The original file is only ever read."""
+    When `allow_downscale` is False (saving without an explicit <= MAX_EDGE size, or Replace original),
+    pictures exceeding Pillow's pixel limit (~179 MP) or shrunk by MAX_EDGE conversion raise
+    _DownscaleRefused instead of silently saving an 8000 px copy (PRP-0453).
+    Returns (image, source_exif_or_None, icc_or_None, downscaled). The original file is only ever read."""
     from PIL import Image, ImageOps
-    src = p
+    downscaled = False
     try:
-        im = Image.open(src)
+        im = Image.open(p)
         im.load()
-    except Exception:  # noqa: BLE001
+    except Image.DecompressionBombError:
+        if not allow_downscale:
+            raise _DownscaleRefused(_downscale_msg(for_replace))
         out = CACHE / (_cache_key(p, "e") + ".png")
         if not (out.is_file() and out.stat().st_size > 0):
             msg = _convert(p, out)
             if msg:
                 raise RuntimeError(msg)
-        im = Image.open(out)
-        im.load()
+        try:
+            im = Image.open(out)
+            im.load()
+        except Image.DecompressionBombError:
+            raise _DownscaleRefused(_downscale_msg(for_replace))
+        downscaled = True
+    except Exception:  # noqa: BLE001
+        _check_stop()
+        out = CACHE / (_cache_key(p, "e") + ".png")
+        if not (out.is_file() and out.stat().st_size > 0):
+            msg = _convert(p, out)
+            if msg:
+                raise RuntimeError(msg)
+        try:
+            im = Image.open(out)
+            im.load()
+        except Image.DecompressionBombError:
+            raise _DownscaleRefused(_downscale_msg(for_replace))
+        if p.suffix.lower() not in (".svg", ".svgz"):
+            ow, oh, _ = _identify(p)
+            if max(ow, oh) > max(im.width, im.height):
+                downscaled = True
+                if not allow_downscale:
+                    raise _DownscaleRefused(_downscale_msg(for_replace, (ow, oh)))
     exif = None
     try:
         exif = im.getexif()
@@ -617,8 +663,16 @@ def _open_pil(p: Path):
     try:
         up = ImageOps.exif_transpose(im)
     except Exception:  # noqa: BLE001  (a damaged block of camera data does not stop the picture)
+        _check_stop()
         up = im.copy()
-    return _eight(up), exif, icc
+    _check_stop()
+    return _eight(up), exif, icc, downscaled
+
+
+def _open_pil(p: Path):
+    """Preview / read-only opener: returns (image, source_exif_or_None, icc_or_None)."""
+    im, exif, icc, _downscaled = _open_pil_info(p, allow_downscale=True)
+    return im, exif, icc
 
 
 def _flatten(im, fmt: str):
@@ -750,12 +804,16 @@ def _apply_ops(im, ops: dict, full=None, sized=True):
     the picture turns, crops and tones with it. `full`: the full picture's (w, h) when `im` is a smaller copy of
     it; `sized` False leaves the last step (the resize) out. Both are for the editor's small result picture."""
     from PIL import Image, ImageOps
+    _check_stop()
     if isinstance(ops.get("retouch"), list) and ops["retouch"] and full is None:
         im = _core().retouch_image(im, ops["retouch"])      # Retouch is first of all: brushes on the decoded pixels
+        _check_stop()
     if any(ops.get(k) for k in ("sharp", "clarity", "texture", "dehaze", "noise", "cnoise", "grain")):
         im = _core().detail(im, ops, full)                  # Detail comes first, on the picture as it was decoded
+        _check_stop()
     if isinstance(ops.get("marks"), list) and ops["marks"]:
         im = _core().marks(im, ops["marks"], float(ops.get("iw") or 0), float(ops.get("ih") or 0), str(ops.get("font") or ""))
+        _check_stop()
     flip = str(ops.get("flip") or "")
     if "h" in flip:
         im = ImageOps.mirror(im)
@@ -773,6 +831,7 @@ def _apply_ops(im, ops: dict, full=None, sized=True):
         im = _straighten(im, max(-45.0, min(45.0, angle)))
     if ops.get("persV") or ops.get("persH") or ops.get("quad"):
         im = _core().perspective(im, ops)
+    _check_stop()
     crop = ops.get("crop")
     if isinstance(crop, (list, tuple)) and len(crop) == 4:
         w, h = im.size
@@ -793,16 +852,20 @@ def _apply_ops(im, ops: dict, full=None, sized=True):
         im = _core().grade(im, ops)
     elif b or c or s or wm or ex or hi or sh or f in ("mono", "sepia", "vivid", "fade", "cool", "noir"):
         im = _adjust(im, b, c, s, wm, f, ex, hi, sh)
+    _check_stop()
     vg = max(0.0, min(1.0, float(ops.get("vig") or 0)))
     if vg > 0.001:
         im = _vignette(im, vg)
+        _check_stop()
     if ops.get("border") or ops.get("corners") or ops.get("canvas"):
         im = _core().finish(im, ops)
+        _check_stop()
     if not sized:
         return im
     k = _resize_factor(im.size, ops)
     if k != 1.0:
         im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
+        _check_stop()
     return im
 
 
@@ -1000,34 +1063,56 @@ def _put(tmp: Path, data: bytes) -> None:
 
 
 # ── the time a save may take ─────────────────────────────────────────────────
+_STOPPED = False
+
+
 class _Stop(BaseException):
     """The time is up, or the window asked this helper to stop. Not an Exception: nothing on the way may swallow it."""
 
 
 def _stop(_sig, _frame):
+    global _STOPPED
+    _STOPPED = True
     raise _Stop()
+
+
+def _check_stop() -> None:
+    """Raise _Stop if the save deadline or SIGTERM already tripped (even if a C/Pillow call swallowed SIGALRM)."""
+    if _STOPPED:
+        raise _Stop()
 
 
 def _clock(im=None, ops: dict | None = None) -> None:
     """(Re)start the time a save may take: two minutes, and six seconds more for every megapixel it reads or writes
     (24 MP with every tool set takes about 12 seconds on a busy computer)."""
+    global _STOPPED
+    if im is not None:
+        _check_stop()
+    _STOPPED = False
     secs = 120.0
     if im is not None:
         mp = im.width * im.height / 1e6
         secs += 6.0 * mp * max(1.0, _resize_factor(im.size, ops or {}) ** 2)
     try:
-        secs = float(os.environ.get("NYXUS_PHOTOS_SAVE_LIMIT") or secs)
+        v = float(os.environ.get("NYXUS_PHOTOS_SAVE_LIMIT") or secs)
+        if math.isfinite(v):
+            secs = v
     except ValueError:
         pass
+    delay = max(0.05, secs)
+    interval = max(0.02, min(0.1, delay))
     signal.signal(signal.SIGALRM, _stop)
     signal.signal(signal.SIGTERM, _stop)
-    signal.setitimer(signal.ITIMER_REAL, max(0.05, secs))
+    signal.setitimer(signal.ITIMER_REAL, delay, interval)
 
 
 def _clock_off() -> None:
     """From here to the end nothing interrupts: the original may be on its way to the Trash."""
-    signal.setitimer(signal.ITIMER_REAL, 0)
+    global _STOPPED
+    signal.signal(signal.SIGALRM, signal.SIG_IGN)
+    signal.setitimer(signal.ITIMER_REAL, 0, 0)
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    _STOPPED = False
 
 
 def _publish(tmp: Path, folder: Path, stem: str, ext: str, tag: str, exact: Path | None = None) -> Path:
@@ -1070,9 +1155,16 @@ def _edit_one(p: Path, ops: dict, mode: str, tag: str = "edited") -> dict:
     """One save, start to end. Whatever stops it, no half-made file is left behind and the original is as it was."""
     tmp = p.parent / (".viewer-edit-%d-%s.part" % (os.getpid(), hashlib.sha1(str(p).encode()).hexdigest()[:6]))
     try:
-        _clock()
-        return _edit_two(p, ops, mode, tag, tmp)
+        try:
+            _clock()
+            res = _edit_two(p, ops, mode, tag, tmp)
+            _clock_off()
+            return res
+        except _Stop:
+            _clock_off()
+            return {"ok": False, "error": "Saving took too long and was stopped. Nothing was saved, and your edits are still here."}
     except _Stop:
+        _clock_off()
         return {"ok": False, "error": "Saving took too long and was stopped. Nothing was saved, and your edits are still here."}
     finally:
         _clock_off()
@@ -1087,32 +1179,56 @@ def _edit_two(p: Path, ops: dict, mode: str, tag: str, tmp: Path) -> dict:
     if not p.is_file():
         return {"ok": False, "error": "That picture is not there any more."}
     try:
-        im, exif, icc = _open_pil(p)
+        req_resize = int(ops.get("resize") or 0)
+    except (TypeError, ValueError):
+        req_resize = 0
+    # Never silently downscale on Replace original; for copies, allow the MAX_EDGE fallback only when
+    # the caller explicitly asked for a saved size <= MAX_EDGE or opted in via allow_downscale (PRP-0453).
+    allow_downscale = (mode != "replace") and (bool(ops.get("allow_downscale")) or (0 < req_resize <= MAX_EDGE))
+    try:
+        im, exif, icc, downscaled = _open_pil_info(
+            p, allow_downscale=allow_downscale, for_replace=(mode == "replace")
+        )
+        _check_stop()
         _clock(im, ops)
         has_alpha = "A" in im.getbands() or "transparency" in im.info
         im = _apply_ops(im, ops)
+        _check_stop()
         fmt = _pick_format(p, str(ops.get("format") or "same"), has_alpha)
         im = _flatten(im, fmt)
+        _check_stop()
+    except _DownscaleRefused as e:
+        _check_stop()
+        return {"ok": False, "error": str(e), "downscaleRefused": True}
     except RuntimeError as e:
+        _check_stop()
         return {"ok": False, "error": str(e)}
     except MemoryError:
+        _check_stop()
         return {"ok": False, "error": "This picture is too large to edit here."}
     except Exception as e:  # noqa: BLE001
+        _check_stop()
         return {"ok": False, "error": "This picture could not be edited (%s)." % type(e).__name__}
     ext = _FMT_EXT[fmt]
     folder = p.parent
     try:
-        _put(tmp, _encode(im, fmt, int(ops.get("quality") or 92), exif, icc))
+        data = _encode(im, fmt, int(ops.get("quality") or 92), exif, icc)
+        _check_stop()
+        _put(tmp, data)
     except OSError as e:
+        _check_stop()
         if e.errno in (errno.ENOSPC, errno.EDQUOT):
             return {"ok": False, "error": "There is no room left to save this picture."}
         if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
             return {"ok": False, "error": "This folder does not allow saving a picture here."}
         return {"ok": False, "error": "The edited picture could not be saved."}
     except MemoryError:
+        _check_stop()
         return {"ok": False, "error": "This picture is too large to save here."}
     except Exception as e:  # noqa: BLE001
+        _check_stop()
         return {"ok": False, "error": "The edited picture could not be saved (%s)." % type(e).__name__}
+    _check_stop()
     _clock_off()
     try:
         if mode == "replace":
@@ -1134,9 +1250,12 @@ def _edit_two(p: Path, ops: dict, mode: str, tag: str, tmp: Path) -> dict:
             dest = _publish(tmp, folder, p.stem, ext, tag)
     except OSError:
         return {"ok": False, "error": "The edited picture could not be saved."}
-    return {"ok": True, "out": str(dest), "name": dest.name, "bytes": dest.stat().st_size,
-            "width": im.width, "height": im.height, "files": _list(folder), "folder": str(folder),
-            "mode": mode.split(":")[0]}
+    res = {"ok": True, "out": str(dest), "name": dest.name, "bytes": dest.stat().st_size,
+           "width": im.width, "height": im.height, "files": _list(folder), "folder": str(folder),
+           "mode": mode.split(":")[0]}
+    if downscaled:
+        res["downscaled"] = True
+    return res
 
 
 def _forget_turn(*paths: Path) -> None:
@@ -1169,10 +1288,18 @@ def cmd_edit(path: str, ops_json: str, mode: str = "copy") -> None:
     straightened picture, bright/contrast/sat/warm -1..1, filter none|mono|sepia, resize (long edge px),
     format same|jpg|png|webp|tif|bmp, quality 1..100. DEFAULT is a NEW file beside the original."""
     try:
-        _clock()
-        ops = _ops_from(ops_json)
+        try:
+            _clock()
+            ops = _ops_from(ops_json)
+            _clock_off()
+        except _Stop:
+            _clock_off()
+            ops = None
     except _Stop:
+        _clock_off()
         ops = None
+    finally:
+        _clock_off()
     if ops is None:                              # (never an unedited copy under the word "Saved")
         json.dump({"ok": False, "error": "The edits did not reach the program that saves, so nothing was saved. They are still here."}, sys.stdout)
         return

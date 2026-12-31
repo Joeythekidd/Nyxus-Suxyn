@@ -254,25 +254,22 @@ def _id3_text(raw: bytes) -> str:
     return out.split("\x00")[0].strip()
 
 
-def _id3v2(path: Path) -> tuple[dict, bytes, str]:
-    """ID3v2.2/2.3/2.4 tags and the first APIC picture."""
+def _id3v2_blob(data: bytes) -> tuple[dict, bytes, str]:
+    """Parse an ID3v2.2/2.3/2.4 tag block (starting with b'ID3') into (tags, pic, mime)."""
     tags: dict = {}
     pic = b""
     mime = ""
-    try:
-        with path.open("rb") as fh:
-            head = fh.read(10)
-            if len(head) < 10 or head[:3] != b"ID3":
-                return tags, pic, mime
-            ver = head[3]
-            flags = head[5]
-            # Syncsafe: seven bits per byte.
-            size = 0
-            for b in head[6:10]:
-                size = (size << 7) | (b & 0x7F)
-            body = fh.read(size)
-    except OSError:
+    if len(data) < 10 or data[:3] != b"ID3":
         return tags, pic, mime
+    ver = data[3]
+    if ver not in (2, 3, 4):
+        return tags, pic, mime
+    flags = data[5]
+    # Syncsafe: seven bits per byte.
+    size = 0
+    for b in data[6:10]:
+        size = (size << 7) | (b & 0x7F)
+    body = data[10:10 + size]
     if flags & 0x40:
         # Extended header; skip it.
         if ver >= 4 and len(body) >= 4:
@@ -310,17 +307,33 @@ def _id3v2(path: Path) -> tuple[dict, bytes, str]:
             o += 2  # frame flags
         if not fid.strip("\x00 ") or fsize <= 0 or o + fsize > len(body):
             break
-        data = body[o:o + fsize]
+        frame = body[o:o + fsize]
         o += fsize
         key = names.get(fid)
         if key == "PIC":
             if not pic:
-                pic, mime = _id3_picture(data, ver)
+                pic, mime = _id3_picture(frame, ver)
         elif key:
-            val = _id3_text(data)
+            val = _id3_text(frame)
             if val:
                 tags[key] = val
     return tags, pic, mime
+
+
+def _id3v2(path: Path) -> tuple[dict, bytes, str]:
+    """ID3v2.2/2.3/2.4 tags and the first APIC picture."""
+    try:
+        with path.open("rb") as fh:
+            head = fh.read(10)
+            if len(head) < 10 or head[:3] != b"ID3":
+                return {}, b"", ""
+            size = 0
+            for b in head[6:10]:
+                size = (size << 7) | (b & 0x7F)
+            body = fh.read(min(size, ART_MAX_BYTES + 2 * 1024 * 1024))
+    except OSError:
+        return {}, b"", ""
+    return _id3v2_blob(head + body)
 
 
 def _id3_picture(data: bytes, ver: int) -> tuple[bytes, str]:
@@ -493,6 +506,118 @@ def _cache_picture(token: str, data: bytes, mime: str) -> str:
     return str(out)
 
 
+_WAV_INFO = {
+    b"INAM": "TITLE",
+    b"IART": "ARTIST",
+    b"IPRD": "ALBUM",
+    b"IGNR": "GENRE",
+    b"ICRD": "DATE",
+    b"ITRK": "TRACKNUMBER",
+    b"TRCK": "TRACKNUMBER",
+    b"IPRT": "TRACKNUMBER",
+    b"TPE2": "ALBUMARTIST",
+}
+_WAV_MAX_INFO = 2 * 1024 * 1024
+_WAV_MAX_CHUNKS = 4096
+
+
+def _riff_text(raw: bytes) -> str:
+    raw = raw.split(b"\x00", 1)[0]
+    try:
+        return raw.decode("utf-8").strip()
+    except UnicodeDecodeError:
+        return raw.decode("latin-1").strip()
+
+
+def _wav_meta(path: Path) -> tuple[dict, bytes, str]:
+    """RIFF/WAV metadata: LIST/INFO subchunks, embedded id3/ID3 chunk, and fmt/data duration."""
+    info_tags: dict = {}
+    id3_tags: dict = {}
+    pic = b""
+    mime = ""
+    rate = ch = bits = byte_rate = data_size = 0
+    try:
+        file_size = path.stat().st_size
+        if file_size < 12:
+            return {}, b"", ""
+        with path.open("rb") as fh:
+            hdr = fh.read(12)
+            if len(hdr) < 12 or hdr[:4] != b"RIFF" or hdr[8:12] != b"WAVE":
+                return {}, b"", ""
+            chunks = 0
+            while chunks < _WAV_MAX_CHUNKS:
+                pos = fh.tell()
+                if pos + 8 > file_size:
+                    break
+                chdr = fh.read(8)
+                if len(chdr) < 8:
+                    break
+                chunks += 1
+                cid = chdr[0:4]
+                csize = int.from_bytes(chdr[4:8], "little")
+                payload_pos = pos + 8
+                avail = file_size - payload_pos
+                if csize > avail:
+                    break
+                next_pos = payload_pos + csize + (csize & 1)
+                if cid == b"fmt " and csize >= 16:
+                    fmt = fh.read(min(csize, 64))
+                    if len(fmt) >= 16:
+                        wtag = int.from_bytes(fmt[0:2], "little")
+                        ch = int.from_bytes(fmt[2:4], "little")
+                        rate = int.from_bytes(fmt[4:8], "little")
+                        byte_rate = int.from_bytes(fmt[8:12], "little")
+                        bits = int.from_bytes(fmt[14:16], "little")
+                        if wtag == 0xFFFE and len(fmt) >= 20:
+                            vbits = int.from_bytes(fmt[18:20], "little")
+                            if vbits > 0:
+                                bits = vbits
+                elif cid == b"data":
+                    data_size = csize
+                elif cid == b"LIST" and 4 <= csize <= _WAV_MAX_INFO:
+                    body = fh.read(csize)
+                    if len(body) >= 4 and body[0:4] == b"INFO":
+                        o = 4
+                        while o + 8 <= len(body):
+                            sid = body[o:o + 4]
+                            slen = int.from_bytes(body[o + 4:o + 8], "little")
+                            o += 8
+                            if slen > len(body) - o:
+                                break
+                            raw_val = body[o:o + slen]
+                            o += slen + (slen & 1)
+                            key = _WAV_INFO.get(sid)
+                            if key:
+                                val = _riff_text(raw_val)
+                                if val and (key not in info_tags or sid == b"ITRK"):
+                                    info_tags[key] = val
+                elif cid in (b"id3 ", b"ID3 ") and 10 <= csize <= ART_MAX_BYTES + _WAV_MAX_INFO:
+                    blob = fh.read(csize)
+                    itags, ipic, imime = _id3v2_blob(blob)
+                    id3_tags.update(itags)
+                    if ipic and not pic:
+                        pic, mime = ipic, imime
+                if next_pos <= pos or next_pos >= file_size:
+                    break
+                fh.seek(next_pos)
+    except (OSError, ValueError):
+        return {}, b"", ""
+    tags = {**info_tags, **id3_tags}
+    if rate > 0:
+        tags["__RATE"] = str(rate)
+    if ch > 0:
+        tags["__CH"] = str(ch)
+    if bits > 0:
+        tags["__BITS"] = str(bits)
+    if data_size > 0:
+        bps = byte_rate
+        if bps <= 0 and rate > 0 and ch > 0 and bits > 0:
+            bps = rate * ch * ((bits + 7) // 8)
+        if bps > 0:
+            tags["__DURATION"] = f"{data_size / bps:.3f}"
+    return tags, pic, mime
+
+
 def _other_meta(path: Path, mtime: int) -> tuple[dict, str]:
     """Tags and cached art path for any non-FLAC format we understand."""
     suf = path.suffix.lower()
@@ -502,6 +627,8 @@ def _other_meta(path: Path, mtime: int) -> tuple[dict, str]:
         tags, pic, mime = _mp4_meta(path)
     elif suf in (".ogg", ".oga", ".opus", ".spx"):
         tags, pic, mime = _ogg_meta(path)
+    elif suf == ".wav":
+        tags, pic, mime = _wav_meta(path)
     else:
         return {}, ""
     art = _cache_picture(f"{path}:{mtime}", pic, mime) if pic else ""
@@ -1218,14 +1345,16 @@ def _meta_from_path(path: Path, st: os.stat_result) -> dict:
     else:
         tags, art = _other_meta(path, rec["mtime"])
         rec["art"] = art
+    tag_artist = (tags.get("ARTIST") or "").strip()
     if tags.get("TITLE"):
         rec["title"] = tags["TITLE"]
-    if tags.get("ARTIST"):
-        rec["artist"] = tags["ARTIST"]
+    if tag_artist:
+        rec["artist"] = tag_artist
     if tags.get("ALBUM"):
         rec["album"] = tags["ALBUM"]
     if tags.get("GENRE"):
         rec["genre"] = tags["GENRE"]
+    rec["tagArtist"] = bool(tag_artist)
     if not rec["art"]:
         rec["art"] = _sidecar_art(path.parent)
     _apply_meta(rec, tags, path)
@@ -1252,6 +1381,7 @@ def _apply_meta(rec: dict, tags: dict, path: Path) -> None:
     rec["year"] = yr if 1000 < yr < 3000 else 0
     rec["albumArtist"] = (tags.get("ALBUMARTIST") or tags.get("ALBUM ARTIST") or "").strip()
     rec["format"] = path.suffix.lower().lstrip(".")
+    rec["tagArtist"] = bool((tags.get("ARTIST") or "").strip())
     dur = 0.0
     try:
         dur = float(tags.get("__DURATION") or 0)
@@ -1279,6 +1409,8 @@ def _tags_for(path: Path) -> dict:
             return _mp4_meta(path)[0]
         if suf in (".ogg", ".oga", ".opus", ".spx"):
             return _ogg_meta(path)[0]
+        if suf == ".wav":
+            return _wav_meta(path)[0]
     except Exception:
         return {}
     return {}
@@ -3085,9 +3217,17 @@ def _play_in_player(start: int) -> str | None:
         ask("loadlist", str(PLAYLIST), "insert-at", 0, must=True)
         goes = False
         if old is not None:
-            ask("playlist-move", (ask("get_property", "playlist-count") or 1) - 1, start, must=True)
-            goes = ask("get_property", "playlist-pos") in (start, start + 1)      # else the old one came to its end before this
-            ask("playlist-remove", start, must=True)
+            count = int(ask("get_property", "playlist-count") or 0)
+            old_idx = count - 1
+            if old_idx < 0 or ask("get_property", f"playlist/{old_idx}/id") != old:
+                rows = ask("get_property", "playlist")
+                old_idx = next((i for i, e in enumerate(rows or ()) if isinstance(e, dict) and e.get("id") == old), -1)
+            if old_idx >= 0:
+                target = max(0, min(start, max(0, count - 1)))
+                if old_idx != target:
+                    ask("playlist-move", old_idx, target + 1 if target > old_idx else target, must=True)
+                goes = ask("get_property", "playlist-pos") in (target, target + 1)      # else the old one came to its end before this
+                ask("playlist-remove", target, must=True)
         if not goes:
             ask("playlist-play-index", start, must=True)
         while ask("get_property", "playlist-playing-pos") in (None, -1) and not ask("get_property", "idle-active"):
@@ -3156,91 +3296,95 @@ def cmd_play() -> None:
     CACHE.mkdir(parents=True, exist_ok=True)
     lock_fh = open(PLAY_LOCK, "a")            # one choice after the other: the last one wins
     fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
-    lines = ["#EXTM3U"]
-    lines.extend(paths)
-    PLAYLIST.write_text("\n".join(lines) + "\n")
-    # Reuse the live player if it still answers. NEVER unlink the socket
-    # first: that makes IPC fail, starts a second mpv, and the old one
-    # keeps playing with no window.
-    st = _eq_state()
-    plan = _plan_for(st)
-    enabled, bands = st["enabled"], st["bands"]
     try:
-        _write_easyeffects(st)
-    except OSError:
-        pass
-    ee_live = _apply_eq_to_easyeffects(enabled, bands, plan)
-    af = "" if ee_live else _eq_af(enabled, bands, plan)
-    why = _play_in_player(start)
-    if why:
-        json.dump({"ok": False, "error": why}, sys.stdout)
-        return
-    if why is not None:
-        pid = (_mpv_ask([["get_property", "pid"]]) or {}).get(0)
-        if isinstance(pid, int) and pid in _own_players():
-            _kill_stale_players(but=pid)              # one that lost its socket to this one
+        lines = ["#EXTM3U"]
+        lines.extend(paths)
+        PLAYLIST.write_text("\n".join(lines) + "\n")
+        # Reuse the live player if it still answers. NEVER unlink the socket
+        # first: that makes IPC fail, starts a second mpv, and the old one
+        # keeps playing with no window.
+        st = _eq_state()
+        plan = _plan_for(st)
+        enabled, bands = st["enabled"], st["bands"]
+        try:
+            _write_easyeffects(st)
+        except OSError:
+            pass
+        ee_live = _apply_eq_to_easyeffects(enabled, bands, plan)
+        af = "" if ee_live else _eq_af(enabled, bands, plan)
+        why = _play_in_player(start)
+        if why:
+            json.dump({"ok": False, "error": why}, sys.stdout)
+            return
+        if why is not None:
+            pid = (_mpv_ask([["get_property", "pid"]]) or {}).get(0)
+            if isinstance(pid, int) and pid in _own_players():
+                _kill_stale_players(but=pid)              # one that lost its socket to this one
+            lock_fh.close()
+            if not ee_live:
+                _apply_eq_to_mpv(enabled, bands, plan)
+            if pos > 1:
+                _seek_when_ready(pos)
+            _start_bridge()
+            json.dump({"ok": True, "n": len(paths), "via": "ipc", **({"said": said} if said else {})}, sys.stdout)
+            return
+        _kill_stale_players()
+        cfg = _load_cfg()
+        rg = str(cfg.get("replaygain") or "no")
+        argv = [
+            "mpv", "--no-video", "--force-window=no",
+            "--idle=yes", "--keep-open=no",
+            # app/media 2026-11-30: our own MPRIS bridge (media-mpris.py) speaks
+            # for this player on every machine. mpv-mpris is installed on the
+            # Alienware (auto-loaded from /etc/mpv/scripts) and not on the MSI, so
+            # the bar / lock / flyout saw the player on one machine only; loading
+            # both would put it on the bus twice.
+            "--load-scripts=no",
+            f"--gapless-audio={'yes' if cfg.get('gapless', True) else 'no'}",
+            "--prefetch-playlist=yes",
+            f"--replaygain={rg if rg in ('track', 'album') else 'no'}",
+            f"--volume={_volume(cfg)}",
+            f"--speed={_clampf(cfg.get('speed') or 1, 0.5, 2.0, 1.0):g}",
+            f"--input-ipc-server={SOCK}",
+            f"--playlist-start={start}",
+            "--title=Media",
+            str(PLAYLIST),
+        ]
+        dev = str(cfg.get("device") or "auto")
+        if dev != "auto":
+            argv.insert(-1, f"--audio-device={dev}")
+        if af:
+            argv.insert(-1, f"--af={af}")
+        if os.environ.get("NYXUS_MEDIA_AO"):          # tests: "null" so nothing is ever played out loud
+            argv.insert(1, "--ao=" + os.environ["NYXUS_MEDIA_AO"])
+        try:
+            player = subprocess.Popen(
+                argv,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                env=os.environ.copy(),
+            )
+        except OSError as e:
+            log_exc("media player", e)
+            json.dump({"ok": False, "error": "The player (mpv) could not be started."}, sys.stdout)
+            return
+        for _ in range(200):                    # the bridge needs the socket to exist; and a choice made before it does would start a second player
+            if SOCK.exists() or player.poll() is not None:
+                break
+            time.sleep(0.05)
+        if player.poll() is not None and not SOCK.exists():
+            json.dump({"ok": False, "error": "The player (mpv) ended as soon as it was started."}, sys.stdout)
+            return
+        for _ in range(40 if SOCK.exists() else 0):     # and the next choice writes PLAYLIST anew: this one has to be read by then
+            r = _mpv_ask([["get_property", "playlist/0/filename"]])
+            if r and r.get(0) != str(PLAYLIST):
+                break
+            time.sleep(0.05)
         lock_fh.close()
-        if not ee_live:
-            _apply_eq_to_mpv(enabled, bands, plan)
-        if pos > 1:
-            _seek_when_ready(pos)
-        _start_bridge()
-        json.dump({"ok": True, "n": len(paths), "via": "ipc", **({"said": said} if said else {})}, sys.stdout)
-        return
-    _kill_stale_players()
-    cfg = _load_cfg()
-    rg = str(cfg.get("replaygain") or "no")
-    argv = [
-        "mpv", "--no-video", "--force-window=no",
-        "--idle=yes", "--keep-open=no",
-        # app/media 2026-11-30: our own MPRIS bridge (media-mpris.py) speaks
-        # for this player on every machine. mpv-mpris is installed on the
-        # Alienware (auto-loaded from /etc/mpv/scripts) and not on the MSI, so
-        # the bar / lock / flyout saw the player on one machine only; loading
-        # both would put it on the bus twice.
-        "--load-scripts=no",
-        f"--gapless-audio={'yes' if cfg.get('gapless', True) else 'no'}",
-        "--prefetch-playlist=yes",
-        f"--replaygain={rg if rg in ('track', 'album') else 'no'}",
-        f"--volume={_volume(cfg)}",
-        f"--speed={_clampf(cfg.get('speed') or 1, 0.5, 2.0, 1.0):g}",
-        f"--input-ipc-server={SOCK}",
-        f"--playlist-start={start}",
-        "--title=Media",
-        str(PLAYLIST),
-    ]
-    dev = str(cfg.get("device") or "auto")
-    if dev != "auto":
-        argv.insert(-1, f"--audio-device={dev}")
-    if af:
-        argv.insert(-1, f"--af={af}")
-    if os.environ.get("NYXUS_MEDIA_AO"):          # tests: "null" so nothing is ever played out loud
-        argv.insert(1, "--ao=" + os.environ["NYXUS_MEDIA_AO"])
-    try:
-        player = subprocess.Popen(
-            argv,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            start_new_session=True,
-            env=os.environ.copy(),
-        )
-    except OSError as e:
-        log_exc("media player", e)
-        json.dump({"ok": False, "error": "The player (mpv) could not be started."}, sys.stdout)
-        return
-    for _ in range(200):                    # the bridge needs the socket to exist; and a choice made before it does would start a second player
-        if SOCK.exists() or player.poll() is not None:
-            break
-        time.sleep(0.05)
-    if player.poll() is not None and not SOCK.exists():
-        json.dump({"ok": False, "error": "The player (mpv) ended as soon as it was started."}, sys.stdout)
-        return
-    for _ in range(40 if SOCK.exists() else 0):     # and the next choice writes PLAYLIST anew: this one has to be read by then
-        r = _mpv_ask([["get_property", "playlist/0/filename"]])
-        if r and r.get(0) != str(PLAYLIST):
-            break
-        time.sleep(0.05)
-    lock_fh.close()
+    finally:
+        if not lock_fh.closed:
+            lock_fh.close()
     if pos > 1:
         _seek_when_ready(pos)
     _start_bridge(new=True)

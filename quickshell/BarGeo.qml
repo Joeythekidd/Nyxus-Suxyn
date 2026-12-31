@@ -11,6 +11,7 @@ QtObject {
     property bool fogShown: true     // BarSeam: the fog is more than half faded in (music mode fades it out)
     property real freeX0: 0          // Bar: the widest stretch of the bar with no chrome in it (scene x);
     property real freeX1: 0          //      the in-fog lyric line (FogMusic, BarSeam's window) sits there
+    property bool nyxHere: false     // BarSeam: Nyx's eyes are in the smoke (T-0352); the bar then keeps its smoke face up
     property real flipAngle: 0       // Bar: the shared 0..180 turn of the bar's two faces (the analyser, in BarSeam, rides it)
     property var keepOut: []         // Bar: chromeKeepOut, scene-x spans the analyser's lyric phrases keep clear of
     property bool underRun: false    // Bar: its paint `line` is running (scrim/haze strength), for BarUnderlay

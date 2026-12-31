@@ -40,9 +40,10 @@ Item {
     // scrolled to the foot of the last chapter. `off` is the character at the TOP of the view, so it never says so itself (T-0276)
     readonly property bool atFoot: {
         var f = scroller.item as Flickable;
-        return !fv.paged && f !== null && !fv.loading && fv.pending === null && fv.len > 0
-            && fv.ch === fv.chapters.length - 1 && f.contentY >= f.contentHeight - f.height - 1;
+        return !fv.paged && f !== null && f.height > 0 && !fv.loading && fv.pending === null && fv.len > 0
+            && fv.ch >= 0 && fv.ch === fv.chapters.length - 1 && f.contentY >= f.contentHeight - f.height - 1;
     }
+    onAtFootChanged: if (fv.atFoot) fv.moved()
     readonly property bool paged: fv.layout !== "scroll"
     property bool loading: false
     property string error: ""

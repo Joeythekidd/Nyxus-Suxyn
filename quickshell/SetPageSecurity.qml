@@ -341,6 +341,284 @@ SetPage {
     // live only while it is looked at: the open list every 10 s, and nothing at all once it is closed
     Timer { interval: 10000; repeat: true; running: page.visible && page.portsOpen; onTriggered: portsProc.running = true }
 
+    // ══ T-0340 · NYXUS SHIELD GUARDIAN (`nyxus-shieldd`, docs/SHIELD-DAEMON.md): live status and open alerts.
+    // Non-blocking, unprivileged, argv-only (`allow --event <ID>` / `ack <ID>`). Never fakes "all clear" when stopped.
+    property var guardian: ({})
+    property bool guardianRead: false
+    property bool guardianFailed: false
+    property int guardianRound: 0
+    property string guardianBusyId: ""
+    property string guardianBusyAct: ""     // "allow" | "ack" | ""
+    property string guardianErr: ""
+    property string guardianMsg: ""
+    readonly property bool guardianRunning: page.guardianRead && ((page.guardian.daemon || {}).running === true)
+    readonly property var guardianAlerts: {
+        if (!page.guardianRead) return [];
+        var a = page.guardian.alerts;
+        if (a && typeof a !== "string" && a.length !== undefined) return a;
+        var o = page.guardian.open_alerts;
+        return (o && typeof o !== "string" && o.length !== undefined) ? o : [];
+    }
+    readonly property int guardianCriticalCount: {
+        if (!page.guardianRead) return 0;
+        var c = page.guardian.counts || ({});
+        if (c.critical !== undefined) return Number(c.critical);
+        var n = 0;
+        for (var i = 0; i < page.guardianAlerts.length; ++i)
+            if (page.guardianAlerts[i] && page.guardianAlerts[i].severity === "critical") n++;
+        return n;
+    }
+    readonly property var guardianWatchers: {
+        var w = page.guardianRead ? (page.guardian.watchers || ({})) : ({});
+        var order = ["ports", "persistence", "usb", "downloads"];
+        var out = [];
+        for (var i = 0; i < order.length; ++i) {
+            var k = order[i];
+            if (w[k] && typeof w[k] === "object") out.push({ id: k, data: w[k] });
+        }
+        return out;
+    }
+    readonly property int guardianBlindWatchers: {
+        var n = 0;
+        for (var i = 0; i < page.guardianWatchers.length; ++i)
+            if (page.guardianWatchers[i].data.ok === false) n++;
+        return n;
+    }
+    readonly property string guardianHeadline: {
+        if (!page.guardianRead)
+            return page.guardianFailed ? qsTr("The guardian is not running") : qsTr("Being read…");
+        if (!page.guardianRunning)
+            return qsTr("The guardian is not running");
+        var h = String(page.guardian.headline || "").trim();
+        if (h !== "") return h;
+        return page.guardianAlerts.length === 0 ? qsTr("No open alerts")
+             : page.plural(page.guardianAlerts.length, qsTr("1 open alert"), qsTr("%1 open alerts"));
+    }
+    readonly property string guardianSub: {
+        if (!page.guardianRead)
+            return page.guardianFailed
+                ? qsTr("The guardian did not answer or is not installed. Live watching is not active.")
+                : qsTr("Asking nyxus-shieldd for live status and open alerts");
+        if (!page.guardianRunning) {
+            if (page.guardianAlerts.length > 0)
+                return qsTr("Live watching is stopped · %1 from an earlier look")
+                    .arg(page.plural(page.guardianAlerts.length, qsTr("1 open alert"), qsTr("%1 open alerts")));
+            return qsTr("Live watching is stopped. Start nyxus-shieldd to watch for new listeners, startup changes, USB devices and downloads.");
+        }
+        if (page.guardianAlerts.length === 0)
+            return qsTr("No open alerts · watching listeners, startup files, USB devices and downloads");
+        return page.plural(page.guardianAlerts.length, qsTr("1 open alert waiting for your decision"), qsTr("%1 open alerts waiting for your decision"));
+    }
+    function guardianWatcherLabel(k) {
+        if (k === "ports") return qsTr("Open ports");
+        if (k === "persistence") return qsTr("Startup files");
+        if (k === "usb") return qsTr("USB devices");
+        if (k === "downloads") return qsTr("Downloads");
+        if (k === "guardian") return qsTr("Guardian");
+        return String(k || "");
+    }
+    function guardianWatcherLine(k, w) {
+        var name = page.guardianWatcherLabel(k);
+        if (!w || typeof w !== "object") return name;
+        if (w.enabled === false) return qsTr("%1 · disabled").arg(name);
+        if (w.ok === false) {
+            var why = String(w.note || "").trim();
+            return why !== "" ? qsTr("%1 · could not check (%2)").arg(name).arg(why)
+                              : qsTr("%1 · could not check").arg(name);
+        }
+        if (k === "downloads") {
+            var looked = Number(w.looked || 0);
+            var base = qsTr("%1 · %2 checked").arg(name).arg(looked);
+            var av = String(w.clamav || "");
+            return (av !== "" && av !== "off") ? qsTr("%1 · ClamAV %2").arg(base).arg(av) : base;
+        }
+        return qsTr("%1 · %2 known").arg(name).arg(Number(w.known || 0));
+    }
+    function guardianSeverityLabel(sev) {
+        if (sev === "critical") return qsTr("Critical");
+        if (sev === "warning") return qsTr("Warning");
+        if (sev === "notice") return qsTr("Notice");
+        return qsTr("Info");
+    }
+    function guardianSeverityTone(sev) {
+        if (sev === "critical") return "hot";
+        if (sev === "warning") return "warn";
+        return "dim";
+    }
+    function guardianAlertMeta(a) {
+        if (!a || typeof a !== "object") return "";
+        var parts = [];
+        var kind = String(a.kind || "");
+        if (kind !== "") parts.push(page.guardianWatcherLabel(kind));
+        var times = Number(a.times || 0);
+        if (times > 1) parts.push(qsTr("seen %1 times").arg(times));
+        if (a.away === true) parts.push(qsTr("while locked"));
+        if (a.over !== undefined && a.over !== null && String(a.over) !== "") parts.push(qsTr("ended"));
+        var ts = Number(a.ts || 0);
+        if (ts > 0) parts.push(Qt.formatDateTime(new Date(ts * 1000), ("d MMM, " + Prefs.timeFmt)));
+        return parts.join(" · ");
+    }
+    function refreshGuardian() {
+        page.guardianRound++;
+        guardianProc.running = false;
+        guardianProc.round = page.readRound;
+        guardianProc.gRound = page.guardianRound;
+        guardianProc.begun = Date.now();
+        guardianProc.gotOut = false;
+        guardianProc.gotExit = false;
+        guardianProc.exitCode = -1;
+        guardianClock.restart();
+        guardianProc.running = true;
+    }
+    function guardianAct(act, alertId) {
+        var id = String(alertId || "").trim();
+        if (id === "" || guardianActProc.running || page.guardianBusyId !== "") return;
+        if (act !== "allow" && act !== "ack") return;
+        page.guardianErr = "";
+        page.guardianMsg = "";
+        page.guardianBusyId = id;
+        page.guardianBusyAct = act;
+        guardianActProc.alertId = id;
+        guardianActProc.action = act;
+        guardianActProc.gotOut = false;
+        guardianActProc.gotErr = false;
+        guardianActProc.gotExit = false;
+        guardianActProc.exitCode = -1;
+        guardianActProc.settled = false;
+        guardianActProc.command = act === "allow"
+            ? ["env", page.execPath, "nyxus-shieldd", "allow", "--event", id]
+            : ["env", page.execPath, "nyxus-shieldd", "ack", id];
+        guardianActClock.restart();
+        guardianActProc.running = true;
+    }
+
+    Process {
+        id: guardianProc
+        running: false
+        property int round: -1
+        property int gRound: -1
+        property double begun: 0
+        property bool gotOut: false
+        property bool gotExit: false
+        property int exitCode: -1
+        command: ["env", page.execPath, "nyxus-shieldd", "status", "--json"]
+        function finish() {
+            if (guardianProc.round !== page.readRound || guardianProc.gRound !== page.guardianRound) return;
+            if (guardianProc.gotExit && guardianProc.exitCode !== 0) {
+                guardianClock.stop();
+                page.guardian = ({});
+                page.guardianRead = false;
+                page.guardianFailed = true;
+                return;
+            }
+            if (!guardianProc.gotOut || !guardianProc.gotExit) return;
+            guardianClock.stop();
+            var j = null;
+            try { j = JSON.parse(String(guardianOut.text || "")); } catch (e) { j = null; }
+            if (j && typeof j === "object" && Number(j.schema || 0) === 1) {
+                page.guardian = j;
+                page.guardianRead = true;
+                page.guardianFailed = false;
+            } else {
+                page.guardian = ({});
+                page.guardianRead = false;
+                page.guardianFailed = true;
+            }
+        }
+        stdout: StdioCollector {
+            id: guardianOut
+            onStreamFinished: {
+                if (guardianProc.round !== page.readRound || guardianProc.gRound !== page.guardianRound) return;
+                guardianProc.gotOut = true;
+                guardianProc.finish();
+            }
+        }
+        onExited: function (code) {
+            if (guardianProc.round !== page.readRound || guardianProc.gRound !== page.guardianRound) return;
+            guardianProc.gotExit = true;
+            guardianProc.exitCode = code;
+            guardianProc.finish();
+        }
+    }
+    Timer {
+        id: guardianClock
+        interval: 8000
+        onTriggered: {
+            if (guardianProc.running) {
+                guardianProc.running = false;
+                if (!page.guardianRead) page.guardianFailed = true;
+            }
+        }
+    }
+    Process {
+        id: guardianActProc
+        running: false
+        property string alertId: ""
+        property string action: ""
+        property bool gotOut: false
+        property bool gotErr: false
+        property bool gotExit: false
+        property int exitCode: -1
+        property bool settled: false
+        function settle() {
+            if (guardianActProc.settled || !guardianActProc.gotExit) return;
+            if (guardianActProc.exitCode === 0 && !guardianActProc.gotOut) return;
+            if (guardianActProc.exitCode !== 0 && !guardianActProc.gotErr) return;
+            guardianActProc.settled = true;
+            guardianActClock.stop();
+            var act = guardianActProc.action;
+            var errText = String(guardianActErr.text || "").trim().split("\n")[0].replace(/^nyxus-shieldd:\s*/, "");
+            var outText = String(guardianActOut.text || "").trim().split("\n")[0];
+            page.guardianBusyId = "";
+            page.guardianBusyAct = "";
+            guardianActProc.alertId = "";
+            guardianActProc.action = "";
+            if (guardianActProc.exitCode === 0) {
+                page.guardianErr = "";
+                page.guardianMsg = act === "allow"
+                    ? qsTr("Marked as yours. The guardian will not report it again.")
+                    : qsTr("Alert closed. Nothing was added to the allow list.");
+            } else {
+                page.guardianMsg = "";
+                var detail = errText !== "" ? errText : (outText !== "" ? outText : String(guardianActProc.exitCode));
+                page.guardianErr = act === "allow"
+                    ? qsTr("Could not allow this alert: %1").arg(detail)
+                    : qsTr("Could not close this alert: %1").arg(detail);
+            }
+            page.refreshGuardian();
+        }
+        stdout: StdioCollector {
+            id: guardianActOut
+            onStreamFinished: { guardianActProc.gotOut = true; guardianActProc.settle(); }
+        }
+        stderr: StdioCollector {
+            id: guardianActErr
+            onStreamFinished: { guardianActProc.gotErr = true; guardianActProc.settle(); }
+        }
+        onExited: function (code) {
+            guardianActProc.gotExit = true;
+            guardianActProc.exitCode = code;
+            guardianActProc.settle();
+        }
+    }
+    Timer {
+        id: guardianActClock
+        interval: 15000
+        onTriggered: {
+            if (!guardianActProc.settled && (guardianActProc.running || page.guardianBusyId !== "")) {
+                guardianActProc.settled = true;
+                guardianActProc.running = false;
+                page.guardianBusyId = "";
+                page.guardianBusyAct = "";
+                guardianActProc.alertId = "";
+                guardianActProc.action = "";
+                page.guardianMsg = "";
+                page.guardianErr = qsTr("The guardian did not answer in time.");
+                page.refreshGuardian();
+            }
+        }
+    }
+
     // T-0239 on this page too: a protection reading is never an answer from the
     // visit before. Every show starts a round; only that round's answers count, a
     // late one is thrown away; a reader that has not answered when the round's
@@ -349,14 +627,23 @@ SetPage {
     property int readRound: 0
     function refresh() {
         page.readRound++;
+        page.guardianRound++;
         page.posture = ({});
         page.postureFailed = false;
         page.shield = ({});
         page.openPorts = ({});
+        page.guardian = ({});
+        page.guardianRead = false;
+        page.guardianFailed = false;
+        guardianProc.gotOut = false;
+        guardianProc.gotExit = false;
+        guardianProc.exitCode = -1;
+        guardianProc.gRound = page.guardianRound;
         roundClock.restart();
+        guardianClock.restart();
         // only a run begun this round counts: a reader still on its way carries
         // the state of the visit before, so it is ended and started fresh
-        var safety = [postureProc, shieldProc, portsProc];
+        var safety = [postureProc, shieldProc, portsProc, guardianProc];
         for (var i = 0; i < safety.length; ++i) {
             var p = safety[i];
             p.running = false;
@@ -377,6 +664,7 @@ SetPage {
             if (!page.postureRead) { postureProc.running = false; page.postureFailed = true; }
             if (!page.shieldRead) shieldProc.running = false;
             if (page.openPorts.ok === undefined && page.openPorts.ports === undefined) portsProc.running = false;
+            if (!page.guardianRead) { guardianProc.running = false; page.guardianFailed = true; }
         }
     }
 
@@ -983,6 +1271,312 @@ SetPage {
                 onFinished: function (p) { page.finishSetup(p); }
                 onClosed: { page.setupOpen = false; page.setupProblem = ""; }
                 onLinked: function (key) { Bus.openSettings(key); }
+            }
+        }
+    }
+    // ══ T-0340 · LIVE GUARDIAN (`nyxus-shieldd`): status, watchers, and open alerts with This is mine / Seen ══
+    SetCard {
+        id: guardianCard
+        objectName: "guardian-card"
+        visible: !page.setupOpen
+        heading: qsTr("Guardian")
+        tone: page.tone
+        bare: Theme.mxBleed
+        summary: !page.guardianRead && !page.guardianFailed ? ""
+               : !page.guardianRunning ? (page.guardianAlerts.length > 0
+                     ? page.plural(page.guardianAlerts.length, qsTr("1 open · stopped"), qsTr("%1 open · stopped"))
+                     : qsTr("Not running"))
+               : page.guardianAlerts.length > 0 ? page.plural(page.guardianAlerts.length, qsTr("1 open"), qsTr("%1 open"))
+               : page.guardianBlindWatchers > 0 ? qsTr("Check watchers")
+               : qsTr("Running")
+        summaryTone: !page.guardianRunning ? (page.guardianAlerts.length > 0 ? "warn" : "dim")
+                   : page.guardianCriticalCount > 0 ? "hot"
+                   : (page.guardianAlerts.length > 0 || page.guardianBlindWatchers > 0) ? "warn"
+                   : "ok"
+        note: qsTr("Watches for new listening programs, startup changes, new USB devices and suspicious downloads. It never deletes, blocks or changes anything by itself.")
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s5
+            Layout.rightMargin: Theme.s5
+            Layout.topMargin: Theme.s4
+            Layout.bottomMargin: Theme.s5
+            spacing: Theme.s4
+
+            RowLayout {
+                objectName: "guardian-head"
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                SetDisc {
+                    size: 32
+                    Layout.preferredWidth: 32; Layout.preferredHeight: 32
+                    Layout.alignment: Qt.AlignTop
+                    glyph: !page.guardianRunning ? "shield" : (page.guardianAlerts.length > 0 ? "warn" : "shieldok")
+                    opacity: page.guardianRunning ? 1 : 0.65
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s1
+                    Text {
+                        objectName: "guardian-headline"
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: page.guardianHeadline
+                        color: Theme.swText
+                        font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                        wrapMode: Text.WordWrap
+                        renderType: Theme.textCrisp
+                    }
+                    Text {
+                        objectName: "guardian-sub"
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: page.guardianSub
+                        color: Theme.swLabel
+                        font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        wrapMode: Text.WordWrap
+                        renderType: Theme.textCrisp
+                    }
+                }
+                SetButton {
+                    objectName: "guardian-refresh"
+                    icon: "refresh"
+                    small: true
+                    tip: qsTr("Refresh")
+                    busy: guardianProc.running
+                    busyText: ""
+                    doneText: ""
+                    onClicked: page.refreshGuardian()
+                }
+            }
+
+            Flow {
+                objectName: "guardian-watchers"
+                visible: page.guardianRead && page.guardianWatchers.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                Repeater {
+                    model: page.guardianWatchers
+                    delegate: Row {
+                        id: gw
+                        required property var modelData
+                        spacing: Theme.s2
+                        MbDot {
+                            anchors.verticalCenter: parent.verticalCenter
+                            hollow: gw.modelData.data.enabled === false || !page.guardianRunning
+                            tone: gw.modelData.data.ok === false ? "bad" : (Number(gw.modelData.data.open || 0) > 0 ? "hot" : "live")
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: page.guardianWatcherLine(String(gw.modelData.id), gw.modelData.data)
+                            color: gw.modelData.data.ok === false ? Theme.swText : Theme.swLabel
+                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            renderType: Theme.textCrisp
+                        }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: page.guardianRead && (page.guardian.settings_notes || []).length > 0
+                Layout.fillWidth: true
+                spacing: Theme.s1
+                Repeater {
+                    model: page.guardianRead ? (page.guardian.settings_notes || []) : []
+                    delegate: RowLayout {
+                        id: gn
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: Theme.s3
+                        MbDot { Layout.alignment: Qt.AlignVCenter; tone: "hot" }
+                        Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: String(gn.modelData || "")
+                            color: Theme.swLabel
+                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            wrapMode: Text.WordWrap
+                            renderType: Theme.textCrisp
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                objectName: "guardian-feedback"
+                visible: page.guardianErr !== "" || page.guardianMsg !== ""
+                Layout.fillWidth: true
+                spacing: Theme.s3
+                MbDot { Layout.alignment: Qt.AlignVCenter; tone: page.guardianErr !== "" ? "bad" : "live" }
+                Text {
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
+                    text: page.guardianErr !== "" ? page.guardianErr : page.guardianMsg
+                    color: page.guardianErr !== "" ? Theme.swWarn : Theme.swBody
+                    font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    wrapMode: Text.WordWrap
+                    renderType: Theme.textCrisp
+                    Accessible.role: page.guardianErr !== "" ? Accessible.AlertMessage : Accessible.StaticText
+                    Accessible.name: text
+                }
+            }
+
+            ColumnLayout {
+                objectName: "guardian-alerts"
+                visible: page.guardianAlerts.length > 0
+                Layout.fillWidth: true
+                spacing: Theme.s4
+                Repeater {
+                    model: page.guardianAlerts
+                    delegate: Item {
+                        id: ga
+                        required property var modelData
+                        readonly property string aid: String(ga.modelData.id || "")
+                        readonly property string sev: String(ga.modelData.severity || "notice")
+                        readonly property string kind: String(ga.modelData.kind || "")
+                        readonly property var steps: {
+                            var f = ga.modelData ? (ga.modelData.fix !== undefined ? ga.modelData.fix : ga.modelData.steps) : null;
+                            return (f && typeof f !== "string" && f.length !== undefined) ? f : [];
+                        }
+                        readonly property bool canAllow: ga.aid !== "" && ga.kind !== "guardian" && ga.modelData.allow !== ""
+                        readonly property bool busyHere: page.guardianBusyId !== "" && page.guardianBusyId === ga.aid
+                        objectName: "guardian-alert-" + ga.aid
+                        Layout.fillWidth: true
+                        implicitHeight: gaCol.implicitHeight + 2 * Theme.s4
+
+                        MbPool {
+                            visible: Theme.mxBleed
+                            anchors.fill: parent
+                            kind: "tile"
+                            radius: Theme.r1
+                            feather: Theme.mbRow
+                            wear: false
+                        }
+                        Rectangle {
+                            visible: !Theme.mxBleed
+                            anchors { left: parent.left; right: parent.right; top: parent.top }
+                            height: 1
+                            color: page.iceHair
+                        }
+
+                        ColumnLayout {
+                            id: gaCol
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s4 }
+                            spacing: Theme.s3
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: Theme.s3
+                                SetChip {
+                                    text: page.guardianSeverityLabel(ga.sev)
+                                    tone: page.guardianSeverityTone(ga.sev)
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    textFormat: Text.PlainText
+                                    text: page.guardianAlertMeta(ga.modelData)
+                                    color: Theme.swLabel
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                    elide: Text.ElideRight
+                                    renderType: Theme.textCrisp
+                                }
+                            }
+
+                            Text {
+                                objectName: "guardian-alert-title"
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                text: String(ga.modelData.title || "")
+                                color: Theme.swText
+                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                wrapMode: Text.WordWrap
+                                renderType: Theme.textCrisp
+                            }
+
+                            Text {
+                                objectName: "guardian-alert-text"
+                                visible: text !== ""
+                                Layout.fillWidth: true
+                                textFormat: Text.PlainText
+                                text: String(ga.modelData.text || ga.modelData.summary || "")
+                                color: Theme.swBody
+                                font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                wrapMode: Text.WordWrap
+                                renderType: Theme.textCrisp
+                            }
+
+                            ColumnLayout {
+                                objectName: "guardian-alert-steps"
+                                visible: ga.steps.length > 0
+                                Layout.fillWidth: true
+                                spacing: Theme.s2
+                                Repeater {
+                                    model: ga.steps
+                                    delegate: RowLayout {
+                                        id: gs
+                                        required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true
+                                        spacing: Theme.s3
+                                        Text {
+                                            Layout.alignment: Qt.AlignTop
+                                            Layout.topMargin: Theme.s1
+                                            textFormat: Text.PlainText
+                                            text: String(gs.index + 1) + "."
+                                            color: Theme.swLabel
+                                            font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                                            renderType: Theme.textCrisp
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            textFormat: Text.PlainText
+                                            text: String(gs.modelData || "")
+                                            color: Theme.swBody
+                                            font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                            wrapMode: Text.WordWrap
+                                            renderType: Theme.textCrisp
+                                        }
+                                        SetButton {
+                                            icon: "copy"
+                                            small: true
+                                            ghost: true
+                                            tipEnd: true
+                                            onClicked: page.copyText(String(gs.modelData || ""))
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Layout.topMargin: Theme.s1
+                                spacing: Theme.s4
+                                SetButton {
+                                    objectName: "guardian-allow-" + ga.aid
+                                    visible: ga.canAllow
+                                    icon: "check"
+                                    text: qsTr("This is mine")
+                                    tone: page.tone
+                                    enabled: page.guardianBusyId === ""
+                                    busy: ga.busyHere && page.guardianBusyAct === "allow"
+                                    busyText: qsTr("Allowing…")
+                                    onClicked: page.guardianAct("allow", ga.aid)
+                                }
+                                SetButton {
+                                    objectName: "guardian-ack-" + ga.aid
+                                    visible: ga.aid !== ""
+                                    text: qsTr("Seen")
+                                    tone: page.tone
+                                    enabled: page.guardianBusyId === ""
+                                    busy: ga.busyHere && page.guardianBusyAct === "ack"
+                                    busyText: qsTr("Closing…")
+                                    onClicked: page.guardianAct("ack", ga.aid)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

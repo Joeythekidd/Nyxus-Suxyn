@@ -2,6 +2,7 @@
 """m-18: clip-io hardens the clipboard db (and everything it keeps) to owner-only on first run.
 Runs in a scratch HOME; never touches the real one."""
 import os, stat, subprocess, sys, tempfile, pathlib
+sys.dont_write_bytecode = True
 here = pathlib.Path(__file__).resolve().parent.parent
 bad = 0
 def ok(c, m):
@@ -22,9 +23,9 @@ with tempfile.TemporaryDirectory() as h:
     pf = pins / "pins.json"
     pf.write_text("[]")
     os.chmod(pf, 0o644)
-    env = {"HOME": h, "PATH": "/nonexistent", "XDG_CACHE_HOME": "", "XDG_STATE_HOME": ""}
+    env = {"HOME": h, "PATH": "/nonexistent", "PYTHONDONTWRITEBYTECODE": "1", "XDG_CACHE_HOME": "", "XDG_STATE_HOME": ""}
     env = {k: v for k, v in env.items() if v}
-    r = subprocess.run([sys.executable, "-I", str(here / "clip-io.py"), "recording"], env=env,
+    r = subprocess.run([sys.executable, "-I", "-B", str(here / "clip-io.py"), "recording"], env=env,
                        capture_output=True, text=True, timeout=30)
     ok(mode(cdir) == 0o700, "cliphist dir 0700 (was 0755) -> %o" % mode(cdir))
     ok(mode(db) == 0o600, "existing 0644 db fixed to 0600 on first run -> %o" % mode(db))

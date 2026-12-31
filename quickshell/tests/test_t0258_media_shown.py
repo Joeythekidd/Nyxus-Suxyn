@@ -53,7 +53,7 @@ ShellRoot {
         interval: 250; running: true; repeat: true
         onTriggered: {
             top.waited++;
-            if (top.at < 0) { if (m.loaded || m.loadTried && !m.loading || top.waited > 120) { top.at = 0; top.waited = 0; if (top.steps.length) top.steps[0][1](); } return; }
+            if (top.at < 0) { if (READY || top.waited > 120) { top.at = 0; top.waited = 0; if (top.steps.length) top.steps[0][1](); } return; }
             if (!top.done) {
                 // a step is looked at when what it asked for is there, 20 s at most: how fast this computer paints is not the question
                 const out = { words: [], parts: [] };
@@ -99,7 +99,8 @@ def boot(name, steps, music=True, folder=True, loose=(), dies=False):
     tree = RUN / ("tree-" + name); tree.mkdir()
     subprocess.run("tar --exclude=.git --exclude=.claude --exclude='*.bak*' -cf - . | (cd %s && tar -xf -)" % tree, shell=True, cwd=QS, check=True)
     js = "[" + ", ".join('["%s", function () { %s }, function (has, kind) { return %s; }]' % x for x in steps) + "]"
-    (tree / "qs-probe-t0258.qml").write_text(PROBE.replace("STEPS", js).replace("PICS", PICS))
+    ready = "m.loaded && m.songsRows.length > 0" if (music and not (dies and (SHORT / "mute").exists())) else "(m.loaded || m.loadTried && !m.loading) && !m.looking"
+    (tree / "qs-probe-t0258.qml").write_text(PROBE.replace("STEPS", js).replace("PICS", PICS).replace("READY", ready))
     if dies:        # the helper answers nothing at all while the file SHORT/mute is there
         (tree / "media-io.py").rename(tree / "media-io-real.py")
         (tree / "media-io.py").write_text("import os, sys\nif os.path.exists(%r): sys.exit(1)\nos.execv(sys.executable, [sys.executable, '-I', '-B', %r, *sys.argv[1:]])\n" % (str(SHORT / "mute"), str(tree / "media-io-real.py")))
@@ -157,7 +158,7 @@ def main():
                              ("play", 'm.playRows(m.songsRows, 2, "Songs")', 'm.qrows.length === 36 && m.isPlaying && has("33 coming")'),
                              ("list", "m.setSongsAsList(true)", 'kind("MediaTracks")'), ("covers", "m.setSongsAsList(false)", 'kind("MediaWall")'),
                              ("albums", 'm.go("albums")', 'has("First Light") && has("Tidewater") && has("Paper Houses") && has("Low Season")')))
-    more, log2 = boot("now", (("now", 'm.playRows(m.songsRows, 2, "Songs"); m.go("now")', 'kind("MediaNow") && has("33 coming") && has("Lyrics")'),
+    more, log2 = boot("now", (("now", 'm.playRows(m.songsRows, 2, "Songs"); m.go("now")', 'kind("MediaNow") && m.qrows.length === 36 && has("33 coming") && has("Lyrics")'),
                               ("vinyl", 'm.setNowLook("vinyl")', 'kind("MediaDisc")'), ("home", 'm.go("home")', 'has("Recently added")'),
                               ("out", "m.queueRemove([3])", 'm.qrows.length === 35 && has("Undo")'), ("undo", "m.takeBack()", "m.qrows.length === 36"),
                               ("lyrics", 'm.go("now"); m.nowTab = "lyrics"', 'kind("MediaNow") && has("No lyrics for this song")'),
@@ -185,7 +186,8 @@ def main():
     ok(says(got.get("albums", NONE), "First Light", "Tidewater", "Paper Houses", "Low Season"), "Albums names every album")
     n, v = got.get("now", NONE), got.get("vinyl", NONE)
     big = max([c[3] for c in part(n, "MediaCover")] or [0])
-    ok(part(n, "MediaNow") and big >= 0.4 * part(n, "MediaNow")[0][4] and says(n, "Up Next", "Lyrics", "Details"), "Now Playing: the cover large (%d px), Up Next, Lyrics and Details beside it" % big)
+    ok(part(n, "MediaNow") and n["queue"] == 36 and big >= 0.4 * part(n, "MediaNow")[0][4] and says(n, "Up Next", "Lyrics", "Details"),
+       "Now Playing: the cover large (%d px), full queue (%d), Up Next, Lyrics and Details beside it" % (big, n["queue"]))
     ok(bool(part(v, "MediaDisc")), "Vinyl: the record comes out of its sleeve")
     ok(part(got.get("home", NONE), "MediaDeck") and part(got.get("home", NONE), "MediaRail"), "Home stands in the same frame")
     o, u = got.get("out", NONE), got.get("undo", NONE)

@@ -1146,7 +1146,9 @@ AppWindow {
     component BoardBody: Item {
         id: bb
         property string key: ""
-        readonly property var more: win.boardMore[bb.key]
+        // its lines are made again only when a word in them is another one, not with every answer of any check
+        readonly property string moreText: JSON.stringify(win.boardMore[bb.key])
+        readonly property var more: JSON.parse(bb.moreText)
         readonly property bool bars: bb.key === "rel" && win.relLoaded && !win.relFailed && !relProc.running && !win.logDark && (win.rel.days || []).some(function (d) { return win.scoreOf(d) >= 0; })
         readonly property bool two: bb.width >= 400 && (bb.bars || bb.more.rows.length > 0)
         readonly property int half: Math.floor((bb.width - Theme.s7) / 2)
@@ -1547,14 +1549,10 @@ AppWindow {
                 i = k;
         win.tab = win.tabs[(i + d + win.tabs.length) % win.tabs.length].id;
     }
+    signal keysToPage(string page)
     function focusPage() {
-        if (win.tab === "Updates") updList.forceActiveFocus();
-        else if (win.tab === "Health") healthList.forceActiveFocus();
-        else if (win.tab === "Reliability") evList.forceActiveFocus();
-        else if (win.tab === "Protection") vaultList.forceActiveFocus();
-        else if (win.tab === "Security") secList.forceActiveFocus();
-        else if (win.tab === "Changes") setList.forceActiveFocus();
-        else if (win.tab === "Overview") (ov.needN > 0 ? needList : ov).forceActiveFocus();
+        win.keysToPage(win.tab);                    // each page's own list takes them
+        if (win.tab === "Overview") (ov.needN > 0 ? needList : ov).forceActiveFocus();
     }
     // Esc peels one layer at a time: a sheet, then a filter, then the window.
     Shortcut {
@@ -1562,7 +1560,7 @@ AppWindow {
         enabled: win.visible && !ask.shown
         onActivated: {
             if (win.sheetOpen) { win.sheetOpen = false; return; }
-            if (win.updQuery.length || win.healthOnlyProblems || win.relDay.length) { win.updQuery = ""; updField.text = ""; win.healthOnlyProblems = false; win.relDay = ""; return; }
+            if (win.updQuery.length || win.healthOnlyProblems || win.relDay.length) { win.updQuery = ""; win.healthOnlyProblems = false; win.relDay = ""; return; }
             Bus.conditionOpen = false;
         }
     }
@@ -1577,7 +1575,6 @@ AppWindow {
     Shortcut { sequence: "Ctrl+5"; enabled: win.visible; onActivated: win.tab = win.tabs[4].id }
     Shortcut { sequence: "Ctrl+6"; enabled: win.visible; onActivated: win.tab = win.tabs[5].id }
     Shortcut { sequence: "Ctrl+7"; enabled: win.visible; onActivated: win.tab = win.tabs[6].id }
-    Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && win.tab === "Updates"; onActivated: updField.focusField() }
     Shortcut { sequences: ["Ctrl+Shift+C"]; enabled: win.visible; onActivated: win.copySummary() }
     function copySummary() {
         var t = [qsTr("Condition — %1").arg(Qt.formatDateTime(new Date(), ("yyyy-MM-dd " + Prefs.timeFmt)))];
@@ -1887,11 +1884,11 @@ AppWindow {
                     width: ov.width - ov.boardsX
                     height: ov.boardsH
                     Repeater {
-                        model: win.boards
+                        model: 6                    // T-0304: by number: the list is new with every answer, and all six boards were made again each time
                         Item {
                             id: board
-                            required property var modelData
                             required property int index
+                            readonly property var modelData: win.boards[board.index]
                             width: Math.floor((ov.width - ov.boardsX - (ov.cols - 1) * ov.gap) / ov.cols)
                             height: Math.floor((ov.boardsH - (ov.rows - 1) * ov.gap) / ov.rows)
                             x: (board.index % ov.cols) * (board.width + ov.gap)
@@ -2009,8 +2006,11 @@ AppWindow {
             }
 
             // ── UPDATES: what is waiting, and what changed ────────────
-            ColumnLayout {
+            Late { place: 1; want: win.tab === "Updates"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: upPg
+                Connections { target: win; function onKeysToPage(page) { if (page === "Updates") updList.forceActiveFocus(); }
+                              function onUpdQueryChanged() { if (win.updQuery === "") updField.text = ""; } }
+                Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && win.tab === "Updates"; onActivated: updField.focusField() }
                 anchors.fill: parent
                 visible: win.tab === "Updates"
                 spacing: Theme.s4
@@ -2297,11 +2297,12 @@ AppWindow {
                         RowList { lines: win.oftenRows; note: win.histLoaded ? qsTr("Nothing was updated in 90 days.") : win.histFailed ? qsTr("The update history could not be read.") : "" }
                     }
                 }
-            }
+            } }
 
             // ── HEALTH: every check, its fix, what happens if you wait ─
-            ColumnLayout {
+            Late { place: 2; want: win.tab === "Health"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: hePg
+                Connections { target: win; function onKeysToPage(page) { if (page === "Health") healthList.forceActiveFocus(); } }
                 anchors.fill: parent
                 visible: win.tab === "Health"
                 spacing: Theme.s4
@@ -2437,10 +2438,10 @@ AppWindow {
                         }
                     }
                 }
-            }
+            } }
 
             // ── BACKUP: runs, snapshots, the log ─────────────────────
-            ColumnLayout {
+            Late { place: 3; want: win.tab === "Backup"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: bkPg
                 anchors.fill: parent
                 visible: win.tab === "Backup"
@@ -2604,11 +2605,13 @@ AppWindow {
                         }
                     }
                 }
-            }
+            } }
 
             // ── PROTECTION: definitions, the last scan, the held files, history ──
-            ColumnLayout {
+            Late { place: 4; want: win.tab === "Protection"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: prPg
+                Connections { target: win; function onKeysToPage(page) { if (page === "Protection") vaultList.forceActiveFocus(); } }
+                Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && win.tab === "Protection"; onActivated: vaultField.focusField() }
                 anchors.fill: parent
                 visible: win.tab === "Protection"
                 spacing: Theme.s4
@@ -2825,11 +2828,12 @@ AppWindow {
                         }
                     }
                 }
-            }
+            } }
 
             // ── CHANGES: what changed before it broke, and which settings changed ──
-            ColumnLayout {
+            Late { place: 5; want: win.tab === "Changes"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: chPg
+                Connections { target: win; function onKeysToPage(page) { if (page === "Changes") setList.forceActiveFocus(); } }
                 anchors.fill: parent
                 visible: win.tab === "Changes"
                 spacing: Theme.s4
@@ -3121,11 +3125,12 @@ AppWindow {
                         }
                     }
                 }
-            }
+            } }
 
             // ── RELIABILITY: fourteen days, what happened on each ─────────
-            ColumnLayout {
+            Late { place: 6; want: win.tab === "Reliability"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: rePg
+                Connections { target: win; function onKeysToPage(page) { if (page === "Reliability") evList.forceActiveFocus(); } }
                 anchors.fill: parent
                 visible: win.tab === "Reliability"
                 spacing: Theme.s4
@@ -3272,11 +3277,12 @@ AppWindow {
                         }
                     }
                 }
-            }
+            } }
 
             // ── SECURITY: the posture, and what is listening ──────────────
-            ColumnLayout {
+            Late { place: 7; want: win.tab === "Security"; anchors.fill: parent; sourceComponent: ColumnLayout {
                 id: sePg
+                Connections { target: win; function onKeysToPage(page) { if (page === "Security") secList.forceActiveFocus(); } }
                 anchors.fill: parent
                 visible: win.tab === "Security"
                 spacing: Theme.s4
@@ -3510,12 +3516,41 @@ AppWindow {
                         }
                     }
                 }
-            }
+            } }
         }
     }
 
+    // T-0304: A PAGE IS BUILT WHEN IT IS LOOKED AT, OR AFTER THE WINDOW. The Overview stands with the window; the seven others and the detail
+    // sheet come in once it is there.
+    QtObject {
+        id: latePace
+        property int up: 0
+        property bool all: false
+        readonly property var host: win
+        readonly property int to: 8
+        readonly property int rank: 9
+        property Loader coming: null                // one at a time: several at once would hold the shell still
+        readonly property bool busy: latePace.coming !== null && latePace.coming.status === Loader.Loading
+        Component.onCompleted: AppPolicy.fill(latePace)
+    }
+    component Late: Loader {
+        id: late
+        property int place: 0                       // 0: only when it is asked for
+        property bool want: false
+        property bool asked: false                  // looked at once: it stays
+        property bool up: false                     // turns true only when the part is there to see it, so a sheet opens as it always did
+        readonly property int seedPass: 1           // MbPool: the part stands where this Loader stands
+        asynchronous: !late.want && !late.asked     // nobody waits for it: a little per frame; asked for: now
+        active: late.asked || (late.place > 0 && latePace.up >= late.place)
+        onStatusChanged: if (late.status === Loader.Loading) latePace.coming = late
+        onLoaded: late.up = late.want
+        onWantChanged: { if (late.want) late.asked = true; late.up = late.want && late.item !== null; }
+        Component.onCompleted: if (late.want) late.asked = true
+        function now() { late.asked = true; }       // whoever calls this can use the part in the next line
+    }
+
     // ── the detail sheet: a crash record, a day's errors, a held file ──────
-    Item {
+    Late { place: 8; want: win.sheetOpen; anchors.fill: parent; z: 80; sourceComponent: Item {
         id: sheet
         anchors.fill: parent
         z: 80
@@ -3577,7 +3612,7 @@ AppWindow {
                 }
             }
         }
-    }
+    } }
 
     AskSheet { id: ask; anchors.fill: parent; z: 90 }
 
@@ -3882,7 +3917,6 @@ AppWindow {
         rows.push({ label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(win.secText(i)); } });
         Menu.openAtPointer(rows, null, String(i.label || qsTr("Security")), 0, 0);
     }
-    Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && win.tab === "Protection"; onActivated: vaultField.focusField() }
 
     // `qs ipc call condition at <page>` — open on a page from a keybind, a notification or a test
     readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)

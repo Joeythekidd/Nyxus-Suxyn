@@ -504,6 +504,11 @@ Singleton {
     // and no audible music (AwayWatch.away), and carries on from that frame the moment you are back. On by
     // default; Settings ▸ Appearance ▸ Living paint turns it off.
     readonly property bool barFogAwayPause: adapter.bar_fog_away_pause
+    // T-0352 · NYX'S EYES IN THE BAR'S SMOKE while Hey Nyxus speaks (NyxBarEyes.qml, BarSeam.qml § NYX'S EYES).
+    // OFF by default and not part of 2.1.1: with it off BarSeam answers her calls with "off" and nothing of hers is
+    // ever loaded. The owner, 2026-12-30: she stays built and off until her voice fits her look; until then her
+    // speech shows as it always did (the bar's music view). No Settings control (hand-editable in settings.json).
+    readonly property alias barNyxEyes: adapter.bar_nyx_eyes
 
     // p-1 (ship audit 12-10) · bar keys WITHOUT a Settings control, on purpose. They are read straight
     // from SettingsStore by the bar files and are hand-editable in settings.json:
@@ -1293,6 +1298,7 @@ Singleton {
             property bool bar_fog_inlay: true
             property real bar_fog_speed: 0.4
             property bool bar_fog_away_pause: true
+            property bool bar_nyx_eyes: false
             property real bar_viz_strength: 1.5   // T-0278 (owner, 2026-12-26): "show a little more but not where it takes over everything"
             property real bar_viz_size: 1.6   // 'Visualizer size': 1 = hairline field as before; >1 = wider strokes + taller reach (the owner 12-02: 'far away, bring it in close')
             // The RR Starlight headliner over the wallpaper — ON by default:

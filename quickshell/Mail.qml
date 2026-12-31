@@ -42,7 +42,7 @@ AppWindow {
     subtitleText: win.composeOn ? qsTr("New message") : win.curAcct ? (win.folderLabel + " — " + win.acctName(win.curAcct)) : win.accounts.length ? win.folderLabel : win.fileOpen ? qsTr("Opened file") : qsTr("Set up mail")
     open: Bus.mailOpen
     onDismissed: {
-        if (win.composeOn && !composer.isEmpty()) composer.keep(function (r) {
+        if (win.composeOn && !win.composer.isEmpty()) win.composer.keep(function (r) {
             if (!r.ok) Bus.announceWith(qsTr("Your message is not saved"), qsTr("It stays open in Mail until it can be. %1").arg(r.error), "Mail", "notification", [], true, false);
         });
         Bus.mailOpen = false;
@@ -55,6 +55,8 @@ AppWindow {
     readonly property string io: decodeURIComponent(String(Qt.resolvedUrl("mail-io.py")).replace(/^file:\/\//, ""))
     property bool started: false             // the window has been opened once (folders, lists)
     property bool booted: false              // prefs + accounts are known (the shell reads them ~20 s after start)
+    property bool prefsLoaded: false         // prefs.json loaded cleanly (never notify from built-in defaults before load or on read fault)
+    property string prefsError: ""           // non-empty when prefs.json could not be read
     property var prefs: ({ checkEvery: 5, notify: true, markRead: 1, remote: "block", threads: true, notifyVip: false, density: "comfortable",
                            previewLines: 2, pane: "right", undoSeconds: 10, push: true, keep: 2000, offline: 50, compose: "rich", spell: true,
                            spellLang: "en_US", quickReplies: [], blockAction: "junk", muteArchive: false, followDays: 3, background: true,
@@ -328,13 +330,38 @@ AppWindow {
     Timer { id: bootT; interval: 20000; running: !win.booted; onTriggered: win.boot(null) }
     property bool booting: false
     property var bootQ: []
+    function applyPrefs(r, withExtras) {
+        var bad = !r || !r.ok ? (r && r.error ? String(r.error) : qsTr("Preferences couldn't be read.")) : "";
+        if (!bad && Array.isArray(r.notes)) {
+            for (var i = 0; i < r.notes.length; i++) {
+                var s = r.notes[i];
+                if (s && s.what === "prefs" && s.state !== "backup") { bad = win.storeWords(s); break; }
+            }
+        }
+        if (!bad && r.ok && r.prefs && typeof r.prefs === "object" && Object.keys(r.prefs).length > 0) {
+            win.prefs = Object.assign({}, win.prefs, r.prefs);
+            win.prefsLoaded = true;
+            win.prefsError = "";
+        } else if (bad.length > 0) {
+            win.prefsLoaded = false;
+            win.prefsError = bad;
+        } else if (r && r.ok) {
+            win.prefsLoaded = true;
+            win.prefsError = "";
+        }
+        if (withExtras && r && r.ok) {
+            if (r.keyring !== undefined) win.keyring = r.keyring;
+            win.hunspell = !!r.hunspell;
+            win.dicts = r.dicts || [];
+        }
+    }
     function boot(then) {
         if (win.booted) { if (then) then(); return; }
         if (then) win.bootQ = win.bootQ.concat([then]);
         if (win.booting) return;
         win.booting = true;
         local.run(["prefs"], function (r) {
-            if (r.ok) { win.prefs = Object.assign({}, win.prefs, r.prefs); win.keyring = r.keyring; win.hunspell = !!r.hunspell; win.dicts = r.dicts || []; }
+            win.applyPrefs(r, true);
             Bus.mailUnread = win.prefs.badge ? win.unreadTotal : 0;
         });
         local.run(["presets"], function (r) { if (r.ok) win.presets = r.presets; });
@@ -357,15 +384,15 @@ AppWindow {
     }
     function loadOwn() {
         win.loadLists();
-        local.run(["prefs"], function (r) { if (r.ok) win.prefs = Object.assign({}, win.prefs, r.prefs); });
+        local.run(["prefs"], function (r) { win.applyPrefs(r, false); });
         local.run(["contacts"], function (r) { if (r.ok) win.contacts = r.contacts; });
     }
     function firstOpen() {
         if (win.started) return;
         win.started = true;
         win.boot(function () {
-            local.run(["prefs"], function (r) { if (r.ok) { win.prefs = Object.assign({}, win.prefs, r.prefs); win.hunspell = !!r.hunspell; win.dicts = r.dicts || []; } });
-            win.loadAccounts(true);
+            win.loadAccounts(true);                  // first: the window waits for this one (boot has read the preferences already)
+            local.run(["prefs"], function (r) { win.applyPrefs(r, true); });
             win.loadDrafts();
             local.run(["contacts"], function (r) { if (r.ok) win.contacts = r.contacts; });
             mimeQ.running = true;
@@ -422,23 +449,23 @@ AppWindow {
             if (!r.ok) {
                 win.say(r.error);
                 if (win.prefs[k] === v) { var q = Object.assign({}, win.prefs); q[k] = was; win.prefs = q; if (k === "badge") Bus.mailUnread = was ? win.unreadTotal : 0; }
-            } else win.settled("prefs");
+            } else { win.prefsLoaded = true; win.prefsError = ""; win.settled("prefs"); }
         });
         if (k === "badge") Bus.mailUnread = v ? win.unreadTotal : 0;
     }
     // The helper gets the list this one was made from too (from: a sheet that was open for a while has its own), and makes
-    // the change to what is in the file by then.
+    // the change to what is in the file by then. Sent on stdin so lists over 128 KB never hit Linux MAX_ARG_STRLEN.
     property var onDisk: ({})                // each list as the helper last gave it: what a refused change goes back to
     function saveList(name, v, from, done) {
-        var was = win[name], ask = JSON.stringify(v);
+        var was = win[name], ask = JSON.stringify(v), payload = JSON.stringify({ value: v, before: from || was });
         win[name] = v;
-        local.run(["setkv", name, ask, JSON.stringify(from || was)], function (r) {
+        local.run(["setkv", name, "-"], function (r) {
             if (!r.ok) win.say(r.error);
             if (r.ok) win.onDisk[name] = r.value || v;
             if (JSON.stringify(win[name]) === ask) win[name] = win.onDisk[name] || [];      // else changed again meanwhile
             if (r.ok) win.settled(name);
             if (r.ok && done) done();
-        });
+        }, payload);
     }
     function settled(what) { if (win.stores.some(function (s) { return s.what === what; })) win.checkStores(); }
     Process {
@@ -498,7 +525,7 @@ AppWindow {
             { label: qsTr("Remove account…"), icon: "trash", danger: true, action: function () { win.removeAccount(a); } }
         ];
     }
-    function openAccount(a) { setupView.mode = "account"; setupView.load(a); win.sheet = "account"; }
+    function openAccount(a) { win.setupPart().mode = "account"; win.setupPart().load(a); win.sheet = "account"; }
 
     // ══ FOLDERS AND THE LIST ════════════════════════════════════════════════════════════════════
     function openFolder(aid, name) {
@@ -791,7 +818,7 @@ AppWindow {
     readonly property bool fileOpen: !win.accounts.length && win.curKey.indexOf("@file:") === 0
     function closeFile() { win.curKey = ""; win.body = null; win.bodyError = ""; win.bodyLoading = false; win.readOpen = false; win.takeKeys(); }
     function openEmlPath(p) {
-        if (!win.accounts.length && win.sheet === "setup" && !setupView.busy) win.closeSheet();       // it would lie over the message
+        if (!win.accounts.length && win.sheet === "setup" && !win.setupPart().busy) win.closeSheet();       // it would lie over the message
         win.curKey = "@file:" + p + ":0";
         win.openRow = null; win.afterOpen = null;
         win.bodyLoading = true; win.bodyError = ""; win.showRemote = false; win.original = false;
@@ -1173,7 +1200,7 @@ AppWindow {
     function moveTo(rows, use) { win.moveEach(rows, function (aid) { return win.useFolder(aid, use); }); }
     function ruleFrom(m) {
         win.openSheet("rules");
-        sheets.newRule({ name: qsTr("From %1").arg(win.who(m.from)), conds: [{ field: "from", op: "contains", value: m.from ? m.from.email : "" }], actions: [{ do: "archive" }] });
+        win.sheetsPart().newRule({ name: qsTr("From %1").arg(win.who(m.from)), conds: [{ field: "from", op: "contains", value: m.from ? m.from.email : "" }], actions: [{ do: "archive" }] });
     }
     function runRulesNow() {
         win.accounts.forEach(function (a) {
@@ -1311,7 +1338,7 @@ AppWindow {
         if (!b) return;
         var head = qsTr("From: %1").arg(win.addrList([b.from])) + "\n" + qsTr("To: %1").arg(win.addrList(b.to)) + (b.cc.length ? "\n" + qsTr("Cc: %1").arg(win.addrList(b.cc)) : "")
                  + "\n" + qsTr("Date: %1").arg(win.fmtStamp(b.date, ("ddd d MMM yyyy, " + Prefs.timeFmt))) + "\n" + qsTr("Subject: %1").arg(b.subject) + "\n\n";
-        prn.open({ kind: "text", title: b.subject || qsTr("Message"), text: head + (b.text || ""), markdown: false });
+        win.printer().open({ kind: "text", title: b.subject || qsTr("Message"), text: head + (b.text || ""), markdown: false });
     }
     function openLink(l) {
         if (/^mailto:/i.test(l)) { win.compose(ML.mailto(l)); return; }
@@ -1331,7 +1358,7 @@ AppWindow {
     function showUnsub() {
         var b = win.letter();
         if (!b || !b.unsub || !b.unsub.how) return;
-        sheets.showUnsub(Object.assign({}, b.unsub, { listName: b.listName, from: b.from, acct: b.acct, folder: b.folderName, uid: b.uid }));
+        win.sheetsPart().showUnsub(Object.assign({}, b.unsub, { listName: b.listName, from: b.from, acct: b.acct, folder: b.folderName, uid: b.uid }));
         win.openSheet("unsub");
     }
 
@@ -1343,8 +1370,8 @@ AppWindow {
         if (win.acctsLost) { Bus.mailOpen = true; win.closeSheet(); return; }         // the page says what is wrong and what to do
         if (!win.accounts.length) { win.openSheet("setup"); win.say(qsTr("Set up an account first.")); return; }
         Bus.mailOpen = true;
-        if (win.composeOn && !composer.isEmpty()) {
-            composer.keep(function (r) {
+        if (win.composeOn && !win.composer.isEmpty()) {
+            win.composer.keep(function (r) {
                 if (!r.ok) { win.say(qsTr("The message you are writing could not be saved, so it stays open.")); return; }
                 win.composeOn = false;
                 win.compose(seed, then);
@@ -1366,18 +1393,18 @@ AppWindow {
         if (!d.id) { d.id = "d" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); d.fresh = true; }
         local.run(["contacts"], function (r) { if (r.ok) win.contacts = r.contacts; });
         win.composeOn = true;
-        composer.load(d);
-        if (d.unsure) composer.setError(qsTr("It is not known whether this message went out."));
+        win.composer.load(d);
+        if (d.unsure) win.composer.setError(qsTr("It is not known whether this message went out."));
         if (then) then();
     }
     // A letter that did not go comes back into the writer; with another one in there it waits until that is closed.
     function giveBack(d, why) {
-        if (win.composeOn && !composer.isEmpty()) {
+        if (win.composeOn && !win.composer.isEmpty()) {
             win.givenBack = win.givenBack.concat([{ d: d, why: why }]);
             win.say(why + " " + qsTr("It opens again when you close the message you are writing."));
             return;
         }
-        win.compose(d, function () { composer.setError(why); });
+        win.compose(d, function () { win.composer.setError(why); });
         win.say(why);
     }
     onComposeOnChanged: if (!win.composeOn && win.givenBack.length) Qt.callLater(function () {
@@ -1416,31 +1443,33 @@ AppWindow {
         var html = (sig ? "<br><br>-- <br>" + ML.textToHtml(sig) : "") + "<br><br>" + ML.textToHtml(headT) + "<br><br>" + (b.hasHtml ? String(b.html).replace(/@@QUOTE@@/g, Paper.sentQuote) : ML.textToHtml(b.text || ""));
         var fwd = /^fwd?:/i.test(b.subject) ? b.subject : "Fwd: " + b.subject;
         win.compose({ account: b.acct === "@file" ? win.acctId : b.acct, fromEmail: id ? id.email : "", subject: fwd, text: text, html: rich ? html : "", rich: rich, caretTop: true }, function () {
-            var no = composer.loads;                 // its files go to this letter, not to one that is opened meanwhile
+            var no = win.composer.loads;                 // its files go to this letter, not to one that is opened meanwhile
             b.attachments.forEach(function (at) {
                 reading.run(["att", b.acct, b.folderName, String(b.uid), String(at.n), "-"], function (r) {
-                    if (composer.loads !== no) return;
-                    if (r.ok) composer.addFiles([r.path], true); else composer.setError(qsTr("“%1” is not attached: %2").arg(at.name).arg(r.error));
+                    if (win.composer.loads !== no) return;
+                    if (r.ok) win.composer.addFiles([r.path], true); else win.composer.setError(qsTr("“%1” is not attached: %2").arg(at.name).arg(r.error));
                 });
             });
         });
     }
     function quickReply(t) { win.reply(false, t); }
     function editDraft(id) { for (var i = 0; i < win.drafts.length; i++) if (win.drafts[i].id === id) { win.compose(win.drafts[i]); return; } }
-    function pickAttachments() { dialog.run(["pickatt"], function (r) { if (r.ok) composer.addFiles(r.paths || [r.path]); else if (r.error) win.say(r.error); }); }
-    function pickPictures() { dialog.run(["pickimg"], function (r) { if (r.ok) composer.insertPictures(r.paths || [r.path]); else if (r.error) win.say(r.error); }); }
+    function pickAttachments() { dialog.run(["pickatt"], function (r) { if (r.ok) win.composer.addFiles(r.paths || [r.path]); else if (r.error) win.say(r.error); }); }
+    function pickPictures() { dialog.run(["pickimg"], function (r) { if (r.ok) win.composer.insertPictures(r.paths || [r.path]); else if (r.error) win.say(r.error); }); }
     function closeCompose(keep) {
-        var shut = function () { composer.stopTimers(); win.composeOn = false; win.takeKeys(); };
-        if (!keep || composer.isEmpty()) { shut(); return; }
-        composer.keep(function (r) {                 // it closes when the letter is on the disk, and not before
+        if (!win.composer) { win.takeKeys(); return; }       // it has not been there yet: nothing to close
+        var shut = function () { win.composer.stopTimers(); win.composeOn = false; win.takeKeys(); };
+        if (!keep || win.composer.isEmpty()) { shut(); return; }
+        win.composer.keep(function (r) {                 // it closes when the letter is on the disk, and not before
             if (!r.ok) { win.say(qsTr("Not saved, so the message stays open.")); return; }
             win.say(qsTr("Saved in Drafts"));
             shut();
         });
     }
     function discardCompose() {
-        var done = function () { composer.stopTimers(); if (composer.draft.id) local.run(["dropdraft", composer.draft.id], function () { win.loadDrafts(); }); win.composeOn = false; win.takeKeys(); };
-        if (composer.isEmpty()) { done(); return; }
+        if (!win.composer) { win.takeKeys(); return; }       // it has not been there yet: nothing to close
+        var done = function () { win.composer.stopTimers(); if (win.composer.draft.id) local.run(["dropdraft", win.composer.draft.id], function () { win.loadDrafts(); }); win.composeOn = false; win.takeKeys(); };
+        if (win.composer.isEmpty()) { done(); return; }
         ask.show({ title: qsTr("Discard this message?"), body: qsTr("What you wrote will be gone. Close it instead to keep it in Drafts."),
                    choices: [{ id: "keep", label: qsTr("Keep in Drafts") }, { id: "drop", label: qsTr("Discard") }], defaultId: "keep" }, function (id) {
             if (id === "drop") done();
@@ -1449,9 +1478,9 @@ AppWindow {
     }
     // the checks before anything leaves, in the order a person would want them
     function trySend(d, at) {
-        if (!ML.addresses(d.to).length && !ML.addresses(d.cc).length && !ML.addresses(d.bcc).length) { composer.setError(qsTr("Add someone to send it to.")); composer.focusTo(); return; }
+        if (!ML.addresses(d.to).length && !ML.addresses(d.cc).length && !ML.addresses(d.bcc).length) { win.composer.setError(qsTr("Add someone to send it to.")); win.composer.focusTo(); return; }
         var bad = ML.badAddress(d.to + "," + d.cc + "," + d.bcc);
-        if (bad.length) { composer.setError(qsTr("“%1” isn't an email address — check who to send it to.").arg(bad)); return; }
+        if (bad.length) { win.composer.setError(qsTr("“%1” isn't an email address — check who to send it to.").arg(bad)); return; }
         var steps = [];
         if (!d.subject.trim().length) steps.push(function (next) {
             ask.show({ title: qsTr("Send without a subject?"), body: qsTr("People see an empty subject line in their list."), choices: [{ id: "add", label: qsTr("Add a subject") }, { id: "send", label: qsTr("Send anyway") }], defaultId: "add" }, function (id) { if (id === "send") next(); });
@@ -1462,8 +1491,8 @@ AppWindow {
                 if (id === "send") next(); else if (id === "att") win.pickAttachments();
             });
         });
-        if (win.prefs.attachWarn && composer.tooBig) steps.push(function (next) {
-            ask.show({ title: qsTr("These files are probably too big"), body: qsTr("They add up to %1; %2 takes about %3 MB in one message, so it may come back undelivered. A share link from a cloud drive works for big files.").arg(ML.size(composer.totalBytes)).arg(win.providerName(d.account)).arg(win.maxMB(d.account)),
+        if (win.prefs.attachWarn && win.composer.tooBig) steps.push(function (next) {
+            ask.show({ title: qsTr("These files are probably too big"), body: qsTr("They add up to %1; %2 takes about %3 MB in one message, so it may come back undelivered. A share link from a cloud drive works for big files.").arg(ML.size(win.composer.totalBytes)).arg(win.providerName(d.account)).arg(win.maxMB(d.account)),
                        choices: [{ id: "back", label: qsTr("Go back") }, { id: "send", label: qsTr("Try anyway") }], defaultId: "back" }, function (id) { if (id === "send") next(); });
         });
         if (d.unsure) steps.push(function (next) { win.askAgain(next); });
@@ -1474,7 +1503,7 @@ AppWindow {
     function sendGo(d, at) {
         d.draft = d.id || "";
         if (win.pendingSend) { undoT.stop(); win.reallySend(); }       // the one before this goes now: its time to undo is over
-        composer.stopTimers();
+        win.composer.stopTimers();
         win.composeOn = false;
         win.takeKeys();
         if (at) {
@@ -1572,17 +1601,17 @@ AppWindow {
     // ══ SHEETS ══════════════════════════════════════════════════════════════════════════════════
     function openSheet(k) {
         if (k === "setup" && win.acctsClosed) { win.checkStores(); return; }          // nothing could be saved; the page or the bar says why
-        if (k === "setup") { setupView.mode = "setup"; setupView.reset(); }
-        if (k === "rules") sheets.loadRules();
-        if (k === "templates") sheets.loadTemplates();
+        if (k === "setup") { win.setupPart().mode = "setup"; win.setupPart().reset(); }
+        if (k === "rules") win.sheetsPart().loadRules();
+        if (k === "templates") win.sheetsPart().loadTemplates();
         if (k === "prefs") mimeQ.running = true;
-        sheets.kind = k;
+        win.sheetsPart().kind = k;
         win.sheet = k;
-        sheetFlick.contentY = 0;
+        win.sheetTop();
     }
-    function closeSheet() { win.sheet = ""; sheets.kind = ""; win.takeKeys(); }
-    function askText(spec, cb) { win.openSheet("prompt"); sheets.prompt(spec, cb); }
-    function pickWhen(title, cb) { win.openSheet("when"); sheets.pickWhen(title, cb); }
+    function closeSheet() { win.sheet = ""; if (win.sheetPart) win.sheetPart.kind = ""; win.takeKeys(); }
+    function askText(spec, cb) { win.openSheet("prompt"); win.sheetsPart().prompt(spec, cb); }
+    function pickWhen(title, cb) { win.openSheet("when"); win.sheetsPart().pickWhen(title, cb); }
     function menuAt(item, title, rows) { var g = item.mapToItem(null, 0, item.height); Menu.openAtPointer(rows, null, title || "", win.x + g.x, win.y + g.y); }
 
     // ══ ALWAYS ON: push, the timer, reminders, scheduled mail, notifications, the badge ═══════════
@@ -1676,7 +1705,7 @@ AppWindow {
         Bus.announceWith(title, line, "Mail", "notification", acts, !!sticky, false);
     }
     function notifyNew(rows) {
-        if (!win.prefs.notify || !rows.length) return;
+        if (!win.prefsLoaded || win.prefsError.length > 0 || win.listBad("prefs").length > 0 || !win.prefs.notify || !rows.length) return;
         rows = rows.filter(function (x) {
             var a = win.acctById(x.account);
             if (a && a.notify === false) return false;
@@ -1879,25 +1908,25 @@ AppWindow {
             return win.onKey(txt ? 0 : map[name], m, txt) ? "handled" : "not handled";
         }
         function answer(id: string): string { if (!ask.shown) return "no question"; ask.pick(id); return "answered " + id; }
-        function setup(name: string, addr: string, pw: string): string { win.openSheet("setup"); setupView.fill(name, addr, pw); return "filled"; }
-        function setupnext(): string { setupView.next(); return "next"; }
-        function setupstep(st: string): string { setupView.step = st; setupView.err = ""; return st; }
-        function setupservers(ih: string, ip: string, sh: string, sp: string, sec: string): string { setupView.advanced = true; setupView.setServers(ih, ip, sec, sh, sp, sec); return "servers"; }
-        function setupclient(c: string): string { setupView.setClient(c); return "client"; }
-        function signin(): string { setupView.signIn(); return "signing in"; }
-        function setpass(pw: string): string { setupView.setPass(pw); return "set"; }
+        function setup(name: string, addr: string, pw: string): string { win.openSheet("setup"); win.setupPart().fill(name, addr, pw); return "filled"; }
+        function setupnext(): string { win.setupPart().next(); return "next"; }
+        function setupstep(st: string): string { win.setupPart().step = st; win.setupPart().err = ""; return st; }
+        function setupservers(ih: string, ip: string, sh: string, sp: string, sec: string): string { win.setupPart().advanced = true; win.setupPart().setServers(ih, ip, sec, sh, sp, sec); return "servers"; }
+        function setupclient(c: string): string { win.setupPart().setClient(c); return "client"; }
+        function signin(): string { win.setupPart().signIn(); return "signing in"; }
+        function setpass(pw: string): string { win.setupPart().setPass(pw); return "set"; }
         function composeset(field: string, v: string): string {
             if (!win.composeOn) return "no compose";
-            if (field === "body") composer.setBody(v); else if (field === "selectall") composer.selectAllBody(); else if (field === "word") composer.selectWordAt(Number(v));
-            else if (field === "fmt") composer.fmt(v); else if (field === "rich") composer.setRich(v === "true"); else if (field === "list") composer.wrapLines("<ul>", "</ul>", "ul");
-            else if (field === "attach") composer.addFiles([v]); else if (field === "picture") composer.insertPictures([v]); else if (field === "follow") composer.followUp = v === "true";
-            else if (field === "spellnow") composer.checkSpelling();
-            else if (field === "typeto") composer.typeTo(v); else if (field === "pickhit") composer.pickHit(Number(v));
+            if (field === "body") win.composer.setBody(v); else if (field === "selectall") win.composer.selectAllBody(); else if (field === "word") win.composer.selectWordAt(Number(v));
+            else if (field === "fmt") win.composer.fmt(v); else if (field === "rich") win.composer.setRich(v === "true"); else if (field === "list") win.composer.wrapLines("<ul>", "</ul>", "ul");
+            else if (field === "attach") win.composer.addFiles([v]); else if (field === "picture") win.composer.insertPictures([v]); else if (field === "follow") win.composer.followUp = v === "true";
+            else if (field === "spellnow") win.composer.checkSpelling();
+            else if (field === "typeto") win.composer.typeTo(v); else if (field === "pickhit") win.composer.pickHit(Number(v));
             else return "unknown field";
-            return JSON.stringify(composer.snapshot());
+            return JSON.stringify(win.composer.snapshot());
         }
-        function composestate(): string { return win.composeOn ? JSON.stringify(composer.snapshot()) : "{}"; }
-        function send(when: string): string { if (!win.composeOn) return "no compose"; if (when === "now") composer.sendNow(); else win.trySend(composer.read(), Date.now() + Number(when) * 1000); return "sending"; }
+        function composestate(): string { return win.composeOn ? JSON.stringify(win.composer.snapshot()) : "{}"; }
+        function send(when: string): string { if (!win.composeOn) return "no compose"; if (when === "now") win.composer.sendNow(); else win.trySend(win.composer.read(), Date.now() + Number(when) * 1000); return "sending"; }
         function undo(): string { win.undoSend(); return "undone"; }
         function undomove(): string { return win.undoMove() ? "undoing" : "nothing to undo"; }
         function closecompose(): string { win.closeCompose(true); return "closed"; }
@@ -1913,24 +1942,24 @@ AppWindow {
             else if (what === "link") win.openLink(arg);
             else if (what === "att") { if (win.body && win.body.attachments[Number(arg)]) win.openAttachment(win.body.attachments[Number(arg)], false); }
             else if (what === "quick") win.quickReply(/^[0-9]+$/.test(arg) ? (win.prefs.quickReplies[Number(arg)] || "") : arg);
-            else if (what === "rulesave") sheets.saveRules();
+            else if (what === "rulesave") win.sheetsPart().saveRules();
             else if (what === "saveeml") win.saveEml(win.curMsg, arg);
             else if (what === "rulesrun") win.runRulesNow();
-            else if (what === "identity") { setupView.addIdentity(); setupView.setId(setupView.ids.length - 1, "email", arg); setupView.saveAcct(); }
+            else if (what === "identity") { win.setupPart().addIdentity(); win.setupPart().setId(win.setupPart().ids.length - 1, "email", arg); win.setupPart().saveAcct(); }
             else if (what === "rule") { if (t.length) win.ruleFrom(t[0]); }
             else if (what === "archive") win.archive();
             else if (what === "due") dueT.triggered();
             else if (what === "sendqueue") win.sendQueue();
             else if (what === "check") checkT.triggered();
             else if (what === "notify") win.notifyNew([{ account: win.acctId, folder: "INBOX", uid: Number(arg), from: { name: "Ada Lovelace", email: "ada@example.org" }, subject: "Fence notification", snippet: "A test card" }]);
-            else if (what === "prompt") sheets.promptDone(true);
-            else if (what === "promptset") sheets.setPromptText(arg);
+            else if (what === "prompt") win.sheetsPart().promptDone(true);
+            else if (what === "promptset") win.sheetsPart().setPromptText(arg);
             else return "unknown action";
             return "done";
         }
         function menu(which: string): string {
             var rows = which === "msg" && win.curMsg ? win.msgMenu(win.curMsg) : which === "search" ? win.searchMenu() : which === "acct" && win.curAcct ? win.acctMenu(win.curAcct)
-                     : which === "from" && win.composeOn ? composer.fromMenu()
+                     : which === "from" && win.composeOn ? win.composer.fromMenu()
                      : which === "folder" && win.curFolderRow ? win.folderMenu(win.acctId, win.curFolderRow) : win.moreRows(), out = [];
             for (var i = 0; i < rows.length; i++) if (rows[i].enabled !== false) out.push(rows[i].separator ? "|" : String(rows[i].label) + (rows[i].items ? " >" : ""));
             return out.join(" / ");
@@ -1961,7 +1990,7 @@ AppWindow {
                                     marks: { flags: Object.keys(win.marks.flags || {}).length, muted: Object.keys(win.marks.muted || {}).length, snooze: (win.marks.snooze || []).length, remind: (win.marks.remind || []).length },
                                     vip: win.vip, blocked: win.blocked, rules: win.rules.length, templates: win.templates.length, searches: win.searches.map(function (s) { return s.name; }),
                                     conn: win.conn, unread: win.inboxUnread, badge: Bus.mailUnread, pushOn: win.pushOn, defaultMailer: win.defaultMailer,
-                                    setup: setupView.snapshot(), lanes: { net: net.active, reading: reading.active, local: local.active } });
+                                    setup: win.setupPart().snapshot(), lanes: { net: net.active, reading: reading.active, local: local.active } });
         }
     }
 
@@ -3036,7 +3065,7 @@ AppWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 app: win
-                onProvider: function (pid) { win.openSheet("setup"); setupView.found = null; setupView.usePreset(pid); }
+                onProvider: function (pid) { win.openSheet("setup"); win.setupPart().found = null; win.setupPart().usePreset(pid); }
             }
         }
 
@@ -3107,6 +3136,42 @@ AppWindow {
         }
     }
 
+    // T-0304: THE WRITER, THE SHEETS AND THE PRINT SHEET COME IN AFTER THE WINDOW. They were built before the first message could be seen.
+    // Whoever needs one sooner gets it at once: composeOn and `sheet` build theirs, setupPart(), sheetsPart() and printer() too.
+    QtObject {
+        id: latePace
+        property int up: 0
+        property bool all: false
+        readonly property var host: win
+        readonly property int to: 3
+        readonly property int rank: 9
+        property Loader coming: null                // one at a time: several at once would hold the shell still
+        readonly property bool busy: latePace.coming !== null && latePace.coming.status === Loader.Loading
+        Component.onCompleted: AppPolicy.fill(latePace)
+    }
+    component Late: Loader {
+        id: late
+        property int place: 0                       // 0: only when it is asked for
+        property bool want: false
+        property bool asked: false                  // looked at once: it stays
+        property bool up: false                     // turns true only when the part is there to see it, so a sheet opens as it always did
+        readonly property int seedPass: 1           // MbPool: the part stands where this Loader stands
+        asynchronous: !late.want && !late.asked     // nobody waits for it: a little per frame; asked for: now
+        active: late.asked || (late.place > 0 && latePace.up >= late.place)
+        onStatusChanged: if (late.status === Loader.Loading) latePace.coming = late
+        onLoaded: late.up = late.want
+        onWantChanged: { if (late.want) late.asked = true; late.up = late.want && late.item !== null; }
+        Component.onCompleted: if (late.want) late.asked = true
+        function now() { late.asked = true; }       // whoever calls this can use the part in the next line
+    }
+    readonly property MailCompose composer: composeLate.item as MailCompose       // there whenever composeOn is
+    property MailSetup setupItem: null
+    property MailSheets sheetPart: null
+    signal sheetTop()
+    function setupPart(): MailSetup { sheetLate.now(); return win.setupItem; }
+    function sheetsPart(): MailSheets { sheetLate.now(); return win.sheetPart; }
+    function printer(): PrintSheet { printLate.now(); return printLate.item as PrintSheet; }
+
     // ══ COMPOSE ═════════════════════════════════════════════════════════════════════════════════
     // ══ UNDO DELETE / MOVE (D4) ═════════════════════════════════════════════════════════════════
     Rectangle { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
@@ -3132,10 +3197,12 @@ AppWindow {
         }
     }
 
-    MailCompose { id: composer; app: win; z: 70 }
+    Late { id: composeLate; place: 1; want: win.composeOn; anchors.fill: parent; z: 70; sourceComponent: MailCompose { app: win; visible: composeLate.up } }
 
     // ══ SHEETS ══════════════════════════════════════════════════════════════════════════════════
-    Item {
+    Late { id: sheetLate; place: 2; want: win.sheet !== ""; anchors.fill: parent; z: 85; sourceComponent: Item {
+        Component.onCompleted: { win.setupItem = setupView; win.sheetPart = sheets; }
+        Connections { target: win; function onSheetTop() { sheetFlick.contentY = 0; } }
         anchors.fill: parent
         visible: win.sheet !== ""
         z: 85
@@ -3167,8 +3234,8 @@ AppWindow {
             }
             ScrollRail { flick: sheetFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
         }
-    }
-    PrintSheet { id: prn; anchors.fill: parent; z: 91; onPrinted: function (msg) { win.say(msg); } }
+    } }
+    Late { id: printLate; place: 3; anchors.fill: parent; z: 91; sourceComponent: PrintSheet { onPrinted: function (msg) { win.say(msg); } } }
     AskSheet { id: ask; anchors.fill: parent; z: 95 }
 
     // ══ SCROLL CHECK (fence): N frames of steady scrolling through the list, frame times measured ════

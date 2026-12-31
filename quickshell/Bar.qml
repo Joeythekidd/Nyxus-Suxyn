@@ -345,8 +345,12 @@ PanelWindow {
     // with the visualiser switched off, this whole expression short-circuits
     // before it reads `Beat` at all, so nothing here can hold a binding on
     // the engine's output for a surface that is never going to turn over.
+    // T-0352: Nyx's own voice is sound too, and would turn the bar over and hide the smoke her eyes are made of.
+    // While she is in it (BarGeo.nyxHere, only ever true with bar_nyx_eyes on) the bar does not turn over. LAST in
+    // the AND on purpose: it is read only at a moment when the bar would otherwise turn, never on a resting bar.
     readonly property bool _musicRaw: Prefs.barSpectrum
                                       && Beat.hot && Beat.spectrum.length > 0
+                                      && !BarGeo.nyxHere
 
     // ══ THE HYSTERESIS · TRK-3714 ═══════════════════════════════════════
     // Owner 2026-09-01, having lived with round 1: "the bar was doing some

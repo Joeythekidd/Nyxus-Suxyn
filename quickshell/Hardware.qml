@@ -671,17 +671,24 @@ AppWindow {
         win.editBoost = p.boost !== false;
         win.editFan = p.fan_mode && String(p.fan_mode).length ? String(p.fan_mode) : win.fanModeForPct(p.fan_pwm_pct);
         win.editEpp = p.epp || "";
-        if (hwProfiles.editEppChoice)
-            hwProfiles.editEppChoice.value = win.editEpp;
-        if (hwProfiles.nameField)
-            hwProfiles.nameField.text = win.editName;
-        if (hwProfiles.descField)
-            hwProfiles.descField.text = win.editDesc;
-        if (hwProfiles.editGovChoice)
-            hwProfiles.editGovChoice.value = win.editGov;
-        if (hwProfiles.editFanChoice)
-            hwProfiles.editFanChoice.value = win.editFan;
+        win.fillEditor();
     }
+    function fillEditor() {                          // the fields of the Profiles page, when it is there; it asks once more when it comes
+        var pg = win.profilesPage;
+        if (!pg)
+            return;
+        if (pg.editEppChoice)
+            pg.editEppChoice.value = win.editEpp;
+        if (pg.nameField)
+            pg.nameField.text = win.editName;
+        if (pg.descField)
+            pg.descField.text = win.editDesc;
+        if (pg.editGovChoice)
+            pg.editGovChoice.value = win.editGov;
+        if (pg.editFanChoice)
+            pg.editFanChoice.value = win.editFan;
+    }
+    onProfilesPageChanged: win.fillEditor()
     function saveEditor() {
         if (win.profFailed) {
             // the file is unreadable: a silent no-op Save hid exactly that
@@ -867,14 +874,14 @@ AppWindow {
                 win.note = HardwareCaps.lastError;
         }
         function onDocChanged() {
-            if (hwFans.fanChoice.visible)
-                hwFans.fanChoice.value = HardwareCaps.fanMode;
-            if (hwPower.govChoice.visible)
-                hwPower.govChoice.value = HardwareCaps.governor ? HardwareCaps.governor.value : "";
-            if (hwPower.eppChoice.visible)
-                hwPower.eppChoice.value = HardwareCaps.epp ? HardwareCaps.epp.value : "";
-            if (hwPower.platChoice.visible)
-                hwPower.platChoice.value = HardwareCaps.platformProfile ? HardwareCaps.platformProfile.value : "";
+            if (win.fansPage && win.fansPage.fanChoice.visible)
+                win.fansPage.fanChoice.value = HardwareCaps.fanMode;
+            if (win.powerPage && win.powerPage.govChoice.visible)
+                win.powerPage.govChoice.value = HardwareCaps.governor ? HardwareCaps.governor.value : "";
+            if (win.powerPage && win.powerPage.eppChoice.visible)
+                win.powerPage.eppChoice.value = HardwareCaps.epp ? HardwareCaps.epp.value : "";
+            if (win.powerPage && win.powerPage.platChoice.visible)
+                win.powerPage.platChoice.value = HardwareCaps.platformProfile ? HardwareCaps.platformProfile.value : "";
         }
     }
 
@@ -2285,8 +2292,10 @@ AppWindow {
             }
         return out.slice(0, 250);
     }
-    onDevQueryChanged: if (hwDevices.devField.text !== win.devQuery) hwDevices.devField.text = win.devQuery
-    onDrvQueryChanged: if (hwDrivers.drvField.text !== win.drvQuery) hwDrivers.drvField.text = win.drvQuery
+    onDevQueryChanged: if (win.devicesPage && win.devicesPage.devField.text !== win.devQuery) win.devicesPage.devField.text = win.devQuery
+    onDevicesPageChanged: win.devQueryChanged()
+    onDrvQueryChanged: if (win.driversPage && win.driversPage.drvField.text !== win.drvQuery) win.driversPage.drvField.text = win.drvQuery
+    onDriversPageChanged: win.drvQueryChanged()
     onQueryChanged: {
         win.searchSel = 0;
         if (searchField.text !== win.query)
@@ -2407,13 +2416,13 @@ AppWindow {
     }
     function focusContent() {
         if (win.view === "Devices")
-            hwDevices.devList.forceActiveFocus();
+            win.devicesPage.devList.forceActiveFocus();
         else if (win.view === "Drivers")
-            hwDrivers.modList.forceActiveFocus();
+            win.driversPage.modList.forceActiveFocus();
         else if (win.view === "Thermal")
-            hwSensors.sensList.forceActiveFocus();
+            win.sensorsPage.sensList.forceActiveFocus();
         else if (win.view === "Search" && !searchField.input.activeFocus)   // typing a query flips the view to Search; the field keeps the keyboard so the next letter still lands in it
-            hwSearch.hitList.forceActiveFocus();
+            win.searchPage.hitList.forceActiveFocus();
     }
     function rescan() {
         win.kick(invSnap);
@@ -3348,7 +3357,7 @@ AppWindow {
                         else win.focusContent();
                         e.accepted = true;
                     }
-                    input.Keys.onDownPressed: function (e) { if (win.searchOn) { hwSearch.hitList.forceActiveFocus(); win.searchSel = Math.min(win.hits.length - 1, 0); } e.accepted = true; }
+                    input.Keys.onDownPressed: function (e) { if (win.searchOn) { win.searchPage.hitList.forceActiveFocus(); win.searchSel = Math.min(win.hits.length - 1, 0); } e.accepted = true; }
                     input.Keys.onReturnPressed: function (e) { if (win.searchOn && win.hits.length) win.openHit(win.hits[0]); e.accepted = true; }
                 }
                 Item {
@@ -3736,41 +3745,77 @@ AppWindow {
             // >> Overview: hardware/HwOverview.qml
             HwOverview { id: hwOverview; win: win }
             // >> Devices: hardware/HwDevices.qml
-            HwDevices { id: hwDevices; win: win }
+            Late { id: devicesLate; place: 1; want: win.view === "Devices"; anchors.fill: parent; sourceComponent: HwDevices { id: hwDevices; win: win } }
             // >> Drivers: hardware/HwDrivers.qml
-            HwDrivers { id: hwDrivers; win: win }
+            Late { id: driversLate; place: 2; want: win.view === "Drivers"; anchors.fill: parent; sourceComponent: HwDrivers { id: hwDrivers; win: win } }
             // >> Cpu: hardware/HwCPU.qml
-            HwCPU { id: hwCPU; win: win }
+            Late { id: cpuLate; place: 3; want: win.view === "CPU"; anchors.fill: parent; sourceComponent: HwCPU { id: hwCPU; win: win } }
             // >> Graphics: hardware/HwGraphics.qml
-            HwGraphics { id: hwGraphics; win: win }
+            Late { id: graphicsLate; place: 4; want: win.view === "Graphics"; anchors.fill: parent; sourceComponent: HwGraphics { id: hwGraphics; win: win } }
             // >> Memory: hardware/HwMemory.qml
-            HwMemory { id: hwMemory; win: win }
+            Late { id: memoryLate; place: 5; want: win.view === "Memory"; anchors.fill: parent; sourceComponent: HwMemory { id: hwMemory; win: win } }
             // >> Storage: hardware/HwStorage.qml
-            HwStorage { id: hwStorage; win: win }
+            Late { id: storageLate; place: 6; want: win.view === "Storage"; anchors.fill: parent; sourceComponent: HwStorage { id: hwStorage; win: win } }
             // >> Network: hardware/HwNetwork.qml
-            HwNetwork { id: hwNetwork; win: win }
+            Late { id: networkLate; place: 7; want: win.view === "Network"; anchors.fill: parent; sourceComponent: HwNetwork { id: hwNetwork; win: win } }
             // >> System: hardware/HwSystem.qml
-            HwSystem { id: hwSystem; win: win }
+            Late { id: systemLate; place: 8; want: win.view === "System"; anchors.fill: parent; sourceComponent: HwSystem { id: hwSystem; win: win } }
             // >> Fans: hardware/HwFans.qml
-            HwFans { id: hwFans; win: win }
+            Late { id: fansLate; place: 9; want: win.view === "Fans"; anchors.fill: parent; sourceComponent: HwFans { id: hwFans; win: win } }
             // >> Sensors: hardware/HwSensors.qml
-            HwSensors { id: hwSensors; win: win }
+            Late { id: sensorsLate; place: 10; want: win.view === "Thermal"; anchors.fill: parent; sourceComponent: HwSensors { id: hwSensors; win: win } }
             // >> Search: hardware/HwSearch.qml
-            HwSearch { id: hwSearch; win: win }
+            Late { id: searchLate; place: 11; want: win.view === "Search"; anchors.fill: parent; sourceComponent: HwSearch { id: hwSearch; win: win } }
             // >> Profiles: hardware/HwProfiles.qml
-            HwProfiles { id: hwProfiles; win: win }
+            Late { id: profilesLate; place: 12; want: win.view === "Profiles"; anchors.fill: parent; sourceComponent: HwProfiles { id: hwProfiles; win: win } }
             // >> Rgb: hardware/HwRgb.qml
-            HwRgb { id: hwRgb; win: win }
+            Late { id: rgbLate; place: 13; want: win.view === "RGB"; anchors.fill: parent; sourceComponent: HwRgb { id: hwRgb; win: win } }
             // >> Power: hardware/HwPower.qml
-            HwPower { id: hwPower; win: win }
+            Late { id: powerLate; place: 14; want: win.view === "Power"; anchors.fill: parent; sourceComponent: HwPower { id: hwPower; win: win } }
             // >> Processes: hardware/HwProcesses.qml
-            HwProcesses { id: hwProcesses; win: win }
+            Late { id: processesLate; place: 15; want: win.view === "Processes"; anchors.fill: parent; sourceComponent: HwProcesses { id: hwProcesses; win: win } }
             }
         }
     }
 
+    // T-0304: A PAGE IS BUILT WHEN IT IS LOOKED AT, OR AFTER THE WINDOW. All sixteen and the properties sheet were built before the first
+    // one could be drawn. The Overview stands with the window (the stage above it asks how tall it is); the others come in once it is there.
+    QtObject {
+        id: latePace
+        property int up: 0
+        property bool all: false
+        readonly property var host: win
+        readonly property int to: 16
+        readonly property int rank: 9
+        property Loader coming: null                // one at a time: several at once would hold the shell still
+        readonly property bool busy: latePace.coming !== null && latePace.coming.status === Loader.Loading
+        Component.onCompleted: AppPolicy.fill(latePace)
+    }
+    component Late: Loader {
+        id: late
+        property int place: 0                       // 0: only when it is asked for
+        property bool want: false
+        property bool asked: false                  // looked at once: it stays
+        property bool up: false                     // turns true only when the part is there to see it, so a sheet opens as it always did
+        readonly property int seedPass: 1           // MbPool: the part stands where this Loader stands
+        asynchronous: !late.want && !late.asked     // nobody waits for it: a little per frame; asked for: now
+        active: late.asked || (late.place > 0 && latePace.up >= late.place)
+        onStatusChanged: if (late.status === Loader.Loading) latePace.coming = late
+        onLoaded: late.up = late.want
+        onWantChanged: { if (late.want) late.asked = true; late.up = late.want && late.item !== null; }
+        Component.onCompleted: if (late.want) late.asked = true
+        function now() { late.asked = true; }       // whoever calls this can use the part in the next line
+    }
+    readonly property HwDevices devicesPage: devicesLate.item as HwDevices
+    readonly property HwDrivers driversPage: driversLate.item as HwDrivers
+    readonly property HwFans fansPage: fansLate.item as HwFans
+    readonly property HwSensors sensorsPage: sensorsLate.item as HwSensors
+    readonly property HwSearch searchPage: searchLate.item as HwSearch
+    readonly property HwProfiles profilesPage: profilesLate.item as HwProfiles
+    readonly property HwPower powerPage: powerLate.item as HwPower
+
     // ── Device Properties sheet: hardware/HwProps.qml
-    HwProps { win: win }
+    Late { id: propsLate; place: 16; want: win.propsOpen && !!win.selDev; anchors.fill: parent; z: 50; sourceComponent: HwProps { win: win; visible: propsLate.up } }
 
     AskSheet { id: ask; anchors.fill: parent; z: 90 }
 }

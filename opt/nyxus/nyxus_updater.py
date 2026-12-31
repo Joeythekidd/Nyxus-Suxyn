@@ -170,12 +170,29 @@ def _run_capture(cmd: list[str], timeout: int = 30) -> tuple[int, str, str]:
         return 1, "", str(e)
 
 
+class UpdateCheckError(RuntimeError):
+    """Raised when an update backend fails so the caller never reports 'up to date'."""
+
+
+def _err_detail(out: str, err: str) -> str:
+    for text in (err, out):
+        s = (text or "").strip()
+        if s:
+            return s.splitlines()[0]
+    return ""
+
+
 def fetch_official() -> list[Update]:
     if not HAS_CHECKUPDATES:
         return []
-    rc, out, _ = _run_capture(["checkupdates"], timeout=60)
-    if rc not in (0, 2):  # 2 = no updates
+    rc, out, err = _run_capture(["checkupdates"], timeout=60)
+    if rc == 2:  # 2 = no updates
         return []
+    if rc != 0:
+        detail = _err_detail(out, err)
+        raise UpdateCheckError(
+            f"Official repository check failed (exit {rc})"
+            + (f": {detail}" if detail else ""))
     out_list: list[Update] = []
     for line in out.splitlines():
         # format: name cur -> new
@@ -188,9 +205,15 @@ def fetch_official() -> list[Update]:
 def fetch_aur() -> list[Update]:
     if not AUR_HELPER:
         return []
-    rc, out, _ = _run_capture([AUR_HELPER, "-Qua"], timeout=60)
-    if rc != 0:
+    rc, out, err = _run_capture([AUR_HELPER, "-Qua"], timeout=60)
+    if rc == 1 and not (out or "").strip() and not (err or "").strip():
+        # paru / yay -Qua exits 1 with no output when no AUR updates exist.
         return []
+    if rc != 0:
+        detail = _err_detail(out, err)
+        raise UpdateCheckError(
+            f"AUR check failed (exit {rc})"
+            + (f": {detail}" if detail else ""))
     res: list[Update] = []
     for line in out.splitlines():
         parts = line.split()
@@ -202,12 +225,15 @@ def fetch_aur() -> list[Update]:
 def fetch_flatpak() -> list[Update]:
     if not HAS_FLATPAK:
         return []
-    rc, out, _ = _run_capture(
+    rc, out, err = _run_capture(
         ["flatpak", "remote-ls", "--updates",
          "--columns=application,version"],
         timeout=60)
     if rc != 0:
-        return []
+        detail = _err_detail(out, err)
+        raise UpdateCheckError(
+            f"Flatpak check failed (exit {rc})"
+            + (f": {detail}" if detail else ""))
     res: list[Update] = []
     for line in out.splitlines():
         parts = line.split(maxsplit=1)
@@ -218,11 +244,27 @@ def fetch_flatpak() -> list[Update]:
     return res
 
 
-def fetch_all() -> list[Update]:
+def fetch_all_checked() -> tuple[list[Update], list[str]]:
+    """Query every enabled update backend and return (updates, errors).
+
+    Backend failures are collected honestly instead of being swallowed into [],
+    so callers never mistake a failed check for an up-to-date system.
+    """
     out: list[Update] = []
-    out += fetch_official()
-    out += fetch_aur()
-    out += fetch_flatpak()
+    errors: list[str] = []
+    for fn in (fetch_official, fetch_aur, fetch_flatpak):
+        try:
+            out += fn()
+        except (UpdateCheckError, OSError) as e:
+            log.error("update check error: %s", e)
+            errors.append(str(e))
+    return out, errors
+
+
+def fetch_all() -> list[Update]:
+    out, errors = fetch_all_checked()
+    if errors:
+        raise UpdateCheckError("; ".join(errors))
     return out
 
 
@@ -743,6 +785,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         self.set_title("NYXUS Updater")
         self.set_default_size(760, 620)
         self.updates: list[Update] = []
+        self._errors: list[str] = []
         self._busy = False
         self._filter = "all"
         self._query = ""
@@ -916,26 +959,31 @@ class UpdaterWindow(Adw.ApplicationWindow):
         return False
 
     def _refresh_worker(self) -> None:
+        updates: list[Update] = []
+        errors: list[str] = []
         try:
-            updates = fetch_all()
+            updates, errors = fetch_all_checked()
         except Exception as e:
             log.error("fetch failed: %s", e)
-            updates = []
+            errors = [str(e)]
         try:
             kib = download_kib([u.name for u in updates
                                 if u.repo == "official"])
         except Exception as e:
             log.warning("size probe: %s", e)
             kib = 0.0
-        GLib.idle_add(self._refresh_done, updates, kib)
+        GLib.idle_add(self._refresh_done, updates, kib, errors)
 
-    def _refresh_done(self, updates: list[Update], kib: float) -> bool:
+    def _refresh_done(self, updates: list[Update], kib: float,
+                      errors: list[str] | None = None) -> bool:
         self.updates = updates
+        self._errors = list(errors or [])
         self._dl_kib = kib
-        self.state["last_checked"] = time.time()
-        self.state["last_count"] = len(updates)
-        self.state["last_download_kib"] = round(kib, 2)
-        save_state(self.state)
+        if not self._errors:
+            self.state["last_checked"] = time.time()
+            self.state["last_count"] = len(updates)
+            self.state["last_download_kib"] = round(kib, 2)
+            save_state(self.state)
         self._render_counts()
         self._render_rows()
         self._render_stamp()
@@ -957,18 +1005,25 @@ class UpdaterWindow(Adw.ApplicationWindow):
         counts = {r: 0 for r in REPOS}
         for u in self.updates:
             counts[u.repo] = counts.get(u.repo, 0) + 1
-        self.count_lbl.set_label(str(len(self.updates)))
+        self.count_lbl.set_label("!" if (self._errors and not self.updates)
+                                 else str(len(self.updates)))
         self.chips["all"].set_label(f"ALL {len(self.updates)}")
         for r in REPOS:
             self.chips[r].set_label(f"{r.upper()} {counts[r]}")
             self.chips[r].set_sensitive(counts[r] > 0)
         if not self.updates:
-            self.summary.set_label("Your system is up to date.")
+            if self._errors:
+                self.summary.set_label(
+                    "Could not check for updates: " + "; ".join(self._errors))
+            else:
+                self.summary.set_label("Your system is up to date.")
             return
         bits = [f"{counts[r]} {r}" for r in REPOS if counts[r]]
         line = f"{len(self.updates)} package(s) — " + ", ".join(bits)
         if self._dl_kib > 0:
             line += f"  ·  {human_size(self._dl_kib)} to download"
+        if self._errors:
+            line += "  ·  check incomplete: " + "; ".join(self._errors)
         self.summary.set_label(line)
 
     def _visible(self) -> list[Update]:
@@ -987,12 +1042,18 @@ class UpdaterWindow(Adw.ApplicationWindow):
             child = nxt
         vis = self._visible()
         if not vis:
-            # ⚠ TWO DIFFERENT EMPTIES, AND THEY ARE NOT THE SAME EVENT.
+            # ⚠ THREE DIFFERENT EMPTIES, AND THEY ARE NOT THE SAME EVENT.
+            # "Could not check" is a failure (never claim up to date);
             # "Nothing to update" is the good outcome; "your filter matched
-            # nothing" is a dead end the user can get out of, and the plate
-            # says which one happened and hands back the way out. Both were
-            # one italic sentence on a flat sheet before.
-            if not self.updates:
+            # nothing" is a dead end the user can get out of.
+            if not self.updates and self._errors:
+                plate = empty_plate(
+                    icon="!",
+                    title="Could not check for updates. "
+                          + "; ".join(self._errors),
+                    action_label="Try again",
+                    on_action=lambda *_: self.refresh())
+            elif not self.updates:
                 plate = empty_plate(
                     icon="✓",
                     title="Everything is up to date. No packages are "
@@ -1222,11 +1283,19 @@ class UpdaterApp(Adw.Application):
 
 def main() -> int:
     if "--check" in sys.argv:
-        n = len(fetch_all())
+        try:
+            n = len(fetch_all())
+        except UpdateCheckError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
         print(n)
         return 0 if n == 0 else 10
     if "--count" in sys.argv:
-        print(len(fetch_all()))
+        try:
+            print(len(fetch_all()))
+        except UpdateCheckError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
         return 0
     return UpdaterApp().run([])
 

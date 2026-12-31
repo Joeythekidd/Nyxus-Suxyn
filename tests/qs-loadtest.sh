@@ -49,6 +49,13 @@ SECS=${QS_SHELL_SECONDS:-25}
 WORK=${QS_LOADTEST_WORK:-$HOME/.nyxus/agent-state/scratch/qs-loadtest}
 mkdir -p "$WORK"; RUN=$(mktemp -d "$WORK/r.XXXX")
 APPS="$HERE/qs-loadtest.apps"
+# PRP-0285: guard against libsane-hpaio SIGABRT on the nonexistent system D-Bus socket
+# when SetPagePrinters probes scanners inside the headless cage.
+STUB_BIN="$RUN/stub-bin"
+SANE_EMPTY="$RUN/sane-empty"
+mkdir -p "$STUB_BIN" "$SANE_EMPTY"
+printf '#!/bin/sh\nexit 0\n' > "$STUB_BIN/scanimage"
+chmod 755 "$STUB_BIN/scanimage"
 
 # Patterns that mean "the QML did not load". Headless artefacts (no layershell,
 # no pipewire, no DBus, no Hyprland socket, icon misses) are NOT in here.
@@ -78,8 +85,9 @@ run_one() {  # look mode
   # DBUS_SYSTEM_BUS_ADDRESS points nowhere: the test must not talk to this machine's system bus (asking
   # for a power profile there can START power-profiles-daemon on the host). "No bus" is already a state
   # the shell handles, and the session bus is absent as well (env -i).
-  env -i LANG=C.UTF-8 QML_XHR_ALLOW_FILE_READ=1 PATH="$PATH" HOME="$h" XDG_RUNTIME_DIR="$r" \
+  env -i LANG=C.UTF-8 QML_XHR_ALLOW_FILE_READ=1 PATH="$STUB_BIN:$PATH" HOME="$h" XDG_RUNTIME_DIR="$r" \
       PYTHONDONTWRITEBYTECODE=1 DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent/qs-loadtest-system-bus \
+      SANE_CONFIG_DIR="$SANE_EMPTY" \
       WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
       NYXUS_LOOK=$setlook QT_QPA_PLATFORM=wayland $imp \
       timeout -k 5 "$to" cage -- "$QS" -p "$tree/$entry" > "$log" 2>&1

@@ -1190,6 +1190,7 @@ Item {
         function onFrameSwapped() {
             root._sw.n++;
             if (root._stalled) root._stalled = false;
+            if (root._seamBad && ++root._seamOk >= root._seamNeed) { root._seamOk = 0; root._seamBad = false; }
         }
     }
     // Not while `hold` is up (Q-002b): a held field asks for no frames at all, and the probe comes back by
@@ -1197,14 +1198,113 @@ Item {
     Timer {
         interval: 400; repeat: true
         running: root._stalled && !root.hold
-        onTriggered: if (root._win) root._win.update()
+        onTriggered: root._askFrame()
+    }
+    // One frame of our window, asked for so that it CAN be answered (T-0330): a window that is not taking update
+    // requests (the resting path below) ignores update(), so it is opened first.
+    function _askFrame() {
+        _restOpen();
+        if (_win) _win.update();
     }
     function _stallCheck() {
         if (!stallGate) return;
         const s = _sw;
         if (_stepCount - s.at < 16) return;
-        if (s.n === s.seen) _stalled = true;
+        if (s.n === s.seen) {
+            // T-0330: at rest the steps are counted in ANOTHER window (the clock pixel), so they go on while ours
+            // shows nothing. That is not an output that went dark (the clock window is on the same output and is
+            // getting its frames), so the solver is not stopped for it: the window goes back to counting its own
+            // frames. There a window that shows nothing makes no step and costs nothing, and its next frame carries on
+            // by itself. The latch below is for the timer clock only, which steps whether frames come or not.
+            if (_restOn) _seamMissed();
+            else _stalled = true;
+        } else if (_seamMisses > 0 && _restOn && ++_restClean >= 256) {
+            _seamMisses = 0; _restClean = 0;     // about a minute of rest with every step shown: trusted again in full
+        }
         s.seen = s.n; s.at = _stepCount;
+    }
+    // Our window showed none of the last 16 steps while it rested. Off the resting path until it has shown
+    // `_seamNeed` frames of its own; twice as many after each miss (8 .. 16384), so a window that only fails at rest
+    // ends up not resting, and never as a field that stands still.
+    property bool _seamBad: false
+    property int _seamOk: 0
+    property int _seamMisses: 0
+    property int _restClean: 0
+    readonly property int _seamNeed: 8 << Math.min(Math.max(_seamMisses - 1, 0), 11)
+    function _seamMissed() {
+        _seamOk = 0; _restClean = 0;
+        if (_seamMisses < 12) _seamMisses++;
+        _seamBad = true;                         // _restOn falls: the window takes updates again and is asked for a frame
+    }
+
+    // ── A STALL NEVER LASTS BY ITSELF (T-0330, PRP-0576; the owner: "the smoke and swirls never pause") ─────────────
+    // Seen live on 2026-12-28: both bars' smoke stood still for good with `_stalled` up, no hold, the outputs on. The
+    // gate above was lifted by ONE thing only, a frame of this window, and nothing made sure that frame could come.
+    // So the gate is watched by the clock on the wall, which needs neither a frame nor a step. While the smoke is
+    // meant to move (`_wants`) and this window has shown no frame:
+    //   after 3 s      a fresh start: the window takes updates again whatever the resting path left behind, the gate
+    //                  is lifted, the resting path is left until frames have come back, and a frame is asked for
+    //   3 s after that the same again, and if the clock window HAS shown a frame meanwhile (the output is on, the
+    //                  compositor is serving it, only this window is dead) the host is asked to build its window anew
+    //                  (`stallRebuild`)
+    //   then           again after 6, 12, 24 .. 300 s, by the wall clock, so it can never turn into a loop; the gaps
+    //                  start short again once frames have come for 30 s
+    // An output that is really off shows no clock frame either: nothing is rebuilt, and the tries cost one update()
+    // call each. A healthy window pays one comparison a second.
+    // ONE frame proves nothing, of either window: a window that was idle draws one frame when it is asked, served or
+    // not, and only the compositor's answer to that frame lets it draw the next. So "showing frames" is two or more
+    // since the last look for our window, and three in a row, each asked for by the one before, for the clock window.
+    signal stallRebuild()
+    property int stallRetries: 0         // counted for `qs ipc call barseam state`
+    property int stallRebuilds: 0
+    property int _wdSeen: -1             // our frames at the last look
+    property int _wdQuiet: 0             // looks in a row without a new one (one a second)
+    property int _wdFlow: 0              // looks in a row with one, since the last try
+    property int _wdTries: 0
+    property double _wdNextMs: 0         // no try before this
+    property int _wdClk: 0               // clock-window frames seen while ours showed none
+    readonly property bool clockWanted: stallGate && _wdQuiet >= 2     // the host opens the clock window for the question
+    Connections {
+        target: root.clockWanted ? root._clkWin : null
+        function onFrameSwapped() { if (++root._wdClk < 3 && root._clkWin) root._clkWin.update(); }
+    }
+    Timer {
+        interval: 1000; repeat: true
+        running: root.stallGate && root._wants
+        onRunningChanged: { root._wdSeen = -1; root._wdQuiet = 0; root._wdFlow = 0; root._wdClk = 0; }
+        onTriggered: root._stallWatch()
+    }
+    function _stallWatch() {
+        const n = _sw.n, now = Date.now();
+        const shown = n - _wdSeen;
+        _wdSeen = n;
+        if (shown >= 2) {                        // our window is showing frames
+            _wdClk = 0;
+            if (_wdQuiet !== 0) _wdQuiet = 0;
+            // the gaps start short again, and so does the wait that is still running: left as it was (up to 5 minutes
+            // ahead) the next stall would not be looked at before it had run out
+            if (_wdTries > 0 && ++_wdFlow >= 30) { _wdTries = 0; _wdFlow = 0; _wdNextMs = 0; }
+            return;
+        }
+        _wdFlow = 0;
+        _wdQuiet++;
+        if (_wdQuiet < 2) return;
+        const outputOn = _wdClk >= 3;            // the clock window's answer to the last look's question
+        _wdClk = 0;
+        if (_clkWin && _clkWin.visible) _clkWin.update();        // is the output on? the clock window answers if it is
+        if (_wdQuiet < 3 || now < _wdNextMs) return;
+        _wdNextMs = now + Math.min(300, 3 * Math.pow(2, _wdTries)) * 1000 - 200;
+        _wdTries++;
+        stallRetries++;
+        _stallRetry();
+        if (_wdTries >= 2 && outputOn) { stallRebuilds++; stallRebuild(); }
+    }
+    function _stallRetry() {
+        _seamOk = 0;
+        _seamBad = true;                         // not resting until this window has shown frames of its own again
+        _sw.seen = _sw.n; _sw.at = _stepCount;   // the timer clock gets a full 16 steps before the gate looks again
+        if (_stalled) _stalled = false;
+        _askFrame();
     }
 
     // ── THE RESTING RATE (bar-fog-perf 2026-12-01) ─────────────────────────
@@ -1232,12 +1332,15 @@ Item {
     readonly property real _rateMul: _idleRateNow ? maxStepHz / idleStepHz : 1
     property bool _idleRateNow: false   // _idleRate, re-checked against the poke clock each step
 
-    readonly property bool running: visible && windowExposed
-                                    && width > 8 && height > 8
-                                    && !hold && !_stalled
-                                    && !(_frozen && _floorSpent)
-                                    && ((alwaysAlive && !_saving)
-                                        || _stimulus || linger.running)
+    // `_wants`: the field is meant to be moving now. `running` is that and the stall gate; the gate's own watch
+    // (T-0330) reads `_wants`, because it has to keep looking while the gate is up.
+    readonly property bool _wants: visible && windowExposed
+                                   && width > 8 && height > 8
+                                   && !hold
+                                   && !(_frozen && _floorSpent)
+                                   && ((alwaysAlive && !_saving)
+                                       || _stimulus || linger.running)
+    readonly property bool running: _wants && !_stalled
 
     Timer { id: linger; interval: root.lingerMs; repeat: false }
 
@@ -1443,6 +1546,29 @@ Item {
     property int _stepCount: 0
     property var _chainFx: []
     property var _chainBufs: []
+
+    // ── A GUEST IN THE FLUID (T-0352: Nyx's eyes in the bar's smoke, NyxBarEyes.qml) ──
+    // A host may give the solver ONE guest: two passes of its own that stand inside the step.
+    //   · `guestVelOut`, while set, stands where the velocity splat's buffer stood (curl and vorticity read it), and
+    //   · `guestDyeOut`, while set, stands where the dye splat's buffer stood (the dye advection reads it),
+    // so whatever the guest writes there is in the fluid BEFORE it is advected, and is carried, folded and thinned by
+    // this same step like everything else in it. The guest reads the two splat buffers through `guestVelIn` and
+    // `guestDyeIn`, and the dye that is on screen through `guestDyeShown`. `guestStep(dt)` is sent once per solver
+    // step before the passes go out (dt in real seconds, before `timeScale`: a voice does not slow down with the
+    // smoke), and on the open-top schedule the guest's two buffers are sent with the solver's own. `guestGone()` is
+    // the guest telling its host that it changes nothing any more and can be taken down.
+    //
+    // WITH NO GUEST (the default, and every surface but the bar while she speaks) both are null: the three reads
+    // below are the buffers they always were, nothing is created, no pass is added, no signal is sent and no uniform
+    // is written. `guestDyeShown` falls back to the cleared texture exactly as the solver's own feedback reads do
+    // (§ 0b), so a guest cannot keep the window pinned after it has gone.
+    property ShaderEffectSource guestVelOut: null
+    property ShaderEffectSource guestDyeOut: null
+    readonly property Item guestVelIn: velSplatBuf
+    readonly property Item guestDyeIn: dyeSplatBuf
+    readonly property Item guestDyeShown: _primed ? dyeBuf : zeroBuf
+    signal guestStep(real dt)
+    signal guestGone()
     function _buildChain() {
         const fx = [curlFx, vortFx, divFx, pClearFx];
         const bufs = [velSplatBuf, curlBuf, vortBuf, divBuf, pClearBuf];
@@ -1462,6 +1588,8 @@ Item {
         const fx = _chainFx, bufs = _chainBufs;
         for (let i = 0; i < fx.length; i++) fx[i].texel = tx;
         for (let j = 0; j < bufs.length; j++) bufs[j].scheduleUpdate();
+        if (guestVelOut) guestVelOut.scheduleUpdate();
+        if (guestDyeOut) guestDyeOut.scheduleUpdate();
     }
     // Leaving the open top (Settings → off) hands texel back to the binding.
     on_OpenChanged: {
@@ -1575,6 +1703,7 @@ Item {
         root._introStep();
         root._roamStep();
         root._boltLive = (root._bolts[0] || root._bolts[1]) ? root._boltStep() : false;
+        if (root.guestDyeOut) root.guestStep(dt);
         if (root._open) root._kickChain();
     }
 
@@ -1654,7 +1783,7 @@ Item {
         // even motion: N frame periods; after a stall (a frame took far longer) the real time, as before
         const dt = Math.min(real > 1.5 * ideal ? real : ideal, 1 / 30);
         _doStep(dt, idle);
-        if (_restOn) { _restStep = true; _restRelease(); _clkWin.update(); }
+        if (_restOn) { _restStep = true; _restOpen(); _clkWin.update(); }
     }
 
     // ── NO FRAMES BETWEEN THE STEPS AT REST (T-0327) ────────────────────────────────────────────────────────
@@ -1677,16 +1806,37 @@ Item {
     property Item clockItem: null
     property bool atRest: false
     readonly property var _clkWin: clockItem ? clockItem.Window.window : null
-    readonly property bool _restOn: _vsRun && _open && atRest && _vsN >= 2 && !_clkBad
-                                    && updatesWindow !== null && _clkWin !== null && _clkWin.visible
-    property bool _clkBad: false         // the clock window got no frames: count our own for a while
+    // `_restWant`: everything the resting path asks for except a clock window that is known to be drawn.
+    readonly property bool _restWant: _vsRun && _open && atRest && _vsN >= 2 && !_seamBad
+                                      && updatesWindow !== null && _clkWin !== null && _clkWin.visible
+    readonly property bool _restOn: _restWant && !_clkBad
+    // The clock window is not known to be getting frames: count our own. T-0330: that is where it starts, and it
+    // is trusted with the steps only after it has ANSWERED (three frames in a row are asked of it while our own frames
+    // go on stepping the solver). It used to be trusted first and found out after: with a clock window that is never
+    // drawn the steps stopped for up to a second at every try, one try every 6 s.
+    property bool _clkBad: true
+    property int _clkAsked: 0            // questions since it was last trusted
+    property int _clkAns: 0              // its frames while it is not trusted
+    // A NEW clock window (the host has built its windows anew, or opened the clock window again) is a window that
+    // has not answered yet, whatever the one before it did: it starts untrusted like the first one.
+    on_ClkWinChanged: { _clkAns = 0; _clkAsked = 0; _clkBad = true; }
+    on_RestWantChanged: if (_restWant && _clkBad) { _clkAns = 0; _clkWin.update(); }
+    Connections {
+        target: (root._restWant && root._clkBad) ? root._clkWin : null
+        function onFrameSwapped() { if (++root._clkAns < 3 && root._clkWin) root._clkWin.update(); }
+    }
     property int _clkN: 0                // its frames
     property int _clkSeen: 0
     property bool _restStep: false       // the next frame of our window shows a new step
     property bool _restHeld: false       // our window is not taking updates now
     on_RestOnChanged: {
         _clkSeen = -1;
-        if (_restOn) _clkWin.update(); else _restRelease();
+        if (_restOn) { _clkWin.update(); return; }
+        // Back to our own frames. The window takes updates again, and the first frame is asked for here (T-0330): with
+        // no hold to lift (`_restHeld` false) nothing else asks, and our frames are the only clock from here on.
+        _restStep = false;
+        _restOpen();
+        if (_vsRun && _win) _win.update();
     }
     Connections {
         target: root._restOn ? root._clkWin : null
@@ -1708,12 +1858,34 @@ Item {
         _restHeld = false;
         if (updatesWindow) updatesWindow.updatesEnabled = true;    // Quickshell asks the window for a frame itself
     }
-    Timer {     // the clock window must be getting frames; if not, back to our own, and try it again after a while
-        interval: root._clkBad ? 5000 : 500; repeat: true
-        running: root._restOn || (root._clkBad && root._vsRun && root.atRest)
+    // The same, by what the WINDOW says and not by our own note of it (T-0330): whatever left it not taking updates,
+    // it takes them from here.
+    function _restOpen() {
+        _restHeld = false;
+        const w = updatesWindow;
+        if (w && w.updatesEnabled === false) w.updatesEnabled = true;
+    }
+    // Only the resting path may close the window to updates, and only between two of its steps. Closed at any other
+    // time it would stay closed (update() is ignored, so no frame comes to open it): opened again within a quarter
+    // second. Never runs in a shell that is well.
+    readonly property bool _deaf: updatesWindow !== null && updatesWindow.updatesEnabled === false
+    Timer {
+        interval: 250; repeat: true
+        running: root._deaf && !root._restOn
+        onTriggered: root._askFrame()
+    }
+    Timer {     // the clock window must be getting frames; if not, back to our own, and ask it again after a while
+        interval: (root._clkBad && root._clkAsked > 1) ? 5000 : 500; repeat: true
+        running: root._restOn || (root._clkBad && root._restWant)
         onTriggered: {
-            if (root._clkBad) { root._clkBad = false; return; }
-            if (root._clkN === root._clkSeen) root._clkBad = true;
+            if (root._clkBad) {
+                if (root._clkAns >= 3) { root._clkAsked = 0; root._clkBad = false; return; }
+                root._clkAns = 0;
+                root._clkAsked++;
+                root._clkWin.update();
+                return;
+            }
+            if (root._clkN === root._clkSeen) { root._clkAns = 0; root._clkAsked = 0; root._clkBad = true; }
             root._clkSeen = root._clkN;
         }
     }
@@ -1995,7 +2167,7 @@ Item {
         width: root._simW; height: root._simH
         blending: false
         fragmentShader: Qt.resolvedUrl("shaders/swirl_curl.frag.qsb")
-        property variant uVelocity: velSplatBuf
+        property variant uVelocity: root.guestVelOut ? root.guestVelOut : velSplatBuf
         property vector4d texel: root._texel
     }
     ShaderEffectSource {
@@ -2012,7 +2184,7 @@ Item {
         width: root._simW; height: root._simH
         blending: false
         fragmentShader: Qt.resolvedUrl("shaders/swirl_vorticity" + root._sfx + ".frag.qsb")
-        property variant uVelocity: velSplatBuf
+        property variant uVelocity: root.guestVelOut ? root.guestVelOut : velSplatBuf
         property variant uCurl: curlBuf
         property real curl: root._curl
         property real dt: 1 / 60              // written by _pushClock
@@ -2234,7 +2406,7 @@ Item {
         blending: false
         fragmentShader: Qt.resolvedUrl("shaders/swirl_advect" + root._sfx + ".frag.qsb")
         property variant uVelocity: velBuf
-        property variant uSource: dyeSplatBuf
+        property variant uSource: root.guestDyeOut ? root.guestDyeOut : dyeSplatBuf
         property real dt: 1 / 60              // written by _pushClock
         property real dissipation: root.decayRate
         // ⚠ the VELOCITY texel, not the dye's — see shaders/swirl_advect.frag

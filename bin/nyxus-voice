@@ -3,7 +3,7 @@
 # nyxus-voice   ·   rev 2026-07-14 r1 (Cosmic Voice Control)
 #
 # Control CLI for the NYXUS wake-word voice assistant (nyxus-voiced).
-# Say "Nyxus, <command>" to drive the desktop hands-free.
+# Say "Hey Nyxus, <command>" to drive the desktop hands-free.
 #
 # Usage:
 #   nyxus-voice start            start the listener daemon (detached)
@@ -118,8 +118,10 @@ cmd_status() {
   else
     echo "daemon : stopped"
   fi
-  if [[ -e "$MUTEFLAG" ]]; then
-    echo "mic    : MUTED (push-to-talk asleep) — 'nyxus-voice unmute' to resume"
+  if [[ -e "$MUTEFLAG" && "$(cat "$MUTEFLAG")" == "asleep" ]]; then
+    echo "mic    : on, but only 'Hey Nyxus, wake up' is heard — 'nyxus-voice unmute' does the same"
+  elif [[ -e "$MUTEFLAG" ]]; then
+    echo "mic    : MUTED (closed) — 'nyxus-voice unmute' to resume"
   else
     echo "mic    : listening"
   fi
@@ -140,7 +142,7 @@ cmd_toggle() {
   if [[ -e "$MUTEFLAG" ]]; then
     rm -f "$MUTEFLAG"; echo "nyxus-voice: mic UNMUTED (listening)"
   else
-    : > "$MUTEFLAG"; echo "nyxus-voice: mic MUTED (push-to-talk asleep)"
+    : > "$MUTEFLAG"; echo "nyxus-voice: mic MUTED (closed)"
   fi
   _pid_alive && kill -USR1 "$(cat "$PIDFILE")" 2>/dev/null || true
 }

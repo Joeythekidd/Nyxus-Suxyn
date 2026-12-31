@@ -33,6 +33,8 @@ Item {
     property int heatMax: 4
     property bool showNav: true
     property bool showWeeks: false
+    property var host: null               // T-0304: the window this month is born with; its days come in after that window (AppPolicy.fill). null: with the month
+    property int hostRank: 2              // which of the window's parts comes first
     property bool titleBig: false
     property bool fill: false             // T-0265: the rows grow to the height given (the year's months fill their part of the window)
     property string note: ""             // a word at the end of the month's name (the year: how many events)
@@ -214,11 +216,29 @@ Item {
                 font.features: ({ "tnum": 1 })
             }
         }
+        QtObject {
+            id: dayPace
+            property int up: 0
+            property bool all: false
+            readonly property var host: mm.host
+            readonly property int to: 42
+            readonly property int rank: mm.hostRank
+            Component.onCompleted: if (mm.host !== null) AppPolicy.fill(dayPace)
+        }
+        // (a day per place, and not a model that grows: a number as the model builds every day again at each step)
         Repeater {
             model: 42
-            Item {
-                id: c
+            Loader {
+                id: spot
                 required property int index
+                readonly property int seedPass: 1               // MbPool: the day stands where this Loader stands
+                active: mm.host === null || dayPace.all || dayPace.up > spot.index
+                x: mm.weekW + (spot.index % 7) * mm.cellW
+                y: Math.floor(spot.index / 7) * mm.cellH
+                width: mm.cellW; height: mm.cellH
+                sourceComponent: Item {
+                id: c
+                readonly property int index: spot.index
                 readonly property var dt: new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + c.index)
                 readonly property string iso: mm.isoOf(c.dt)
                 readonly property bool inMonth: c.dt.getMonth() === mm.viewMonth
@@ -227,9 +247,6 @@ Item {
                 readonly property bool inRange: mm.rangeA.length > 0 && c.iso >= mm.rangeA && c.iso <= mm.rangeB
                 readonly property int n: mm.marks && c.inMonth ? mm.marks(c.iso) : 0
                 readonly property int h: mm.heat && c.inMonth ? mm.heat(c.iso) : 0
-                x: mm.weekW + (c.index % 7) * mm.cellW
-                y: Math.floor(c.index / 7) * mm.cellH
-                width: mm.cellW; height: mm.cellH
                 visible: c.inMonth || !mm.heat
                 // the week on screen: one band behind its days
                 Rectangle { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.12); SwaPool {}
@@ -297,6 +314,7 @@ Item {
                     id: rfTap2
                     onTapped: mm.picked(c.dt.getFullYear(), c.dt.getMonth(), c.dt.getDate())
                     onDoubleTapped: mm.doublePicked(c.dt.getFullYear(), c.dt.getMonth(), c.dt.getDate())
+                }
                 }
             }
         }

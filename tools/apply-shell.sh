@@ -319,6 +319,9 @@ def wanted(root):
     for f in sorted([*hypr.glob("*"), *hypr.glob("conf.d/*")]):
         if f.is_file():
             yield row(f, ".config/" + f.relative_to(root).as_posix())
+    if (hypr / "scripts").is_dir():                             # lock screen + Settings call ~/.config/hypr/scripts/*
+        for f in files(hypr / "scripts"):
+            yield row(f, ".config/" + f.relative_to(root).as_posix(), "ours")
     for f in sorted(hypr.glob("walls/nyxus-*-4k.png")):         # only this set; other pictures there are the person's
         yield row(f, ".config/" + f.relative_to(root).as_posix(), "ours")
     for f in sorted((root / "bin").glob("*")):

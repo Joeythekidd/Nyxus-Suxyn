@@ -1432,18 +1432,29 @@ class DesktopEntry:
 # ---------- "black from the glass" switch (12-11) ----------
 # settings key `theme_bleed` in ~/.config/nyxus/settings.json, default true. false = the icons look exactly as before
 # (the old stylesheet, byte for byte). Read at start and again whenever settings.json changes.
-def _setting_on(key: str) -> bool:
-    """A yes/no settings key, default true (missing, unreadable = true)."""
+def _setting_on(key: str, default: bool = True) -> bool:
+    """A yes/no settings key, falling back to `default` when missing or unreadable."""
     try:
         d = json.loads((CFG_DIR / "settings.json").read_text())
-        v = d.get(key, True) if isinstance(d, dict) else True
-        return not (v is False or str(v).lower() in ("false", "0", "off", "no"))
+        if not isinstance(d, dict) or key not in d:
+            return default
+        v = d[key]
+        if v is None:
+            return default
+        if isinstance(v, bool):
+            return v
+        s = str(v).lower()
+        if s in ("false", "0", "off", "no"):
+            return False
+        if s in ("true", "1", "on", "yes"):
+            return True
+        return default
     except Exception:
-        return True
+        return default
 
 
 def glass_rich_on() -> bool:
-    return _setting_on("glass_rich")
+    return _setting_on("glass_rich", False)
 
 
 def glass_tone_on() -> bool:
@@ -3267,7 +3278,7 @@ DESK_ICON_CSS_BLEED = b"""
 """
 
 # richglass-1212 (the owner 12-12: no boxes or shapes in the black, the glass tone = dark rich plum). Laid ON TOP of the bleed
-# sheet while settings key `glass_rich` is on (default true; false = the icons exactly as before). At rest an icon is its
+# sheet while settings key `glass_rich` is on (default false, matching Prefs.qml T-0180; false = the icons exactly as before). At rest an icon is its
 # glyph and its name on the wallpaper, no tile and no shade; under the pointer and selected it is a plum lift, a step over the shell's so it shows on the wallpaper's own plum.
 DESK_ICON_CSS_RICH = b"""
 .nyxus-desktop-icon image.is-glyph { background-color: transparent; box-shadow: none; }

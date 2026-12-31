@@ -4,6 +4,9 @@
 # <log>.first.log); FAIL alone = a real FAIL. A test whose race is fixed comes off this list.
 # Never list a test that fails alone: that is a bug, not load.
 scripts/test-nyxus-permguard	runs ~90 s; under -j 3 its denied recorder once heard a sound from a neighbour's timing (passes alone and at -j 2)
-tests/test_nyxus_restic_backup.py	test_06 pulls the drive "mid-run" by polling for the first new pack: under load restic can finish first
 quickshell/tests/test_mail_io2.py	timing-dependent local IMAP/SMTP stand-ins (#448): passes alone
 tests/test_q022_chromium_wrapper.py	starts and times the wrapper's child processes: slow under load, passes alone
+quickshell/tests/test_files_undo.py	runs ~59 s alone; can hit the 180 s timeout under heavy parallel load, passes alone (PRP-0218)
+quickshell/tests/test_phone_organizer.py	import and stop-during-copy timing can hit timeouts under heavy parallel load, passes alone (PRP-0218, PRP-0318)
+tests/test_bar_swirl_t0057.py	part 2 counts Swirl solver steps in 3 s of wall time: can fall short under heavy load, passes alone (PRP-0218, PRP-0432)
+quickshell/tests/test_fable_4k_swirl_engine.py	calls test_bar_swirl_t0057 part 2 (solver steps in 3 s of wall time): can fail under heavy load, passes alone (PRP-0318, PRP-0432)

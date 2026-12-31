@@ -2169,13 +2169,11 @@ PanelWindow {
         // the Store asks before it removes anything.
         rows.push({ label: qsTr("Uninstall…"), action: function () {
             Bus.launcherOpen = false;
-            // Open the Store on THIS app: its catalog id is the desktop id minus ".desktop" (lowercased);
-            // the Store answers "unknown app" for one it does not list, and then we search by name instead.
-            var sid = root.appDeskId(app).toLowerCase();
-            Quickshell.execDetached(["sh", "-c",
-                'r=$(qs ipc call store at "app:$1" 2>/dev/null); '
-                + 'case "$r" in *unknown*|"") exec qs ipc call store at "search:$2";; esac',
-                "sh", sid, String(app.name || sid)]);
+            // Open the Store on THIS app: its catalog id is the desktop id minus ".desktop" (lowercased),
+            // with the app's name after "|" so the Store falls back to searching for it even on cold start.
+            var sid = root.appDeskId(app).toLowerCase().replace(/\|/g, "");
+            var fallback = String(app.name || "").trim() || sid;
+            Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "app:" + sid + "|" + fallback]);
         } });
         if (root.searching)
             rows = rows.concat([{ separator: true }], root.learnMenuRows());

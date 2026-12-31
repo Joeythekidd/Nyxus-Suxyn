@@ -554,22 +554,39 @@ SetPage {
           ? qsTr("Dims the backlight after %1 idle · restores brightness on input or wake").arg(page.idleTimeLabel(page.idleDimSecs))
           : qsTr("Off · screen brightness stays as you set it")
 
-    // T-0122: hypridle.conf carries two battery-only timers outside the managed block. The screen one runs only while
-    // "Screen off" is on, the sleep one only while "Sleep when idle" is off, and the rows said nothing of either.
+    // T-0122 / PRP-0204: battery-only display-off and idle-sleep timers. Read from either the legacy
+    // `$battery_screen_off` / `$battery_sleep` listeners outside the managed block or the managed
+    // `battery-dpms` / `battery-suspend` stages inside it, and editable from Settings when on battery hardware.
     property int batteryDpmsSecs: 0
     property int batterySleepSecs: 0
+    property bool idleBatteryManaged: false
+    readonly property bool _hasBattery: Sys.hasBattery
 
     readonly property string dpmsSub: page.idleDpmsSecs > 0
-        ? (Sys.hasBattery && page.batteryDpmsSecs > 0 && page.batteryDpmsSecs < page.idleDpmsSecs
-           ? qsTr("Powers the display off after %1 idle, %2 on battery · any key or mouse move wakes it").arg(page.idleTimeLabel(page.idleDpmsSecs)).arg(page.idleTimeLabel(page.batteryDpmsSecs))
+        ? (Sys.hasBattery
+           ? qsTr("While plugged in, powers the display off after %1 idle · any key or mouse move wakes it").arg(page.idleTimeLabel(page.idleDpmsSecs))
            : qsTr("Powers the display off after %1 idle · any key or mouse move wakes it").arg(page.idleTimeLabel(page.idleDpmsSecs)))
-        : qsTr("Off · the display stays powered on")
+        : (Sys.hasBattery
+           ? qsTr("Off while plugged in · the display stays powered on")
+           : qsTr("Off · the display stays powered on"))
+
+    readonly property string batteryDpmsSub: page.batteryDpmsSecs > 0
+        ? qsTr("On battery, powers the display off after %1 idle · any key or mouse move wakes it").arg(page.idleTimeLabel(page.batteryDpmsSecs))
+        : qsTr("Off on battery · the display stays powered on")
 
     readonly property string suspendSub: page.idleSuspendSecs > 0
-        ? qsTr("Locks the screen and sleeps after %1 idle").arg(page.idleTimeLabel(page.idleSuspendSecs))
+        ? (Sys.hasBattery
+           ? qsTr("While plugged in, locks the screen and sleeps after %1 idle").arg(page.idleTimeLabel(page.idleSuspendSecs))
+           : qsTr("Locks the screen and sleeps after %1 idle").arg(page.idleTimeLabel(page.idleSuspendSecs)))
         : Sys.hasBattery && page.batterySleepSecs > 0
           ? qsTr("Off while plugged in · on battery it sleeps after %1 idle").arg(page.idleTimeLabel(page.batterySleepSecs))
-          : qsTr("Off · stays awake until you close the lid or choose Sleep")
+          : Sys.hasBattery
+            ? qsTr("Off while plugged in · stays awake until you close the lid or choose Sleep")
+            : qsTr("Off · stays awake until you close the lid or choose Sleep")
+
+    readonly property string batterySleepSub: page.batterySleepSecs > 0
+        ? qsTr("On battery, locks the screen and sleeps after %1 idle").arg(page.idleTimeLabel(page.batterySleepSecs))
+        : qsTr("Off on battery · stays awake until you close the lid or choose Sleep")
 
     Process {
         id: hypridleProbe
@@ -609,7 +626,9 @@ SetPage {
 
         let dimSecs = 0, dpmsSecs = 0, suspendSecs = 0;
         let unmanagedDim = false, unmanagedDpms = false, unmanagedSuspend = false;
-        let batteryDpms = 0, batterySleep = 0;
+        let batteryDpmsVar = 0, batterySleepVar = 0;
+        let hasLegacyBatDpms = false, hasLegacyBatSleep = false;
+        let managedHasBattery = false, managedBatDpms = 0, managedBatSleep = 0;
 
         function commitListener() {
             if (!inListener) return;
@@ -632,6 +651,12 @@ SetPage {
                 } else if (s === "suspend") {
                     if (listenerManaged || suspendSecs === 0) suspendSecs = timeout;
                     if (!listenerManaged) unmanagedSuspend = true;
+                } else if (s === "battery-dpms" && listenerManaged) {
+                    managedHasBattery = true;
+                    managedBatDpms = timeout;
+                } else if (s === "battery-suspend" && listenerManaged) {
+                    managedHasBattery = true;
+                    managedBatSleep = timeout;
                 }
             }
             inListener = false;
@@ -655,11 +680,20 @@ SetPage {
             if (trimmed.indexOf("NYXUS-IDLE-MANAGED:BEGIN") >= 0) { inManaged = true; continue; }
             if (trimmed.indexOf("NYXUS-IDLE-MANAGED:END") >= 0) { commitListener(); inManaged = false; continue; }
 
+            if (inManaged && /^#\s*(?:Stage|nyxus-stage):\s*battery-(?:dpms|suspend)\b/.test(trimmed))
+                managedHasBattery = true;
+
             if (inListener) {
-                const st = trimmed.match(/^#\s*nyxus-stage:\s*(dim|dpms|suspend)\b/);
+                const st = trimmed.match(/^#\s*nyxus-stage:\s*(dim|dpms|suspend|battery-dpms|battery-suspend)\b/);
                 if (st) { stage = st[1]; continue; }
                 if (trimmed === "" || trimmed.charAt(0) === "#") continue;
                 if (/^\}\s*(#.*)?$/.test(trimmed)) { commitListener(); continue; }
+                const btm = trimmed.match(/^timeout\s*=\s*\$battery_(screen_off|sleep)\b/);
+                if (btm && !listenerManaged) {
+                    if (btm[1] === "screen_off") hasLegacyBatDpms = true;
+                    else hasLegacyBatSleep = true;
+                    continue;
+                }
                 const tm = trimmed.match(/^timeout\s*=\s*(\d+)/);
                 if (tm) { timeout = parseInt(tm[1], 10); continue; }
                 const ot = trimmed.match(/^on-timeout\s*=\s*(.+)$/);
@@ -668,8 +702,8 @@ SetPage {
                 if (trimmed === "" || trimmed.charAt(0) === "#") continue;
                 const bv = trimmed.match(/^\$battery_(screen_off|sleep)\s*=\s*(\d+)/);
                 if (bv) {
-                    if (bv[1] === "sleep") batterySleep = parseInt(bv[2], 10);
-                    else batteryDpms = parseInt(bv[2], 10);
+                    if (bv[1] === "sleep") batterySleepVar = parseInt(bv[2], 10);
+                    else batteryDpmsVar = parseInt(bv[2], 10);
                     continue;
                 }
                 if (/^listener\s*\{\s*(#.*)?$/.test(trimmed)) {
@@ -691,9 +725,10 @@ SetPage {
         page.idleDimSecs = dimSecs;
         page.idleDpmsSecs = dpmsSecs;
         page.idleSuspendSecs = suspendSecs;
-        // the timers count only while the listener that uses them is still there (the file says "delete the second listener")
-        page.batteryDpmsSecs = /^\s*timeout\s*=\s*\$battery_screen_off\b/m.test(text) ? batteryDpms : 0;
-        page.batterySleepSecs = /^\s*timeout\s*=\s*\$battery_sleep\b/m.test(text) ? batterySleep : 0;
+        page.idleBatteryManaged = managedHasBattery;
+        // Managed battery stages take ownership once migrated; otherwise read the legacy $battery_* listeners.
+        page.batteryDpmsSecs = managedHasBattery ? managedBatDpms : (hasLegacyBatDpms ? batteryDpmsVar : 0);
+        page.batterySleepSecs = managedHasBattery ? managedBatSleep : (hasLegacyBatSleep ? batterySleepVar : 0);
         page.idleUnmanagedDim = unmanagedDim;
         page.idleUnmanagedDpms = unmanagedDpms;
         page.idleUnmanagedSuspend = unmanagedSuspend;
@@ -704,7 +739,8 @@ SetPage {
             page.idleWant = null;
             const matched = (page.idleUnmanagedDim || w.dim === page.idleDimSecs)
                          && (page.idleUnmanagedDpms || w.dpms === page.idleDpmsSecs)
-                         && (page.idleUnmanagedSuspend || w.suspend === page.idleSuspendSecs);
+                         && (page.idleUnmanagedSuspend || w.suspend === page.idleSuspendSecs)
+                         && (!w.batteryManaged || (w.batteryDpms === page.batteryDpmsSecs && w.batterySleep === page.batterySleepSecs));
             if (!matched) {
                 page.idleNote = qsTr("Saved, but hypridle.conf still reports a different timer.");
                 page.idleNoteKind = "warn";
@@ -716,7 +752,9 @@ SetPage {
                 page.idleNoteKind = "ok";
             }
         } else if (!page.idleWriteError) {
-            if (hasHypridle && !running && (dimSecs > 0 || dpmsSecs > 0 || suspendSecs > 0)) {
+            const anyTimer = dimSecs > 0 || dpmsSecs > 0 || suspendSecs > 0
+                          || (!!page._hasBattery && (page.batteryDpmsSecs > 0 || page.batterySleepSecs > 0));
+            if (hasHypridle && !running && anyTimer) {
                 page.idleNote = qsTr("hypridle is not running right now, so these timers are paused until it starts.");
                 page.idleNoteKind = "warn";
             } else {
@@ -729,6 +767,7 @@ SetPage {
     function hypridleManagedBlock(v) {
         const restoreCmd = "sh -c 'd=\"${XDG_RUNTIME_DIR:-}\"; [ -d \"$d\" ] || exit 0; f=\"$d/nyxus-idle-dim\"; [ -f \"$f\" ] && [ ! -L \"$f\" ] && [ -r \"$f\" ] || exit 0; saved=$(cat \"$f\" 2>/dev/null); rm -f \"$f\"; case \"$saved\" in \"\"|*[!0-9]*) exit 0 ;; esac; [ \"$saved\" -gt 0 ] && command -v brightnessctl >/dev/null 2>&1 && brightnessctl -q -c backlight set \"$saved\"'";
         const dimCmd = "sh -c 'command -v brightnessctl >/dev/null 2>&1 || exit 0; d=\"${XDG_RUNTIME_DIR:-}\"; [ -d \"$d\" ] || exit 0; cur=$(brightnessctl -c backlight g 2>/dev/null) || exit 0; max=$(brightnessctl -c backlight m 2>/dev/null) || exit 0; [ \"$max\" -gt 0 ] 2>/dev/null || exit 0; floor=$((max * 5 / 100)); [ \"$floor\" -lt 1 ] && floor=1; cap=$((max * 20 / 100)); [ \"$cap\" -lt \"$floor\" ] && cap=$floor; tgt=$((cur / 2)); [ \"$tgt\" -gt \"$cap\" ] && tgt=$cap; [ \"$tgt\" -lt \"$floor\" ] && tgt=$floor; f=\"$d/nyxus-idle-dim\"; if [ \"$cur\" -gt \"$tgt\" ]; then [ -s \"$f\" ] || (umask 077 && printf \"%s\\n\" \"$cur\" > \"$f\"); brightnessctl -q -c backlight set \"$tgt\"; fi'";
+        const bat = !!v.batteryManaged;
         let out = "# ── NYXUS-IDLE-MANAGED:BEGIN ─────────────────────────────────────────\n"
                 + "# Managed by Settings → Power → \"While away\" (P0-6b).\n"
                 + "# Edits outside this block (general {}, custom listeners) are preserved.\n"
@@ -748,28 +787,61 @@ SetPage {
             out += "# Stage: dim (off)\n\n";
         }
         if (v.dpms > 0) {
+            const dpmsOnTimeout = bat
+                ? "sh -c '[ \"$(systemd-ac-power --verbose)\" != no ] || exit 0; hyprctl dispatch \"hl.dsp.dpms({action = \\\"off\\\"})\"; hyprctl dispatch dpms off'"
+                : "hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})' ; hyprctl dispatch dpms off";
             out += "# Stage: dpms (display power off; dual-form for Hyprland 0.57 Lua + legacy,\n"
                  + "# with idempotent backlight restore on resume so screen never wakes dim/black).\n"
                  + "listener {\n"
                  + "  # nyxus-stage: dpms\n"
                  + "  timeout    = " + v.dpms + "\n"
-                 + "  on-timeout = hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})' ; hyprctl dispatch dpms off\n"
+                 + "  on-timeout = " + dpmsOnTimeout + "\n"
                  + "  on-resume  = hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})' ; hyprctl dispatch dpms on ; " + restoreCmd + "\n"
                  + "}\n\n";
         } else {
             out += "# Stage: dpms (off)\n\n";
         }
         if (v.suspend > 0) {
+            const suspendOnTimeout = bat
+                ? "sh -c '[ \"$(systemd-ac-power --verbose)\" != no ] || exit 0; exec systemctl --no-ask-password suspend'"
+                : "systemctl suspend";
             out += "# Stage: suspend (opt-in; triggers general.before_sleep_cmd + inhibit_sleep = 3\n"
                  + "# so nyxus-lock-guard always locks the session before suspending).\n"
                  + "listener {\n"
                  + "  # nyxus-stage: suspend\n"
                  + "  timeout    = " + v.suspend + "\n"
-                 + "  on-timeout = systemctl suspend\n"
+                 + "  on-timeout = " + suspendOnTimeout + "\n"
                  + "}\n";
         } else {
             out += "# Stage: suspend (off by default while S04-09 hardware sleep verification is open;\n"
                  + "# enable in Settings → Power → \"While away\" → \"Sleep when idle\").\n";
+        }
+        if (bat) {
+            const batDpms = Math.max(0, Math.round(Number(v.batteryDpms) || 0));
+            const batSleep = Math.max(0, Math.round(Number(v.batterySleep) || 0));
+            out += "\n";
+            if (batDpms > 0) {
+                out += "# Stage: battery-dpms (on battery only; systemd-ac-power --verbose must report \"no\").\n"
+                     + "listener {\n"
+                     + "  # nyxus-stage: battery-dpms\n"
+                     + "  timeout    = " + batDpms + "\n"
+                     + "  on-timeout = sh -c '[ \"$(systemd-ac-power --verbose)\" = no ] || exit 0; hyprctl dispatch \"hl.dsp.dpms({action = \\\"off\\\"})\"; hyprctl dispatch dpms off'\n"
+                     + "  on-resume  = sh -c 'hyprctl monitors -j | grep -q \"\\\"dpmsStatus\\\": false\" || exit 0; hyprctl dispatch \"hl.dsp.dpms({action = \\\"on\\\"})\"; hyprctl dispatch dpms on' ; " + restoreCmd + "\n"
+                     + "}\n\n";
+            } else {
+                out += "# Stage: battery-dpms (off)\n\n";
+            }
+            if (batSleep > 0) {
+                out += "# Stage: battery-suspend (on battery only; systemd-ac-power --verbose must report \"no\",\n"
+                     + "# so a desktop or plugged-in machine never sleeps here; locks first via before_sleep_cmd).\n"
+                     + "listener {\n"
+                     + "  # nyxus-stage: battery-suspend\n"
+                     + "  timeout    = " + batSleep + "\n"
+                     + "  on-timeout = sh -c '[ \"$(systemd-ac-power --verbose)\" = no ] || exit 0; exec systemctl --no-ask-password suspend'\n"
+                     + "}\n";
+            } else {
+                out += "# Stage: battery-suspend (off)\n";
+            }
         }
         out += "# ── NYXUS-IDLE-MANAGED:END ───────────────────────────────────────────\n";
         return out;
@@ -781,10 +853,15 @@ SetPage {
         const s = Math.round(Number(secs));
         if (!isFinite(s) || s < 0 || s > 86400)
             return;
+        const manageBat = Sys.hasBattery || page.idleBatteryManaged
+                       || stage === "battery-dpms" || stage === "battery-suspend";
         const v = {
             dim: page.idleUnmanagedDim ? 0 : page.idleDimSecs,
             dpms: page.idleUnmanagedDpms ? 0 : page.idleDpmsSecs,
-            suspend: page.idleUnmanagedSuspend ? 0 : page.idleSuspendSecs
+            suspend: page.idleUnmanagedSuspend ? 0 : page.idleSuspendSecs,
+            batteryManaged: manageBat,
+            batteryDpms: manageBat ? page.batteryDpmsSecs : 0,
+            batterySleep: manageBat ? page.batterySleepSecs : 0
         };
         if (stage === "dim") {
             if (page.idleUnmanagedDim || v.dim === s) return;
@@ -795,6 +872,12 @@ SetPage {
         } else if (stage === "suspend") {
             if (page.idleUnmanagedSuspend || v.suspend === s) return;
             v.suspend = s;
+        } else if (stage === "battery-dpms") {
+            if (v.batteryDpms === s) return;
+            v.batteryDpms = s;
+        } else if (stage === "battery-suspend") {
+            if (v.batterySleep === s) return;
+            v.batterySleep = s;
         } else {
             return;
         }
@@ -815,7 +898,9 @@ SetPage {
         // Fixed script, no interpolated values. Atomically replaces only the
         // NYXUS-IDLE-MANAGED block inside ~/.config/hypr/hypridle.conf (or
         // appends it cleanly if absent, or creates a safe default general {}
-        // if no file exists yet), then reloads hypridle.
+        // if no file exists yet), stripping legacy unmanaged $battery_screen_off /
+        // $battery_sleep definitions & listeners only when migrating them into
+        // the managed block, then reloads hypridle.
         command: ["env", page.execPath, "sh", "-c",
             'set -e\n'
           + 'dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"\n'
@@ -825,20 +910,41 @@ SetPage {
           + 'tmp=$(mktemp "$dir/.hypridle-tmp.XXXXXX")\n'
           + 'trap \'rm -f "$blk" "$tmp"\' EXIT\n'
           + 'cat > "$blk"\n'
+          + 'strip_bat=0\n'
+          + 'grep -qE \'^# Stage: battery-(dpms|suspend)\\b\' "$blk" && strip_bat=1 || true\n'
+          + 'filter_legacy() {\n'
+          + '  if [ "$strip_bat" -eq 0 ]; then cat; return; fi\n'
+          + '  awk \'\n'
+          + '    BEGIN { in_l = 0; is_bat = 0; buf = "" }\n'
+          + '    !in_l && /^[ \\t]*\\$battery_(screen_off|sleep)[ \\t]*=/ { next }\n'
+          + '    !in_l && /^[ \\t]*listener[ \\t]*\\{([ \\t]*(#.*)?)?$/ { in_l = 1; is_bat = 0; buf = $0 "\\n"; next }\n'
+          + '    in_l {\n'
+          + '      buf = buf $0 "\\n"\n'
+          + '      if ($0 ~ /^[ \\t]*timeout[ \\t]*=[ \\t]*\\$battery_(screen_off|sleep)([^A-Za-z0-9_]|$)/) is_bat = 1\n'
+          + '      if ($0 ~ /^[ \\t]*\\}[ \\t]*(#.*)?$/) {\n'
+          + '        if (!is_bat) printf "%s", buf\n'
+          + '        in_l = 0; is_bat = 0; buf = ""\n'
+          + '      }\n'
+          + '      next\n'
+          + '    }\n'
+          + '    { print }\n'
+          + '    END { if (in_l && !is_bat) printf "%s", buf }\n'
+          + '  \'\n'
+          + '}\n'
           + 'if [ -f "$cfg" ]; then\n'
           + '  bc=$(awk \'index($0, "NYXUS-IDLE-MANAGED:BEGIN") > 0 { n++ } END { print n + 0 }\' "$cfg")\n'
           + '  ec=$(awk \'index($0, "NYXUS-IDLE-MANAGED:END") > 0 { n++ } END { print n + 0 }\' "$cfg")\n'
           + '  if [ "$bc" -eq 0 ] && [ "$ec" -eq 0 ]; then\n'
-          + '    cat "$cfg" > "$tmp"\n'
+          + '    filter_legacy < "$cfg" > "$tmp"\n'
           + '    [ -s "$tmp" ] && printf \'\\n\' >> "$tmp"\n'
           + '    cat "$blk" >> "$tmp"\n'
           + '  elif [ "$bc" -eq 1 ] && [ "$ec" -eq 1 ]; then\n'
           + '    bl=$(awk \'index($0, "NYXUS-IDLE-MANAGED:BEGIN") > 0 { print NR; exit }\' "$cfg")\n'
           + '    el=$(awk \'index($0, "NYXUS-IDLE-MANAGED:END") > 0 { print NR; exit }\' "$cfg")\n'
           + '    [ "$bl" -lt "$el" ] || { echo "malformed managed markers" >&2; exit 4; }\n'
-          + '    awk -v bl="$bl" \'NR < bl { print }\' "$cfg" > "$tmp"\n'
+          + '    awk -v bl="$bl" \'NR < bl { print }\' "$cfg" | filter_legacy > "$tmp"\n'
           + '    cat "$blk" >> "$tmp"\n'
-          + '    awk -v el="$el" \'NR > el { print }\' "$cfg" >> "$tmp"\n'
+          + '    awk -v el="$el" \'NR > el { print }\' "$cfg" | filter_legacy >> "$tmp"\n'
           + '  else\n'
           + '    echo "malformed managed markers" >&2\n'
           + '    exit 4\n'
@@ -1065,7 +1171,7 @@ SetPage {
     Process {
         id: sleeper
         running: false
-        command: ["systemctl", "suspend"]
+        command: Sys.sleepCmd
         onExited: function (code) {
             page.sleepNote = code === 0 ? "" : qsTr("Sleep was refused (exit %1).").arg(code);
         }
@@ -1619,7 +1725,8 @@ SetPage {
         summary: hypridleWriter.running ? qsTr("Applying…")
                : page.idleNoteKind === "ok" ? qsTr("Applied")
                : (page.hasHypridle && page.hypridleRead && !page.hypridleRunning
-                  && (page.idleDimSecs > 0 || page.idleDpmsSecs > 0 || page.idleSuspendSecs > 0)
+                  && (page.idleDimSecs > 0 || page.idleDpmsSecs > 0 || page.idleSuspendSecs > 0
+                      || (Sys.hasBattery && (page.batteryDpmsSecs > 0 || page.batterySleepSecs > 0)))
                   ? qsTr("Paused") : "")
         summaryTone: page.idleNoteKind === "ok" ? "ok"
                    : (page.idleNoteKind === "warn" ? "warn" : "dim")
@@ -1682,6 +1789,25 @@ SetPage {
         }
 
         SetRow {
+            visible: Sys.hasBattery && page.hasHypridle && page.hypridleRead
+            icon: "battery"
+            title: qsTr("Screen off (on battery)")
+            sub: page.batteryDpmsSub
+
+            SetChoice {
+                id: batteryDpmsChoice
+                tone: page.tone
+                enabled: !hypridleWriter.running
+                value: String(page.batteryDpmsSecs)
+                options: page.idleOptions([0, 120, 300, 600, 900, 1200, 1800, 3600], page.batteryDpmsSecs)
+                onChosen: function (v) {
+                    batteryDpmsChoice.value = Qt.binding(function () { return String(page.batteryDpmsSecs); });
+                    page.setIdle("battery-dpms", parseInt(String(v), 10));
+                }
+            }
+        }
+
+        SetRow {
             visible: page.hasHypridle && page.hypridleRead
             icon: "sleep"
             title: qsTr("Sleep when idle")
@@ -1702,6 +1828,29 @@ SetPage {
                 onChosen: function (v) {
                     suspendChoice.value = Qt.binding(function () { return String(page.idleSuspendSecs); });
                     page.setIdle("suspend", parseInt(String(v), 10));
+                }
+            }
+        }
+
+        SetRow {
+            visible: Sys.hasBattery && page.hasHypridle && page.hypridleRead
+            icon: "battery"
+            title: qsTr("Sleep when idle (on battery)")
+            sub: page.batterySleepSub
+            available: page.sleepAllowed || page.batterySleepSecs > 0
+            unavailableReason: page.canSuspend === ""
+                               ? qsTr("Could not check whether sleep is allowed")
+                               : qsTr("The system does not allow sleep here (it said “%1”)").arg(page.canSuspend)
+
+            SetChoice {
+                id: batterySleepChoice
+                tone: page.tone
+                enabled: !hypridleWriter.running && (page.sleepAllowed || page.batterySleepSecs > 0)
+                value: String(page.batterySleepSecs)
+                options: page.idleOptions(page.sleepAllowed ? [0, 120, 300, 600, 900, 1200, 1800, 3600] : [0], page.batterySleepSecs)
+                onChosen: function (v) {
+                    batterySleepChoice.value = Qt.binding(function () { return String(page.batterySleepSecs); });
+                    page.setIdle("battery-suspend", parseInt(String(v), 10));
                 }
             }
         }

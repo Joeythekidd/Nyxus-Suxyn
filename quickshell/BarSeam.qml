@@ -226,7 +226,24 @@ PanelWindow {
     // during creation while `visible` was bound to that same flag. Eligibility
     // is now owned by shell.qml's Variants model, before this PanelWindow
     // exists, so this window never writes an input to its own visible binding.
-    visible: true
+    //
+    // T-0330 (PRP-0576): the one time this window is taken down is when it is DEAD. The paint's stall watch
+    // (Swirl § A STALL NEVER LASTS BY ITSELF) has seen no frame of it for seconds, has opened it to updates and asked
+    // again, and the clock pixel on the same output is still being drawn. Then the surface is given up and made anew:
+    // off for 80 ms, on again. A new surface is a new window to the compositor and to Qt, with nothing left of
+    // whatever stopped the old one. The paint keeps its solver; it paints itself in again as it does after a lock.
+    // The watch spaces its calls (6 s, 12 s .. 5 min, by the wall clock), and a call during the 80 ms is dropped.
+    property bool _reviving: false
+    property int revived: 0
+    function revive() {
+        if (seam._reviving) return;
+        seam._reviving = true;
+        seam.revived++;
+        console.warn("BarSeam: the smoke's window showed no frame while its output was on; building it anew (" + seam.revived + ")");
+        reviveTimer.restart();
+    }
+    Timer { id: reviveTimer; interval: 80; repeat: false; onTriggered: seam._reviving = false }
+    visible: !seam._reviving
     WlrLayershell.layer: WlrLayer.Bottom
     WlrLayershell.namespace: "nyxus-bar-seam"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -364,7 +381,11 @@ PanelWindow {
         // qmllint enable uncreatable-type
         id: frameClock
         screen: seam.screen
-        visible: seam.visible && Prefs.swirlEnabled && seam.airOpen && paint._vs && paint._vsPeriod > 0 && paint._vsN >= 2
+        // T-0330: also while the paint's stall watch asks whether the output is on (`clockWanted`), on any panel and
+        // with any setting: the air off or the timer cadence must not keep the watch from its answer (without it a
+        // dead window is never built anew)
+        visible: seam.visible && Prefs.swirlEnabled
+                 && ((seam.airOpen && paint._vs && paint._vsPeriod > 0 && paint._vsN >= 2) || paint.clockWanted)
         anchors { left: true; bottom: true }
         implicitWidth: 1; implicitHeight: 1
         exclusionMode: ExclusionMode.Ignore
@@ -1104,6 +1125,8 @@ PanelWindow {
         // bar-fog-perf: out of sight = idle (see WHEN NOBODY CAN SEE THE BAR above)
         hold: seam.fogHeld
         stallGate: true
+        // T-0330: no frame of this window for seconds although its output is on -> a new window (see `revive` above)
+        onStallRebuild: seam.revive()
         // bar-fog-perf: the OPTIONAL resting rate, OFF by default (0 = always 72 Hz = the approved motion).
         // Measured (3 seeds, lab): at 48 Hz the fog keeps its brightness, colour and detail but moves ~22%
         // less (flow speed p50 46 -> 20 px/s) and rises ~5 px less, even with dye + current scaled per
@@ -1136,6 +1159,7 @@ PanelWindow {
         updatesWindow: seam
         clockItem: clockPixel
         atRest: seam.barStill
+        onGuestGone: if (!seam.nyxSpeaking) seam.nyxHere = false     // T-0352 § NYX'S EYES: she has gone, unload her
         // ── BLACK (BARSWIRL, owner order 2026-08-29) ────────────────────
         // "just black." Pinned to WIP-880's shadow treatment — the swirl is
         // pure black, #000000, read entirely as an OCCLUDER of the faint
@@ -1869,11 +1893,108 @@ PanelWindow {
         }
     }
 
+    // ── NYX'S EYES (T-0352) ─────────────────────────────────────────────────────────────────────────────────────
+    // While Hey Nyxus speaks, her eyes are in this bar's smoke: made of it, lit by her voice, and taken away by it
+    // when she stops (NyxBarEyes.qml says how). OFF unless `bar_nyx_eyes` is on (Prefs.barNyxEyes, default off; she
+    // is for v2.2 and no part of 2.1.1).
+    //
+    // WHAT THIS FILE HOLDS OF HER WHILE SHE IS AWAY: the four values below and an inactive Loader. No item of hers,
+    // no shader, no buffer, no timer; the Swirl has no guest and runs the passes it always ran. She is loaded by
+    // `nyxSpeak("1")` or `nyxPreview(...)` and unloaded on the Swirl's `guestGone`, which she sends once none of her
+    // passes changes anything any more. What is left of her in the dye by then is ordinary smoke.
+    //
+    // She needs the smoke: with the paint off, hidden behind the music view, or held (lock, a fullscreen window,
+    // away) there is nothing to make her of, and the calls answer why.
+    //
+    // The calls are in the `barseam` handler at the foot of this file and in docs/dev/IPC.md.
+    readonly property bool nyxOn: Prefs.barNyxEyes
+    property bool nyxHere: false          // her file is loaded
+    onNyxHereChanged: BarGeo.nyxHere = seam.nyxHere   // the bar keeps its smoke face up while she is in it (Bar.qml `_musicRaw`)
+    property bool nyxSpeaking: false
+    property real nyxLevel: 0             // her voice's loudness, 0..1 (nyxVoice)
+    property real nyxPreviewSecs: 0       // a preview's length, and a count that starts one (or, at 0 seconds, ends it)
+    property int nyxPreviewN: 0
+    // Where she is: the middle of the bar's widest stretch that is free of chrome when the bar has told us one that
+    // is wide enough for her, else about two thirds along. She is 237 px from wing tip to wing tip at the bar's size.
+    readonly property real nyxSize: Theme.chromeH / 56
+    readonly property real nyxX: (BarGeo.freeX1 - BarGeo.freeX0 >= 190 * nyxSize)
+                                 ? (BarGeo.freeX0 + BarGeo.freeX1) / 2 : seam.width * 0.69
+    function nyxWhyNot() {
+        return !seam.nyxOn ? "off" : !Prefs.swirlEnabled ? "no-smoke" : Bus.barMusicUp ? "music" : seam.fogHeld ? "held"
+             : !paint.running ? "asleep" : "";
+    }
+    function nyxSpeak(on) {
+        const why = seam.nyxWhyNot();
+        if (why === "off") return "off";
+        if (!on) { seam.nyxSpeaking = false; seam.nyxPreviewSecs = 0; seam.nyxPreviewN++; return "ok"; }
+        if (why !== "") return why;
+        seam.nyxPreviewSecs = 0; seam.nyxPreviewN++;
+        seam.nyxSpeaking = true; seam.nyxHere = true;
+        return "ok";
+    }
+    function nyxVoice(level) {
+        if (!seam.nyxOn) return "off";
+        const v = Number(level);
+        seam.nyxLevel = v > 0 ? Math.min(1, v) : 0;
+        return "ok";
+    }
+    function nyxPreview(secs) {
+        const why = seam.nyxWhyNot();
+        if (why !== "") return why;
+        const n = Math.max(1, Math.min(120, Number(secs) || 8));
+        seam.nyxPreviewSecs = n; seam.nyxPreviewN++;
+        seam.nyxHere = true;
+        return "ok";
+    }
+    onNyxOnChanged: if (!seam.nyxOn) { seam.nyxSpeaking = false; seam.nyxLevel = 0; seam.nyxPreviewSecs = 0; seam.nyxHere = false; }
+    Loader {
+        id: nyxEyes
+        parent: paint
+        anchors.fill: parent
+        active: seam.nyxOn && seam.nyxHere
+        source: active ? Qt.resolvedUrl("NyxBarEyes.qml") : ""
+    }
+    // What she is told. Idle while she is away (`when`), and by name, since her file is loaded by its address.
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "cx"; value: seam.nyxX }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "cy"; value: paint.height - Theme.paintH + Theme.chromeH * 0.60 }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "size"; value: seam.nyxSize }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "speaking"; value: seam.nyxSpeaking }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "level"; value: seam.nyxLevel }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "previewSecs"; value: seam.nyxPreviewSecs }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "previewN"; value: seam.nyxPreviewN }
+    Binding { target: nyxEyes.item; when: nyxEyes.item !== null; property: "swirl"; value: paint }
+
     // Live diagnosis of the bar paint (bar-live-fix 2026-11-30). The harness has no layer shell, so the
     // real window/solver values can only be read here: `qs ipc call barseam state` / `deep`.
-    // Read-only on purpose: there is no setter (nothing in the shell writes paint properties live).
+    // `state` and `deep` are read-only on purpose: there is no setter for the paint (nothing in the shell writes paint
+    // properties live). The `nyx…` calls below drive Nyx's eyes (§ NYX'S EYES) and touch nothing else.
     IpcHandler {
         target: "barseam"
+        // ── Nyx's eyes in the bar's smoke (T-0352). Every call answers "ok", or the reason nothing was done:
+        //    "off" (bar_nyx_eyes is off) · "no-smoke" (Living paint is off) · "music" (the music view covers the bar)
+        //    · "held" (locked, a fullscreen window, or away) · "asleep" (the smoke is not running).
+        // She is speaking ("1") or has stopped ("0"). On "1" she gathers out of the smoke; on "0" she lets go of it
+        // and it takes her away. Send "1" before the first sound if you can: she takes about a second to gather.
+        function nyxSpeak(on: string): string { return seam.nyxSpeak(on === "1" || on === "true" || on === "on"); }
+        // Her voice's loudness now, 0..1 (text, e.g. "0.42"): the light in her follows it. 15 to 60 calls a second
+        // while she speaks is right; it is smoothed here, so an uneven rate does not show. Ignored while she is away.
+        function nyxVoice(level: string): string { return seam.nyxVoice(level); }
+        // A look at her without Hey Nyxus: she speaks for `seconds` (1..120, default 8) in a cadence made here.
+        function nyxPreview(seconds: string): string { return seam.nyxPreview(seconds); }
+        // {"on":…,"here":…,"speaking":…,"level":…,"whyNot":…,"guest":…} and, while she is here, her own state.
+        // `guest` false is the proof that the bar is running its own passes and nothing of hers.
+        function nyxState(): string {
+            const e = nyxEyes.item;
+            const o = { on: seam.nyxOn, here: seam.nyxHere, speaking: seam.nyxSpeaking, level: seam.nyxLevel, whyNot: seam.nyxWhyNot(),
+                        x: Math.round(seam.nyxX), size: seam.nyxSize,
+                        guest: paint.guestVelOut !== null || paint.guestDyeOut !== null };
+            if (e) {
+                const her = {}, keys = ["form", "flow", "voice", "lids", "light", "leaving", "steps", "previewLeft"];
+                for (let i = 0; i < keys.length; i++) her[keys[i]] = e[keys[i]];
+                o.her = her;
+            }
+            return JSON.stringify(o);
+        }
         function state(): string {
             const p = paint, w = seam;
             const o = {
@@ -1892,7 +2013,11 @@ PanelWindow {
                                                            Prefs.barFogAwayPause, AwayWatch.away),
                         awayPause: Prefs.barFogAwayPause, away: AwayWatch.away, steps: p._stepCount,
                         still: w.barStill, resting: p._restOn, clockFrames: p._clkN, clockBad: p._clkBad,
-                        time: p.time, stalled: p._stalled },
+                        time: p.time, stalled: p._stalled,
+                        // T-0330: the stall watch. seamFrames must climb while the smoke moves.
+                        wants: p._wants, seamFrames: p._sw.n, seamBad: p._seamBad, seamMisses: p._seamMisses,
+                        updates: w.updatesEnabled, quiet: p._wdQuiet, retries: p.stallRetries,
+                        rebuilds: p.stallRebuilds, revived: w.revived },
                 sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
                        hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }
             };

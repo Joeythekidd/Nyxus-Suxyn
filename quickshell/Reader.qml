@@ -165,8 +165,8 @@ AppWindow {
         if (!win.isBook || win.totalChars <= 0 || flowView.ch < 0) return 0;
         var c = win.chapters[flowView.ch] || { chars: 0 };
         var p = ((win.chStart[flowView.ch] || 0) + flowView.chFrac * (c.chars || 0)) / win.totalChars;
-        // the last page of the last chapter is the end of the book
-        if (flowView.ch === win.chapters.length - 1 && flowView.paged && flowView.pageIdx + flowView.step >= flowView.pageCount) p = 1;
+        // the last page of the last chapter (paged) or the foot of the last chapter (scroll) is the end of the book
+        if (flowView.atFoot || (flowView.ch === win.chapters.length - 1 && flowView.paged && flowView.pageIdx + flowView.step >= flowView.pageCount)) p = 1;
         return Math.max(0, Math.min(1, p));
     }
     readonly property string timeLeft: {

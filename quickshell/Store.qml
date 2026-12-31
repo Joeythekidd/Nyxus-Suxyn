@@ -75,6 +75,7 @@ AppWindow {
     property var fwdStack: []            // Alt+→ / Forward: where Back came from (cleared by any new step)
     property string query: ""
     property var detailApp: null         // the app whose details page is open
+    property var pendingApp: null        // { id, fallback, hasFallback }: queued at("app:...") waiting for first catalog load
     property int lightboxAt: -1          // screenshot open full size, -1 = none
 
     // ── preferences (Settings ▸ Apps ▸ Store, and Sources here) ─────────
@@ -436,6 +437,7 @@ AppWindow {
     }
     // put a remembered place back on screen (Back / Forward), the details page included
     function restoreNav(t) {
+        win.pendingApp = null;
         win.lightboxAt = -1;
         win.browseKind = t.kind; win.browseId = t.id; win.browseLabel = t.label;
         win.setQuery(t.query || "", true);
@@ -452,6 +454,7 @@ AppWindow {
         win.ensure(win.page);
     }
     function go(p) {
+        win.pendingApp = null;
         if (win.page === p && !win.detailApp && p !== "browse") return;
         win.pushNav();
         win.detailApp = null;
@@ -461,6 +464,7 @@ AppWindow {
         win.ensure(p);
     }
     function browse(kind, id, label) {
+        win.pendingApp = null;
         win.pushNav();
         win.detailApp = null;
         win.setQuery("", true);
@@ -510,7 +514,8 @@ AppWindow {
     }
     function setQuery(q, quiet) {
         q = String(q || "");
-        if (win.query === q) return;
+        if (!quiet) win.pendingApp = null;
+        if (win.query === q && (quiet || !q.trim().length || (win.page === "search" && !win.detailApp))) return;
         var wasSearch = win.page === "search";
         // the back stack remembers where you were BEFORE the search, so it is
         // saved before the query changes
@@ -591,7 +596,11 @@ AppWindow {
         win.catalogLoading = true;
         win.runJson(["catalog"], function (j) {
             win.catalogLoading = false;
-            if (!j) { win.status = qsTr("The catalog could not be read."); return; }
+            if (!j) {
+                win.status = qsTr("The catalog could not be read.");
+                win.finishPendingApp();
+                return;
+            }
             win.keep("categories", j.categories || []);
             win.keep("featured", j.featured || []);
             win.keep("recommended", j.recommended || []);
@@ -604,7 +613,36 @@ AppWindow {
             win.mode = j.mode || "";
             if (j.lastChecked && !win.updChecked) win.updChecked = j.lastChecked;
             win.catalogLoaded = true;
+            win.finishPendingApp();
         });
+    }
+    function openAppTarget(spec) {
+        var bar = spec.indexOf("|");
+        var id = (bar >= 0 ? spec.substring(0, bar) : spec).trim();
+        var hasFallback = bar >= 0;
+        var fallback = hasFallback ? spec.substring(bar + 1).trim() : "";
+        if (!id.length) {
+            if (hasFallback && fallback.length) { win.setQuery(fallback); return "search"; }
+            return "unknown app";
+        }
+        var a = win.appIndex[id];
+        if (a) { win.openDetail(a); return "app"; }
+        if (!win.catalogLoaded) {
+            win.pendingApp = { id: id, fallback: fallback, hasFallback: hasFallback };
+            if (!win.catalogLoading) win.loadCatalog();
+            return "loading";
+        }
+        if (hasFallback && fallback.length) { win.setQuery(fallback); return "search"; }
+        return "unknown app";
+    }
+    function finishPendingApp() {
+        var p = win.pendingApp;
+        if (!p) return;
+        win.pendingApp = null;
+        if (!win.open) return;
+        var a = p.id.length ? win.appIndex[p.id] : null;
+        if (a) win.openDetail(a);
+        else if (p.hasFallback && p.fallback.length) win.setQuery(p.fallback);
     }
     function loadUpdates(manual) {
         if (win.updChecking) return;
@@ -737,6 +775,7 @@ AppWindow {
     // ══ details ═══════════════════════════════════════════════════════════
     function openDetail(a, src) {
         if (!a) return;
+        win.pendingApp = null;
         var cat = win.appIndex[a.id];
         var app = cat ? cat : a;
         win.pushNav();                       // detail -> detail (a dependency, a pick) is a step too
@@ -1472,14 +1511,17 @@ AppWindow {
     }
 
     // ══ lifecycle ═════════════════════════════════════════════════════════
-    onOpenChanged: if (open) {
-        win.detailApp = null;
-        win.page = win.landingId;
-        win.navStack = [];
-        win.fwdStack = [];
-        win.refresh();
-        win.ensure(win.page);
-        Qt.callLater(win.keepKeys);
+    onOpenChanged: {
+        win.pendingApp = null;
+        if (open) {
+            win.detailApp = null;
+            win.page = win.landingId;
+            win.navStack = [];
+            win.fwdStack = [];
+            win.refresh();
+            win.ensure(win.page);
+            Qt.callLater(win.keepKeys);
+        }
     }
     // the keyboard stays IN the Store: on open, and whenever a page change took away the focused item
     // (otherwise Tab would start at the title bar and Esc / Alt+← would not reach the Store)
@@ -1548,9 +1590,11 @@ AppWindow {
         function engage(): string { Bus.storeOpen = true; return "store"; }
         function at(section: string): string {
             Bus.storeOpen = true;
-            var s = String(section || "").trim().toLowerCase();
-            if (s.indexOf("search:") === 0) { win.setQuery(section.substring(7)); return "search"; }
-            if (s.indexOf("app:") === 0) { var a = win.appIndex[section.substring(4)]; if (a) win.openDetail(a); return a ? "app" : "unknown app"; }
+            win.pendingApp = null;
+            var raw = String(section || "").trim();
+            var s = raw.toLowerCase();
+            if (s.indexOf("search:") === 0) { win.setQuery(raw.substring(7)); return "search"; }
+            if (s.indexOf("app:") === 0) return win.openAppTarget(raw.substring(4));
             if (s === "featured" || s === "recommended" || s === "" ) s = "home";
             if (["home", "installed", "updates", "history", "sources"].indexOf(s) >= 0) { win.go(s); return s; }
             for (var i = 0; i < win.categories.length; i++)
@@ -1560,7 +1604,7 @@ AppWindow {
         }
         function dismiss(): string { Bus.storeOpen = false; return "hidden"; }
         function search(q: string): string { Bus.storeOpen = true; win.setQuery(q); return "search"; }
-        function openFile(path: string): string { Bus.storeOpen = true; win.requestLocal(path); return "file"; }
+        function openFile(path: string): string { Bus.storeOpen = true; win.pendingApp = null; win.requestLocal(path); return "file"; }
         function checkUpdates(): string { Bus.storeOpen = true; win.go("updates"); win.loadUpdates(true); return "checking"; }
         function askUpdateAll(): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; win.askUpdateGroup("all"); return ask.shown ? ask.title : "no-sheet"; }
         // m-19: harness verbs (ask*, answer, fix, key) answer only with developer_mode on (off by default).

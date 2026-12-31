@@ -21,7 +21,7 @@ Files land here:
 
 ## In Settings
 
-Open **Settings ▸ Phone**, pick your iPhone and press **Browse files**. The sheet opens on **Organize photos**.
+Open **Settings ▸ Phone** and press **Organize photos** (or **Organize…** under **Photos and videos**). Every phone has an Organize button — iPhone, Android phone, camera or memory card, and **Browse files** on an iPhone opens the same sheet too. The sheet opens on **Organize photos**.
 
 1. Your phone is shown on the left. It is scanned as soon as it is ready.
 2. **Into** shows where the copies go. **Change…** picks another folder, and the choice is remembered.
@@ -31,9 +31,6 @@ Open **Settings ▸ Phone**, pick your iPhone and press **Browse files**. The sh
 **Undo last import** is at the bottom left. It asks for a second click.
 
 **From a folder…** imports from any folder instead: a camera card, a mounted phone, or an old backup.
-
-It works for an iPhone, an Android phone, a camera and a memory card. **Organize…** on Settings > Phone opens the same sheet, also
-when no iPhone is there.
 
 ## Connecting an iPhone
 

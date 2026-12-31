@@ -1518,6 +1518,34 @@ AppWindow {
         }
     }
 
+    // T-0304: A VIEW IS BUILT WHEN IT IS LOOKED AT, OR AFTER THE WINDOW. The Overview stands with the window; the four others come in once it is there.
+    QtObject {
+        id: latePace
+        property int up: 0
+        property bool all: false
+        readonly property var host: win
+        readonly property int to: 4
+        readonly property int rank: 9
+        property Loader coming: null                // one at a time: several at once would hold the shell still
+        readonly property bool busy: latePace.coming !== null && latePace.coming.status === Loader.Loading
+        Component.onCompleted: AppPolicy.fill(latePace)
+    }
+    component Late: Loader {
+        id: late
+        property int place: 0                       // 0: only when it is asked for
+        property bool want: false
+        property bool asked: false                  // looked at once: it stays
+        property bool up: false                     // turns true only when the part is there to see it, so a sheet opens as it always did
+        readonly property int seedPass: 1           // MbPool: the part stands where this Loader stands
+        asynchronous: !late.want && !late.asked     // nobody waits for it: a little per frame; asked for: now
+        active: late.asked || (late.place > 0 && latePace.up >= late.place)
+        onStatusChanged: if (late.status === Loader.Loading) latePace.coming = late
+        onLoaded: late.up = late.want
+        onWantChanged: { if (late.want) late.asked = true; late.up = late.want && late.item !== null; }
+        Component.onCompleted: if (late.want) late.asked = true
+        function now() { late.asked = true; }       // whoever calls this can use the part in the next line
+    }
+
     // ── layout ────────────────────────────────────────────────────
     TapHandler {
         acceptedButtons: Qt.RightButton
@@ -2259,7 +2287,7 @@ AppWindow {
                 }
 
                 // ═══ HOURLY ═══
-                Flickable {
+                Late { place: 1; want: win.has && win.view === "hourly"; anchors.fill: parent; sourceComponent: Flickable {
                     id: hrFlick
                     visible: win.has && win.view === "hourly"
                     anchors.fill: parent
@@ -2359,10 +2387,10 @@ AppWindow {
                         }
                     }
                     ScrollRail { flick: hrFlick; visible: hrFlick.visible }
-                }
+                } }
 
                 // ═══ 10 DAYS ═══
-                Flickable {
+                Late { place: 2; want: win.has && win.view === "days"; anchors.fill: parent; sourceComponent: Flickable {
                     id: dyFlick
                     visible: win.has && win.view === "days"
                     anchors.fill: parent
@@ -2464,10 +2492,10 @@ AppWindow {
                         }
                     }
                     ScrollRail { flick: dyFlick; visible: dyFlick.visible }
-                }
+                } }
 
                 // ═══ RAIN ═══
-                Flickable {
+                Late { place: 3; want: win.has && win.view === "rain"; anchors.fill: parent; sourceComponent: Flickable {
                     id: rnFlick
                     visible: win.has && win.view === "rain"
                     anchors.fill: parent
@@ -2583,10 +2611,10 @@ AppWindow {
                         }
                     }
                     ScrollRail { flick: rnFlick; visible: rnFlick.visible }
-                }
+                } }
 
                 // ═══ DETAILS ═══
-                Flickable {
+                Late { place: 4; want: win.has && win.view === "details"; anchors.fill: parent; sourceComponent: Flickable {
                     id: dtFlick
                     visible: win.has && win.view === "details"
                     anchors.fill: parent
@@ -2781,7 +2809,7 @@ AppWindow {
                         Dim { text: win.status }
                     }
                     ScrollRail { flick: dtFlick; visible: dtFlick.visible }
-                }
+                } }
             }
         }
     }

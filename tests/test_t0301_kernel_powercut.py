@@ -94,7 +94,11 @@ case "$n $1" in
   "pkexec "*) echo "password" >> "$T301/calls"; exec "$@" ;;
   "pacman -U") echo "pacman $*" >> "$T301/calls"; [ ! -e "$T301/unpack-fails" ] || exit 1; exec "$T301/libexec/nyxus-updater-helper" install-bundle "${@: -2}" ;;
   "pacman-key --verify") echo "pacman-key $*" >> "$T301/calls"; [ ! -e "$T301/bad-signature" ] || exit 1 ;;
-  "pacman -Sp") echo "file://$T301/server/$2-$(sed -n "s/^$2 //p" "$T301/server/versions")-x86_64.pkg.tar.zst" ;;
+  "pacman -Sp") f="$2-$(sed -n "s/^$2 //p" "$T301/server/versions")-x86_64.pkg.tar.zst"           # as pacman does: what is downloaded has a file:// address
+    if [ -e "/var/cache/pacman/pkg/$f" ]; then echo "file:///var/cache/pacman/pkg/$f"; else echo "https://mirror.test/$f"; fi ;;
+  "curl "*) # AppArmor's rules for curl: it reads no file of the system
+    echo "curl ${@: -1}" >> "$T301/calls"; to=""; for a; do [ "$last" != -o ] || to="$a"; last="$a"; done
+    case "${@: -1}" in https://mirror.test/*) cp -- "$T301/server/${last##*/}" "$to" || exit 22 ;; *) echo "curl: (37) Could not open file" >&2; exit 37 ;; esac ;;
   "sudo "*|"systemctl "*|"snapper "*) echo "UNEXPECTED $n $*" >> "$T301/calls"; exit 1 ;;
 esac
 exit 0
@@ -113,7 +117,7 @@ class Updater(unittest.TestCase):
         (self.t / "mod").write_text(repr(MOD))
         self.calls_file = self.t / "calls"
         (self.t / "libexec/nyxus-updater-helper").write_text(HELPER)
-        for n in ("checkupdates", "pkexec", "pacman", "pacman-key", "sudo", "systemctl", "snapper"):
+        for n in ("checkupdates", "curl", "pkexec", "pacman", "pacman-key", "sudo", "systemctl", "snapper"):
             (self.t / "bin" / n).write_text(TOOL)
             (self.t / "bin" / n).chmod(0o755)
         (self.t / "libexec/nyxus-updater-helper").chmod(0o755)
@@ -255,6 +259,24 @@ class Updater(unittest.TestCase):
         self.download("linux", NEW["linux"], "server")
         self.run_it("--repair", "--yes")
         self.assertEqual(self.versions()["linux"], NEW["linux"])
+        self.assertEqual(sum(c.startswith("curl https://") for c in self.calls), 4, self.calls)          # kernel and headers, each with its signature
+
+    def test_repair_takes_the_new_kernel_that_is_downloaded_already(self):
+        """The first kernel update of a new installation: the old package was never in the download folder, the new one is."""
+        self.cut()
+        (self.t / "server/versions").write_text("linux %s\nlinux-headers %s\n" % (NEW["linux"], NEW["linux"]))
+        self.download("linux", NEW["linux"])
+        self.run_it("--repair", "--yes")
+        self.assertEqual(self.versions()["linux"], NEW["linux"])
+        self.assertFalse([c for c in self.calls if c.startswith("curl")], self.calls)
+        self.assertTrue(all("/var/cache/pacman/pkg/linux" in c for c in self.asked), self.asked)
+
+    def test_a_downloaded_kernel_without_its_signature_is_not_used(self):
+        self.cut()
+        (self.t / "server/versions").write_text("linux %s\nlinux-headers %s\n" % (NEW["linux"], NEW["linux"]))
+        self.download("linux", NEW["linux"], sig=False)
+        self.run_it("--repair", "--yes", rc=1)
+        self.assertEqual(self.asked, [])
 
     def test_a_package_without_a_signature_is_not_used(self):
         self.cut()

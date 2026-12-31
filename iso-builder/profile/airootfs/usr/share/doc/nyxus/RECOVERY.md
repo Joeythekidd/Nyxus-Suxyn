@@ -10,9 +10,10 @@ The two tools this page keeps pointing at:
   the passphrase. There is about one second for it, so press early, and restart
   to try again. (If a `grub>` prompt comes up instead, type `normal` and press
   Enter.) A computer installed from the 2.0 image shows the menu for 5 seconds
-  by itself. Once the first Nyxus update is in, a power cut during a kernel
-  update needs no menu: the machine starts another kernel, or the newest
-  restore point, without being asked.
+  by itself. A power cut during a kernel update needs no menu: the machine
+  starts another kernel, or the newest restore point, without being asked. (A
+  computer installed from the 2.1.0 image or an older one can do that once its
+  first Nyxus update is in.)
   Booting a snapshot from it is safe: the snapshot stays read-only and
   changes go to memory until the next restart.
   **`Nyxus Suxyn (recovery)`** holds three entries:

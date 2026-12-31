@@ -227,7 +227,7 @@ os.execv(sys.executable, [sys.executable, "-I", "-B", %r, *sys.argv[1:]])
         {"n": "livelike", "sh": "mv '%s/dead' '%s/alive'" % (room.st, room.st), "js": "win.love([%s.path], true)" % love, "hold": 900, "until": "win.jobsOn === 0", "get": "[win.lovedOf(%s), win.lovedRows.length]" % love},
         {"n": "search", "js": "win.go('search'); win.setQuery('harbour')", "until": "has('Harbour Lights and a Very Long Name') && has('Best match')", "most": 5000, "hold": 900, "size": "966x676", "get": TITLES, **pic("search-960")},
         {"n": "artist", "js": "win.findNamed(win.lib.artists, 'Lone Harbor').plays = 1; win.openArtist('Lone Harbor')", "hold": 900, "until": "true", "size": "986x676", "get": TITLES, **pic("artist-980")},
-        {"n": "care", "js": "win.go('care')", "hold": 900, "until": "win.care.total === 5"},
+        {"n": "care", "js": "win.go('care')", "hold": 900, "until": "win.care.total === 5 && has('Songs') && has('Length unknown')"},
         {"n": "lengths", "js": "win.go('home'); win.enriching = true", "hold": 900, "until": "true", "size": "986x676", "get": CUT},
         {"n": "sources", "js": "win.go('sources')", "hold": 900, "until": "true", "size": "1186x796", **pic("sources-1180")},
         {"n": "deck", "js": "win.enriching = false; win.go('songs'); win.playPaths([%s], 0, false)" % json.dumps(long), "until": "win.isPlaying && win.lenSec > 0", "hold": 900, "size": "1186x796", "get": SPOTS, **pic("deck-1180")},

@@ -1020,12 +1020,27 @@ def main() -> int:
         check(set(five) <= set(shown_names) and all((REPO / "hypr" / "walls" / f"{n}.png").is_file() for n in names),
               "every wallpaper the page names is in quickshell/wallpaper-set.list, and every picture on that list is in the tree", str(shown_names))
         # T-0113: the page counts the whole set, and the craft page shows the 4K ones by name (held in tests/test_show_page_craft.py)
-        count = {15: "fifteen", 16: "sixteen", 17: "seventeen", 18: "eighteen", 19: "nineteen", 20: "twenty"}.get(len(names), "?")
+        def _count_words(n: int) -> str:
+            ones = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                    "fifteen sixteen seventeen eighteen nineteen").split()
+            tens = ("", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+            if 0 <= n < 20:
+                return ones[n]
+            if 20 <= n < 100:
+                return tens[n // 10] if n % 10 == 0 else f"{tens[n // 10]}-{ones[n % 10]}"
+            return str(n)
+
+        n_walls = len(names)
+        count_word = _count_words(n_walls)
+        word_pat = re.escape(count_word).replace(r"\-", r"[-\s]")
+        count_pat = rf"(?:{n_walls}|{word_pat})"
+        come_hits = re.findall(rf"\b{count_pat} come with the system\b", text, flags=re.I)
+        all_come = re.findall(r"\b[A-Za-z0-9-]+ come with the system\b", text)
+        pic_hit = re.search(rf"\bThe {count_pat} wallpapers are in your Pictures folder\b", text, flags=re.I) is not None
         big = [n for n in names if image_size(REPO / "hypr" / "walls" / f"{n}.png") == (3840, 2400)]
-        check(text.count(f"{count.capitalize()} come with the system") == 2 and f"{count} come with the system" in text
-              and f"The {count} wallpapers are in your Pictures folder" in text and len(big) == 12 and "Twelve of them are 3840 by 2400" in text,
-              f"every place the page counts the wallpapers says {count}, twelve of them 3840 by 2400, as the set and the files have it",
-              f"{len(names)} in the set, {len(big)} at 3840x2400")
+        check(len(come_hits) == 3 and len(all_come) == 3 and pic_hit and len(big) == 12 and "Twelve of them are 3840 by 2400" in text,
+              f"every place the page counts the wallpapers says {count_word} ({n_walls}), twelve of them 3840 by 2400, as the set and the files have it",
+              f"{n_walls} in the set, {len(big)} at 3840x2400; page has {all_come!r}")
         check("wallpaper-set.list" in seed, "the album in Pictures is made from the same list (firstrun-io.py reads it)")
         check(not re.search(r'label: qsTr\("(ICE|CYAN)"\)', appearance) and 'label: qsTr("WHITE")' in appearance,
               "Settings labels the first accent WHITE, as the Appearance picture shows (T-0209)")

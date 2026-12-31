@@ -66,12 +66,14 @@ Singleton {
     readonly property int barH: 36          // the plate
     readonly property int gap: 6            // air between the plate and the window's top edge
     readonly property int inset: deco.barH + deco.gap
+    readonly property int tuckedMaxW: 260   // centred drag handle when a bar tucks over its window's top edge
+    readonly property int tuckedH: 24
     property int winRadius: 18              // the compositor's window corner radius, read from it (for the cut-outs)
     readonly property int minW: 200         // narrower than this is not a window anyone drags by a bar
     readonly property int minH: 90
 
     // Programs that draw their own title bar and that the toolkit judgement would get wrong.
-    readonly property var ownRx: /^(org\.quickshell|chromium(-browser)?|google-chrome.*|chrome-.*|brave-browser.*|vivaldi.*|microsoft-edge.*|opera.*|firefox.*|librewolf.*|zen.*|floorp.*|org\.mozilla\..*|thunderbird.*|betterbird.*|steam|steamwebhelper|discord|vesktop|slack|org\.telegram\.desktop|telegramdesktop|xdg-desktop-portal-.*|io\.nyxus\..*|dev\.nyxus\..*|app\.nyxus\..*|com\.nyxus\..*|nyxus[-.].*|org\.gnome\..*|wdisplays|network\.cycles\.wdisplays|hyprland-.*|hyprpolkitagent|org\.freedesktop\.impl\.portal\..*)$/
+    readonly property var ownRx: /^(org\.quickshell|chromium(-browser)?|google-chrome.*|chrome-.*|brave-browser.*|vivaldi.*|microsoft-edge.*|opera.*|firefox.*|librewolf.*|zen.*|floorp.*|org\.mozilla\..*|thunderbird.*|betterbird.*|steam|steamwebhelper|discord|vesktop|slack|com\.anthropic\.claude|claude-desktop|claude|antigravity|cursor|org\.telegram\.desktop|telegramdesktop|xdg-desktop-portal-.*|io\.nyxus\..*|dev\.nyxus\..*|app\.nyxus\..*|com\.nyxus\..*|nyxus[-.].*|org\.gnome\..*|wdisplays|network\.cycles\.wdisplays|hyprland-.*|hyprpolkitagent|org\.freedesktop\.impl\.portal\..*)$/
     // Programs that are bare whatever the toolkit says.
     readonly property var bareRx: /^(com\.mitchellh\.ghostty|ghostty|kitty|alacritty|foot(client)?|org\.wezfurlong\.wezterm|mpv|vlc|imv|scrcpy|blender|org\.blender\..*|libreoffice.*|soffice.*|gimp.*|org\.gimp\..*|org\.inkscape\..*|org\.kde\..*|bambustudio|bambu-studio|obsidian|spotify|signal|element)$/
 
@@ -219,11 +221,19 @@ Singleton {
         target: DesktopEntries
         function onApplicationsChanged() { deco._progCache = ({}); deco.rev++; deco.refresh(); }
     }
+    function plateInputRect(b) {
+        if (!b) return null;
+        if (!b.tucked) return { x: b.x, y: b.y, w: b.w, h: b.h };
+        const hw = Math.min(b.w, deco.tuckedMaxW);
+        const hh = Math.min(b.h, deco.tuckedH);
+        return { x: b.x + Math.round((b.w - hw) / 2), y: b.y, w: hw, h: hh };
+    }
     function _onScreen(w) {
-        if (w.mini || w.vis === false) return false;
-        for (var i = 0; i < WinCtl.mons.length; i++) {
-            var m = WinCtl.mons[i];
-            if (w.special ? (m.special !== "" && m.special === w.wsName) : (m.wsId === w.wsId)) return true;
+        if (!w || w.mini || w.vis === false) return false;
+        for (let i = 0; i < WinCtl.mons.length; i++) {
+            const m = WinCtl.mons[i];
+            if (w.special ? (m.special !== "" && m.special === w.wsName)
+                          : (m.wsId > 0 && w.wsId > 0 && m.wsId === w.wsId)) return true;
         }
         return false;
     }
@@ -249,7 +259,7 @@ Singleton {
         for (k in deco._roomed) if (!WinCtl.byAddr[k]) delete deco._roomed[k];
         // a full-screen window hides everything else on its desktop (and the bars' layer with it)
         var fsWs = {};
-        for (i = 0; i < wins.length; i++) if (wins[i].fs === 2 && !wins[i].mini) fsWs[wins[i].wsName] = true;
+        for (i = 0; i < wins.length; i++) if (wins[i].fs === 2 && !wins[i].mini && wins[i].vis !== false) fsWs[wins[i].wsName] = true;
         for (i = 0; i < wins.length; i++) {
             w = wins[i];
             if (!deco._onScreen(w) || w.w <= 0 || w.h <= 0) continue;
@@ -291,23 +301,26 @@ Singleton {
             items.push(it);
         }
         // what lies over each plate: every window (and its plate) higher in the stack
-        var rects = [];
+        let rects = [];
         for (i = 0; i < items.length; i++) {
-            var b = items[i].bar;
+            const b = items[i].bar;
             if (!b) continue;
-            var vis = [{ x: b.x, y: b.y, w: b.w, h: b.h }];
-            var mm = items[i].m;
+            // A tucked bar overlaps its own window's top edge: only the compact centred drag handle
+            // claims pointer input so the app's own top-left and top-right controls stay clickable.
+            const bRect = deco.plateInputRect(b);
+            let vis = [bRect];
+            const mm = items[i].m;
             // never over the taskbar's strip or off the screen
             vis = deco._clipTo(vis, mm.wx, mm.wy, mm.ww, mm.wh);
-            for (var j = i + 1; j < items.length; j++) {
-                var o = items[j];
-                var cut = { x: o.g.x, y: o.g.y, w: o.g.w, h: o.g.h, r: deco.winRadius };
-                if (deco._hits(cut, b)) { b.cuts.push(cut); vis = deco._minus(vis, cut); }
+            for (let j = i + 1; j < items.length; j++) {
+                const o = items[j];
+                const cut = { x: o.g.x, y: o.g.y, w: o.g.w, h: o.g.h, r: deco.winRadius };
+                if (deco._hits(cut, bRect)) { b.cuts.push(cut); vis = deco._minus(vis, cut); }
                 // (a higher plate is simply drawn over this one; only the pointer needs to know)
-                if (o.bar) vis = deco._minus(vis, { x: o.bar.x, y: o.bar.y, w: o.bar.w, h: o.bar.h });
+                if (o.bar) vis = deco._minus(vis, deco.plateInputRect(o.bar));
             }
             // a tucked plate sits over its own window's top edge: that part is not cut
-            for (var q = 0; q < vis.length; q++)
+            for (let q = 0; q < vis.length; q++)
                 if (vis[q].w >= 4 && vis[q].h >= 4)
                     rects.push({ mon: b.mon, x: vis[q].x, y: vis[q].y, w: vis[q].w, h: vis[q].h, address: b.address });
             out.push(b);

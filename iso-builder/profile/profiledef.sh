@@ -105,4 +105,7 @@ file_permissions=(
   # grub-mkconfig only runs executable /etc/grub.d scripts: without this the
   # installed system has no "Nyxus Suxyn (recovery)" boot-menu entries.
   ["/etc/grub.d/41_nyxus_recovery"]="0:0:755"
+  # The same for the part that passes over a cut-off kernel, and for the copy of it that the guard compares with.
+  ["/etc/grub.d/42_nyxus_kernel_guard"]="0:0:755"
+  ["/usr/lib/nyxus/42_nyxus_kernel_guard"]="0:0:755"
 )

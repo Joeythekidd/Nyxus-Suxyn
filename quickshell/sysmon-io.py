@@ -532,37 +532,97 @@ def _rd_text(p):
         return None
 
 
-def _intel_gpus(prev_rc6: dict, now_t: float, prev_t: float):
-    """Intel i915 GPUs from sysfs: busy % = time NOT in RC6 (the GPU's idle
-    power state) over the interval, plus actual/max frequency. A real ratio
-    from two counter reads; the first sample after open has no baseline and
-    reports None rather than a guess."""
+def _intel_engine_ns() -> dict:
+    """{PCI slot: {"client engine": ns / engines of that class}} for every i915/xe client
+    whose fdinfo we may read. That is this user's programs, the compositor and
+    the shell among them; a client shared by several fds counts once."""
+    out = {}
+    for n in os.listdir("/proc"):
+        if not n.isdigit():
+            continue
+        try:
+            ents = os.scandir(f"/proc/{n}/fd")
+        except OSError:
+            continue
+        with ents:
+            for e in ents:
+                try:
+                    if not os.readlink(e.path).startswith("/dev/dri/"):
+                        continue
+                    txt = Path(f"/proc/{n}/fdinfo/{e.name}").read_text()
+                except OSError:
+                    continue
+                f = {k.strip(): v.strip() for k, _, v in (ln.partition(":") for ln in txt.splitlines())}
+                slot, client = f.get("drm-pdev"), f.get("drm-client-id")
+                if f.get("drm-driver") not in ("i915", "xe") or not slot or not client:
+                    continue
+                row = out.setdefault(slot, {})
+                for k, v in f.items():
+                    if not k.startswith("drm-engine-") or k.startswith("drm-engine-capacity-"):
+                        continue
+                    eng = k[len("drm-engine-"):]
+                    try:
+                        cap = max(1, int(f.get("drm-engine-capacity-" + eng, "1").split()[0]))
+                        row[f"{client} {eng}"] = int(v.split()[0]) / cap
+                    except (ValueError, IndexError):
+                        continue
+    return out
+
+
+def _engine_busy(prev: dict, cur: dict, dt: float):
+    """Busy % of the busiest engine class between two readings of one GPU, or
+    None without a pair. A client that is new since then has no first reading
+    and is left out, not guessed."""
+    if not prev or not cur or dt < 0.2:
+        return None
+    tot = {}
+    for key, ns in cur.items():
+        if key in prev:
+            eng = key.split(" ", 1)[1]
+            tot[eng] = tot.get(eng, 0.0) + max(0.0, ns - prev[key])
+    if not tot:
+        return None
+    return round(min(100.0, max(tot.values()) / (dt * 1e9) * 100.0), 1)
+
+
+def _intel_gpus(prev_rc6: dict, now_t: float, prev_t: float, prev_eng=None):
+    """Intel GPUs: busy % = the time the busiest engine worked, from the
+    kernel's per-client engine counters (T-0326). It used to be the time NOT in
+    RC6, but that is how long the GPU was AWAKE: short, frequent frames keep it
+    awake and read as 100 % while the engines rest between them. That figure is
+    still here, under its own name, awakePct. Both need two readings; the first
+    sample after open says None rather than a guess."""
     out, rc6_now = [], {}
+    prev_eng, eng_now = prev_eng or {}, None
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
         gt = card / "gt" / "gt0"
         if _rd_text(card / "device" / "vendor") != "0x8086" or not gt.is_dir():
             continue
+        if eng_now is None:
+            eng_now = _intel_engine_ns()
+        slot = (card / "device").resolve().name
         rc6 = _rd_text(gt / "rc6_residency_ms")
         act = _rd_text(gt / "rps_act_freq_mhz")
         mx = _rd_text(gt / "rps_max_freq_mhz")
         rp0 = _rd_text(gt / "rps_RP0_freq_mhz")
-        busy = None
+        dt = now_t - prev_t
+        busy = _engine_busy(prev_eng.get(slot), eng_now.get(slot), dt)
         reason = None
+        if busy is None:
+            reason = ("waiting for a second engine reading" if eng_now.get(slot)
+                      else "no program here publishes its engine time")
+        awake = None
         if rc6 is not None and rc6.isdigit():
             rc6_now[card.name] = int(rc6)
             prev = prev_rc6.get(card.name)
-            dt_ms = (now_t - prev_t) * 1000.0
-            if prev is not None and dt_ms >= 200:
-                busy = round(max(0.0, min(100.0, 100.0 * (1.0 - (int(rc6) - prev) / dt_ms))), 1)
-            else:
-                reason = "waiting for a second RC6 reading"
-        else:
-            reason = "rc6_residency_ms is not readable"
+            if prev is not None and dt >= 0.2:
+                awake = round(max(0.0, min(100.0, 100.0 * (1.0 - (int(rc6) - prev) / (dt * 1000.0)))), 1)
         out.append({
             "present": True, "vendor": "intel", "id": card.name,
             "name": "Intel integrated graphics",
             "utilPct": busy, "utilReason": reason,
-            "utilNote": "time the GPU spent out of its RC6 idle state",
+            "utilNote": "time its busiest engine worked, for your own programs",
+            "awakePct": awake,
             "clockMhz": float(act) if act and act.isdigit() else None,
             "clockReason": None if act else "rps_act_freq_mhz not readable",
             "maxClockMhz": float(rp0 or mx) if (rp0 or mx or "").isdigit() else None,
@@ -573,7 +633,7 @@ def _intel_gpus(prev_rc6: dict, now_t: float, prev_t: float):
             "powerW": None, "powerReason": "package power is root-only (RAPL)",
             "asleep": False,
         })
-    return out, rc6_now
+    return out, rc6_now, eng_now or {}
 
 
 def _gpu() -> dict:
@@ -1099,7 +1159,8 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
     # GPUs: the discrete card (nvidia/amd) as `gpu`, every GPU in `gpus`.
     gpu = _gpu()
     prev_t = float(prev.get("t") or 0.0)
-    igpus, rc6_now = _intel_gpus(prev.get("rc6", {}) if prev_t else {}, now["t"], prev_t or now["t"])
+    igpus, rc6_now, eng_now = _intel_gpus(prev.get("rc6", {}) if prev_t else {}, now["t"], prev_t or now["t"],
+                                          prev.get("igpuEng", {}) if prev_t else {})
     gpus = ([gpu] if gpu.get("present") else []) + igpus
     if not gpu.get("present") and igpus:
         gpu = dict(igpus[0])
@@ -1122,6 +1183,7 @@ def _snapshot(want_procs: bool, cap: int = 160) -> dict:
         "net": save["net"],
         "disk": save["disk"],
         "rc6": rc6_now,
+        "igpuEng": eng_now,
         "raplUj": power.get("raplUj"),
         "procTicks": ({str(p): r["ticks"] for p, r in proc_rows.items()}
                       if want_procs else prev.get("procTicks", {})),

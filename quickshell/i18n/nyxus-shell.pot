@@ -10100,7 +10100,7 @@ msgstr ""
 msgctxt "Editor|"
 msgid ""
 "Start a new file, open one, or drop files here. The last crash copy failed, "
-"so unsaved text could NOT be kept safe."
+"so new unsaved text may not be kept safe."
 msgstr ""
 
 msgctxt "Editor|"
@@ -19291,6 +19291,10 @@ msgid "That did not work."
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Preferences couldn't be read."
+msgstr ""
+
+msgctxt "Mail|"
 msgid ""
 "The messages kept here can't be read right now. They were left as they are."
 msgstr ""
@@ -26357,6 +26361,15 @@ msgctxt "Notes|"
 msgid "Search"
 msgstr ""
 
+#, qt-format
+msgctxt "Notes|"
+msgid "Could not read your notes (exit code %1)."
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Could not read your notes (unexpected response)."
+msgstr ""
+
 msgctxt "Notes|"
 msgid "Untitled"
 msgstr ""
@@ -26928,6 +26941,10 @@ msgid "%1d ago"
 msgstr ""
 
 msgctxt "Notes|"
+msgid "Could not read your notes."
+msgstr ""
+
+msgctxt "Notes|"
 msgid "The note could not be made. Check that the disk is not full."
 msgstr ""
 
@@ -26981,6 +26998,22 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Note not saved"
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Previous note"
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid ""
+"“%1” could not be saved (%2). Check the disk space and reopen it to try "
+"again."
+msgstr ""
+
+#, qt-format
+msgctxt "Notes|"
+msgid "“%1” not saved"
 msgstr ""
 
 msgctxt "Notes|"
@@ -27040,6 +27073,10 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Nothing here yet."
+msgstr ""
+
+msgctxt "Notes|"
+msgid "Try again"
 msgstr ""
 
 msgctxt "Notes|"
@@ -27274,10 +27311,6 @@ msgstr ""
 
 msgctxt "Notes|"
 msgid "Pick a note, or press Ctrl+N for a new one."
-msgstr ""
-
-msgctxt "Notes|"
-msgid "Try again"
 msgstr ""
 
 msgctxt "Notes|"
@@ -34435,6 +34468,34 @@ msgid "See what is running, and end an app that is stuck."
 msgstr ""
 
 msgctxt "SecurityScreen|"
+msgid "Guardian is not running"
+msgstr ""
+
+#, qt-format
+msgctxt "SecurityScreen|"
+msgid "Guardian not running · %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SecurityScreen|"
+msgid "Guardian not running · %1 open"
+msgstr ""
+
+#, qt-format
+msgctxt "SecurityScreen|"
+msgid "Guardian · %1"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Guardian · Nothing new"
+msgstr ""
+
+#, qt-format
+msgctxt "SecurityScreen|"
+msgid "Guardian · %1 open"
+msgstr ""
+
+msgctxt "SecurityScreen|"
 msgid "Sleep"
 msgstr ""
 
@@ -34526,6 +34587,10 @@ msgstr ""
 
 msgctxt "SecurityScreen|"
 msgid "Cancel"
+msgstr ""
+
+msgctxt "SecurityScreen|"
+msgid "Open Security settings"
 msgstr ""
 
 msgctxt "SecurityScreen|"
@@ -54827,8 +54892,8 @@ msgstr ""
 #, qt-format
 msgctxt "SetPagePower|"
 msgid ""
-"Powers the display off after %1 idle, %2 on battery · any key or mouse move "
-"wakes it"
+"While plugged in, powers the display off after %1 idle · any key or mouse "
+"move wakes it"
 msgstr ""
 
 #, qt-format
@@ -54837,7 +54902,27 @@ msgid "Powers the display off after %1 idle · any key or mouse move wakes it"
 msgstr ""
 
 msgctxt "SetPagePower|"
+msgid "Off while plugged in · the display stays powered on"
+msgstr ""
+
+msgctxt "SetPagePower|"
 msgid "Off · the display stays powered on"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid ""
+"On battery, powers the display off after %1 idle · any key or mouse move "
+"wakes it"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off on battery · the display stays powered on"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "While plugged in, locks the screen and sleeps after %1 idle"
 msgstr ""
 
 #, qt-format
@@ -54851,7 +54936,21 @@ msgid "Off while plugged in · on battery it sleeps after %1 idle"
 msgstr ""
 
 msgctxt "SetPagePower|"
+msgid ""
+"Off while plugged in · stays awake until you close the lid or choose Sleep"
+msgstr ""
+
+msgctxt "SetPagePower|"
 msgid "Off · stays awake until you close the lid or choose Sleep"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "On battery, locks the screen and sleeps after %1 idle"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off on battery · stays awake until you close the lid or choose Sleep"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -55433,6 +55532,10 @@ msgid "Turn screen off"
 msgstr ""
 
 msgctxt "SetPagePower|"
+msgid "Screen off (on battery)"
+msgstr ""
+
+msgctxt "SetPagePower|"
 msgid "Sleep when idle"
 msgstr ""
 
@@ -55443,6 +55546,10 @@ msgstr ""
 #, qt-format
 msgctxt "SetPagePower|"
 msgid "The system does not allow sleep here (it said “%1”)"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Sleep when idle (on battery)"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -59255,6 +59362,158 @@ msgid "Could not read the SecureBoot variable"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
+msgid "The guardian is not running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "No open alerts"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "1 open alert"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 open alerts"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"The guardian did not answer or is not installed. Live watching is not active."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Asking nyxus-shieldd for live status and open alerts"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Live watching is stopped · %1 from an earlier look"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Live watching is stopped. Start nyxus-shieldd to watch for new listeners, "
+"startup changes, USB devices and downloads."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"No open alerts · watching listeners, startup files, USB devices and downloads"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "1 open alert waiting for your decision"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 open alerts waiting for your decision"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Open ports"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Startup files"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "USB devices"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Downloads"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Guardian"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 · disabled"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 · could not check (%2)"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 · could not check"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 · %2 checked"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 · ClamAV %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 · %2 known"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Critical"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Warning"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Notice"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Info"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "seen %1 times"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "while locked"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "ended"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Marked as yours. The guardian will not report it again."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Alert closed. Nothing was added to the allow list."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Could not allow this alert: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Could not close this alert: %1"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "The guardian did not answer in time."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
 msgid "Protection updated."
 msgstr ""
 
@@ -59844,6 +60103,62 @@ msgid "Privacy"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
+msgid "1 open · stopped"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 open · stopped"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "1 open"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 open"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Check watchers"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Watches for new listening programs, startup changes, new USB devices and "
+"suspicious downloads. It never deletes, blocks or changes anything by itself."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Refresh"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "This is mine"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Allowing…"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Seen"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Closing…"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
 msgid "At a glance"
 msgstr ""
 
@@ -60218,10 +60533,6 @@ msgid "Not running · scanning, definitions and the quarantine need it"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Not running"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Quick scan"
 msgstr ""
 
@@ -60382,10 +60693,6 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Kernel hardening"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Open ports"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -66409,9 +66716,10 @@ msgctxt "SetPageUpdates|"
 msgid ""
 "Two ways back, both shown before anything changes. Putting the earlier "
 "versions back reinstalls exactly the packages that changed, from copies "
-"already on this computer. The restore point puts back every system file that "
-"update changed. Work you did since is kept either way, and each one can "
-"itself be undone."
+"already on this computer. The restore point puts back the system files that "
+"update changed, while keeping your passwords, accounts, saved networks and "
+"program data. Work you did since is kept either way, and each one can itself "
+"be undone."
 msgstr ""
 
 msgctxt "SetPageUpdates|"
@@ -66572,7 +66880,12 @@ msgstr ""
 
 #, qt-format
 msgctxt "SetPageUpdates|"
-msgid "Every system file goes back to #%1, added packages included"
+msgid ""
+"System files changed by this update go back to #%1, added packages included"
+msgstr ""
+
+msgctxt "SetPageUpdates|"
+msgid "passwords, accounts, saved networks and program data stay"
 msgstr ""
 
 msgctxt "SetPageUpdates|"
@@ -78898,6 +79211,11 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "Replaced. The original is in the Trash."
+msgstr ""
+
+#, qt-format
+msgctxt "Viewer|"
+msgid "Saved “%1” (%2 × %3 px)"
 msgstr ""
 
 #, qt-format

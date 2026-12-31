@@ -176,6 +176,7 @@ AppWindow {
     // (at 860 x 560 three lines pressed the six rows of keys to 26 px and cut the lowest row).
     readonly property int heroPx: Math.max(38, Math.min(60, Math.round((win.width - 2 * Theme.s8) / 11), Math.round((win.height - 400) / 5)))
     readonly property int tapeMax: win.height >= 680 ? 3 : (win.height >= 620 ? 2 : 1)
+    readonly property bool shortWin: win.height < 620
     readonly property int displayH: (win.height >= 700 ? 120 : 104) + (win.heroPx - 38)
     readonly property int memH: 28
 
@@ -1350,7 +1351,8 @@ AppWindow {
                  : Theme.swaTextValue
             opacity: key.dim ? (Theme.rose ? 0.74 : 0.5) : 1
             font.family: Theme.swaNum; font.features: Theme.swaTnum
-            font.pixelSize: key.flat || key.role === "chip" ? Theme.tLabel : key.fontPx
+            font.pixelSize: key.flat || key.role === "chip" ? Theme.tLabel
+                          : Math.min(key.fontPx, Math.max(Theme.tLabel, Math.round(key.height * 0.68)))
             font.weight: key.prize || key.on ? Font.DemiBold : Font.Medium
             renderType: Theme.textCrisp
         }
@@ -1811,12 +1813,13 @@ AppWindow {
             // in the programmer's crowded page, and it folds away while the History panel has the keys' place.
             Item {
                 id: tapeRibbon
+                objectName: "tapeRibbon"
                 readonly property int rowH: 24
                 readonly property int rows: win.tapeOpen ? Math.min(win.tapeMax, win.tape.length) : 1
                 property real h: tapeRibbon.rows * tapeRibbon.rowH
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.round(tapeRibbon.h)
-                visible: display.visible && !win.prog && !win.panelOpen && win.tape.length > 0
+                visible: display.visible && !win.prog && !win.panelOpen && win.tape.length > 0 && !(win.mode === "scientific" && win.shortWin)
                 clip: true
                 Behavior on h { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
@@ -1913,16 +1916,29 @@ AppWindow {
             }
 
             // ── programmer: the four bases, then the word size ──────────────
+            // In a short window (< 620 px tall), fold the four base rows into one compact bar so the
+            // programmer keypad keeps readable keys instead of collapsing to ~8 px tall.
             Item {
                 id: baseBlock
+                objectName: "baseBlock"
                 readonly property int rowH: 24
                 readonly property int binH: 40
+                readonly property int compactH: Theme.instBtnH
+                readonly property var activeRow: {
+                    var rows = win.pgRows;
+                    for (var i = 0; i < rows.length; i++) if (rows[i].b === win.pgBase) return rows[i];
+                    return rows[0];
+                }
                 Layout.fillWidth: true
-                Layout.preferredHeight: 3 * baseBlock.rowH + baseBlock.binH + 3 * Theme.s2
+                Layout.preferredHeight: win.shortWin ? baseBlock.compactH : (3 * baseBlock.rowH + baseBlock.binH + 3 * Theme.s2)
                 visible: win.prog
+
                 Column {
+                    id: baseStack
+                    objectName: "baseStack"
                     anchors.fill: parent
                     spacing: Theme.s2
+                    visible: !win.shortWin
                     Repeater {
                         model: win.pgRows
                         delegate: Item {
@@ -1987,6 +2003,107 @@ AppWindow {
                                     { label: qsTr("Type in ") + brow.modelData.name, action: function () { win.pgSetBase(brow.modelData.b); } }),
                                     null, brow.modelData.name, 0, 0)
                             }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    id: baseCompact
+                    objectName: "baseCompact"
+                    anchors.fill: parent
+                    spacing: Theme.s3
+                    visible: win.shortWin
+
+                    Row {
+                        id: basePills
+                        objectName: "basePills"
+                        spacing: Theme.s2
+                        Layout.alignment: Qt.AlignVCenter
+                        Repeater {
+                            model: win.pgRows
+                            delegate: Item {
+                                id: bpill
+                                objectName: "basePill_" + bpill.modelData.name
+                                required property var modelData
+                                readonly property bool picked: bpill.modelData.b === win.pgBase
+                                width: Theme.up4(bpillText.implicitWidth + 2 * Theme.s3)
+                                height: baseBlock.compactH
+                                RoseFace {
+                                    bare: Theme.mxBleed; SwaPlate { point: false }
+                                    small: true; on: bpill.picked; hot: bpillHov.hovered; pressed: bpillTap.pressed
+                                    anchors.fill: parent
+                                    radius: Theme.r1
+                                    color: bpill.picked ? Theme.soften(Theme.swaWeave, 0.14) : Theme.soften(Theme.swaWashDim, 0.08)
+                                    border.width: win.faceBorder
+                                    border.color: bpill.picked ? Theme.swaWeave : Theme.soften(Theme.swaSeamInk, bpillHov.hovered ? Theme.aFocus : Theme.aRule)
+                                }
+                                Loader {
+                                    active: !Theme.rose; visible: active; anchors.fill: parent
+                                    sourceComponent: HoverWash { radius: Theme.r1; hovered: bpillHov.hovered; pressed: bpillTap.pressed }
+                                }
+                                Text {
+                                    id: bpillText
+                                    anchors.centerIn: parent
+                                    textFormat: Text.PlainText
+                                    text: bpill.modelData.name
+                                    color: bpill.picked ? Theme.swaWeaveGlow : Theme.swaTextSoft
+                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
+                                    font.pixelSize: Theme.tLabel
+                                    font.weight: bpill.picked ? Font.DemiBold : Font.Medium
+                                    font.letterSpacing: Theme.trackLabel * 0.5
+                                    renderType: Theme.textCrisp
+                                }
+                                HoverHandler { id: bpillHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { id: bpillTap; onTapped: win.pgSetBase(bpill.modelData.b) }
+                                TapHandler {
+                                    acceptedButtons: Qt.RightButton
+                                    onTapped: Menu.openAtPointer(win.pgMenu(
+                                        { label: qsTr("Type in ") + bpill.modelData.name, action: function () { win.pgSetBase(bpill.modelData.b); } }),
+                                        null, bpill.modelData.name, 0, 0)
+                                }
+                            }
+                        }
+                    }
+
+                    Item {
+                        id: baseActiveVal
+                        objectName: "baseActiveVal"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        RoseFace {
+                            asRow: true; on: true; rowLit: 0.25
+                            anchors.fill: parent
+                            radius: Theme.r1
+                            color: Theme.soften(Theme.swaWeave, 0.08)
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: bvalHov.hovered; pressed: bvalTap.pressed }
+                        }
+                        Text {
+                            id: baseActiveText
+                            objectName: "baseActiveText"
+                            anchors.left: parent.left; anchors.leftMargin: Theme.s4
+                            anchors.right: parent.right; anchors.rightMargin: Theme.s4
+                            anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
+                            text: baseBlock.activeRow ? baseBlock.activeRow.text.replace(/\n/g, " ") : ""
+                            color: Theme.swaTextValue
+                            font.family: Theme.swaNum
+                            font.pixelSize: baseBlock.activeRow && baseBlock.activeRow.b === 2 ? Theme.tCaption : Theme.tLabel + 1
+                            font.weight: Font.DemiBold
+                            font.features: ({ "tnum": 1 })
+                            horizontalAlignment: Text.AlignRight
+                            maximumLineCount: 1
+                            wrapMode: Text.NoWrap
+                            elide: Text.ElideLeft
+                            renderType: Theme.textCrisp
+                        }
+                        HoverHandler { id: bvalHov; cursorShape: Qt.PointingHandCursor }
+                        TapHandler {
+                            id: bvalTap
+                            onTapped: { if (baseBlock.activeRow) win.pgCopy(baseBlock.activeRow.b, false); }
+                        }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: Menu.openAtPointer(win.pgMenu(null), null, baseBlock.activeRow ? baseBlock.activeRow.name : "", 0, 0)
                         }
                     }
                 }
@@ -2055,6 +2172,7 @@ AppWindow {
 
                     KeyGrid {
                         id: sciGrid
+                        objectName: "sciGrid"
                         visible: keysArea.sci
                         width: parent.width
                         height: keysArea.sciH
@@ -2113,6 +2231,7 @@ AppWindow {
 
                     KeyGrid {
                         id: mainGrid
+                        objectName: "mainGrid"
                         y: keysArea.sci ? keysArea.sciH + Theme.s4 : quickGrid.height + win.keyGap
                         width: parent.width
                         height: parent.height - y
@@ -2170,6 +2289,7 @@ AppWindow {
                     }
                     KeyGrid {
                         id: progPad
+                        objectName: "progPad"
                         visible: !win.pgBits
                         y: bitwGrid.y + bitwGrid.height + win.keyGap
                         width: parent.width

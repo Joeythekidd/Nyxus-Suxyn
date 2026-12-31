@@ -28,11 +28,7 @@ SKIP_DIRS = ("archive/", "legacy/", "quickshell/archive/", "quickshell/tests/", 
              "ledger-src/", "REDESIGN/")
 # Known misses OUTSIDE this ticket's files, each with the proposal that carries it. A RATCHET: a listed pair must still
 # be unanswered (fix it -> drop the row, the test says so), and no new pair may join without a row here.
-KNOWN = {
-    ("toasts", "system"): "PRP-0055: nyxus-shell-supervisor's last-known-good toast calls "
-                          "`toasts system`; Toasts.qml (in Fable's T-0030) has no system(), so it always falls back to "
-                          "notify-send",
-}
+KNOWN = {}
 PASS = FAIL = 0
 
 TOKEN = r"[A-Za-z_][\w-]*"

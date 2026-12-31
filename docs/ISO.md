@@ -91,12 +91,13 @@ can turn it on afterwards with keys of your own, see
 
 ## Tested hardware
 
-Honestly: **two laptops, both the author's, plus one virtual machine.**
+Honestly: **three laptops, all the author's, plus one virtual machine.**
 
 | Machine | Result |
 |---|---|
-| A 15-inch gaming laptop: Ryzen 7 260, Radeon 780M and RTX 5050 Mobile, UEFI | The machine it is made on, in daily use |
-| A second laptop, with an Intel processor | The desktop runs on it (`docs/from-msi/` has three pictures of it, taken with an earlier look) |
+| A 15-inch gaming laptop: Ryzen 7 260, Radeon 780M, RTX 5050 Mobile, 24 GB RAM, UEFI | The machine it is made on, in daily use |
+| A second laptop: Intel Core i7-12700H, RTX 3060, 8 GB RAM | Runs the public 2.0.0 image with an encrypted disk (`docs/from-msi/` has three pictures of it, taken with an earlier look) |
+| A third laptop (budget Lenovo): Ryzen 3 7320U, Radeon 610M, 6 GB usable RAM | Runs a 2.1 test image with an encrypted disk (**Reduce motion** in Settings is recommended for the small integrated GPU) |
 | QEMU/KVM virtual machine (UEFI/OVMF, virtio-gpu) | Where each image is installed and started (see `iso-builder/RELEASE-NOTES.md`, "Known limitations") |
 
 Nothing else has been tried: no desktop PC, no older NVIDIA card, no handheld. If you

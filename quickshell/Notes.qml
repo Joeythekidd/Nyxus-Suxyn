@@ -51,8 +51,9 @@ AppWindow {
     // T-0269: the last reading of the notes gave nothing that can be used. The title says so and it is tried again; notes read
     // before stay, and with none there is nothing to show: that is not an empty notebook
     property bool indexBad: false
-    readonly property bool lost: win.indexBad && win.notes.length === 0
-    Timer { interval: 15000; repeat: true; running: win.indexBad && Bus.notesOpen; onTriggered: win.refresh() }
+    property string indexError: ""
+    readonly property bool lost: (win.indexBad || win.indexError.length > 0) && win.notes.length === 0
+    Timer { interval: 15000; repeat: true; running: (win.indexBad || win.indexError.length > 0) && Bus.notesOpen; onTriggered: win.refresh() }
     // notes last edited on each of the past seven days, today last (a note counts once, on the day of its latest edit)
     readonly property var weekCounts: {
         var out = [0, 0, 0, 0, 0, 0, 0], d0 = new Date(); d0.setHours(0, 0, 0, 0);
@@ -84,6 +85,11 @@ AppWindow {
     property bool dirty: false
     readonly property bool unsavedWork: win.dirty || win.recovering !== "" || win.opBusy || win.opQueue.length > 0   // AppSlot: never let go with words not yet in the file
     property string saveError: ""
+    property string saveErrorPath: ""      // which note path saveError belongs to (PRP-0552)
+    property string savingPath: ""         // which note path the in-flight noteFile.setText() belongs to
+    property string savingTitle: ""        // human-readable name of the note being saved
+    readonly property bool curSaveError: win.saveError.length > 0 && (win.saveErrorPath.length === 0 || win.saveErrorPath === win.selectedPath)
+    readonly property string otherSaveError: win.saveError.length > 0 && win.saveErrorPath.length > 0 && win.saveErrorPath !== win.selectedPath ? win.saveError : ""
     property string bakDone: ""
     property string pendingOpen: ""
     property int pendingLine: -1
@@ -194,7 +200,7 @@ AppWindow {
             out.push({ title: qsTr("Note"), note: qsTr("Locked"), big: size, sub: where });
         } else {
             out.push({ title: qsTr("Note"), big: NM.grouped(win.wordCount), unit: win.wordCount === 1 ? qsTr("word") : qsTr("words"),
-                       note: win.saveError.length ? qsTr("NOT SAVED") : "", level: win.saveError.length ? 2 : 0, keep: win.saveError.length > 0,
+                       note: win.curSaveError ? qsTr("NOT SAVED") : "", level: win.curSaveError ? 2 : 0, keep: win.curSaveError,
                        sub: NM.grouped(win.charCount) + " " + qsTr("characters") + join + NM.readText(win.wordCount) + " " + qsTr("read") });
             var p = win.liveProgress;
             if (p.total > 0) out.push({ title: qsTr("Tasks"), big: p.ratio, unit: p.complete ? qsTr("all done") : qsTr("done"), meter: p.frac,
@@ -341,8 +347,53 @@ AppWindow {
 
     function refresh() {
         listProc.got = false;
+        listProc.gotOut = false;
+        listProc.gotExit = false;
+        listProc.exitCode = 0;
+        listProc.rawOut = "";
         listProc.running = false;
         listProc.running = true;
+    }
+    function finishIndex() {
+        if (!listProc.gotOut || !listProc.gotExit) return;
+        if (listProc.exitCode === 15) return;
+        if (listProc.exitCode !== 0) {
+            win.indexBad = true;
+            win.indexError = qsTr("Could not read your notes (exit code %1).").arg(listProc.exitCode);
+            return;
+        }
+        var rows;
+        try {
+            rows = JSON.parse(listProc.rawOut);
+        } catch (e) {
+            win.indexBad = true;
+            win.indexError = qsTr("Could not read your notes (unexpected response).");
+            return;
+        }
+        if (!Array.isArray(rows)) {
+            win.indexBad = true;
+            win.indexError = qsTr("Could not read your notes (unexpected response).");
+            return;
+        }
+        for (var i = 0; i < rows.length; i++) NM.enrich(rows[i]);
+        listProc.got = true;
+        win.indexBad = false;
+        win.indexError = "";
+        win.notes = rows;
+        if (win.pendingOpen.length > 0) {
+            win.select(win.pendingOpen);
+            win.pendingOpen = "";
+            return;
+        }
+        if (win.selectedPath.length === 0 && rows.length > 0)
+            win.select(rows[0].path);
+    }
+    function noteLabelOf(path) {
+        for (var i = 0; i < win.notes.length; i++)
+            if (win.notes[i].path === path)
+                return String(win.notes[i].title || win.notes[i].name || "");
+        var parts = String(path || "").split("/");
+        return parts.length ? parts[parts.length - 1] : "";
     }
     function refreshSoon() { refreshTimer.restart(); }
 
@@ -378,6 +429,8 @@ AppWindow {
             flushRetry.restart();
             return;
         }
+        win.savingPath = win.selectedPath;
+        win.savingTitle = win.currentTitle.length > 0 ? win.currentTitle : win.noteLabelOf(win.selectedPath);
         noteFile.setText(editor.text);
         win.savedDraft = win.slotNote === win.selectedPath ? win.draftReady : "";
         win.diskSig = win.textSig(editor.text);
@@ -1749,35 +1802,29 @@ AppWindow {
     Process {
         id: listProc
         property bool got: false                 // this reading gave the notes
+        property bool gotOut: false
+        property bool gotExit: false
+        property int exitCode: 0
+        property string rawOut: ""
         running: false
         onRunningChanged: if (!listProc.running) listEnd.restart()
         command: ["python3", win.io(), "index"]
-        onExited: function (code) { if (code !== 0 && code !== 15) console.warn("[Notes] note index exited code " + code); }
+        onExited: function (code) {
+            listProc.exitCode = code;
+            listProc.gotExit = true;
+            if (code !== 0 && code !== 15) console.warn("[Notes] note index exited code " + code);
+            win.finishIndex();
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                var rows;
-                try {
-                    rows = JSON.parse(String(this.text));
-                } catch (e) {
-                    return;
-                }
-                if (!Array.isArray(rows)) return;
-                for (var i = 0; i < rows.length; i++) NM.enrich(rows[i]);
-                listProc.got = true;
-                win.indexBad = false;
-                win.notes = rows;
-                if (win.pendingOpen.length > 0) {
-                    win.select(win.pendingOpen);
-                    win.pendingOpen = "";
-                    return;
-                }
-                if (win.selectedPath.length === 0 && rows.length > 0)
-                    win.select(rows[0].path);
+                listProc.rawOut = String(this.text);
+                listProc.gotOut = true;
+                win.finishIndex();
             }
         }
     }
     // a reading that was stopped for a newer one is still running here, and that one tells
-    Timer { id: listEnd; interval: 400; onTriggered: if (!listProc.running && !listProc.got) win.indexBad = true }
+    Timer { id: listEnd; interval: 400; onTriggered: if (!listProc.running && !listProc.got) { win.indexBad = true; if (!win.indexError.length) win.indexError = qsTr("Could not read your notes."); } }
     Timer { id: refreshTimer; interval: 350; onTriggered: win.refresh() }
     Timer { id: flashTimer; interval: 6000; onTriggered: win.flash = "" }
     Timer { id: liveTimer; interval: 140; onTriggered: win.liveText = editor.text }
@@ -1958,7 +2005,13 @@ AppWindow {
             win.recomputeFind();
         }
         onSaved: {
-            win.saveError = "";
+            var donePath = win.savingPath;
+            win.savingPath = "";
+            win.savingTitle = "";
+            if (win.saveErrorPath.length === 0 || win.saveErrorPath === donePath || win.saveErrorPath === win.selectedPath) {
+                win.saveError = "";
+                win.saveErrorPath = "";
+            }
             if (win.trashAfterSave.length && win.trashAfterSave === win.selectedPath) Qt.callLater(win.startTrash);
             // empty the draft of the note that was just written. If the window has moved to another note meanwhile,
             // draftFile now points at THAT note's draft (maybe a crash draft not yet read): clear the saved one by path.
@@ -1972,17 +2025,34 @@ AppWindow {
             }
         }
         onSaveFailed: function (error) {
+            var failedPath = win.savingPath.length > 0 ? win.savingPath : win.selectedPath;
+            var failedName = win.savingTitle.length > 0 ? win.savingTitle : win.noteLabelOf(failedPath);
+            var sameNote = failedPath.length === 0 || failedPath === win.selectedPath;
+            win.savingPath = "";
+            win.savingTitle = "";
             win.trashAfterSave = "";
             win.trashing = false;
-            // The note is NOT on disk: keep it marked unsaved, keep retrying on the
-            // autosave timer, and say so in plain words.
-            win.dirty = true;
-            win.saveError = qsTr("This note could not be saved (%1). Your text is still in the window; nothing was lost. Check the disk space and try again.").arg(String(error));
-            // FileView takes the same words a second time for written already and answers nothing: they would count as saved, and be
-            // gone with the next reading. Reading the file anew, after this handler, makes it forget them; until then no save begins,
-            // also not the one of the page that loses the keys to the dialog: flushRetry tries again (T-0269)
-            if (win.selectedPath.length > 0 && win.loadedPath === win.selectedPath) { win.loading = true; Qt.callLater(noteFile.reload); }
-            ask.show({ title: qsTr("Note not saved"), body: win.saveError, choices: [], cancelLabel: qsTr("OK") }, null);
+            if (sameNote) {
+                // The note is NOT on disk: keep it marked unsaved, keep retrying on the
+                // autosave timer, and say so in plain words.
+                win.dirty = true;
+                win.saveErrorPath = failedPath;
+                win.saveError = qsTr("This note could not be saved (%1). Your text is still in the window; nothing was lost. Check the disk space and try again.").arg(String(error));
+                // FileView takes the same words a second time for written already and answers nothing: they would count as saved, and be
+                // gone with the next reading. Reading the file anew, after this handler, makes it forget them; until then no save begins,
+                // also not the one of the page that loses the keys to the dialog: flushRetry tries again (T-0269)
+                if (win.selectedPath.length > 0 && win.loadedPath === win.selectedPath) { win.loading = true; Qt.callLater(noteFile.reload); }
+                ask.show({ title: qsTr("Note not saved"), body: win.saveError, choices: [], cancelLabel: qsTr("OK") }, null);
+            } else {
+                // User already switched to another note before this save failed (PRP-0552):
+                // name the failed note in the banner/dialog and do NOT mark the newly opened note dirty or NOT SAVED.
+                var label = failedName.length > 0 ? failedName : qsTr("Previous note");
+                var msg = qsTr("“%1” could not be saved (%2). Check the disk space and reopen it to try again.").arg(label).arg(String(error));
+                win.saveErrorPath = failedPath;
+                win.saveError = msg;
+                win.say(msg);
+                ask.show({ title: qsTr("“%1” not saved").arg(label), body: msg, choices: [], cancelLabel: qsTr("OK") }, null);
+            }
         }
         onLoaded: {
             win.loading = true;
@@ -2683,6 +2753,25 @@ AppWindow {
                         wrapMode: Text.Wrap
                         renderType: Theme.textCrisp
                     }
+                    Text {
+                        visible: win.lost && win.indexError.length > 0
+                        width: parent.width
+                        textFormat: Text.PlainText
+                        text: win.indexError
+                        color: Theme.swaTextLabel
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption + 1
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        renderType: Theme.textCrisp
+                    }
+                    AppGhost {
+                        visible: win.lost
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        icon: "refresh"
+                        mark: qsTr("Try again")
+                        onTapped: win.refresh()
+                    }
                 }
             }
         }
@@ -2740,8 +2829,8 @@ AppWindow {
                           : qsTr("Pick a note, or press Ctrl+N")
                 status: win.selectedPath.length === 0 ? qsTr("Empty") : win.loadError.length ? qsTr("Can't be read")
                         : win.noteLocked ? qsTr("Locked")
-                        : (win.saveError.length ? qsTr("NOT SAVED") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved")))
-                level: win.loadError.length ? 2 : win.selectedPath.length === 0 || win.noteLocked ? -1 : (win.saveError.length ? 2 : (win.dirty ? 1 : 0))
+                        : (win.curSaveError ? qsTr("NOT SAVED") : (win.dirty ? qsTr("Unsaved") : qsTr("Saved")))
+                level: win.loadError.length ? 2 : win.selectedPath.length === 0 || win.noteLocked ? -1 : (win.curSaveError ? 2 : (win.dirty ? 1 : 0))
                 stats: (win.roomy && win.selectedPath.length > 0 && !win.covered) ? [
                     { label: qsTr("Words"), value: String(win.wordCount) },
                     { label: qsTr("Characters"), value: String(win.charCount) },
@@ -2823,7 +2912,7 @@ AppWindow {
                         readonly property int pickedWords: focusBar.picked.trim().length > 0 ? focusBar.picked.trim().split(/\s+/).length : 0
                         readonly property int words: focusBar.picked.length > 0 ? focusBar.pickedWords : win.wordCount
                         readonly property int chars: focusBar.picked.length > 0 ? focusBar.picked.length : win.charCount
-                        readonly property int level: win.saveError.length ? 2 : win.dirty ? 1 : 0      // 0 in the file · 1 not yet · 2 could not be written
+                        readonly property int level: win.curSaveError ? 2 : win.dirty ? 1 : 0      // 0 in the file · 1 not yet · 2 could not be written
                         Rectangle {
                             x: Theme.s5; y: focusBar.height - 1
                             width: focusBar.width - 2 * Theme.s5; height: 1
@@ -2929,8 +3018,8 @@ AppWindow {
                         Layout.rightMargin: Theme.s3
                         Layout.topMargin: Theme.s3
                         Layout.preferredHeight: recCol.implicitHeight + 2 * Theme.s4
-                        visible: win.recovered !== null || win.recoverFail.length > 0 || win.rescued.length > 0 || win.rescuedOpened > 0 || win.keepFail
-                        readonly property color tone: (win.recoverFail.length || (win.keepFail && win.recovered === null && win.rescued.length === 0 && win.rescuedOpened === 0)) ? Theme.swaDangerMi : Theme.swaWarnMi
+                        visible: win.recovered !== null || win.recoverFail.length > 0 || win.rescued.length > 0 || win.rescuedOpened > 0 || win.keepFail || win.otherSaveError.length > 0
+                        readonly property color tone: (win.otherSaveError.length > 0 || win.recoverFail.length || (win.keepFail && win.recovered === null && win.rescued.length === 0 && win.rescuedOpened === 0)) ? Theme.swaDangerMi : Theme.swaWarnMi
                         BoardFrame { anchors.fill: parent; pool: false; level: Qt.colorEqual(recBanner.tone, Theme.swaDangerMi) ? 2 : 1 }      // T-0218: the line in the state's own colour
                         SwaSlab { visible: !Theme.mxBleed; anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.swaElevated }
                         SmoothRect { visible: !Theme.mxBleed; property color swaInk: Theme.swaFill(recBanner.tone, Theme.gVeil); SwaPool {}
@@ -2950,7 +3039,9 @@ AppWindow {
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     textFormat: Text.PlainText
-                                    text: win.recoverFail.length
+                                    text: win.otherSaveError.length > 0
+                                          ? win.otherSaveError
+                                          : win.recoverFail.length
                                           ? qsTr("This note changed outside Notes after the shell closed, and your unsaved edit could not be saved as a note. Nothing was overwritten: the edit is still in %1.").arg(win.recoverFail)
                                           : win.recovered !== null
                                           ? qsTr("This note changed outside Notes after the shell closed. Nothing was overwritten: the note is shown as it is on disk now, and your unsaved edit was kept as a separate note, “%1”.").arg(win.recovered.title)
@@ -2994,7 +3085,7 @@ AppWindow {
                                             else { p = win.rescued[0].path; win.rescued = win.rescued.slice(1); win.rescuedOpened++; }
                                             win.select(p);
                                         } }
-                                Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; win.rescued = []; win.rescuedOpened = 0; win.keepFail = false; } }
+                                Ghost { mark: qsTr("Dismiss"); onTapped: { win.recovered = null; win.recoverFail = ""; win.rescued = []; win.rescuedOpened = 0; win.keepFail = false; if (win.otherSaveError.length) { win.saveError = ""; win.saveErrorPath = ""; } } }
                             }
                         }
                     }

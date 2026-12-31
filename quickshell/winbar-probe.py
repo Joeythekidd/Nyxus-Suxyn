@@ -21,7 +21,10 @@ runs when a window opens and exits; nothing polls):
                                                                 runs and that script's package, the app's
                                                                 private libraries and resource bundles):
                                                                 found -> own bar, not found -> bare
-        Qt, SDL, GLFW, Electron, anything else               -> bare
+        Qt, SDL, GLFW, anything else                         -> bare
+        Electron                                             -> own bar (except `code` with
+                                                                window.titleBarStyle = native and known
+                                                                bare apps like obsidian / spotify / signal / element)
 
 Prints one JSON object: {"bare": true|false, "why": "...", "toolkit": "...", "exe": "program name"}.
 (`exe` lets the shell find the app's icon and name when the window's class matches no desktop entry.)
@@ -141,6 +144,21 @@ def toolkit_of(maps_text, exe=""):
         return "libhandy"
     if has("libQt6Gui", "libQt5Gui", "libQt6WaylandClient", "libQt5WaylandClient"):
         return "qt"
+    # Electron / Chromium-shell apps link libgtk-3 on Linux for file dialogs and theming,
+    # so detect Electron before gtk4/gtk3.
+    exe_l = (exe or "").lower()
+    if (
+        "electron" in exe_l
+        or bool(re.search(r"/electron[0-9.-]*/|/(?:electron|app)\.asar\b", maps_text, re.I))
+        or (
+            has("libffmpeg")
+            and (
+                has("libnode")
+                or bool(re.search(r"/(?:chrome_100_percent\.pak|resources\.pak|v8_context_snapshot\.bin)\b", maps_text))
+            )
+        )
+    ):
+        return "electron"
     if has("libgtk-4"):
         return "gtk4"
     if has("libgtk-3"):
@@ -149,10 +167,6 @@ def toolkit_of(maps_text, exe=""):
         return "sdl"
     if has("libglfw"):
         return "glfw"
-    if has("libffmpeg") and ("electron" in exe or has("libnode")):
-        return "electron"
-    if "electron" in exe:
-        return "electron"
     if has("libwx_"):
         return "wx"
     return "other"
@@ -293,6 +307,10 @@ def ghostty_decoration(home):
     return val
 
 
+ELECTRON_OWN = frozenset(("com.anthropic.claude", "claude", "claude-desktop", "cursor", "antigravity"))
+ELECTRON_BARE = frozenset(("obsidian", "spotify", "signal", "element"))
+
+
 def judge_wayland(cls, toolkit, home, evidence=None, exe=""):
     c = (cls or "").lower()
     # by its class, or by the program itself: ghostty started with its own `class`, or without a session bus
@@ -316,6 +334,12 @@ def judge_wayland(cls, toolkit, home, evidence=None, exe=""):
         if style == "native":
             return True, "code: window.titleBarStyle = native"
         return False, "code: its own title bar"
+    if c in ELECTRON_OWN:
+        return False, "electron: draws its own title bar"
+    if c in ELECTRON_BARE:
+        return True, (toolkit or "electron") + ": bare electron app (no title bar of its own)"
+    if toolkit == "electron":
+        return False, "electron: draws its own title bar"
     if toolkit in ("libadwaita", "libhandy"):
         return False, toolkit + ": header-bar app"
     if toolkit in ("gtk3", "gtk4") and evidence:
@@ -388,8 +412,15 @@ def selftest():
     check("toolkit gtk3", toolkit_of(m("libgtk-3", "libgdk-3")), "gtk3")
     check("toolkit sdl", toolkit_of(m("libSDL2-2.0")), "sdl")
     check("toolkit electron", toolkit_of(m("libffmpeg"), "electron"), "electron")
+    check("toolkit electron over gtk3 (exe)", toolkit_of(m("libgtk-3", "libffmpeg"), "electron"), "electron")
+    check("toolkit electron over gtk3 (app.asar)", toolkit_of(m("libgtk-3", "libffmpeg") + "\n7f00-7f01 r--p 0 0:0 0 /opt/Claude/resources/app.asar", "claude-desktop"), "electron")
+    check("toolkit electron over gtk3 (pak)", toolkit_of(m("libgtk-3", "libffmpeg") + "\n7f00-7f01 r--p 0 0:0 0 /usr/share/antigravity/chrome_100_percent.pak", "antigravity"), "electron")
     check("toolkit other", toolkit_of(m("libc")), "other")
     check("wayland adwaita app", judge_wayland("org.gnome.Nautilus", "libadwaita", "/nonexistent")[0], False)
+    check("wayland claude desktop (electron)", judge_wayland("com.anthropic.Claude", "electron", "/nonexistent")[0], False)
+    check("wayland claude desktop (gtk3)", judge_wayland("com.anthropic.Claude", "gtk3", "/nonexistent")[0], False)
+    check("wayland electron csd app", judge_wayland("notion-app", "electron", "/nonexistent")[0], False)
+    check("wayland bare electron app", judge_wayland("obsidian", "electron", "/nonexistent")[0], True)
     check("wayland qt app", judge_wayland("vlc", "qt", "/nonexistent")[0], True)
     check("wayland plain gtk4", judge_wayland("b3.alpha", "gtk4", "/nonexistent")[0], True)
     check("wayland sdl", judge_wayland("scrcpy", "sdl", "/nonexistent")[0], True)

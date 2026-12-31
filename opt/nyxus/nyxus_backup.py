@@ -1100,7 +1100,7 @@ class BackupWindow(Adw.ApplicationWindow):
         if not HAS_HELPER:
             return (f"The privileged helper is missing.\n\n{HELPER} is not "
                     "installed, so this window cannot run snapshot commands.\n"
-                    "Reinstall the nyxus-scripts package to restore it.")
+                    "Run `nyxus-recover reinstall` to restore it.")
         return (f"Could not read the snapshot list.\n\n{self.list_error}\n\n"
                 "This usually means the authorisation prompt was dismissed. "
                 "Press F5 to try again.")

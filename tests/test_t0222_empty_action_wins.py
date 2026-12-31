@@ -45,6 +45,7 @@ for nm, css in (("state", state), ("button", btn)):
 ok(".nyx-empty-action" not in state and "nyx-error-copy" not in state,
    "no button rule is left in the lower sheet")
 ok(".nyx-empty-action:active" in btn, "the button has a pressed look of its own")
+ok(".nyx-error-copy:active" in btn, "the error dialog's copy button has a pressed look of its own")
 
 # ── the colour, rendered on the real updater ─────────────────────────────
 STUBS = {
@@ -128,5 +129,11 @@ if bright is not None:
     ok(bright >= 160, "the real updater's check mark renders near-white, not theme-crushed grey",
        "brightest glyph channel = %d (fault ≈ 68-120, approved ≥ 200; -1 = no render)" % bright)
 
-print("test_t0222_empty_action_wins: " + ("PASS" if not BAD else "FAIL %d" % len(BAD)))
-sys.exit(1 if BAD else 0)
+if BAD:
+    print("test_t0222_empty_action_wins: FAIL %d" % len(BAD))
+    sys.exit(1)
+if bright is None:
+    print("test_t0222_empty_action_wins: SKIP")
+    sys.exit(77)
+print("test_t0222_empty_action_wins: PASS")
+sys.exit(0)

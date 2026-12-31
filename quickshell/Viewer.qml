@@ -121,7 +121,7 @@ AppWindow {
     readonly property var nativeExts: [".png", ".jpg", ".jpeg", ".gif", ".bmp", ".svg", ".ico"]
     // size of the picture as it is drawn (a quarter turn swaps width and height)
     readonly property bool keysActive: keyHost.activeFocus
-    readonly property bool sheetFocus: trashSheet.activeFocus
+    readonly property bool sheetFocus: trashLate.activeFocus
     readonly property int winVis: keyHost.Window.window ? keyHost.Window.window.visibility : 0
     readonly property bool turned: win.rot === 90 || win.rot === 270
     readonly property real effW: win.turned ? win.imgH : win.imgW
@@ -157,7 +157,7 @@ AppWindow {
     readonly property bool isVideo: win.videoPath(win.current)
     readonly property bool curFav: !!win.pinfo.fav
     property alias photosLib: plib
-    readonly property var videoRef: videoItem
+    readonly property PhotosVideo videoRef: videoLate.item as PhotosVideo
     readonly property var showRef: show
     readonly property var libraryView: library
     PhotosLib {
@@ -456,7 +456,7 @@ AppWindow {
     function printPaths(paths) {
         var ps = (paths || []).filter(function (p) { return p && p.length && !win.videoPath(p) && !win.isArchivePath(p); });
         if (!ps.length) { win.say(qsTr("There is no picture to print (clips cannot be printed).")); return; }
-        prn.open({ kind: "photos", paths: ps, layout: ps.length > 12 ? "contact" : "full",
+        win.printer().open({ kind: "photos", paths: ps, layout: ps.length > 12 ? "contact" : "full",
                    title: ps.length === 1 ? String(ps[0]).split("/").pop() : qsTr("%1 pictures").arg(ps.length) });
     }
     function printPath(path) { win.printPaths([path]); }
@@ -704,14 +704,20 @@ AppWindow {
     readonly property string editSource: edetail.mainUrl !== "" ? edetail.mainUrl : win.shown
     // ── undo / redo of the edit session: every settled change (a pause after a drag or slider move) is one step ──
     readonly property string editSig: win.editing ? JSON.stringify(win.ed.snapshot(win.rot, win.flip)) : ""
+    property int editGen: 0               // PRP-0456: bumps on every edit/turn/mark/photo change while a save may run
+    property bool _keepingCurrent: false  // suppresses onCurrentChanged while shifting win.files/win.index for the same photo
     property var editHist: PhotosHistory.fresh("")
     property bool histBusy: false
     readonly property int undoDepth: win.editHist.undo.length
     readonly property int redoDepth: win.editHist.redo.length
     readonly property bool canUndo: win.editing && PhotosHistory.canUndo(win.editHist, win.editSig)
     readonly property bool canRedo: win.editing && PhotosHistory.canRedo(win.editHist)
+    function editSnapshot() { return JSON.stringify(win.ed.snapshot(win.rot, win.flip)); }
     function histClear() { histT.stop(); win.editHist = PhotosHistory.fresh(win.editSig); }
-    onEditSigChanged: { if (win.editing && !win.histBusy) histT.restart(); }
+    onEditSigChanged: { win.editGen++; if (win.editing && !win.histBusy) histT.restart(); }
+    onRotChanged: win.editGen++
+    onFlipChanged: win.editGen++
+    Connections { target: win.ed; function onMarkRevChanged() { win.editGen++; } }
     onEditingChanged: win.histClear()
     function histCommit() {
         histT.stop();
@@ -762,6 +768,12 @@ AppWindow {
         win.editBusy = true;
         win.saveSheetOn = false;
         var arg = how === "replace" ? "replace" : (how === "as" && String(name || "").length ? "as:" + name : "copy");
+        // PRP-0456: remember the target photo and edit revision at save start so completion never wipes
+        // active edits on another photo or newer edits made while a slow save is running.
+        editProc.savePath = win.current;
+        editProc.saveSig = win.editSnapshot();
+        editProc.saveGen = win.editGen;
+        editProc.saveMode = win.mode;
         // the edits go in on stdin: a long drawing is more than a command line may carry
         editProc.told = JSON.stringify(win.ed.ops(win.rot, win.flip)) + "\n";
         editProc.answered = false;
@@ -815,7 +827,7 @@ AppWindow {
             return false;                       // Esc with nothing selected: the window closes
         }
         // a clip on the stage: its own transport keys first
-        if (win.isVideo && win.mode === "view" && !ctrl && videoItem.key(key, mods)) return true;
+        if (win.isVideo && win.mode === "view" && !ctrl && win.videoRef && win.videoRef.key(key, mods)) return true;
         if (key === Qt.Key_Backspace) { win.backToLibrary(); return true; }
         if (key === Qt.Key_Period) { win.toggleFav(); return true; }
         if (key === Qt.Key_Backslash && win.editing) { win.peek = true; return true; }
@@ -1162,6 +1174,8 @@ AppWindow {
         else plib.pause();
     }
     onCurrentChanged: {
+        if (win._keepingCurrent) return;
+        win.editGen++;
         if (win.editing) win.histClear();
         win.poke();
         win.showCurrent();
@@ -1238,7 +1252,7 @@ AppWindow {
         }
         // show the "Move to the Trash?" sheet WITHOUT answering it (nothing is moved until its button
         // is pressed); `unask` puts it away again. Used to look at the dialog on the live shell.
-        function printstate(): string { return prn.state(); }
+        function printstate(): string { return win.printer().state(); }
         function ask(): string { win.askDelete(); return win.askTrash ? "asking" : "nothing to ask about"; }
         function unask(): string { win.askTrash = false; return "cancelled"; }
         // modes by name: view | edit | compare
@@ -1365,6 +1379,10 @@ AppWindow {
         id: editProc
         property string told: ""             // the edits, one line
         property bool answered: false        // the helper has said how it went (it always does, unless it was cut short)
+        property string savePath: ""         // photo path when saveEdit() started (PRP-0456)
+        property string saveSig: ""          // snapshot of edits/rot/flip at save start
+        property int saveGen: -1             // win.editGen at save start
+        property string saveMode: ""         // win.mode at save start
         running: false
         stdinEnabled: true
         command: ["python3", win.io(), "last"]
@@ -1376,31 +1394,82 @@ AppWindow {
                     var j = JSON.parse(String(this.text));
                     editProc.answered = true;
                     if (j.ok) {
-                        var orig = win.current;
-                        win.takeText();
-                        win.ed.reset();
-                        win.rot = 0;
-                        win.flip = "";
-                        win.mode = "view";
+                        var orig = editProc.savePath || win.current;
+                        var cur = win.current;
+                        var samePhoto = !win.libraryOn && cur === orig;
+                        var unchanged = samePhoto
+                                        && win.mode === editProc.saveMode
+                                        && win.editGen === editProc.saveGen
+                                        && win.editSnapshot() === editProc.saveSig
+                                        && !emark.pending
+                                        && emark.drag === ""
+                                        && !eret.drawing
+                                        && !win.ed.quadEdit;
                         if (j.mode !== "replace" && j.out) plib.link(j.out, orig);
                         if (j.mode === "replace") win.readAgain(orig, j.out);
-                        if (win.listMode === "library") {
-                            var f = win.files.slice(), at = f.indexOf(orig);
-                            if (j.mode === "replace") { if (j.out && at >= 0) f[at] = j.out; }
-                            else if (j.out) { f.splice(at + 1, 0, j.out); at = at + 1; }
-                            win.files = f;
-                            win.index = Math.max(0, at);
-                            win.newPicture();
-                            win.showCurrent();
-                            plib.reload();
+                        if (unchanged) {
+                            win.takeText();
+                            win.ed.reset();
+                            win.rot = 0;
+                            win.flip = "";
+                            win.histClear();
+                            win.mode = "view";
+                            if (win.listMode === "library") {
+                                var f = win.files.slice(), at = f.indexOf(orig);
+                                if (j.mode === "replace") { if (j.out && at >= 0) f[at] = j.out; }
+                                else if (j.out) { f.splice(at + 1, 0, j.out); at = at + 1; }
+                                win.files = f;
+                                win.index = Math.max(0, at);
+                                win.newPicture();
+                                win.showCurrent();
+                                plib.reload();
+                            } else {
+                                win.adopt(j.files, j.out);
+                                if (j.mode === "replace") { win.newPicture(); win.showCurrent(); }
+                            }
+                            win.takeKeys();
                         } else {
-                            win.adopt(j.files, j.out);
-                            if (j.mode === "replace") { win.newPicture(); win.showCurrent(); }
+                            // PRP-0456: user switched photos, went to library, or edited further while saving;
+                            // keep active edits/undo/mode untouched and only refresh the backing file list.
+                            if (win.listMode === "library") {
+                                var lf = win.files.slice(), lat = lf.indexOf(orig);
+                                if (lat >= 0) {
+                                    if (j.mode === "replace") { if (j.out) lf[lat] = j.out; }
+                                    else if (j.out) lf.splice(lat + 1, 0, j.out);
+                                    var keepLib = (samePhoto && j.mode === "replace" && j.out) ? j.out : cur;
+                                    var ci = lf.indexOf(keepLib);
+                                    win._keepingCurrent = ci >= 0;
+                                    try {
+                                        win.files = lf;
+                                        if (ci >= 0) win.index = ci;
+                                    } finally {
+                                        win._keepingCurrent = false;
+                                    }
+                                }
+                                plib.reload();
+                            } else if (!j.folder || win.folder === j.folder) {
+                                var keepFolder = (samePhoto && j.mode === "replace" && j.out) ? j.out : cur;
+                                var nf = j.files || [];
+                                var nci = keepFolder ? nf.indexOf(keepFolder) : -1;
+                                if (nci >= 0) {
+                                    win._keepingCurrent = true;
+                                    try {
+                                        win.files = nf;
+                                        win.index = nci;
+                                    } finally {
+                                        win._keepingCurrent = false;
+                                    }
+                                    win.loadThumbs();
+                                }
+                            }
                         }
-                        // a replaced original keeps its place; a copy opens
-                        win.say(j.mode === "replace" ? qsTr("Replaced. The original is in the Trash.")
-                                                     : qsTr("Saved “%1”").arg(j.name));
-                        win.takeKeys();
+                        // a replaced original keeps its place; a copy opens (when unchanged)
+                        var msg = j.mode === "replace"
+                            ? qsTr("Replaced. The original is in the Trash.")
+                            : (j.downscaled
+                                ? qsTr("Saved “%1” (%2 × %3 px)").arg(j.name).arg(j.width).arg(j.height)
+                                : qsTr("Saved “%1”").arg(j.name));
+                        win.say(msg);
                     } else
                         win.say(j.error || qsTr("The edited picture could not be saved."));
                 } catch (e) { if (editProc.answered) win.say(qsTr("The edited picture could not be saved.")); }
@@ -2479,7 +2548,7 @@ AppWindow {
                 PhotosNotice {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
-                    anchors.bottomMargin: (stripCap.visible ? stripCap.height + Theme.s4 : 0) + (videoItem.visible ? 60 : 0) + Theme.s5
+                    anchors.bottomMargin: (stripCap.visible ? stripCap.height + Theme.s4 : 0) + (videoLate.visible ? 60 : 0) + Theme.s5
                     text: win.notice
                     canUndo: !!win.noticeRun
                     onUndo: win.runNoticeUndo()
@@ -2521,17 +2590,15 @@ AppWindow {
                 }
 
                 // ── a clip ──
-                PhotosVideo {
-                    id: videoItem
+                Late { id: videoLate; want: win.isVideo; visible: win.isVideo && win.mode === "view"; anchors.fill: parent; sourceComponent: PhotosVideo {
                     anchors.fill: parent
-                    visible: win.isVideo && win.mode === "view"
                     source: win.isVideo ? win.current : ""
                     lib: plib
                     active: win.isVideo && win.open && !win.libraryOn && !show.running
                     chrome: win.chromeShown
                     footRoom: stripCap.visible ? stripCap.height + Theme.s4 : 0
                     onDoubleTapped: win.goFullscreen(!win.fullscreen)
-                }
+                } }
 
                 // the controls float over A AND B (a compare's split): one layer the width of both panes
                 Item {
@@ -3182,27 +3249,55 @@ AppWindow {
         }
     }
 
-    AppSheet {
-        id: trashSheet
-        shown: win.askTrash
+    // T-0304: THE CLOSED SHEETS COME IN AFTER THE WINDOW, and the clip player (a media engine and a sound output of its own) with the first clip.
+    // The keyboard sheet alone is 1,500 parts, and all of them were made before the first picture could be seen.
+    QtObject {
+        id: latePace
+        property int up: 0
+        property bool all: false
+        readonly property var host: win
+        readonly property int to: 6
+        readonly property int rank: 9
+        property Loader coming: null                // one at a time: several at once would hold the shell still
+        readonly property bool busy: latePace.coming !== null && latePace.coming.status === Loader.Loading
+        Component.onCompleted: AppPolicy.fill(latePace)
+    }
+    component Late: Loader {
+        id: late
+        property int place: 0                       // 0: only when it is asked for
+        property bool want: false
+        property bool asked: false                  // looked at once: it stays
+        property bool up: false                     // turns true only when the part is there to see it, so a sheet opens as it always did
+        readonly property int seedPass: 1           // MbPool: the part stands where this Loader stands
+        asynchronous: !late.want && !late.asked     // nobody waits for it: a little per frame; asked for: now
+        active: late.asked || (late.place > 0 && latePace.up >= late.place)
+        onStatusChanged: if (late.status === Loader.Loading) latePace.coming = late
+        onLoaded: late.up = late.want
+        onWantChanged: { if (late.want) late.asked = true; late.up = late.want && late.item !== null; }
+        Component.onCompleted: if (late.want) late.asked = true
+        function now() { late.asked = true; }       // whoever calls this can use the part in the next line
+    }
+    function printer(): PrintSheet { printLate.now(); return printLate.item as PrintSheet; }
+    Late { id: trashLate; place: 1; want: win.askTrash; anchors.fill: parent; z: 1000; sourceComponent: AppSheet {
+        shown: trashLate.up
         title: win.isVideo ? qsTr("Move this clip to Recently Deleted?") : qsTr("Move this picture to Recently Deleted?")
         body: qsTr("“%1” goes to the Trash. You can put it back from Recently Deleted.").arg(win.currentName)
         primaryText: qsTr("Move to Trash")
         onPrimary: win.trashCurrent()
         onCancelled: win.askTrash = false
         onClosed: win.takeKeys()
-    }
-    AppSheet {
-        shown: win.askManyTrash
+    } }
+    Late { id: manyLate; place: 2; want: win.askManyTrash; anchors.fill: parent; z: 1000; sourceComponent: AppSheet {
+        shown: manyLate.up
         title: qsTr("Move %1 pictures to the Trash?").arg(win.picks.length)
         body: qsTr("They will be moved to the Trash. You can put them back from there.")
         primaryText: qsTr("Move to Trash")
         onPrimary: { win.askManyTrash = false; win.trashPicks(); }
         onCancelled: win.askManyTrash = false
         onClosed: win.takeKeys()
-    }
-    AppSheet {
-        shown: win.discardOn
+    } }
+    Late { id: discardLate; place: 3; want: win.discardOn; anchors.fill: parent; z: 1000; sourceComponent: AppSheet {
+        shown: discardLate.up
         title: qsTr("Discard your changes?")
         body: qsTr("The picture has changes that are not saved. The original file has not been touched.")
         primaryText: qsTr("Discard")
@@ -3211,24 +3306,24 @@ AppWindow {
         onPrimary: win.discardAndGo()
         onCancelled: win.discardOn = false
         onClosed: win.takeKeys()
-    }
-    ViewerSaveSheet {
+    } }
+    Late { id: saveLate; place: 4; want: win.saveSheetOn; anchors.fill: parent; z: 1000; sourceComponent: ViewerSaveSheet {
         ed: win.ed
-        shown: win.saveSheetOn
+        shown: saveLate.up
         defaultName: win.saveName
         originalExt: win.extOf(win.currentName)
         onSaveCopy: function (name) { win.saveEdit("as", name); }
         onReplaceOriginal: win.saveEdit("replace", "")
         onCancelled: win.saveSheetOn = false
         onClosed: win.takeKeys()
-    }
-    ViewerHelp {
-        shown: win.helpOn
+    } }
+    Late { id: helpLate; place: 6; want: win.helpOn; anchors.fill: parent; z: 1000; sourceComponent: ViewerHelp {
+        shown: helpLate.up
         onCancelled: win.helpOn = false
         onClosed: win.takeKeys()
-    }
+    } }
 
-    PrintSheet { id: prn; anchors.fill: parent; z: 91
+    Late { id: printLate; place: 5; anchors.fill: parent; z: 91; sourceComponent: PrintSheet {
         onPrinted: function (m) { win.say(m); win.keysBack(); }
-        onCancelled: win.keysBack() }
+        onCancelled: win.keysBack() } }
 }

@@ -563,7 +563,7 @@ PanelWindow {
     // The bar's line is not a card: an everyday notice whose card left by itself is told there again.
     property var _away: ({})            // server id -> { why, summary, critical } of a card that left
     function _onLeft(remId, summary, critical, why) {
-        if (remId.indexOf("srv:") === 0 && why !== "moved")
+        if (remId.indexOf("srv:") === 0 && why !== "moved" && why !== "over")
             root._away[remId.slice(4)] = { why: why, summary: summary, critical: critical };
         if (why === "cap")
             root._forgetEnded();        // its notice may have been over while the card was still up
@@ -580,18 +580,39 @@ PanelWindow {
     }
     Connections { target: stack;     function onCardLeft(remId, summary, critical, why) { root._onLeft(remId, summary, critical, why); } }
     Connections { target: heroStack; function onCardLeft(remId, summary, critical, why) { root._onLeft(remId, summary, critical, why); } }
-    // Ended by its sender, or put away in the inbox: it waits no longer, and its number never comes again.
+    // Ended by its sender, or put away in the inbox: it waits no longer, any live toast card closes, and its number never comes again.
     Connections { target: Sys.notifications; ignoreUnknownSignals: true; function onValuesChanged() { root._forgetEnded(); } }
     function _forgetEnded() {
-        var ids = Object.keys(root._away);
-        if (ids.length === 0 || !Sys.notifications)
+        var model = Sys.notifications;
+        if (!model)
+            return;
+        var list = (model.values !== undefined && model.values !== null) ? model.values : model;
+        if (!list)
             return;
         var live = {};
-        Sys.notifications.values.forEach(function (n) { if (n) live[n.id] = true; });
-        ids.forEach(function (id) { if (!live[id]) delete root._away[id]; });
+        for (var i = 0; i < list.length; i++)
+            if (list[i])
+                live[String(list[i].id)] = true;
+        Object.keys(root._away).forEach(function (id) {
+            if (!live[id])
+                delete root._away[id];
+        });
+        var closed = false;
         [heroStack, stack].forEach(function (p) {
             p.uncap(function (c) { return c.remId.indexOf("srv:") === 0 && !live[c.remId.slice(4)]; });
+            for (var r = p.count - 1; r >= 0; r--) {
+                if (p.goneAt(r))
+                    continue;
+                var c = p.cardAt(r);
+                var rid = c && c.parent ? String(c.parent.remId || "") : "";
+                if (rid.indexOf("srv:") === 0 && !live[rid.slice(4)]) {
+                    p.closeKey(p.keyAt(r), "over");
+                    closed = true;
+                }
+            }
         });
+        if (closed)
+            root._alarmTell();
     }
     Connections {
         target: Sys
@@ -671,6 +692,8 @@ PanelWindow {
         for (var i = 0; i < w.length; i++)
             root._about(w[i].card.id, function () {
                 var c = w[i].card;
+                if (c.id > 0 && !root._lookup(c.summary, c.appName))
+                    return;
                 if (!w[i].crit && w[i].may && root.stagePassive(c.summary, c.appName, w[i].server)) {
                     root._staged = root._noted = { id: c.id, summary: c.summary, body: c.body, appName: c.appName };
                     Prefs.stageNote(c.appName, c.summary, c.body);
@@ -863,6 +886,11 @@ PanelWindow {
                 return "pushed";
             }
             Sys.notified(summary, body, "Demo");
+            return "pushed";
+        }
+        // PRP-0055: supervisor / shell system notices pushed directly as a corner toast card
+        function system(summary: string, body: string): string {
+            stack.push({ summary: summary, body: body, appName: "Nyxus", urgency: "normal", at: Date.now() });
             return "pushed";
         }
         function dismissAll(): string { stack.closeAllCards(); heroStack.closeAllCards(); return "closed"; }

@@ -541,6 +541,13 @@ AppWindow {
         for (var i = 0; i < tabsModel.count; i++) { var pn = stack.paneAt(i); if (pn) pn.backupNow(); }
         win.saveSession();
     }
+    function refreshBackupFailed() {
+        for (var i = 0; i < tabsModel.count; i++) {
+            var pn = stack.paneAt(i);
+            if (pn && pn.notKept) { win.backupFailed = true; return; }
+        }
+        win.backupFailed = false;
+    }
 
     // ══ TABS ════════════════════════════════════════════════════════════════════════════════════
     function addTab(row) {
@@ -784,6 +791,8 @@ AppWindow {
     // one slow pattern used to stop the whole shell; `then` runs when the matches are in.
     property int findSeq: 0
     property var findTab: null       // the tab the matches belong to
+    property string findText: ""     // exact document text the current matches were computed against (PRP-0290)
+    property string findSpec: ""     // query + flags the current matches were computed against (PRP-0290)
     WorkerScript {
         id: finder
         source: "file://" + Quickshell.shellPath("EditorFind.js")
@@ -810,15 +819,16 @@ AppWindow {
     Timer { id: finderSlow; interval: 400; onTriggered: finder.slow = true }
     function runFind(jump, then) {
         var c = win.cur, seq = ++win.findSeq;
-        if (!c) { win.matches = []; return; }
-        var re = win.findRe(), t = c.text(), out = [];
+        if (!c) { win.matches = []; win.findText = ""; win.findSpec = ""; return; }
+        var re = win.findRe(), t = c.text(), spec = win._findKey(), out = [];
         if (re && win.findRegex) {
-            if (win.findTab !== c) { win.matches = []; win.matchAt = -1; }
+            if (win.findTab !== c) { win.matches = []; win.matchAt = -1; win.findText = ""; win.findSpec = ""; }
             finder.ask({ id: seq, text: t, src: re.source, flags: re.flags, limit: 20000, ms: 1000, rep: null }, function (r) {
                 if (seq !== win.findSeq || c !== win.cur) return;       // asked again since, or another tab
+                if (c.text() !== t || win._findKey() !== spec) { win.dropMatches(c); return; }
                 for (var i = 0; i < r.at.length; i += 2) out.push([r.at[i], r.at[i + 1]]);
                 var keep = jump || then ? -1 : win.matchAt;             // searched again after an edit: stay on this match
-                win.found(c, out, jump, then);
+                win.found(c, out, jump, then, t, spec);
                 if (keep >= 0 && keep < out.length) win.matchAt = keep;
             });
             return;
@@ -830,20 +840,29 @@ AppWindow {
                 out.push([m.index, m.index + m[0].length]);
             }
         }
-        win.found(c, out, jump, then);
+        win.found(c, out, jump, then, t, spec);
     }
-    function found(c, out, jump, then) {
+    function found(c, out, jump, then, text, spec) {
         win.findTab = c;
+        win.findText = text !== undefined ? text : c.text();
+        win.findSpec = spec !== undefined ? spec : win._findKey();
         win.matches = out;
         win.matchAt = -1;
         c.paintMatches();
         if (jump && out.length) win.findNext(1, true);
         if (then) then();
     }
+    function _findKey() {
+        return (win.findCase ? "1" : "0") + (win.findWord ? "1" : "0") + (win.findRegex ? "1" : "0") + "\0" + win.findQuery;
+    }
+    function _matchesFresh(c) {
+        return !!(c && win.findTab === c && win.findSpec === win._findKey() && win.findText === c.text());
+    }
     function findNext(d, fromCaret) {
         var c = win.cur;
-        if (!c || !win.matches.length) {
-            if (c && win.findQuery.length) win.runFind(false, function () { if (win.matches.length) win.findNext(d, fromCaret); });
+        if (!c) return;
+        if (!win._matchesFresh(c) || !win.matches.length) {
+            if (win.findQuery.length) win.runFind(false, function () { if (win.matches.length) win.findNext(d, fromCaret); });
             return;
         }
         var pos = c.caret(), n = win.matches.length, k = -1;
@@ -855,10 +874,30 @@ AppWindow {
         c.paintMatches();
     }
     // The worker answers a little later. Until then the old places are wrong for the changed text: nothing may use them.
-    function dropMatches(c) { win.matches = []; win.matchAt = -1; c.paintMatches(); }
+    function dropMatches(c) { win.matches = []; win.matchAt = -1; win.findText = ""; win.findSpec = ""; c.paintMatches(); }
     function replaceOne() {
         var c = win.cur;
-        if (!c || c.readOnly || win.matchAt < 0 || win.matchAt >= win.matches.length) { win.findNext(1, true); return; }
+        if (!c || c.readOnly) return;
+        if (!win._matchesFresh(c)) {
+            if (win.findRegex) {
+                win.dropMatches(c);
+                win.findNext(1, true);
+                return;
+            }
+            var prevAt = win.matchAt;
+            win.runFind(false);
+            if (!win.matches.length) return;
+            var a0 = c.selStart(), b0 = c.selEnd(), picked = -1;
+            for (var k = 0; k < win.matches.length; k++)
+                if (win.matches[k][0] === a0 && win.matches[k][1] === b0) { picked = k; break; }
+            if (picked < 0 && prevAt >= 0) {
+                for (var k2 = 0; k2 < win.matches.length; k2++)
+                    if (win.matches[k2][0] >= a0) { picked = k2; break; }
+                if (picked < 0) picked = 0;
+            }
+            win.matchAt = picked;
+        }
+        if (win.matchAt < 0 || win.matchAt >= win.matches.length) { win.findNext(1, true); return; }
         var m = win.matches[win.matchAt];
         var rep = win.replaceText;
         if (win.findRegex) { var re = win.findRe(); var src = c.part(m[0], m[1]); rep = src.replace(new RegExp(re.source, re.flags.replace("g", "")), win.replaceText); }
@@ -873,8 +912,8 @@ AppWindow {
         var c = win.cur;
         if (!c || c.readOnly) return;
         var re = win.findRe();
-        if (!re || !win.findRegex && !win.matches.length) { win.say(qsTr("Nothing to replace.")); return; }
-        var n = win.matches.length, t = c.text();
+        if (!re) { win.say(qsTr("Nothing to replace.")); return; }
+        var t = c.text();
         if (win.findRegex) {
             finder.ask({ id: 0, text: t, src: re.source, flags: re.flags, limit: 20000, ms: 5000, rep: win.replaceText }, function (r) {
                 if (c !== win.cur || c.readOnly || c.text() !== t) { win.say(qsTr("The text changed, so nothing was replaced.")); return; }
@@ -888,6 +927,9 @@ AppWindow {
             });
             return;
         }
+        if (!win._matchesFresh(c)) win.runFind(false);
+        var n = win.matches.length;
+        if (!n) { win.say(qsTr("Nothing to replace.")); return; }
         var a = win.matches[0][0], b = win.matches[n - 1][1];
         var span = t.substring(a, b).replace(re, function () { return win.replaceText; });
         c.replaceRange(a, b, span);
@@ -903,7 +945,7 @@ AppWindow {
         if (s.length && s.length < 200 && s.indexOf("\n") < 0) { findField.text = s; win.findQuery = s; }
         Qt.callLater(function () { (replace && findField.text.length ? replField : findField).focusField(); findField.inputItem.selectAll(); win.runFind(false); });
     }
-    function closeFind() { win.findOn = false; win.replaceOn = false; win.findSeq++; win.matches = []; win.matchAt = -1; if (win.cur) { win.cur.paintMatches(); win.cur.takeFocus(); } }
+    function closeFind() { win.findOn = false; win.replaceOn = false; win.findSeq++; win.matches = []; win.matchAt = -1; win.findText = ""; win.findSpec = ""; if (win.cur) { win.cur.paintMatches(); win.cur.takeFocus(); } }
     function openGoto() { if (!win.cur) return; win.gotoOn = true; win.findOn = false; Qt.callLater(function () { gotoField.text = ""; gotoField.focusField(); }); }
     function doGoto(t) {
         var m = /^\s*(\d+)(?:\s*[:,]\s*(\d+))?\s*$/.exec(String(t || ""));
@@ -1598,7 +1640,7 @@ AppWindow {
                                 Text { textFormat: Text.PlainText;
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
-                                    text: win.backupFailed ? qsTr("Start a new file, open one, or drop files here. The last crash copy failed, so unsaved text could NOT be kept safe.")
+                                    text: win.backupFailed ? qsTr("Start a new file, open one, or drop files here. The last crash copy failed, so new unsaved text may not be kept safe.")
                                                            : qsTr("Start a new file, open one, or drop files here. Unsaved text is kept safe even when you close the window.")
                                     color: Theme.swaTextSoft
                                     font.family: Theme.fUi
@@ -2005,18 +2047,153 @@ AppWindow {
         // text, compared it with the one before and looked for every line break again (4 ms per MB), and every pause counted the
         // words in one go (110 ms per MB). Now a key costs the same in a long file as in an empty one: part() reads only what is
         // needed (5 µs a line), the line starts follow the change (follow), and what has to see all of it waits for a pause.
-        function text() { return edit.text; }                          // all of it, O(n): for what is done once (find, save, print)
-        function part(a, b) { return edit.getText(a, b); }             // the same characters as text().substring(a, b)
-        function charAt(p) { return p < 0 ? "" : edit.getText(p, p + 1); }
+        // Lossless preservation of characters Qt's QTextDocument::toPlainText() collapses to ASCII space / LF
+        // (U+00A0 NBSP -> ' ', U+2028 Line Separator -> '\n', U+2029 Paragraph Separator -> '\n') (PRP-0505).
+        // Empty for ordinary files so common editing pays zero extra work.
+        property var rawMarks: []            // [[pos, ch], ...] sorted ascending by UTF-16 offset
+        property bool hasRawMarks: false
+        property string rawPlain: ""         // exact plain-text view matching rawMarks (maintained only when hasRawMarks)
+        property bool rawPlainReady: false
+        property var rawLog: []              // [{ s, e, d, oldPlain, newPlain, oldMarks, newMarks }, ...]
+        property int rawCursor: 0            // applied prefix length in rawLog (0..rawLog.length)
+        property int undoDir: 0              // -1 during undo(), +1 during redo(), 0 otherwise
+        property bool rawSyncOnly: false     // true during one-shot rawPlain init after first mark insert in a plain file
+
+        function extractMarks(t) {
+            if (!t || !/[\u00a0\u2028\u2029]/.test(t)) return [];
+            const out = [];
+            for (let i = 0; i < t.length; i++) {
+                const c = t.charCodeAt(i);
+                if (c === 0x00a0 || c === 0x2028 || c === 0x2029) out.push([i, t.charAt(i)]);
+            }
+            return out;
+        }
+        function restoreMarks(plain, marks, base) {
+            if (!marks || !marks.length || !plain.length) return plain;
+            const start = base || 0, end = start + plain.length;
+            let lo = 0, hi = marks.length;
+            while (lo < hi) { const mid = (lo + hi) >> 1; if (marks[mid][0] < start) lo = mid + 1; else hi = mid; }
+            if (lo >= marks.length || marks[lo][0] >= end) return plain;
+            const out = [];
+            let last = 0;
+            for (let i = lo; i < marks.length && marks[i][0] < end; i++) {
+                const rel = marks[i][0] - start, ch = marks[i][1];
+                const expect = ch === "\u00a0" ? " " : "\n";
+                if (plain.charAt(rel) !== expect) continue;
+                out.push(plain.substring(last, rel), ch);
+                last = rel + 1;
+            }
+            if (!out.length) return plain;
+            out.push(plain.substring(last));
+            return out.join("");
+        }
+        function applyMarksStep(marks, s, e, d, add) {
+            const out = [], n = marks.length;
+            let i = 0;
+            while (i < n && marks[i][0] < s) { out.push(marks[i]); i++; }
+            while (i < n && marks[i][0] < e) i++;
+            for (let j = 0; j < add.length; j++) out.push([s + add[j][0], add[j][1]]);
+            while (i < n) { out.push([marks[i][0] + d, marks[i][1]]); i++; }
+            return out;
+        }
+        function recordEdit(s, e, d, insText) {
+            const add = insText ? pane.extractMarks(insText) : [];
+            if (!pane.hasRawMarks && !add.length) return false;
+            const wasHas = pane.hasRawMarks;
+            if (add.length) pane.hasRawMarks = true;
+            const cur = pane.rawMarks, out = [], removed = [], n = cur.length;
+            let i = 0;
+            while (i < n && cur[i][0] < s) { out.push(cur[i]); i++; }
+            while (i < n && cur[i][0] < e) { removed.push([cur[i][0] - s, cur[i][1]]); i++; }
+            for (let j = 0; j < add.length; j++) out.push([s + add[j][0], add[j][1]]);
+            while (i < n) { out.push([cur[i][0] + d, cur[i][1]]); i++; }
+            pane.rawMarks = out;
+
+            const newPlain = e + d > s ? edit.getText(s, e + d) : "";
+            let oldPlain = "";
+            if (wasHas && pane.rawPlainReady && s >= 0 && e >= s && e <= pane.rawPlain.length) {
+                oldPlain = pane.rawPlain.slice(s, e);
+                pane.rawPlain = pane.rawPlain.slice(0, s) + newPlain + pane.rawPlain.slice(e);
+            } else if (wasHas) {
+                pane.rawPlain = "";
+                pane.rawPlainReady = false;
+            }
+
+            if (pane.rawCursor < pane.rawLog.length)
+                pane.rawLog.length = pane.rawCursor;
+            const prev = pane.rawCursor > 0 ? pane.rawLog[pane.rawCursor - 1] : null;
+            // Match Qt 6 QTextDocument's single-line consecutive-insertion coalescing so Undo/Redo stays 1:1.
+            if (prev && prev.newPlain.length > 0 && prev.newPlain.indexOf("\n") < 0
+                    && s === e && s === prev.s + prev.newPlain.length
+                    && newPlain.length > 0 && newPlain.indexOf("\n") < 0) {
+                const off = prev.newPlain.length;
+                prev.d += d;
+                prev.newPlain += newPlain;
+                for (let k = 0; k < add.length; k++) prev.newMarks.push([off + add[k][0], add[k][1]]);
+            } else {
+                pane.rawLog.push({ s: s, e: e, d: d, oldPlain: oldPlain, newPlain: newPlain, oldMarks: removed, newMarks: add });
+                pane.rawCursor = pane.rawLog.length;
+                if (pane.rawLog.length > 2000) {
+                    const drop = pane.rawLog.length - 2000;
+                    pane.rawLog = pane.rawLog.slice(drop);
+                    pane.rawCursor = Math.max(0, pane.rawCursor - drop);
+                }
+            }
+            return !wasHas;
+        }
+        function applyHistory(t, dir) {
+            if (!pane.hasRawMarks) return;
+            let cur = pane.rawCursor, plain = pane.rawPlain, marks = pane.rawMarks.slice();
+            if (dir < 0 && pane.rawPlainReady && cur > 0) {
+                while (cur > 0) {
+                    const rec = pane.rawLog[cur - 1];
+                    const endPos = rec.s + rec.newPlain.length;
+                    if (endPos > plain.length || plain.slice(rec.s, endPos) !== rec.newPlain) break;
+                    plain = String(plain.slice(0, rec.s) + rec.oldPlain + plain.slice(endPos));
+                    marks = pane.applyMarksStep(marks, rec.s, endPos, -rec.d, rec.oldMarks);
+                    cur--;
+                    if (plain === t && (edit.canUndo || cur === 0)) {
+                        pane.rawCursor = cur; pane.rawMarks = marks; pane.rawPlain = t; pane.rawPlainReady = true;
+                        return;
+                    }
+                }
+            } else if (dir > 0 && pane.rawPlainReady && cur < pane.rawLog.length) {
+                while (cur < pane.rawLog.length) {
+                    const rec2 = pane.rawLog[cur];
+                    if (rec2.e > plain.length || plain.slice(rec2.s, rec2.e) !== rec2.oldPlain) break;
+                    plain = String(plain.slice(0, rec2.s) + rec2.newPlain + plain.slice(rec2.e));
+                    marks = pane.applyMarksStep(marks, rec2.s, rec2.e, rec2.d, rec2.newMarks);
+                    cur++;
+                    if (plain === t && (edit.canRedo || cur === pane.rawLog.length)) {
+                        pane.rawCursor = cur; pane.rawMarks = marks; pane.rawPlain = t; pane.rawPlainReady = true;
+                        return;
+                    }
+                }
+            }
+            // Fallback (e.g. non-undo rebuildLines or stepping past pre-mark plain edits): minimal plain diff only.
+            const old = pane.rawPlain;
+            if (!pane.rawPlainReady || old === t) { pane.rawPlain = t; pane.rawPlainReady = true; return; }
+            let pre = 0;
+            const n = Math.min(old.length, t.length);
+            while (pre < n && old.charCodeAt(pre) === t.charCodeAt(pre)) pre++;
+            let suf = 0;
+            while (suf < n - pre && old.charCodeAt(old.length - 1 - suf) === t.charCodeAt(t.length - 1 - suf)) suf++;
+            pane.rawMarks = pane.applyMarksStep(pane.rawMarks, pre, old.length - suf, t.length - old.length, []);
+            pane.rawPlain = t;
+            pane.rawPlainReady = true;
+        }
+        function text() { return pane.rawMarks.length ? pane.restoreMarks(edit.text, pane.rawMarks, 0) : edit.text; }
+        function part(a, b) { const s = edit.getText(a, b); return pane.rawMarks.length ? pane.restoreMarks(s, pane.rawMarks, a) : s; }
+        function charAt(p) { if (p < 0) return ""; const s = edit.getText(p, p + 1); return pane.rawMarks.length ? pane.restoreMarks(s, pane.rawMarks, p) : s; }
         function textLength() { return edit.length; }
         function caret() { return edit.cursorPosition; }
         function selStart() { return edit.selectionStart; }
         function selEnd() { return edit.selectionEnd; }
-        function selectedText() { return edit.selectedText; }
+        function selectedText() { const s = edit.selectedText; return pane.rawMarks.length ? pane.restoreMarks(s, pane.rawMarks, edit.selectionStart) : s; }
         function canUndo() { return edit.canUndo; }
         function canRedo() { return edit.canRedo; }
-        function undo() { pane.anywhere = true; edit.undo(); pane.anywhere = false; }
-        function redo() { pane.anywhere = true; edit.redo(); pane.anywhere = false; }
+        function undo() { if (pane.readOnly) return; pane.undoDir = -1; pane.anywhere = true; edit.undo(); pane.anywhere = false; pane.undoDir = 0; }
+        function redo() { if (pane.readOnly) return; pane.undoDir = 1; pane.anywhere = true; edit.redo(); pane.anywhere = false; pane.undoDir = 0; }
         function cut() { edit.cut(); }
         function copy() { edit.copy(); }
         function paste() { if (!pane.readOnly) edit.paste(); }
@@ -2057,13 +2234,22 @@ AppWindow {
             pane.loading = true;
             pane.copiedEdit = -1;
             if (t.length > win.largeFrom) pane.large = true;           // a crash copy does not say how long it is
+            pane.rawMarks = pane.extractMarks(t);
+            pane.hasRawMarks = pane.rawMarks.length > 0;
+            pane.rawLog = [];
+            pane.rawCursor = 0;
+            pane.undoDir = 0;
+            pane.rawSyncOnly = false;
             edit.text = t;
+            pane.rawPlain = pane.hasRawMarks ? edit.text : "";
+            pane.rawPlainReady = pane.hasRawMarks;
             pane.rebuildLines();
             pane.resetStates();
             pane.loading = false;
             if (dirtyNow) { pane.savedText = null; pane.dirty = true; } else { pane.savedText = t; pane.dirty = false; }
             pane.syncTab();
             edit.cursorPosition = 0; pane.wasAt = pane.wasAt2 = 0;
+            pane.wasSelA = pane.wasSelB = pane.wasSelA2 = pane.wasSelB2 = 0;
             flick.contentY = 0; flick.contentX = 0;
             pane.updateRows();
             pane.countSoon();
@@ -2363,7 +2549,7 @@ AppWindow {
                 return;
             }
             var meta = { encoding: pane.enc, bom: pane.bom, eol: pane.eol, mtime: isNew ? 0 : pane.mtime, force: isNew, check: !isNew, absent: !!absent };
-            var snapshot = edit.text;
+            var snapshot = pane.text();
             meta.len = snapshot.length;
             var stood = pane.stands;                                   // what the snapshot stood for when it left
             pane.saving = true;
@@ -2373,7 +2559,7 @@ AppWindow {
                 if (r.ok) {
                     pane.path = r.path; pane.title = r.name; pane.mtime = r.mtime; pane.untitled = false; pane.writable = true;
                     pane.savedText = snapshot;
-                    pane.dirty = edit.text !== snapshot;
+                    pane.dirty = pane.text() !== snapshot;
                     pane.fileSeen = true;                              // what the file holds now is exactly what left here
                     if (stood === "kept" && pane.keptOld.length) {
                         // the saved text descends from the old kept copy: only now may that copy go (R1, rule C)
@@ -2387,7 +2573,7 @@ AppWindow {
                     if (!pane.langPinned) { pane.lang = Syn.langFor(r.path, pane.lineText(0)); pane.resetStates(); pane.updateRows(); }
                     watch.path = r.path;
                     pane.syncTab();
-                    if (!pane.dirty) { win.runOp(["unbackup", pane.tid], function () { }); pane.backed = false; pane.copiedEdit = -1; }
+                    if (!pane.dirty) { win.runOp(["unbackup", pane.tid], function () { }); pane.backed = false; pane.copiedEdit = -1; pane.copyFailed = false; }
                     else pane.backupSoon();                            // typed or undone while it was saved: what is here now needs a copy of its own
                     win.say(qsTr("Saved “%1”").arg(r.name));
                     Quickshell.execDetached(NyxOpen.note(r.path));
@@ -2449,7 +2635,7 @@ AppWindow {
             // T-0247 R5: what is typed is ALWAYS copied — a pane whose old kept copy could not be read moved to a
             // fresh id (takeKeptOld), so this write can never land on that copy
             if (!pane.dirty && !evenClean && !(pane.untitled && edit.length)) return;
-            var q = keepLane.queue, txt = edit.text, atEdit = pane.edits;
+            var q = keepLane.queue, txt = pane.text(), atEdit = pane.edits;
             pane.backed = true;
             for (var i = q.length - 1; i >= 0; i--) if (q[i].args[1] === pane.tid) {
                 if (q[i].args[0] !== "backup") break;                  // the copy is put away after that one: this is a new one, behind it
@@ -2459,11 +2645,15 @@ AppWindow {
             }
             var rec = { atEdit: atEdit };
             win.runOp(["backup", pane.tid, String(txt.length)], function (r) {           // a failed copy is said, once, and the promise is withdrawn
-                win.backupFailed = !r.ok;
-                if (!pane) return;                                     // the tab was closed meanwhile
+                if (!r.ok) win.backupFailed = true;
+                if (!pane) {
+                    if (r.ok) win.refreshBackupFailed();
+                    return;                                            // the tab was closed meanwhile
+                }
                 if (r.ok && rec.atEdit > pane.copiedEdit) pane.copiedEdit = rec.atEdit;
                 if (!r.ok && !pane.copyFailed && r.error) win.say(r.error);
                 pane.copyFailed = !r.ok;
+                if (r.ok) win.refreshBackupFailed();
             }, txt, rec);
         }
         // ── text changes ──
@@ -2477,7 +2667,7 @@ AppWindow {
         Timer { interval: 10000; repeat: true; running: pane.notKept; onTriggered: pane.backupNow(false) }     // a disk that was full may have room again
         Timer { id: autoSaveT; interval: 2000; onTriggered: if (win.prefs.autosave && pane.dirty && pane.path.length && !pane.readOnly && !pane.unread && !ask.shown && pane.banner !== "changed") pane.writeTo(pane.path, false, null) }
         // back to the saved text (undone, or typed back)? Only a text of the same length can be, and it is only asked in a pause
-        Timer { id: dirtyT; interval: 300; onTriggered: if (pane.dirty && pane.savedText !== null && edit.length === pane.savedText.length && edit.text === pane.savedText) {
+        Timer { id: dirtyT; interval: 300; onTriggered: if (pane.dirty && pane.savedText !== null && edit.length === pane.savedText.length && pane.text() === pane.savedText) {
             pane.dirty = false; pane.syncTab();
             if (pane.backed) { win.runOp(["unbackup", pane.tid], function () { }); pane.backed = false; pane.copiedEdit = -1; }     // nothing unsaved any more: a copy left there would come back as if it were
         } }
@@ -2505,25 +2695,71 @@ AppWindow {
         // old one, and in front of it nothing changed before the caret or selection of a moment ago (`wasAt`), give or take
         // the few letters an input method swaps. Undo and redo can be anywhere: those read all of it again, once.
         property var known: null             // [from, to, new length of it]
+        property var knownText: null         // inserted text for put(), preserving U+00A0 / U+2028 / U+2029
         property bool anywhere: false
         property int wasAt: 0
         property int wasAt2: 0               // the one before: a change that keeps the length cannot be told from a move until it is over
-        function put(p, t) { pane.known = [p, p, t.length]; edit.insert(p, t); pane.known = null; }
-        function cutOut(a, b) { pane.known = [a, b, 0]; edit.remove(a, b); pane.known = null; }
+        property int wasSelA: 0
+        property int wasSelB: 0
+        property int wasSelA2: 0
+        property int wasSelB2: 0
+        function put(p, t) { pane.known = [p, p, t.length]; pane.knownText = t; edit.insert(p, t); pane.known = null; pane.knownText = null; }
+        function cutOut(a, b) { pane.known = [a, b, 0]; pane.knownText = null; edit.remove(a, b); pane.known = null; }
         function moved() {                   // TextEdit moves the caret first and says "changed" after that: such a move is not taken
-            var at = Math.min(edit.selectionStart, edit.cursorPosition);
-            if (edit.length !== pane.textLen || at === pane.wasAt) return;
+            var a = edit.selectionStart, b = edit.selectionEnd, at = Math.min(a, edit.cursorPosition);
+            if (edit.length !== pane.textLen) return;
+            if (a !== pane.wasSelA || b !== pane.wasSelB) {
+                pane.wasSelA2 = pane.wasSelA; pane.wasSelB2 = pane.wasSelB;
+                pane.wasSelA = a; pane.wasSelB = b;
+            }
+            if (at === pane.wasAt) return;
             pane.wasAt2 = pane.wasAt; pane.wasAt = at;
         }
         function follow() {
-            var d = edit.length - pane.textLen, p = edit.cursorPosition, k = pane.known, s, e, all = pane.anywhere;
+            var oldLen = pane.textLen, d = edit.length - oldLen, p = edit.cursorPosition, k = pane.known, kt = pane.knownText, s, e, all = pane.anywhere;
             pane.anywhere = false;
-            if (k) { s = k[0]; e = k[1]; all = all || k[2] - (e - s) !== d; }
-            else { e = p - d; s = Math.max(0, Math.min(e, p, pane.wasAt, d === 0 ? pane.wasAt2 : e) - 256); }
-            all = all || s < 0 || e < s || e > pane.textLen || e + d < s;
-            var first = 0;
-            if (all) pane.rebuildLines(); else first = pane.relined(s, e, d);
+            var ms = -1, me = -1;
+            if (k) {
+                s = ms = k[0]; e = me = k[1];
+                all = all || k[2] - (e - s) !== d;
+            } else {
+                e = p - d;
+                s = Math.max(0, Math.min(e, p, pane.wasAt, d === 0 ? pane.wasAt2 : e) - 256);
+                if (!all) {
+                    var sa = pane.wasSelA, sb = pane.wasSelB;
+                    if (d === 0 && pane.wasSelB2 > pane.wasSelA2 && p === pane.wasSelB2) {
+                        ms = pane.wasSelA2; me = pane.wasSelB2;
+                    } else if (sb > sa && (p - sa) - (sb - sa) === d && p >= sa) {
+                        ms = sa; me = sb;
+                    } else if (d > 0 && p >= d) {
+                        ms = p - d; me = p - d;
+                    } else if (d < 0 && p >= 0 && p - d <= oldLen) {
+                        ms = p; me = p - d;
+                    } else if (d === 0 && p > 0) {
+                        ms = p - 1; me = p;
+                    }
+                }
+            }
+            all = all || s < 0 || e < s || e > oldLen || e + d < s;
+            const needMarks = pane.hasRawMarks || (kt && /[\u00a0\u2028\u2029]/.test(kt));
+            if (!all && needMarks && !(ms >= 0 && me >= ms && me <= oldLen && me + d >= ms))
+                all = true;
+            let first = 0;
+            if (all) {
+                pane.rebuildLines();
+            } else {
+                const needSync = needMarks ? pane.recordEdit(ms, me, d, kt) : false;
+                if (needSync) {
+                    pane.rawSyncOnly = true;
+                    pane.rebuildLines();
+                    pane.rawSyncOnly = false;
+                } else {
+                    first = pane.relined(s, e, d);
+                }
+            }
             pane.wasAt = pane.wasAt2 = Math.min(edit.selectionStart, p);
+            pane.wasSelA = pane.wasSelA2 = edit.selectionStart;
+            pane.wasSelB = pane.wasSelB2 = edit.selectionEnd;
             return first;
         }
         // old text [s, e) is now [s, e + d): the line starts that were in it go, the ones that are in it now come
@@ -2540,9 +2776,13 @@ AppWindow {
             return first;
         }
         function rebuildLines() {
-            var t = edit.text, a = [0];
-            for (var i = t.indexOf("\n"); i >= 0; i = t.indexOf("\n", i + 1)) a.push(i + 1);
+            const t = edit.text, a = [0];
+            for (let i = t.indexOf("\n"); i >= 0; i = t.indexOf("\n", i + 1)) a.push(i + 1);
             pane.above = a; pane.below = []; pane.textLen = t.length; pane.lineCount = a.length;
+            if (!pane.loading && pane.hasRawMarks) {
+                if (pane.rawSyncOnly) { pane.rawPlain = t; pane.rawPlainReady = true; }
+                else pane.applyHistory(t, pane.undoDir);
+            }
         }
         // IN A PAUSE, a slice of 4 ms per frame: the words, and every line start checked against the text. If one were ever
         // wrong, all of them are read again (nothing that is saved depends on them: that is always the text itself).
@@ -2591,7 +2831,7 @@ AppWindow {
             var st = pane.states, j = pane.statesTo;
             if (j >= k) return st[k] || "";
             while (j < k && pane.stepUntil > 0) {
-                var to = Math.min(k, j + 64), ls = pane.part(pane.startOf(j), pane.endOf(to - 1)).split("\n");
+                var to = Math.min(k, j + 64), ls = edit.getText(pane.startOf(j), pane.endOf(to - 1)).split("\n");
                 for (var i = 0; j < to; i++) {
                     var end = Syn.step(ls[i] || "", lang, st[j] || ""), same = end === st[j + 1];
                     st[++j] = end;
@@ -2713,9 +2953,15 @@ AppWindow {
         function mapLines(fn, keepSel) {
             if (pane.readOnly) return;
             var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]);
-            var block = pane.part(sp[0], sp[1]), ls = block.split("\n");
+            var block = pane.part(sp[0], sp[1]);
+            var raw = block.split(/(\n|\u2028|\u2029)/), ls = [], seps = [];
+            for (var i = 0; i < raw.length; i += 2) {
+                ls.push(raw[i]);
+                if (i + 1 < raw.length) seps.push(raw[i + 1]);
+            }
             var out = fn(ls);
-            var nb = out.join("\n");
+            var nb = out.length ? out[0] : "";
+            for (var j = 1; j < out.length; j++) nb += (j - 1 < seps.length ? seps[j - 1] : "\n") + out[j];
             var hadSel = edit.selectionStart !== edit.selectionEnd, fromEnd = sp[1] - edit.cursorPosition;
             pane.replaceRange(sp[0], sp[1], nb);
             // like VS Code / Sublime: a selection stays selected; a bare caret stays a caret where it was in the line
@@ -2761,7 +3007,7 @@ AppWindow {
         }
         function duplicateLines() {
             if (pane.readOnly) return;
-            if (edit.selectedText.length && edit.selectedText.indexOf("\n") < 0) { var s = edit.selectedText, e = edit.selectionEnd; pane.put(e, s); edit.select(e, e + s.length); return; }
+            if (edit.selectionStart !== edit.selectionEnd && edit.selectedText.indexOf("\n") < 0) { const s = pane.selectedText(), e = edit.selectionEnd; pane.put(e, s); edit.select(e, e + s.length); return; }
             var lr = pane.lineRange(), sp = pane.blockSpan(lr[0], lr[1]), block = pane.part(sp[0], sp[1]);
             var keep = edit.cursorPosition - sp[0];
             pane.put(sp[1], "\n" + block);
@@ -2777,14 +3023,21 @@ AppWindow {
         }
         function moveLines(d) {
             if (pane.readOnly) return;
-            var lr = pane.lineRange();
+            const lr = pane.lineRange();
             if ((d < 0 && lr[0] === 0) || (d > 0 && lr[1] >= pane.lineCount - 1)) return;
-            var s0 = edit.selectionStart - pane.startOf(lr[0]), s1 = edit.selectionEnd - pane.startOf(lr[0]);
-            var a = d < 0 ? lr[0] - 1 : lr[0], b = d < 0 ? lr[1] : lr[1] + 1;
-            var sp = pane.blockSpan(a, b), ls = pane.part(sp[0], sp[1]).split("\n");
+            const s0 = edit.selectionStart - pane.startOf(lr[0]), s1 = edit.selectionEnd - pane.startOf(lr[0]);
+            const a = d < 0 ? lr[0] - 1 : lr[0], b = d < 0 ? lr[1] : lr[1] + 1;
+            const sp = pane.blockSpan(a, b), raw = pane.part(sp[0], sp[1]).split(/(\n|\u2028|\u2029)/);
+            const ls = [], seps = [];
+            for (let i = 0; i < raw.length; i += 2) {
+                ls.push(raw[i]);
+                if (i + 1 < raw.length) seps.push(raw[i + 1]);
+            }
             if (d < 0) ls.push(ls.shift()); else ls.unshift(ls.pop());
-            pane.replaceRange(sp[0], sp[1], ls.join("\n"));
-            var ns = pane.startOf(lr[0] + d);
+            let nb = ls.length ? ls[0] : "";
+            for (let j = 1; j < ls.length; j++) nb += (j - 1 < seps.length ? seps[j - 1] : "\n") + ls[j];
+            pane.replaceRange(sp[0], sp[1], nb);
+            const ns = pane.startOf(lr[0] + d);
             edit.select(ns + s0, ns + s1);
         }
         function rewrite(kind) {                       // not `transform`: every Item has a property of that name, and the menu called that
@@ -2856,7 +3109,8 @@ AppWindow {
         function editKey(ev) {
             var k = ev.key, m = ev.modifiers, ctrl = (m & Qt.ControlModifier) !== 0, shift = (m & Qt.ShiftModifier) !== 0, alt = (m & Qt.AltModifier) !== 0;
             if (win.onKey(k, m, ev.text)) return true;
-            pane.anywhere = ev.matches(StandardKey.Undo) || ev.matches(StandardKey.Redo);
+            if (ev.matches(StandardKey.Undo)) { pane.undo(); return true; }
+            if (ev.matches(StandardKey.Redo)) { pane.redo(); return true; }
             if (ctrl && !alt && k === Qt.Key_Slash) { pane.toggleComment(); return true; }
             if (ctrl && !shift && k === Qt.Key_D) { pane.duplicateLines(); return true; }
             if (ctrl && shift && k === Qt.Key_K) { pane.deleteLines(); return true; }
@@ -2898,7 +3152,7 @@ AppWindow {
                 if (pairs[t] !== undefined) {
                     if ((t === "'" || t === "`") && (/\w/.test(pv) || pane.lang === "plain" || pane.lang === "md")) return false;
                     if (t === "\"" && /\w/.test(pv)) return false;
-                    if (edit.selectedText.length) { var s0 = edit.selectionStart, s1 = edit.selectionEnd, inner = edit.selectedText; pane.replaceRange(s0, s1, t + inner + pairs[t]); edit.select(s0 + 1, s1 + 1); return true; }
+                    if (edit.selectionStart !== edit.selectionEnd) { const s0 = edit.selectionStart, s1 = edit.selectionEnd, inner = pane.selectedText(); pane.replaceRange(s0, s1, t + inner + pairs[t]); edit.select(s0 + 1, s1 + 1); return true; }
                     if (nx.length && /\w/.test(nx)) return false;
                     var at = edit.cursorPosition;
                     pane.put(at, t + pairs[t]);
@@ -3159,6 +3413,7 @@ AppWindow {
                             onTextChanged: pane.onEdited()
                             onCursorPositionChanged: pane.moved()
                             onSelectionStartChanged: pane.moved()
+                            onSelectionEndChanged: pane.moved()
                             onCursorRectangleChanged: {
                                 var r = edit.cursorRectangle;
                                 if (r.y + edit.y < flick.contentY) flick.contentY = Math.max(0, r.y + edit.y - pane.lineH * 0.5);

@@ -34,9 +34,14 @@ PanelWindow {
         target: Bus
         function onSecurityOpenChanged() {
             if (Bus.securityOpen) sec.reset();
-            else lingerT.restart();
+            else {
+                sec.readRound++;
+                shieldProc.running = false;
+                lingerT.restart();
+            }
         }
     }
+    Component.onCompleted: if (Bus.securityOpen) sec.reset()
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"
     exclusionMode: ExclusionMode.Ignore
@@ -76,11 +81,112 @@ PanelWindow {
     readonly property int listTop: sec.framed ? sec.edge + Theme.lhLabel + Theme.s3 : Theme.s6
     readonly property int listFoot: sec.framed ? sec.edge + Theme.s4 : Theme.s6
     readonly property color lineInk: Theme.soften(Theme.wineLine, Theme.boardLineA)
+    readonly property string execPath: "PATH="
+        + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
+        + ":" + Quickshell.env("PATH")
+    readonly property var shieldCmd: ["env", sec.execPath, "nyxus-shield", "status", "--json"]
+    readonly property var guardianCmd: ["env", sec.execPath, "nyxus-shieldd", "status", "--json"]
+    property int readRound: 0
+    property var guardian: ({})
+    property bool guardianRead: false
+    property bool guardianFailed: false
+    readonly property bool guardianRunning: sec.guardianRead && ((sec.guardian.daemon || {}).running === true)
+    readonly property var guardianAlerts: {
+        if (!sec.guardianRead) return [];
+        var a = sec.guardian.alerts;
+        if (a && typeof a !== "string" && a.length !== undefined) return a;
+        var o = sec.guardian.open_alerts;
+        return (o && typeof o !== "string" && o.length !== undefined) ? o : [];
+    }
+    readonly property int guardianOpenCount: {
+        if (!sec.guardianRead) return 0;
+        var c = sec.guardian.counts || ({});
+        return c.open !== undefined ? Number(c.open) : sec.guardianAlerts.length;
+    }
+    readonly property int guardianCriticalCount: {
+        if (!sec.guardianRead) return 0;
+        var c = sec.guardian.counts || ({});
+        if (c.critical !== undefined) return Number(c.critical);
+        var n = 0;
+        for (var i = 0; i < sec.guardianAlerts.length; ++i)
+            if (sec.guardianAlerts[i] && sec.guardianAlerts[i].severity === "critical") n++;
+        return n;
+    }
+    readonly property string guardianHeadline: {
+        if (!sec.guardianRead)
+            return sec.guardianFailed ? qsTr("Guardian is not running") : "";
+        var h = String(sec.guardian.headline || "").trim();
+        if (!sec.guardianRunning) {
+            if (sec.guardianOpenCount > 0)
+                return h !== "" ? qsTr("Guardian not running · %1").arg(h)
+                                : qsTr("Guardian not running · %1 open").arg(sec.guardianOpenCount);
+            return qsTr("Guardian is not running");
+        }
+        if (h !== "") return qsTr("Guardian · %1").arg(h);
+        return sec.guardianOpenCount === 0
+            ? qsTr("Guardian · Nothing new")
+            : qsTr("Guardian · %1 open").arg(sec.guardianOpenCount);
+    }
     Process {
         id: shieldProc
-        command: ["env", "PATH=" + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin") + ":" + Quickshell.env("PATH"), "nyxus-shield", "status", "--json"]
+        property int round: -1
+        property string phase: "guardian"
+        property bool gotOut: false
+        property bool gotExit: false
+        property int exitCode: -1
+        property bool advanced: false
+        command: sec.guardianCmd
+        function startPhase(which, r) {
+            shieldProc.running = false;
+            shieldProc.round = r;
+            shieldProc.phase = which;
+            shieldProc.gotOut = false;
+            shieldProc.gotExit = false;
+            shieldProc.exitCode = -1;
+            shieldProc.advanced = false;
+            shieldProc.command = which === "guardian" ? sec.guardianCmd : sec.shieldCmd;
+            shieldProc.running = true;
+        }
+        function finishPhase() {
+            if (shieldProc.round !== sec.readRound || shieldProc.advanced) return;
+            if (!shieldProc.gotExit) return;
+            if (shieldProc.exitCode === 0 && !shieldProc.gotOut) return;
+            shieldProc.advanced = true;
+            if (shieldProc.phase === "guardian") {
+                var gj = null;
+                try { if (shieldProc.exitCode === 0) gj = JSON.parse(String(shieldOut.text || "")); } catch (e) { gj = null; }
+                if (gj && typeof gj === "object" && Number(gj.schema || 0) === 1) {
+                    sec.guardian = gj;
+                    sec.guardianRead = true;
+                    sec.guardianFailed = false;
+                } else {
+                    sec.guardian = ({});
+                    sec.guardianRead = false;
+                    sec.guardianFailed = true;
+                }
+                var nextRound = sec.readRound;
+                Qt.callLater(function () {
+                    if (sec.readRound === nextRound && Bus.securityOpen) shieldProc.startPhase("shield", nextRound);
+                });
+            } else {
+                var sj = null;
+                try { if (shieldProc.exitCode === 0) sj = JSON.parse(String(shieldOut.text || "")); } catch (e) { sj = null; }
+                sec.shield = sj && typeof sj === "object" ? sj : ({});
+            }
+        }
         stdout: StdioCollector {
-            onStreamFinished: { try { sec.shield = JSON.parse(String(this.text)) || ({}); } catch (e) { sec.shield = ({}); } }
+            id: shieldOut
+            onStreamFinished: {
+                if (shieldProc.round !== sec.readRound) return;
+                shieldProc.gotOut = true;
+                shieldProc.finishPhase();
+            }
+        }
+        onExited: function (code) {
+            if (shieldProc.round !== sec.readRound) return;
+            shieldProc.gotExit = true;
+            shieldProc.exitCode = code;
+            shieldProc.finishPhase();
         }
     }
     readonly property var powerRows: [
@@ -101,9 +207,13 @@ PanelWindow {
         sec.pwClear();
         sec.pwNote = "";
         sec.pwOk = false;
+        sec.readRound++;
+        sec.guardian = ({});
+        sec.guardianRead = false;
+        sec.guardianFailed = false;
         Qt.callLater(function () { keyItem.forceActiveFocus(); });
         if (!nameProc.running && sec.fullName === "") nameProc.running = true;
-        shieldProc.running = true;
+        shieldProc.startPhase("guardian", sec.readRound);
     }
     function close() { Bus.securityOpen = false; }
 
@@ -587,6 +697,49 @@ PanelWindow {
         Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "cancel" }
         TapHandler { id: cancelTap; onTapped: sec.close() }
+    }
+
+    // T-0340: concise live guardian headline under Cancel (non-blocking, opens Settings ▸ Security)
+    Item {
+        id: guardianStrip
+        objectName: "guardian-status"
+        visible: sec.view === "list" && sec.guardianHeadline !== ""
+        opacity: sec._p
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: cancelBtn.bottom
+        anchors.topMargin: Theme.s5
+        width: Math.min(parent.width - 2 * Theme.s9, guardianRow.implicitWidth + 2 * Theme.s4)
+        height: guardianRow.implicitHeight + 2 * Theme.s2
+        Accessible.role: Accessible.Button
+        Accessible.name: sec.guardianHeadline
+        Accessible.description: qsTr("Open Security settings")
+        Accessible.onPressAction: sec.act("shield")
+        RowLayout {
+            id: guardianRow
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, Math.max(0, guardianStrip.width - 2 * Theme.s4))
+            spacing: Theme.s3
+            MbDot {
+                Layout.alignment: Qt.AlignVCenter
+                hollow: !sec.guardianRunning
+                tone: sec.guardianCriticalCount > 0 ? "bad"
+                    : sec.guardianOpenCount > 0 ? "hot"
+                    : "live"
+            }
+            Text {
+                objectName: "guardian-status-text"
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                text: sec.guardianHeadline
+                color: gh.hovered ? Theme.swText : (sec.guardianOpenCount > 0 ? Theme.swBody : Theme.swLabel)
+                font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                renderType: Theme.textCrisp
+            }
+        }
+        HoverHandler { id: gh; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: sec.act("shield") }
     }
 
     // keyboard line, bottom-left

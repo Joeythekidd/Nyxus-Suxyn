@@ -80,16 +80,25 @@ PanelWindow {
             width: r ? r.w : 0
             height: r ? r.h : 0
         }
-        onObjectAdded: root._mask()
-        onObjectRemoved: root._mask()
+        onObjectAdded: root._syncMask(null)
+        onObjectRemoved: function (_index, object) { root._syncMask(object); }
     }
-    function _mask() {
-        var l = [];
-        for (var i = 0; i < maskParts.count; i++) {
-            var o = maskParts.objectAt(i);
-            if (o) l.push(o);
+    onRectsChanged: root._syncMask(null)
+    onOxChanged: root._syncMask(null)
+    onOyChanged: root._syncMask(null)
+    onVisibleChanged: if (root.visible) root._syncMask(null)
+    function _syncMask(skip) {
+        root._mask(skip);
+        Qt.callLater(root._mask);
+    }
+    function _mask(skip) {
+        let l = [];
+        for (let i = 0; i < maskParts.count; i++) {
+            const o = maskParts.objectAt(i);
+            if (o && o !== skip) l.push(o);
         }
         maskRoot.regions = l;
+        maskRoot.changed();
     }
 
     // A glyph that reads over anything. With no plate under it a white glyph over a light window was lost, so under
@@ -258,11 +267,12 @@ PanelWindow {
                     property bool placed: false
                     readonly property bool glide: slot.placed && !slot.dragged && !slot.tracked && WinDeco.moveAnimated && WinDeco.gliding
 
+                    readonly property var hitRect: slot.live ? WinDeco.plateInputRect(slot.b) : null
                     z: slot.live ? slot.b.rank : 0
-                    x: slot.live ? slot.b.x - root.ox - work.x : 0
-                    y: slot.live ? slot.b.y - root.oy - work.y : 0
-                    width: slot.live ? slot.b.w : 0
-                    height: WinDeco.barH
+                    x: slot.hitRect ? slot.hitRect.x - root.ox - work.x : 0
+                    y: slot.hitRect ? slot.hitRect.y - root.oy - work.y : 0
+                    width: slot.hitRect ? slot.hitRect.w : 0
+                    height: slot.hitRect ? slot.hitRect.h : WinDeco.barH
                     visible: slot.live
 
                     Behavior on x { enabled: slot.glide; NumberAnimation { duration: WinDeco.moveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: WinDeco.moveCurve } }
@@ -418,7 +428,7 @@ PanelWindow {
                                 anchors.rightMargin: 5
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: Theme.s2
-                                visible: plate.width >= 150
+                                visible: plate.width >= 150 && !(slot.live && slot.b.tucked)
                                 readonly property bool shown: slot.hot
                                 opacity: buttons.shown ? 1 : 0
                                 Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
@@ -554,8 +564,8 @@ PanelWindow {
                             required property int index
                             readonly property var c: (slot.live && index < slot.b.cuts.length) ? slot.b.cuts[index] : null
                             // the part of the covering rectangle that is on this plate (plus a hair, for the seam)
-                            readonly property real cx: c ? c.x - slot.b.x : 0
-                            readonly property real cy: c ? c.y - slot.b.y : 0
+                            readonly property real cx: (c && slot.hitRect) ? c.x - slot.hitRect.x : 0
+                            readonly property real cy: (c && slot.hitRect) ? c.y - slot.hitRect.y : 0
                             x: Math.max(-1, cutFx.cx)
                             y: Math.max(-1, cutFx.cy)
                             width: c ? Math.max(0, Math.min(slot.width + 1, cutFx.cx + c.w) - x) : 0

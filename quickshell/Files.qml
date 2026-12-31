@@ -362,7 +362,20 @@ AppWindow {
     property string sheetSeed: ""
     property string sheetErr: ""                // why the name in the prompt was refused: shown IN the sheet, which stays open
     property bool sheetBusy: false
-    onSheetChanged: { win.sheetErr = ""; win.sheetBusy = false; }
+    onSheetChanged: {
+        win.sheetErr = "";
+        win.sheetBusy = false;
+        if (win.sheet.length) Qt.callLater(win.focusSheet);
+        else if (win.open) Qt.callLater(function () { if (!win.sheet.length && win.open) body.forceActiveFocus(); });
+    }
+    function inSheet(it) {
+        for (var p = it; p; p = p.parent) if (p === sheetLayer) return true;
+        return false;
+    }
+    function focusSheet() {
+        if (!win.sheet.length) return;
+        if (!win.inSheet(body.kb)) sheetLayer.forceActiveFocus();
+    }
     property var sheetData: ({})
 
     readonly property string homePath: Quickshell.env("HOME") || "/"
@@ -2891,8 +2904,7 @@ AppWindow {
                     id: bdg
                     required property var modelData
                     width: Math.min(76 - Theme.s2, bdgRow.implicitWidth + 2 * Theme.s4); height: 22
-                    clip: true
-                    activeFocusOnTab: true
+                    activeFocusOnTab: bdg.activeFocus || (!win.sheet.length && !win.previewPath.length)
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Select all %1 files").arg(bdg.modelData.t)
                     Accessible.onPressAction: win.selectType(foot.pn, bdg.modelData.t)
@@ -2906,23 +2918,28 @@ AppWindow {
                             GradientStop { position: 0; color: Theme.soften(Theme.calTodayPool, 0.5) }
                             GradientStop { position: 1; color: Theme.soften(Theme.calTodayPool, 0.95) } }
                     }
-                    Row {
-                        id: bdgRow
-                        anchors.centerIn: parent
-                        spacing: Theme.s2
-                        // T-0171: the kind's own sheet, small, as the rows above show it
-                        Item {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 11; height: 11
-                            LookIcons.Art { id: bdgArt; anchors.centerIn: parent; size: 14
-                                source: LookIcons.entryArt({ "dir": false, "kind": bdg.modelData.kind, "type": String(bdg.modelData.t || "").toLowerCase() }) }
-                            SetGlyph { mx: Theme.mx; visible: !bdgArt.drawn; anchors.centerIn: parent; name: win.glyphName({ "kind": bdg.modelData.kind, "type": bdg.modelData.t }); size: 11; color: Theme.swaTextSoft }
+                    Item {
+                        anchors.fill: parent
+                        clip: true
+                        Row {
+                            id: bdgRow
+                            anchors.centerIn: parent
+                            spacing: Theme.s2
+                            // T-0171: the kind's own sheet, small, as the rows above show it
+                            Item {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 11; height: 11
+                                LookIcons.Art { id: bdgArt; anchors.centerIn: parent; size: 14
+                                    source: LookIcons.entryArt({ "dir": false, "kind": bdg.modelData.kind, "type": String(bdg.modelData.t || "").toLowerCase() }) }
+                                SetGlyph { mx: Theme.mx; visible: !bdgArt.drawn; anchors.centerIn: parent; name: win.glyphName({ "kind": bdg.modelData.kind, "type": bdg.modelData.t }); size: 11; color: Theme.swaTextSoft }
+                            }
+                            Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: bdg.modelData.t; color: Theme.swaTextValue
+                                   font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Font.Bold; font.letterSpacing: 0.6; renderType: Theme.textCrisp }
+                            Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: String(bdg.modelData.n); color: Theme.swaTextLabel
+                                   font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
                         }
-                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: bdg.modelData.t; color: Theme.swaTextValue
-                               font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Font.Bold; font.letterSpacing: 0.6; renderType: Theme.textCrisp }
-                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: String(bdg.modelData.n); color: Theme.swaTextLabel
-                               font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
                     }
+                    FocusRing { anchors.fill: parent; radius: bdg.height / 2; active: bdg.activeFocus }
                     HoverHandler { id: bdgHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: bdgTap; onTapped: win.selectType(foot.pn, bdg.modelData.t) }
                 }
@@ -2964,6 +2981,15 @@ AppWindow {
 
     // >> Sheet: files/FiSheet.qml
     FiSheet { id: sheetLayer; win: win }
+
+    // PRP-0168: Esc always closes an open sheet, even after Tab/Down moves focus onto
+    // sheet controls, window chrome, or any focus stop outside FiBody.
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        enabled: win.visible && win.sheet.length > 0 && !Menu.open && !prn.shown
+        onActivated: win.closeSheet()
+    }
 
     PrintSheet { id: prn; anchors.fill: parent; z: 95
         onPrinted: function (m) { win.say(m); body.forceActiveFocus(); }

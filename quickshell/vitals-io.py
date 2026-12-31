@@ -2,8 +2,9 @@
 """Nyxus Suxyn — the vitals sampler behind Sys.qml, as ONE long-lived process (Q-002, 2026-12-12).
 
 Sys.qml used to start `sh -c '<awk, df, cat, basename x ~60>'` for every sample: ~160 ms of CPU every 2 s
-(8 % of a core) to read a few dozen small files. This prints the SAME lines from one process (~12 ms a sample,
-most of it the dell_smm driver itself), so the parser and everything drawn from it are unchanged.
+(8 % of a core) to read a few dozen small files. This prints the SAME lines from one process, caching static
+hwmon metadata and throttling slow ACPI SMM hwmon drivers (`SLOW_HWMON`, every `SLOW_EVERY` samples) while
+keeping fast hardware sensors fresh on every sample, so the parser and everything drawn from it are unchanged.
 
 stdin   one command per line:  `full 2000` | `core 5000`   (what to read, every how many ms)
         A command takes effect at once and samples at once (the old timers' triggeredOnStart).
@@ -32,6 +33,100 @@ import time
 from glob import glob
 
 NV_PROC = "/proc/driver/nvidia"
+HWMON_ROOT = "/sys/class/hwmon"
+SLOW_HWMON = {"dell_smm"}
+SLOW_EVERY = 3
+
+
+def _new_hwmon_cache():
+    return {
+        "topology": None,   # (HWMON_ROOT, ((dir, (dev, ino), link, temp_paths, fan_paths), ...))
+        "entries": (),      # ((dir, temp_paths, fan_paths), ...)
+        "names": {},        # dir -> str (hwmon*/name)
+        "labels": {},       # sensor_input_path -> str (*_label)
+        "fan_max": {},      # fan_input_path -> int (fan*_max)
+        "slow_temps": {},   # temp_input_path -> int (cached millidegrees)
+        "slow_fans": {},    # fan_input_path -> int (cached RPM)
+        "temp_tick": 0,     # temps() sample counter since last topology change / reset
+        "fan_tick": 0,      # fans() sample counter since last topology change / reset / core mode
+        "synced": False,    # True while sample() already synced topology for this tick
+    }
+
+
+_HWMON = _new_hwmon_cache()
+
+
+def reset_hwmon_cache():
+    """Clear cached hwmon topology, static metadata, and slow-driver sensor values."""
+    _HWMON.clear()
+    _HWMON.update(_new_hwmon_cache())
+
+
+def _hwmon_scan():
+    root = HWMON_ROOT
+    try:
+        with os.scandir(root) as it:
+            dir_entries = sorted(
+                (e for e in it if e.name.startswith("hwmon")),
+                key=lambda e: e.name,
+            )
+    except OSError:
+        return (root, ()), ()
+    sig = []
+    entries = []
+    for e in dir_entries:
+        d = e.path
+        try:
+            st = e.stat(follow_symlinks=True)
+            ident = (st.st_dev, st.st_ino)
+        except OSError:
+            ident = None
+        try:
+            link = os.readlink(d) if e.is_symlink() else ""
+        except OSError:
+            link = ""
+        try:
+            with os.scandir(d) as it:
+                child_names = sorted(c.name for c in it)
+        except OSError:
+            child_names = []
+        temps_p = tuple(d + "/" + n for n in child_names if n.startswith("temp") and n.endswith("_input"))
+        fans_p = tuple(d + "/" + n for n in child_names if n.startswith("fan") and n.endswith("_input"))
+        sig.append((d, ident, link, temps_p, fans_p))
+        entries.append((d, temps_p, fans_p))
+    return (root, tuple(sig)), tuple(entries)
+
+
+def _hwmon_sync():
+    if _HWMON["synced"]:
+        return _HWMON["entries"]
+    sig, entries = _hwmon_scan()
+    if sig != _HWMON["topology"]:
+        reset_hwmon_cache()
+        _HWMON["topology"] = sig
+        _HWMON["entries"] = entries
+    return _HWMON["entries"]
+
+
+def _hwmon_name(d):
+    names = _HWMON["names"]
+    if d not in names:
+        names[d] = rd(d + "/name")
+    return names[d]
+
+
+def _hwmon_label(sensor_path):
+    labels = _HWMON["labels"]
+    if sensor_path not in labels:
+        labels[sensor_path] = rd(sensor_path[:-6] + "_label")
+    return labels[sensor_path]
+
+
+def _hwmon_fan_max(fan_path):
+    fmax = _HWMON["fan_max"]
+    if fan_path not in fmax:
+        fmax[fan_path] = num(rd(fan_path[:-6] + "_max"))
+    return fmax[fan_path]
 
 
 def rd(path):
@@ -79,16 +174,29 @@ def disk_line():
     return f"{-(-(s.f_blocks - s.f_bfree) * s.f_frsize // 1024)} {-(-s.f_blocks * s.f_frsize // 1024)}"
 
 
-def net_bytes():
+NET_SKIP = re.compile(r"^(lo|veth|virbr|docker|br-|tailscale|wg|tun|tap)")
+
+
+def parse_net_dev(text):
+    """Sum rx_bytes + tx_bytes for non-virtual interfaces from /proc/net/dev text."""
     total = 0
-    for line in rd_raw("/proc/net/dev").splitlines():
-        if ":" not in line:
+    for line in text.splitlines():
+        name, sep, rest = line.partition(":")
+        if not sep:
             continue
-        p = re.split(r"[: ]+", line)       # the same fields awk -F'[: ]+' gave
-        if len(p) < 3 or re.match(r"(lo|veth|virbr|docker|br-)", p[1]):
+        name = name.strip()
+        if not name or NET_SKIP.match(name):
             continue
-        total += num(p[2]) + (num(p[10]) if len(p) > 10 else 0)
-    return str(total)
+        cols = rest.split()
+        if len(cols) < 9:
+            continue
+        total += num(cols[0]) + num(cols[8])
+    return total
+
+
+def net_bytes(proc_net_dev=None):
+    text = rd_raw("/proc/net/dev") if proc_net_dev is None else proc_net_dev
+    return str(parse_net_dev(text))
 
 
 def rd_raw(path):
@@ -105,15 +213,29 @@ def one_card():
 
 def temps(seen, kind, dev, asleep, nv_deg):
     """kind and dev: gpu_pick()'s chip. asleep: it is powered down. nv_deg: what nvidia-smi just said, 0 = not asked."""
+    entries = _hwmon_sync()
+    refresh_slow = SLOW_EVERY <= 1 or (_HWMON["temp_tick"] % SLOW_EVERY == 0)
+    _HWMON["temp_tick"] += 1
+    slow_temps = _HWMON["slow_temps"]
     hot = 0
-    for f in sorted(glob("/sys/class/hwmon/hwmon*/temp*_input")):
-        v = seen[f] = num(rd(f))
-        if 15000 <= v <= 120000 and v > hot:
-            hot = v
+    for d, temp_paths, _fan_paths in entries:
+        if not temp_paths:
+            continue
+        is_slow = _hwmon_name(d) in SLOW_HWMON
+        for f in temp_paths:
+            if is_slow and not refresh_slow and f in slow_temps:
+                v = slow_temps[f]
+            else:
+                v = num(rd(f))
+                if is_slow:
+                    slow_temps[f] = v
+            seen[f] = v
+            if 15000 <= v <= 120000 and v > hot:
+                hot = v
     cpu = mem = amb = board = 0
     amd = {}                               # each amdgpu chip's own sensor, by its device folder
-    for d in sorted(glob("/sys/class/hwmon/hwmon*")):
-        name = rd(d + "/name")
+    for d, temp_paths, _fan_paths in entries:
+        name = _hwmon_name(d)
         one = seen.get(d + "/temp1_input", 0)
         if name == "k10temp":
             cpu = one
@@ -122,8 +244,8 @@ def temps(seen, kind, dev, asleep, nv_deg):
         elif name == "spd5118":
             mem = max(mem, one)
         elif name in ("dell_smm", "coretemp"):
-            for t in sorted(k for k in seen if k.startswith(d + "/")):
-                label = rd(t[:-6] + "_label")
+            for t in temp_paths:
+                label = _hwmon_label(t)
                 if name == "coretemp":
                     if label == "Package id 0" and cpu == 0:
                         cpu = seen[t]
@@ -200,14 +322,26 @@ def nv_ask():
 
 
 def fans():
+    entries = _hwmon_sync()
+    refresh_slow = SLOW_EVERY <= 1 or (_HWMON["fan_tick"] % SLOW_EVERY == 0)
+    _HWMON["fan_tick"] += 1
+    slow_fans = _HWMON["slow_fans"]
     n = top = cf = gf = fmax = 0
-    for d in sorted(glob("/sys/class/hwmon/hwmon*")):
-        for f in sorted(glob(d + "/fan*_input")):
+    for d, _temp_paths, fan_paths in entries:
+        if not fan_paths:
+            continue
+        is_slow = _hwmon_name(d) in SLOW_HWMON
+        for f in fan_paths:
             n += 1
-            v = num(rd(f))
+            if is_slow and not refresh_slow and f in slow_fans:
+                v = slow_fans[f]
+            else:
+                v = num(rd(f))
+                if is_slow:
+                    slow_fans[f] = v
             top = max(top, v)
-            fmax = max(fmax, num(rd(f[:-6] + "_max")))
-            label = rd(f[:-6] + "_label")
+            fmax = max(fmax, _hwmon_fan_max(f))
+            label = _hwmon_label(f)
             if "rocessor" in label or "CPU" in label:
                 cf = v
             elif "ideo" in label or "GPU" in label or "raphic" in label:
@@ -228,9 +362,17 @@ def sample(full):
         line = "nv 0 0"
     elif kind == "nv" and full:
         line, deg = nv_ask()
-    out += [temps({}, kind, dev, asleep, deg), links()]
-    if full:
-        out += [line, fans()]
+    _hwmon_sync()
+    _HWMON["synced"] = True
+    try:
+        out += [temps({}, kind, dev, asleep, deg), links()]
+        if full:
+            out += [line, fans()]
+        else:
+            _HWMON["slow_fans"].clear()
+            _HWMON["fan_tick"] = 0
+    finally:
+        _HWMON["synced"] = False
     return "\n".join(out) + "\n"
 
 

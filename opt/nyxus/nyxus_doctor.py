@@ -37,8 +37,9 @@ What it checks, and why these and not the 2026-05 list:
     shell        nyxus-shell-supervisor and the qs process alive
     compositor   hyprctl answers
     disk         / and $HOME free space
+    restore-points on-disk restore points (nyxus-restore-point, fallback snapper)
+    backup       off-disk backup status (nyxus-backup + legacy last.json stamps)
     snapper      a root config exists (rollback is possible)
-    backup       the last backup went through, or snapper has snapshots
     update-check what the self-check recorded after the last update; an
                  update that was rolled back is settled and never a FAIL
     time         NTP synchronised
@@ -55,7 +56,8 @@ for the nyxus-* user units and the current boot, a hardware summary,
 any key that looks like a secret replaced by "[stripped]".
 """
 from __future__ import annotations
-import argparse, glob, io, json, os, re, shutil, subprocess, sys, tarfile, time
+import argparse, glob, io, json, os, re, shutil, stat, subprocess, sys, tarfile, time
+from datetime import datetime
 from pathlib import Path
 
 # WIP-675's rule, now that this file IMPORTS a sibling module: CPython drops
@@ -70,6 +72,8 @@ SKEL_UNITS = Path("/etc/skel/.config/systemd/user")
 USER_UNITS = HOME / ".config/systemd/user"
 SETTINGS_JSON = HOME / ".config/nyxus/settings.json"
 UPDATE_VERDICT = Path("/var/lib/nyxus/update/last.json")    # written by nyxus-selfcheck
+SYSTEM_BACKUP_STAMP = Path("/var/lib/nyxus/backup/last.json")
+BACKUP_STALE_DAYS = 3                                       # matches bin/nyxus-backup MISSED_DAYS & Condition.qml
 
 # Plain ANSI, no palette import: this prints to a terminal, the Health page
 # paints the levels with Theme tokens, and a python file is not a place for
@@ -425,7 +429,7 @@ def check_chrome() -> None:
             add("ok", "app chrome", f"nyxus_chrome.py present · {p}")
             return
     add("fail", "app chrome", "nyxus_chrome.py not found in /opt/nyxus or ~/.nyxus — apps fall back to unstyled windows",
-        "reinstall nyxus-scripts (/opt/nyxus) — `nyxus-bootstrap` reseeds ~/.nyxus")
+        "run `nyxus-recover reinstall` to restore /opt/nyxus — `nyxus-bootstrap` reseeds ~/.nyxus")
 
 
 def check_memory() -> None:
@@ -583,42 +587,388 @@ def check_smart() -> None:
             service=True)
 
 
-def check_backup() -> None:
-    """Last backup/snapshot fact from files this machine already writes. No fake 0."""
-    stamps = []
-    for p in (
-        HOME / ".local/state/nyxus/backup-last.json",
-        Path("/var/lib/nyxus/backup/last.json"),
-    ):
-        if p.is_file():
+_PERM_ERR_MARKERS = (
+    "no permissions", "permission denied", "operation not permitted",
+    "access denied", "eacces", "eperm",
+)
+
+
+def _is_perm_error(text: str) -> bool:
+    low = (text or "").lower()
+    return any(m in low for m in _PERM_ERR_MARKERS)
+
+
+def _parse_when_ts(when) -> float | None:
+    if isinstance(when, (int, float)) and not isinstance(when, bool):
+        return float(when) if when > 0 else None
+    s = str(when or "").strip()
+    if not s:
+        return None
+    if re.fullmatch(r"\d+(?:\.\d+)?", s):
+        val = float(s)
+        return val if val > 0 else None
+    try:
+        return datetime.fromisoformat(s).timestamp()
+    except (ValueError, OSError, OverflowError):
+        return None
+
+
+def _fmt_age(age_sec: float | None) -> str:
+    if age_sec is None or age_sec < 0:
+        return ""
+    if age_sec < 60:
+        return "just now"
+    if age_sec < 3600:
+        return f"{int(age_sec // 60)}m ago"
+    if age_sec < 86400:
+        return f"{int(age_sec // 3600)}h ago"
+    days = int(age_sec // 86400)
+    return "1 day ago" if days == 1 else f"{days} days ago"
+
+
+def _parse_snapper_rows(out: str) -> list[str]:
+    lines = out.splitlines()
+    start = 2
+    for idx, ln in enumerate(lines[:4]):
+        if re.match(r"^\s*-+\+-+", ln):
+            start = idx + 1
+            break
+    rows = []
+    for ln in lines[start:]:
+        s = ln.strip()
+        if not s:
+            continue
+        first_col = s.split("|", 1)[0].strip()
+        if first_col == "0":
+            continue
+        rows.append(s)
+    return rows
+
+
+def check_restore_points() -> None:
+    """On-disk restore points (local rollback). Prefers nyxus-restore-point (no root)."""
+    if have("nyxus-restore-point"):
+        rc, out, err = sh(["nyxus-restore-point", "list", "--json"], timeout=8)
+        data = None
+        if out.strip():
             try:
-                data = json.loads(p.read_text())
-            except Exception:
-                stamps.append((p, "unreadable"))
-                continue
-            ok = data.get("ok")
-            when = data.get("when") or data.get("finished") or data.get("ts") or ""
-            if ok is False or data.get("failed"):
-                add("fail", "backup", f"{p} reports failure" + (f" · {when}" if when else ""),
-                    "Settings ▸ Backup; read the last.json detail",
-                    if_ignored="the next broken update has nothing recent to roll toward",
+                parsed = json.loads(out)
+                if isinstance(parsed, dict):
+                    data = parsed
+            except ValueError:
+                data = None
+        if data is not None:
+            points = [p for p in (data.get("points") or []) if isinstance(p, dict)]
+            root_err = str(data.get("root_error") or "").strip()
+            ok_flag = data.get("ok")
+            if ok_flag is False or (rc != 0 and not points):
+                why = root_err or ((err or out).strip().splitlines() or [f"exit {rc}"])[0][:120]
+                extra = f" ({len(points)} home point(s) visible)" if points else ""
+                if _is_perm_error(why):
+                    add("warn", "restore-points",
+                        f"unavailable — could not look at restore points without root ({why}){extra}",
+                        "run `nyxus-restore-point doctor` or check permissions on /.snapshots",
+                        service=True)
+                else:
+                    add("warn", "restore-points",
+                        f"unavailable — could not look at restore points ({why}){extra}",
+                        "Settings ▸ Recovery or run `nyxus-restore-point doctor`",
+                        service=True)
+                return
+            if points:
+                root_pts = [p for p in points if p.get("config") == "root"]
+                home_pts = [p for p in points if p.get("config") == "home"]
+                newest = max(points, key=lambda p: (int(p.get("ts") or 0), int(p.get("num") or 0)))
+                ts = _parse_when_ts(newest.get("ts"))
+                if ts is None:
+                    ts = _parse_when_ts(newest.get("date"))
+                age = _fmt_age(time.time() - ts) if ts is not None else ""
+                date_s = str(newest.get("date") or "").strip()
+                latest = f"{date_s} ({age})" if (date_s and age) else (date_s or age)
+                if root_pts and home_pts:
+                    count_s = f"{len(points)} restore points ({len(root_pts)} system, {len(home_pts)} home)"
+                elif root_pts:
+                    count_s = f"{len(root_pts)} system restore point" + ("" if len(root_pts) == 1 else "s")
+                elif home_pts:
+                    count_s = f"{len(home_pts)} home restore point" + ("" if len(home_pts) == 1 else "s")
+                else:
+                    count_s = f"{len(points)} restore point" + ("" if len(points) == 1 else "s")
+                detail = f"{count_s} · latest {latest}" if latest else count_s
+                add("ok", "restore-points", detail)
+                return
+            add("warn", "restore-points", "0 on-disk restore points recorded",
+                "Settings ▸ Recovery or run `nyxus-restore-point create`",
+                if_ignored="a bad update has no local restore point to roll back to",
+                service=True)
+            return
+        blob = (err or out).strip()
+        why = (blob.splitlines() or [f"exit {rc}"])[0][:120]
+        if _is_perm_error(out + "\n" + err):
+            add("warn", "restore-points",
+                f"unavailable — could not look at restore points without root ({why})",
+                "run `nyxus-restore-point doctor` or check permissions on /.snapshots",
+                service=True)
+        else:
+            add("warn", "restore-points",
+                f"unavailable — could not look at restore points ({why})",
+                "run `nyxus-restore-point doctor` to check the recovery setup",
+                service=True)
+        return
+
+    if have("snapper"):
+        rc, out, err = sh(["snapper", "list"], timeout=8)
+        if rc == 0:
+            rows = _parse_snapper_rows(out)
+            if rows:
+                add("ok", "restore-points",
+                    f"{len(rows)} on-disk snapshot(s) via snapper · last: {rows[-1][:80]}")
+            else:
+                add("warn", "restore-points", "0 on-disk restore points listed by snapper",
+                    "Settings ▸ Recovery or create a snapshot before updating",
+                    if_ignored="a bad update has no local restore point to roll back to",
+                    service=True)
+            return
+        blob = (err or out).strip()
+        why = (blob.splitlines() or [f"exit {rc}"])[0][:120]
+        if _is_perm_error(out + "\n" + err):
+            add("warn", "restore-points",
+                f"unavailable — could not look without root (snapper: {why})",
+                "install nyxus-restore-point (reads /.snapshots without root) or run `sudo snapper list`",
+                service=True)
+        else:
+            add("warn", "restore-points",
+                f"unavailable — could not look via snapper ({why})",
+                "Settings ▸ Recovery or check snapper configuration",
+                service=True)
+        return
+
+    add("warn", "restore-points",
+        "unavailable — neither nyxus-restore-point nor snapper is on PATH",
+        "Settings ▸ Recovery or install nyxus-tools / snapper for on-disk restore points",
+        service=True)
+
+
+def _report_backup_run(last_run: dict, timer_enabled: bool | None) -> None:
+    ok_val = last_run.get("ok")
+    when = str(last_run.get("when") or "").strip()
+    tlist = [str(x) for x in (last_run.get("targets") or []) if x]
+    where = f" → {', '.join(tlist)}" if tlist else ""
+    if ok_val is False or last_run.get("failed"):
+        at = f" · {when}" if when else ""
+        add("fail", "backup", f"last off-disk backup failed{at}{where}",
+            "Settings ▸ Backup or `nyxus-backup status` to inspect the failure",
+            if_ignored="your files are not being backed up off this disk",
+            service=True)
+        return
+    ts = _parse_when_ts(when)
+    age_sec = (time.time() - ts) if ts is not None else None
+    age_str = _fmt_age(age_sec)
+    age_note = f" ({age_str})" if age_str else ""
+    timer_off = timer_enabled is False
+    timer_note = (" · daily timer is off" if timer_off
+                  else (" · daily timer on" if timer_enabled is True else ""))
+    det = f"last off-disk backup {when or 'ok'}{age_note}{where}{timer_note}"
+    if age_sec is not None and age_sec >= BACKUP_STALE_DAYS * 86400:
+        fix = ("Settings ▸ Backup or `nyxus-backup run`"
+               + ("; enable schedule with `nyxus-backup schedule on`" if timer_off else ""))
+        add("warn", "backup", det, fix,
+            if_ignored="changes since the last backup are only on this disk",
+            service=True)
+    elif timer_off:
+        add("warn", "backup", det,
+            "turn on automatic backups in Settings ▸ Backup or `nyxus-backup schedule on`",
+            service=False)
+    else:
+        add("ok", "backup", det)
+
+
+def _report_legacy_stamps(stamp_ok: list[tuple[Path, str, float | None]]) -> None:
+    parsed = [(p, w, ts) for p, w, ts in stamp_ok if ts is not None]
+    if parsed:
+        p, w, ts = max(parsed, key=lambda item: item[2])
+        age_sec = time.time() - ts
+        age_str = _fmt_age(age_sec)
+        age_note = f" ({age_str})" if age_str else ""
+        if age_sec >= BACKUP_STALE_DAYS * 86400:
+            add("warn", "backup", f"{p.name}={w}{age_note} (stale off-disk backup)",
+                "Settings ▸ Backup or run a fresh off-disk backup",
+                if_ignored="changes since the last backup are only on this disk",
+                service=True)
+            return
+        add("ok", "backup",
+            "; ".join(f"{q.name}={ww or 'present'}" for q, ww, _ in stamp_ok) + age_note)
+        return
+    add("ok", "backup", "; ".join(f"{q.name}={ww or 'present'}" for q, ww, _ in stamp_ok))
+
+
+def check_off_disk_backup() -> None:
+    """Off-disk backup status from nyxus-backup and legacy backup last.json stamps."""
+    stamp_ok: list[tuple[Path, str, float | None]] = []
+    stamp_perm_err: list[tuple[Path, str]] = []
+    stamp_parse_err: list[tuple[Path, str]] = []
+    for p in (HOME / ".local/state/nyxus/backup-last.json", SYSTEM_BACKUP_STAMP):
+        try:
+            st_info = os.stat(p)
+        except PermissionError as e:
+            stamp_perm_err.append((p, e.strerror or "Permission denied"))
+            continue
+        except OSError:
+            continue
+        if not stat.S_ISREG(st_info.st_mode):
+            continue
+        try:
+            data = json.loads(p.read_text(encoding="utf-8", errors="replace"))
+        except PermissionError as e:
+            stamp_perm_err.append((p, e.strerror or "Permission denied"))
+            continue
+        except (OSError, ValueError) as e:
+            stamp_parse_err.append((p, str(e)))
+            continue
+        if not isinstance(data, dict):
+            stamp_parse_err.append((p, "unexpected JSON shape"))
+            continue
+        ok_val = data.get("ok")
+        when = str(data.get("when") or data.get("finished") or data.get("ts") or "").strip()
+        if ok_val is False or data.get("failed"):
+            add("fail", "backup", f"{p} reports failure" + (f" · {when}" if when else ""),
+                "Settings ▸ Backup; read the last.json detail",
+                if_ignored="off-disk backups are failing; your files are not backed up off this disk",
+                service=True)
+            return
+        stamp_ok.append((p, when, _parse_when_ts(when)))
+
+    if have("nyxus-backup"):
+        rc, out, err = sh(["nyxus-backup", "status", "--json"], timeout=8)
+        st = None
+        if rc == 0 and out.strip():
+            try:
+                parsed = json.loads(out)
+                if isinstance(parsed, dict):
+                    st = parsed
+            except ValueError:
+                st = None
+        if st is not None:
+            last_run = st.get("last_run") if isinstance(st.get("last_run"), dict) else None
+            targets = st.get("targets") if isinstance(st.get("targets"), list) else []
+            schedule = st.get("schedule") if isinstance(st.get("schedule"), dict) else {}
+            timer_enabled = schedule.get("enabled") if isinstance(schedule.get("enabled"), bool) else None
+            if last_run is not None:
+                _report_backup_run(last_run, timer_enabled)
+                return
+            if targets:
+                tnames = [str(t.get("name")) for t in targets if isinstance(t, dict) and t.get("name")]
+                named = f" ({', '.join(tnames)})" if tnames else ""
+                t_off = " · daily timer is off" if timer_enabled is False else ""
+                plural = "" if len(targets) == 1 else "s"
+                add("warn", "backup",
+                    f"{len(targets)} backup destination{plural} configured{named}, no off-disk backup has run yet{t_off}",
+                    "Settings ▸ Backup or `nyxus-backup run`",
+                    if_ignored="nothing is saved off this disk yet",
                     service=True)
                 return
-            stamps.append((p, str(when or "present")))
-    if have("snapper"):
-        rc, out, _ = sh(["snapper", "list"], timeout=8)
-        if rc == 0:
-            rows = [l for l in out.splitlines()[2:] if l.strip()]
-            if rows:
-                add("ok", "backup", f"snapper lists {len(rows)} snapshot(s); last line: {rows[-1][:80]}")
+            for key in ("state", "config"):
+                raw_path = st.get(key)
+                if not isinstance(raw_path, str) or not raw_path:
+                    continue
+                cand = Path(raw_path)
+                try:
+                    c_stat = os.stat(cand)
+                    if stat.S_ISREG(c_stat.st_mode):
+                        with cand.open("rb"):
+                            pass
+                except PermissionError as e:
+                    add("warn", "backup",
+                        f"unavailable — could not look at off-disk backup {key} without permission ({cand}: {e.strerror or 'Permission denied'})",
+                        "check file permissions on your backup config and state files",
+                        service=True)
+                    return
+                except OSError:
+                    pass
+            if stamp_ok:
+                _report_legacy_stamps(stamp_ok)
                 return
-    if stamps:
-        add("ok", "backup", "; ".join(f"{p.name}={w}" for p, w in stamps))
+            if stamp_perm_err:
+                p, why = stamp_perm_err[0]
+                add("warn", "backup",
+                    f"unavailable — could not look at backup stamp without permission ({p}: {why})",
+                    "check permissions on the backup stamp file",
+                    service=True)
+                return
+            add("warn", "backup", "no off-disk backup destination configured yet",
+                "Settings ▸ Backup to add a drive, USB stick, or SSH target",
+                service=False)
+            return
+        blob = (err or out).strip()
+        why = (blob.splitlines() or [f"exit {rc}"])[0][:120]
+        if _is_perm_error(out + "\n" + err):
+            add("warn", "backup",
+                f"unavailable — could not look at off-disk backup status without permission ({why})",
+                "check permissions on ~/.config/nyxus and ~/.local/state/nyxus",
+                service=True)
+            return
+        if stamp_ok:
+            _report_legacy_stamps(stamp_ok)
+            return
+        add("warn", "backup",
+            f"unavailable — could not look at off-disk backup status ({why})",
+            "Settings ▸ Backup or run `nyxus-backup status`",
+            service=True)
         return
-    add("warn", "backup", "unavailable — no backup last.json and no snapper list",
-        "Settings ▸ Backup after the installer has created a snapper config",
-        if_ignored="there is no recorded restore point to trust",
+
+    state_file = HOME / ".local/state/nyxus/backup.json"
+    try:
+        sf_stat = os.stat(state_file)
+    except PermissionError as e:
+        add("warn", "backup",
+            f"unavailable — could not look at {state_file} without permission ({e.strerror or 'Permission denied'})",
+            "check permissions on ~/.local/state/nyxus/backup.json",
+            service=True)
+        return
+    except OSError:
+        sf_stat = None
+    if sf_stat is not None and stat.S_ISREG(sf_stat.st_mode):
+        try:
+            sdata = json.loads(state_file.read_text(encoding="utf-8", errors="replace"))
+        except PermissionError as e:
+            add("warn", "backup",
+                f"unavailable — could not look at {state_file} without permission ({e.strerror or 'Permission denied'})",
+                "check permissions on ~/.local/state/nyxus/backup.json",
+                service=True)
+            return
+        except (OSError, ValueError) as e:
+            stamp_parse_err.append((state_file, str(e)))
+            sdata = None
+        if isinstance(sdata, dict) and isinstance(sdata.get("last_run"), dict):
+            _report_backup_run(sdata["last_run"], None)
+            return
+
+    if stamp_ok:
+        _report_legacy_stamps(stamp_ok)
+        return
+    if stamp_perm_err:
+        p, why = stamp_perm_err[0]
+        add("warn", "backup",
+            f"unavailable — could not look at backup stamp without permission ({p}: {why})",
+            "check permissions on the backup stamp file",
+            service=True)
+        return
+    if stamp_parse_err:
+        p, why = stamp_parse_err[0]
+        add("warn", "backup",
+            f"unavailable — could not read backup stamp ({p}: {why})",
+            "Settings ▸ Backup; check the backup state file",
+            service=True)
+        return
+    add("warn", "backup",
+        "unavailable — nyxus-backup is not on PATH and no backup stamp file was found",
+        "Settings ▸ Backup to set up off-disk backups",
         service=True)
+
+
+def check_backup() -> None:
+    """On-disk restore points and off-disk backups, checked and reported separately."""
+    check_restore_points()
+    check_off_disk_backup()
 
 
 def check_update_verdict() -> None:

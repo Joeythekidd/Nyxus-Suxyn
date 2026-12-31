@@ -86,6 +86,7 @@ Item {
                 renderType: Theme.textCrisp
                 id: kb
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: tp.kbd
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTLabel

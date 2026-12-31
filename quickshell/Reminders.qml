@@ -855,5 +855,12 @@ Singleton {
         }
         function dismiss(): string { return "dismissed " + store.dismissRinging(); }
         function ringing(): string { return String(store.ringing.length); }
+        // Hey Nyxus (nyxus-voiced) sets these; it says "set" only when the answer is "ok". `at` is epoch seconds.
+        function timer(seconds: int): string {
+            return seconds >= 1 && seconds <= 86400 && store.startTimer(seconds) ? "ok" : "not set";
+        }
+        function alarm(at: int): string {
+            return at * 1000 > Date.now() && store.add(at * 1000, qsTr("Alarm"), "alarm") ? "ok" : "not set";
+        }
     }
 }

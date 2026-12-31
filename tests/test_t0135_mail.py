@@ -146,15 +146,16 @@ WINDOW = r"""
 def part_folders(P):
     body = WINDOW + r"""
     function now() { return { left: m.msgs.map(function (x) { return x.acct; }), notice: m.notice }; }
+    function idle() { return !m.net.active && (!m.moveUndo || m.moveUndo.waiting <= 0); }
     property var plan: [
         [function () { return root.ready; }, function () { root.set(root.mixed); m.archive(); }, 3],
-        [250, function () { root.say("archive", root.now()); root.set(root.mixed.slice().reverse()); m.junk(); }],
-        [250, function () { root.say("junk", root.now()); root.set(root.mixed); m.moveTo(root.mixed, "trash"); }],
-        [250, function () { root.say("block", root.now()); root.set(root.mixed); m.moveMenuRows(root.mixed).filter(function (r) { return r.label === "Archive"; })[0].action(); }],
-        [250, function () { root.say("menu", root.now()); root.set(root.mixed); m.moveMenuRows(root.mixed).filter(function (r) { return r.label === "Bills"; })[0].action(); }],
-        [250, function () { root.say("bills", root.now()); root.set([root.row("bare", "INBOX", 3)]); m.archive(); }],
-        [250, function () { root.say("none", root.now()); root.set([root.row("home", "INBOX", 2)]); m.archive(); }],
-        [250, function () { root.say("one", root.now()); Qt.quit(); }]
+        [root.idle, function () { root.say("archive", root.now()); root.set(root.mixed.slice().reverse()); m.junk(); }, 2],
+        [root.idle, function () { root.say("junk", root.now()); root.set(root.mixed); m.moveTo(root.mixed, "trash"); }, 2],
+        [root.idle, function () { root.say("block", root.now()); root.set(root.mixed); m.moveMenuRows(root.mixed).filter(function (r) { return r.label === "Archive"; })[0].action(); }, 2],
+        [root.idle, function () { root.say("menu", root.now()); root.set(root.mixed); m.moveMenuRows(root.mixed).filter(function (r) { return r.label === "Bills"; })[0].action(); }, 2],
+        [root.idle, function () { root.say("bills", root.now()); root.set([root.row("bare", "INBOX", 3)]); m.archive(); }, 2],
+        [root.idle, function () { root.say("none", root.now()); root.set([root.row("home", "INBOX", 2)]); m.archive(); }, 2],
+        [root.idle, function () { root.say("one", root.now()); Qt.quit(); }, 2]
     ]
 """
     with A.room("t135f") as w:

@@ -37,37 +37,47 @@ ASSET_SUFFIXES = {
 
 # (rule id, glob, origin, licence). The rule id must appear in the manifest.
 RULES: list[tuple[str, str, str, str]] = [
-    ("sounds/nyxus/",                "sounds/nyxus/**",                      "generated", "MIT"),
-    ("hypr/walls/",                  "hypr/walls/*",                        "generated", "MIT"),
+    ("sounds/nyxus/",                "sounds/nyxus/**",                      "generated", "GPL-3.0-or-later"),
+    # Reserved artwork (LicenseRef-Nyxus-Artwork per LICENSE and docs/ASSET-MANIFEST.md, T-0324/T-0325).
+    ("hypr/walls/nyxus-ascii-blackhole-4k-16x9.png", "hypr/walls/nyxus-ascii-blackhole-4k-16x9.png", "generated", "LicenseRef-Nyxus-Artwork"),
+    ("hypr/walls/nyxus-ascii-cosmos-4k-16x9.png",    "hypr/walls/nyxus-ascii-cosmos-4k-16x9.png",    "generated", "LicenseRef-Nyxus-Artwork"),
+    ("hypr/walls/nyxus-ascii-moon-4k-16x9.png",      "hypr/walls/nyxus-ascii-moon-4k-16x9.png",      "generated", "LicenseRef-Nyxus-Artwork"),
+    ("hypr/walls/nyxus-ascii-pillars-4k-16x9.png",   "hypr/walls/nyxus-ascii-pillars-4k-16x9.png",   "generated", "LicenseRef-Nyxus-Artwork"),
+    ("hypr/walls/nyxus-ascii-suxyn-4k-16x9.png",     "hypr/walls/nyxus-ascii-suxyn-4k-16x9.png",     "generated", "LicenseRef-Nyxus-Artwork"),
+    ("hypr/walls/nyxus-ascii-warp-4k-16x9.png",      "hypr/walls/nyxus-ascii-warp-4k-16x9.png",      "generated", "LicenseRef-Nyxus-Artwork"),
+    ("hypr/walls/",                  "hypr/walls/*",                        "generated", "GPL-3.0-or-later"),
     # The same pictures, out of the picker since T-0052 (2026-12-19). Moved with
-    # `git mv`; their origin did not change with their folder.
-    ("archive/wallpapers-1219/",     "archive/wallpapers-1219/*.png",       "generated", "MIT"),
+    # `git mv`; their origin did not change with their folder. Reserved artwork per LICENSE / docs/ASSET-MANIFEST.md.
+    ("archive/wallpapers-1219/",     "archive/wallpapers-1219/*.png",       "generated", "LicenseRef-Nyxus-Artwork"),
     # The stills of the three screensavers that left before 2.0 (T-0199, 2026-12-24). Moved with
-    # `git mv` next to their shaders; frames of this build's own shaders.
-    ("archive/screensavers-1224/",   "archive/screensavers-1224/*.jpg",     "authored",  "MIT"),
+    # `git mv` next to their shaders; frames of this build's own shaders. Reserved artwork per LICENSE / docs/ASSET-MANIFEST.md.
+    ("archive/screensavers-1224/",   "archive/screensavers-1224/*.jpg",     "authored",  "LicenseRef-Nyxus-Artwork"),
     # The alien, out of 2.0 since T-0207 (2026-12-24). Moved with `git mv`; origins as they were in quickshell/.
-    ("archive/alien-1224/",          "archive/alien-1224/*.png",            "authored",  "MIT"),
+    ("archive/alien-1224/",          "archive/alien-1224/*.png",            "authored",  "GPL-3.0-or-later"),
     # The terminal's picture (T-0210, 2026-12-24), made for this project after the older one, which is archived.
     ("ghostty/nyxus-material-black.png", "ghostty/nyxus-material-black.png", "generated", "GPL-3.0-or-later"),
-    ("archive/terminal-1224/",       "archive/terminal-1224/*.png",         "generated", "MIT"),
-    ("icons/NYXUS-Dark/",            "icons/NYXUS-Dark/**",                  "authored",  "MIT"),
-    ("icons/NYXUS-Magma/",           "icons/NYXUS-Magma/**",                 "authored",  "MIT"),
-    ("icons/NYXUS-Aurora/",          "icons/NYXUS-Aurora/**",                "authored",  "MIT"),
+    ("archive/terminal-1224/",       "archive/terminal-1224/*.png",         "generated", "GPL-3.0-or-later"),
+    ("icons/NYXUS-Dark/",            "icons/NYXUS-Dark/**",                  "authored",  "GPL-3.0-or-later"),
+    ("icons/NYXUS-Magma/",           "icons/NYXUS-Magma/**",                 "authored",  "GPL-3.0-or-later"),
+    ("icons/NYXUS-Aurora/",          "icons/NYXUS-Aurora/**",                "authored",  "GPL-3.0-or-later"),
     # The Nyxus 4K theme (T-0094, 2026-12-22). Its licence label is the one
     # LICENSE and this folder's row in the manifest give.
     ("icons/nyxus-4k/",              "icons/nyxus-4k/**",                    "authored",  "GPL-3.0-or-later"),
-    ("quickshell/greeter/*.png",     "quickshell/greeter/*.png",            "authored",  "MIT"),
-    ("quickshell/textures/ocular-tile-*", "quickshell/textures/ocular-tile-*",   "authored",  "MIT"),
-    ("crystal-well",                 "quickshell/textures/crystal-well.png","authored",  "MIT"),
+    ("quickshell/greeter/*.png",     "quickshell/greeter/*.png",            "authored",  "GPL-3.0-or-later"),
+    ("quickshell/textures/ocular-tile-*", "quickshell/textures/ocular-tile-*",   "authored",  "GPL-3.0-or-later"),
+    ("crystal-well",                 "quickshell/textures/crystal-well.png","authored",  "GPL-3.0-or-later"),
     # The Settings tile, cut from the Nyxus 4K theme's own tile (T-0185), so it carries the theme's licence.
     ("quickshell/art-plate.svg",     "quickshell/art-plate.svg",            "authored",  "GPL-3.0-or-later"),
-    ("quickshell/*.png",             "quickshell/*.png",                    "authored",  "MIT"),
-    ("docs/assets/",                 "docs/assets/*",                       "authored",  "MIT"),
-    ("docs/readme/",                 "docs/readme/*",                       "authored",  "MIT"),   # T-0193: the moving picture of README.md
-    ("tools/house/",                 "tools/house/*.svg",                   "authored",  "MIT"),
-    ("docs/from-msi/",               "docs/from-msi/*",                     "authored",  "MIT"),
+    ("quickshell/*.png",             "quickshell/*.png",                    "authored",  "GPL-3.0-or-later"),
+    # Reserved artwork (LicenseRef-Nyxus-Artwork per LICENSE and docs/ASSET-MANIFEST.md, T-0325).
+    ("docs/assets/clip-real-idle.jpg", "docs/assets/clip-real-idle.jpg",    "authored",  "LicenseRef-Nyxus-Artwork"),
+    ("docs/assets/clip-real-idle.mp4", "docs/assets/clip-real-idle.mp4",    "authored",  "LicenseRef-Nyxus-Artwork"),
+    ("docs/assets/",                 "docs/assets/*",                       "authored",  "GPL-3.0-or-later"),
+    ("docs/readme/",                 "docs/readme/*",                       "authored",  "GPL-3.0-or-later"),   # T-0193: the moving picture of README.md
+    ("tools/house/",                 "tools/house/*.svg",                   "authored",  "GPL-3.0-or-later"),
+    ("docs/from-msi/",               "docs/from-msi/*",                     "authored",  "GPL-3.0-or-later"),
     ("installer/calamares/branding/nyxus/",
-                                     "installer/calamares/branding/nyxus/*","authored",  "MIT"),
+                                     "installer/calamares/branding/nyxus/*","authored",  "GPL-3.0-or-later"),
     # Third-party, but settled. Owner confirmed 2026-09-16 that the planetary
     # textures are NASA public-domain work, not Solar System Scope's CC BY 4.0
     # set — the one question that could not be answered by inspecting the
@@ -98,8 +108,8 @@ RULES: list[tuple[str, str, str, str]] = [
     # called the project's own work because it looks like it.
     #
     # Proven by running the generator again: all 98 files came out byte-identical.
-    ("boot/plymouth/nyxus-earth/",   "boot/plymouth/nyxus-earth/**",        "generated", "MIT"),
-    ("quickshell/greeter/earth.webp","quickshell/greeter/earth.webp",       "generated", "MIT"),
+    ("boot/plymouth/nyxus-earth/",   "boot/plymouth/nyxus-earth/**",        "generated", "GPL-3.0-or-later"),
+    ("quickshell/greeter/earth.webp","quickshell/greeter/earth.webp",       "generated", "GPL-3.0-or-later"),
     # Read out of the font's own `name` table; OFL.txt is tracked beside each copy.
     ("boot/fonts/Michroma-Regular.ttf",
                                      "boot/fonts/Michroma-Regular.ttf",     "third-party", "OFL-1.1"),
@@ -108,7 +118,7 @@ RULES: list[tuple[str, str, str, str]] = [
     # A byte-for-byte copy of icons/NYXUS-Dark/scalable/apps/accessories-text-editor.svg.
     ("archive/icons-unused-1219/share-icons/nyxus-editor.svg",
                                      "archive/icons-unused-1219/share-icons/nyxus-editor.svg",
-                                                                            "authored",  "MIT"),
+                                                                            "authored",  "GPL-3.0-or-later"),
     # UNRESOLVED = no generator, no note and no commit says how the file was
     # made. The gate passes with a warning and names the count; the owner settles
     # each one (replace it with art made in the tree, or keep it out of a public

@@ -39,6 +39,7 @@ Mail (everything read is cached in ~/.cache/nyxus/mail, 0700: offline reading)
   contacts                            addresses from mail + the ones mail was sent to, for To: completion
   prefs | setprefs <json>             see DEFAULT_PREFS
   kv <name> | setkv <name> <json>     rules, vip, blocked, templates, searches (lists kept in ~/.config/nyxus/mail)
+                                      <json> of setkv may be "-" (or omitted) to read the JSON list (or {"value", "before"}) on STDIN
   marks | setmark <json>              colour flags, muted threads, snoozes and reminders (~/.local/state/nyxus/mail)
   due                                 snoozes that are over, reminders that are due, follow-ups nobody answered
 Sending
@@ -377,12 +378,16 @@ def _accounts() -> list:
 
 def _change_accounts(first: bool = False) -> list:
     """The accounts, about to be changed and saved (inside `locked`). first: a new list may start when the old one is lost."""
-    if not first:
-        _accounts()
-    d = _open(_accounts_file()) or []
+    p = _accounts_file()
+    seen = [] if first else _accounts()
+    notes_before = len(_NOTES)
+    d = _open(p) or []
     good = [a for a in d if _is_account(a)]
+    if not first and seen and not good:
+        del _NOTES[notes_before:]
+        raise StoreError(_store(p, "closed", "%s could not be read from its backup just now. Nothing was changed; try again." % p.name))
     if good != d:
-        _NOTES.append(_store(_accounts_file(), "odd", _safe.keep_copy(_accounts_file())))
+        _NOTES.append(_store(p, "odd", _safe.keep_copy(p)))
     return good
 
 
@@ -3533,8 +3538,15 @@ def cmd_setkv(name: str, blob: str, before: str = "") -> dict:
     """The whole list, and the one it was made from: a change is made to what is in the file now."""
     if name not in KV:
         return {"ok": False, "error": "unknown list"}
-    v = json.loads(blob or "[]")
-    was = json.loads(before) if before else None
+    if blob == "-":
+        blob = _long(blob)
+    parsed = json.loads(blob or "[]")
+    if isinstance(parsed, dict) and "value" in parsed and set(parsed) <= {"value", "before"}:
+        v = parsed["value"]
+        was = json.loads(before) if before else parsed.get("before")
+    else:
+        v = parsed
+        was = json.loads(before) if before else None
     if not isinstance(v, list) or not isinstance(was, (list, type(None))):
         return {"ok": False, "error": "a list is needed"}
     with _safe.locked(_list_file(name)):
@@ -3934,8 +3946,16 @@ def main() -> int:
             out(cmd_addword(a[0]))
         elif op == "kv" and a:
             out(cmd_kv(a[0]))
-        elif op == "setkv" and len(a) >= 2:
-            out(cmd_setkv(a[0], a[1], a[2] if len(a) > 2 else ""))
+        elif op == "setkv" and a:
+            if len(a) == 1:
+                if sys.stdin.isatty():
+                    out({"ok": False, "error": "a list is needed"})
+                    return 2
+                out(cmd_setkv(a[0], sys.stdin.read()))
+            else:
+                blob = _long(a[1])
+                before = _long(a[2]) if len(a) > 2 and a[1] != "-" else (a[2] if len(a) > 2 else "")
+                out(cmd_setkv(a[0], blob, before))
         elif op == "marks":
             out(cmd_marks())
         elif op == "setmark" and a:

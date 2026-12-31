@@ -595,6 +595,7 @@ FocusScope {
             MouseArea { anchors.fill: parent }
             CalMiniMonth {
                 id: pickMonth
+                host: ed.app; hostRank: 8          // T-0304: the date picker of a closed editor: last
                 x: Theme.s4; y: Theme.s4
                 width: parent.width - 2 * Theme.s4
                 weekStart: ed.app.weekStart

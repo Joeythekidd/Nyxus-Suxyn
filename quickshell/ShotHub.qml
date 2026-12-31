@@ -32,6 +32,7 @@ AppWindow {
     signal annotateRequested(string path)
     signal pinRequested(string path)
     signal viewerRequested(string path)
+    signal trashClosed()
 
     // ── preferences (~/.config/nyxus/screenshot.json; screenshot-io.py reads the same file) ──
     readonly property string home: Quickshell.env("HOME") || ""
@@ -949,6 +950,7 @@ AppWindow {
 
             OcrSheet { id: ocrSheet; onCopied: hub.status = qsTr("Copied the text"); onClosed: keyHost.forceActiveFocus() }
             AppSheet {
+                id: trashSheet
                 shown: hub.askTrash !== ""
                 title: qsTr("Move to the Trash?")
                 body: qsTr("“%1” will go to the Trash. You can put it back from there.").arg(hub.askTrash.replace(/^.*\//, ""))
@@ -956,6 +958,7 @@ AppWindow {
                 primaryDanger: true
                 onPrimary: { var p = hub.askTrash; hub.askTrash = ""; hub.trashShot(p); }
                 onCancelled: hub.askTrash = ""
+                onClosed: { keyHost.forceActiveFocus(); hub.trashClosed(); }
             }
         }
     }

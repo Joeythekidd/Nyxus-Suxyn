@@ -1,0 +1,68 @@
+name: Hardware Compatibility Report
+description: Share how Nyxus Suxyn booted, installed, and ran on your laptop or desktop hardware.
+labels: ["hardware"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hardware reports help catch portability issues across GPUs, Wi-Fi chips, displays, and firmware. Anything that only works on one machine is treated as a real bug (see [CONTRIBUTING.md](https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/CONTRIBUTING.md)).
+
+  - type: input
+    id: machine
+    attributes:
+      label: Laptop / Desktop make & model
+      description: Manufacturer and model name (or motherboard/custom desktop summary).
+      placeholder: e.g. ThinkPad T14 Gen 4 (AMD) / Custom Desktop (B650 + RX 7800 XT)
+    validations:
+      required: true
+
+  - type: textarea
+    id: hardware_specs
+    attributes:
+      label: Hardware details
+      description: |
+        Helpful commands: `lscpu | head`, `lspci -nn | grep -iE 'vga|3d|display'`, `lspci -nnk | grep -A3 -iE 'network|wireless'`, `lsusb`.
+      value: |
+        - CPU:
+        - GPU(s):
+        - Wi-Fi / Bluetooth chip (`lspci -nnk` / `lsusb`):
+        - Display resolution & refresh rate:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: Install & boot outcome
+      description: How far did Nyxus Suxyn get on this machine?
+      options:
+        - Installed & daily-driving
+        - Booted live USB only
+        - Needed Basic Graphics (nomodeset)
+        - Failed to boot/install
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: working_features
+    attributes:
+      label: What worked?
+      description: Check everything that worked out of the box.
+      options:
+        - label: Wi-Fi
+        - label: Audio
+        - label: Brightness / Backlight
+        - label: Touchpad
+        - label: Suspend / Resume
+        - label: External monitor
+        - label: GPU acceleration
+        - label: Encryption / LUKS
+
+  - type: textarea
+    id: observations
+    attributes:
+      label: Idle observations & quirks
+      description: Note anything else useful — idle thermals/fans, battery behavior, HiDPI scaling, installer quirks, or workarounds you needed.
+      placeholder: e.g. Smooth at 144 Hz; turned on Reduce motion to keep fans quiet on battery...
+    validations:
+      required: false

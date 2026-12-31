@@ -78,6 +78,43 @@ Singleton {
     function sample() { statusFile.reload(); memFile.reload(); }
     Timer { interval: pol.pollMs; running: true; repeat: true; triggeredOnStart: true; onTriggered: { pol.sample(); if (pol.pressure) pol.pass(); } }
 
+    // ── PARTS THAT COME IN AFTER THE WINDOW (T-0304) ──
+    // An opened app is built in a third of each frame, so that nothing else on screen stands still (AppSlot.qml). Everything declared
+    // in it is built in that third, seen or not: Calendar's month waited 1.8 s behind seven closed sheets and a second month, and what
+    // was left after `rushMs` was made in one go, which held the whole shell still for half a second. So an app leaves out what need not
+    // be there first, and asks here for it:
+    //     QtObject { property int up: 0; property bool all: false; readonly property var host: win; readonly property int to: <parts>; readonly property int rank: 1 }
+    // `up` counts to `to`, as many parts per frame as fit in about half of it, the lowest rank first; then `all` is true for good (a part
+    // that is added later is there at once). A part that takes several frames itself (an asynchronous Loader) says `busy: true` until it is
+    // there: the next one waits for it. It starts when the window (`host`) is whole: what is made before that is made in the slow
+    // third with the rest of it. Nothing runs while nothing waits.
+    property var _fills: []
+    function fill(f) {
+        const q = pol._fills.filter(function (x) { return !!x && x !== f; });
+        let i = 0;
+        while (i < q.length && q[i].rank <= f.rank) i++;
+        q.splice(i, 0, f);
+        pol._fills = q;
+    }
+    function _whole(host) { return !host || Keep.slots.some(function (s) { return s.item === host; }) || !Keep.slots.some(function (s) { return s.holdReason() === "building"; }); }
+    function _fillSome(frameMs) {
+        const t0 = Date.now(), room = Math.max(3, Math.min(30, frameMs * 0.55));
+        // Always from the front: a part just made may have asked for parts of its own, and `fill` has put those where their rank belongs.
+        for (let i = 0; i < pol._fills.length;) {
+            const f = pol._fills[i];
+            if (f && (f.up < f.to || f.busy === true)) {
+                if (!pol._whole(f.host)) { i++; continue; }
+                if (f.busy === true || Date.now() - t0 >= room) return;       // the last part is still coming in, or this frame is full
+                f.up++;
+            } else {
+                pol._fills = pol._fills.filter(function (x) { return !!x && x !== f; });       // all in, or its app went meanwhile
+                if (f) f.all = true;
+            }
+            i = 0;
+        }
+    }
+    FrameAnimation { running: pol._fills.length > 0; onTriggered: pol._fillSome(frameTime * 1000) }
+
     IpcHandler {
         target: "apppolicy"
         // every slot: what it is and what holds it

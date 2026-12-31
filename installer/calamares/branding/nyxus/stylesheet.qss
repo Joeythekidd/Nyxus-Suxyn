@@ -250,17 +250,33 @@ QPlainTextEdit:disabled, QTextEdit:disabled {
     border:     1px solid rgba(244, 241, 246, 0.08);
 }
 
+/* Calamares's EncryptWidget sizes its passphrase row from the unstyled
+ * QLineEdit height (~28–30 px), so the 46 px box (min-height 32 + 6 px top
+ * and bottom padding) clipped the bottom border and pushed the passphrase
+ * dots onto the bottom edge (PRP-0575). Keeping QLineEdit at 22 px content
+ * height with 2 px vertical padding gives a 28 px box (matching Qt's native
+ * single-line height) that fits cleanly inside EncryptWidget and trims 1 px
+ * on :focus so the 2 px keyboard border never shifts the field. */
+QLineEdit {
+    padding:    2px 12px;
+    min-height: 22px;
+}
+QLineEdit:focus {
+    border:  2px solid #f4f1f6;
+    padding: 1px 11px;
+}
+
 /* No room above and below in a drop-down field: Qt hands this padding on to the
  * window of the open list as well, and the list does not paint it, so it showed
  * as a white band over and under the list. The height comes from min-height.
  * The three states are named because :focus above sets a padding of its own. */
 QComboBox {
     padding:    0px 12px;
-    min-height: 44px;                        /* 32 + the 6 + 6 it had         */
+    min-height: 26px;                        /* matches 28 px QLineEdit box   */
 }
 QComboBox:focus, QComboBox:on {
     padding:    0px 11px;
-    min-height: 42px;                        /* 2px border: the same height   */
+    min-height: 24px;                        /* 2px border: the same height   */
 }
 
 QSpinBox:focus { padding-right: 35px; }

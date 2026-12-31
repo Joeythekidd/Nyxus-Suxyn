@@ -617,6 +617,14 @@ _BUTTON_CSS = """
 .nyx-error-dialog button.nyx-error-copy:hover {
   background-image: linear-gradient(to bottom,
       rgba(251, 249, 250, 0.18) 0%, rgba(5, 4, 7, 0) 55%);
+  border-color: alpha(#4a484c, 0.62);
+}
+.nyx-error-dialog button.nyx-error-copy:active {
+  background-color: rgba(7, 6, 9, 0.62);
+  background-image: linear-gradient(to bottom,
+      rgba(5, 4, 7, 0.30) 0%, rgba(251, 249, 250, 0.04) 100%);
+  border-color: alpha(#4a484c, 0.52);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.48);
 }
 """
 

@@ -264,15 +264,22 @@ def cmd_import(src: str, book: str = DEFAULT_BOOK) -> None:
 
 def cmd_trash(path: str) -> None:
     """Move to the Trash. If the Trash step fails NOTHING is deleted: the note
-    stays where it is and the caller is told in plain words."""
+    stays where it is and the caller is told in plain words.
+    Under the note's own lock, as every change to it is: a concurrent write or
+    append finishes before the note goes or finds no note there, and never
+    resurrects a trashed note."""
     p = _inside(path)
-    try:
-        r = subprocess.run(["gio", "trash", str(p)], capture_output=True, text=True, timeout=30)
-        ok, why = r.returncode == 0, (r.stderr or r.stdout or "").strip()
-    except FileNotFoundError:
-        ok, why = False, "the Trash tool (gio) is not installed"
-    except subprocess.TimeoutExpired:
-        ok, why = False, "the Trash tool did not answer"
+    with _safe.locked(p):
+        if not os.path.lexists(p):
+            json.dump({"ok": False, "error": "the note is not there any more: it was moved or deleted meanwhile"}, sys.stdout)
+            return
+        try:
+            r = subprocess.run(["gio", "trash", str(p)], capture_output=True, text=True, timeout=30)
+            ok, why = r.returncode == 0, (r.stderr or r.stdout or "").strip()
+        except FileNotFoundError:
+            ok, why = False, "the Trash tool (gio) is not installed"
+        except subprocess.TimeoutExpired:
+            ok, why = False, "the Trash tool did not answer"
     if ok:
         _clear_note_drafts(path)
         json.dump({"ok": True}, sys.stdout)

@@ -4,6 +4,7 @@ the device catalogue (devices), drivers/modules (drivers, module NAME), every se
 and the exported report (report txt|html|json|print [DIR|-])."""
 from __future__ import annotations
 
+import csv
 import json
 import os
 import re
@@ -555,22 +556,53 @@ def _ppd() -> dict:
     }
 
 
-def _gpu_nvidia() -> dict | None:
-    if not shutil.which("nvidia-smi"):
+_NVIDIA_SMI_QUERY = (
+    "pci.bus_id,name,temperature.gpu,power.draw,power.limit,"
+    "memory.used,memory.total,utilization.gpu,clocks.gr,clocks.mem,"
+    "pstate,fan.speed"
+)
+_PCI_BUS_RE = re.compile(r"^(?:([0-9a-f]+):)?([0-9a-f]{1,2}):([0-9a-f]{1,2})\.([0-9a-f])$")
+_NVIDIA_SENTINELS = frozenset({"[n/a]", "[not supported]", "n/a", "not supported"})
+
+
+def _norm_pci_bus_id(slot: str | None) -> str:
+    """Normalise a PCI bus ID (e.g. nvidia-smi '00000000:01:00.0' or sysfs '0000:01:00.0')
+    to canonical lowercase 'dddd:bb:dd.f', or '' if not a PCI bus ID."""
+    if not slot:
+        return ""
+    m = _PCI_BUS_RE.match(str(slot).strip().lower())
+    if not m:
+        return ""
+    dom, bus, dev, fn = m.groups()
+    dom_i = int(dom, 16) if dom else 0
+    return f"{dom_i:04x}:{int(bus, 16):02x}:{int(dev, 16):02x}.{int(fn, 16):x}"
+
+
+def _parse_nvidia_line(line: str) -> tuple[str, dict] | None:
+    try:
+        parsed_rows = list(csv.reader([line], skipinitialspace=True))
+    except csv.Error:
         return None
-    r = _run(
-        ["nvidia-smi",
-         "--query-gpu=name,temperature.gpu,power.draw,power.limit,"
-         "memory.used,memory.total,utilization.gpu,clocks.gr,clocks.mem,"
-         "pstate,fan.speed",
-         "--format=csv,noheader,nounits"],
-        timeout=4,
-    )
-    if not (r and r.returncode == 0 and (r.stdout or "").strip()):
+    if not parsed_rows:
         return None
-    p = [x.strip() for x in r.stdout.strip().split(",")]
+    p = [x.strip() for x in parsed_rows[0]]
     if len(p) < 7:
         return None
+    bus_id = _norm_pci_bus_id(p[0])
+    if bus_id or (len(p) >= 8 and (not p[0] or p[0].lower() in _NVIDIA_SENTINELS)):
+        rest = p[1:]
+    else:
+        rest = p
+    if len(rest) < 7:
+        return None
+    if len(rest) >= 11:
+        # 10 fixed trailing metric columns (temp..fan.speed); rejoin any unquoted commas in GPU name.
+        raw_name = ", ".join(rest[:-10])
+        metrics = rest[-10:]
+    else:
+        raw_name = rest[0]
+        metrics = rest[1:]
+    name = None if (not raw_name or raw_name.lower() in _NVIDIA_SENTINELS) else raw_name
 
     def _f(s):
         try:
@@ -578,20 +610,71 @@ def _gpu_nvidia() -> dict | None:
         except ValueError:
             return None
 
-    return {
+    raw_pstate = metrics[8] if len(metrics) > 8 else ""
+    pstate = "" if raw_pstate.lower() in _NVIDIA_SENTINELS else raw_pstate
+
+    return bus_id, {
         "detected": True,
         "vendor": "nvidia",
-        "name": p[0],
-        "temp": _f(p[1]),
-        "power_draw": _f(p[2]),
-        "power_limit": _f(p[3]),
-        "mem_used": _f(p[4]),
-        "mem_total": _f(p[5]),
-        "util": _f(p[6]),
-        "sclk_mhz": _f(p[7]) if len(p) > 7 else None,
-        "mclk_mhz": _f(p[8]) if len(p) > 8 else None,
-        "pstate": p[9] if len(p) > 9 else "",
+        "name": name,
+        "temp": _f(metrics[0]),
+        "power_draw": _f(metrics[1]),
+        "power_limit": _f(metrics[2]),
+        "mem_used": _f(metrics[3]),
+        "mem_total": _f(metrics[4]),
+        "util": _f(metrics[5]),
+        "sclk_mhz": _f(metrics[6]) if len(metrics) > 6 else None,
+        "mclk_mhz": _f(metrics[7]) if len(metrics) > 7 else None,
+        "pstate": pstate,
     }
+
+
+def _gpu_nvidia_rows(slot: str | None = None) -> list[tuple[str, dict]]:
+    if not shutil.which("nvidia-smi"):
+        return []
+    cmd = ["nvidia-smi"]
+    if slot:
+        cmd.extend(["-i", _norm_pci_bus_id(slot) or str(slot).strip()])
+    cmd.extend([
+        f"--query-gpu={_NVIDIA_SMI_QUERY}",
+        "--format=csv,noheader,nounits",
+    ])
+    r = _run(cmd, timeout=4)
+    if not (r and r.returncode == 0 and (r.stdout or "").strip()):
+        return []
+    rows = []
+    for line in r.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        parsed = _parse_nvidia_line(line)
+        if parsed is not None:
+            rows.append(parsed)
+    return rows
+
+
+def _match_nvidia_row(
+    rows: list[tuple[str, dict]],
+    slot: str | None = None,
+    *,
+    allow_unkeyed_fallback: bool = True,
+) -> dict | None:
+    if not rows:
+        return None
+    if not slot:
+        return rows[0][1]
+    want = _norm_pci_bus_id(slot)
+    if want:
+        for bus_id, row in rows:
+            if bus_id == want:
+                return row
+    if allow_unkeyed_fallback and len(rows) == 1 and (not want or not rows[0][0]):
+        return rows[0][1]
+    return None
+
+
+def _gpu_nvidia(slot: str | None = None) -> dict | None:
+    return _match_nvidia_row(_gpu_nvidia_rows(slot=slot), slot=slot)
 
 
 def _hwmon_temp(dev: Path) -> float | None:
@@ -640,6 +723,62 @@ def _pci_name(slot: str) -> str:
     return (m[2] if len(m) > 2 else "").strip()
 
 
+def _intel_engine_ns() -> dict:
+    """{PCI slot: {"client engine": ns / engines of that class}} for every i915/xe client
+    whose fdinfo we may read. A client shared by several fds counts once."""
+    out = {}
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        return out
+    for n in pids:
+        if not n.isdigit():
+            continue
+        try:
+            ents = os.scandir(f"/proc/{n}/fd")
+        except OSError:
+            continue
+        with ents:
+            for e in ents:
+                try:
+                    if not os.readlink(e.path).startswith("/dev/dri/"):
+                        continue
+                    txt = Path(f"/proc/{n}/fdinfo/{e.name}").read_text()
+                except OSError:
+                    continue
+                f = {k.strip(): v.strip() for k, _, v in (ln.partition(":") for ln in txt.splitlines())}
+                slot, client = f.get("drm-pdev"), f.get("drm-client-id")
+                if f.get("drm-driver") not in ("i915", "xe") or not slot or not client:
+                    continue
+                row = out.setdefault(slot, {})
+                for k, v in f.items():
+                    if not k.startswith("drm-engine-") or k.startswith("drm-engine-capacity-"):
+                        continue
+                    eng = k[len("drm-engine-"):]
+                    try:
+                        cap = max(1, int(f.get("drm-engine-capacity-" + eng, "1").split()[0]))
+                        row[f"{client} {eng}"] = int(v.split()[0]) / cap
+                    except (ValueError, IndexError):
+                        continue
+    return out
+
+
+def _engine_busy(prev: dict, cur: dict, dt: float):
+    """Busy % of the busiest engine class between two readings of one GPU, or
+    None without a pair. A client that is new since then has no first reading
+    and is left out, not guessed."""
+    if not prev or not cur or dt < 0.2:
+        return None
+    tot = {}
+    for key, ns in cur.items():
+        if key in prev:
+            eng = key.split(" ", 1)[1]
+            tot[eng] = tot.get(eng, 0.0) + max(0.0, ns - prev[key])
+    if not tot:
+        return None
+    return round(min(100.0, max(tot.values()) / (dt * 1e9) * 100.0), 1)
+
+
 def _gpus() -> list:
     """Every GPU the machine actually has, in one list. On a hybrid laptop that is two
     entries. A discrete GPU that the kernel has put to sleep (runtime PM "suspended",
@@ -649,6 +788,9 @@ def _gpus() -> list:
     cache = _gpu_cache_load()
     changed = False
     now = time.time()
+    eng_now = None
+    awake_nv = []
+    any_sleeping_nv = False
     for card in sorted(Path("/sys/class/drm").glob("card[0-9]")):
         dev = card / "device"
         slot = os.path.basename(os.path.realpath(dev))
@@ -694,22 +836,35 @@ def _gpus() -> list:
                 "power_draw": None,
             })
         elif driver in ("i915", "xe"):
-            # busy = the share of the last interval the GPU was NOT in RC6 (its idle state)
+            # busy % = the time the busiest engine worked, from per-client DRM fdinfo
+            # counters (T-0326 / PRP-0574). RC6 non-residency is awake time, not busy
+            # time, and is kept separately as awakePct. Never fall back to awakePct.
+            if eng_now is None:
+                eng_now = _intel_engine_ns()
+            slot_eng = eng_now.get(slot)
+            prev_eng = c.get("eng")
+            util = None
+            if (isinstance(prev_eng, (list, tuple)) and len(prev_eng) == 2
+                    and isinstance(prev_eng[0], (int, float)) and isinstance(prev_eng[1], dict)):
+                util = _engine_busy(prev_eng[1], slot_eng, now - prev_eng[0])
+            if slot_eng:
+                c["eng"] = [now, slot_eng]
+                changed = True
             rc6p = None
             for cand in (card / "gt" / "gt0" / "rc6_residency_ms", card / "power" / "rc6_residency_ms"):
                 if cand.exists():
                     rc6p = cand
                     break
-            util = None
+            awake_pct = None
             rc6 = _read_int(rc6p) if rc6p else None
             if rc6 is not None:
                 prev = c.get("rc6")
-                if prev and now > prev[0] and rc6 >= prev[1]:
+                if prev and (now - prev[0]) >= 0.2 and rc6 >= prev[1]:
                     idle = (rc6 - prev[1]) / ((now - prev[0]) * 1000.0)
-                    util = round(max(0.0, min(1.0, 1.0 - idle)) * 100, 1)
+                    awake_pct = round(max(0.0, min(1.0, 1.0 - idle)) * 100, 1)
                 c["rc6"] = [now, rc6]
                 changed = True
-            entry.update({"vendor": "intel", "util": util,
+            entry.update({"vendor": "intel", "util": util, "awakePct": awake_pct,
                           "sclk_mhz": _read_int(card / "gt_act_freq_mhz"),
                           "sclk_max_mhz": _read_int(card / "gt_max_freq_mhz") or _read_int(card / "gt_RP0_freq_mhz"),
                           "sclk_min_mhz": _read_int(card / "gt_min_freq_mhz"),
@@ -727,19 +882,33 @@ def _gpus() -> list:
             m = re.search(r"Model:\s*(.+)", info)
             if m:
                 entry["name"] = m.group(1).strip()
-            if not entry["sleeping"]:
-                nv = _gpu_nvidia()
-                if nv:
-                    entry.update({k: v for k, v in nv.items() if v is not None})
-                    if nv.get("mem_total"):
-                        c["mem_total"] = nv["mem_total"]
-                        changed = True
-                    c["name"] = nv.get("name") or c.get("name")
-            if entry.get("mem_total") is None and c.get("mem_total"):
-                entry["mem_total_seen"] = c["mem_total"]
+            if entry["sleeping"]:
+                any_sleeping_nv = True
+                if entry.get("mem_total") is None and c.get("mem_total"):
+                    entry["mem_total_seen"] = c["mem_total"]
+            else:
+                awake_nv.append((entry, c))
         else:
             entry.update({"vendor": "other"})
         out.append(entry)
+    if awake_nv:
+        # Query once for all awake NVIDIA cards when none are sleeping; if another NVIDIA card is
+        # runtime-suspended, pass -i <slot> per awake card so nvidia-smi never wakes the sleeping GPU.
+        all_rows = None if any_sleeping_nv else _gpu_nvidia_rows()
+        single_awake = len(awake_nv) == 1
+        for entry, c in awake_nv:
+            if any_sleeping_nv:
+                nv = _gpu_nvidia(entry["slot"])
+            else:
+                nv = _match_nvidia_row(all_rows, entry["slot"], allow_unkeyed_fallback=single_awake)
+            if nv:
+                entry.update({k: v for k, v in nv.items() if v is not None})
+                if nv.get("mem_total"):
+                    c["mem_total"] = nv["mem_total"]
+                    changed = True
+                c["name"] = nv.get("name") or c.get("name")
+            if entry.get("mem_total") is None and c.get("mem_total"):
+                entry["mem_total_seen"] = c["mem_total"]
     if changed:
         _gpu_cache_save(cache)
     return out

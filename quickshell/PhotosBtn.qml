@@ -74,13 +74,19 @@ Item {
         onTapped: b.tapped()
         onPressedChanged: b.pressedChanged2(tap.pressed)
     }
-    // the name, above the button after a short hover
+    function tipRoomAbove() {
+        var room = b.mapToItem(null, 0, 0).y;
+        for (var p = b.parent; p; p = p.parent) {
+            if (p.clip) room = Math.min(room, b.mapToItem(p, 0, 0).y);
+        }
+        return room;
+    }
+    // the name, above the button after a short hover (or below when headroom above is clipped)
     Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool {}
         id: tipBox
         visible: b.tip.length > 0 && tipTimer.shown
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.top
-        anchors.bottomMargin: Theme.s3
+        y: tipTimer.below ? b.height + Theme.s3 : -(tipBox.height + Theme.s3)
         width: tipLabel.implicitWidth + 2 * Theme.s4
         height: tipLabel.implicitHeight + 2 * Theme.s2
         radius: Theme.r1
@@ -102,9 +108,13 @@ Item {
     Timer {
         id: tipTimer
         property bool shown: false
+        property bool below: false
         interval: 550
         running: hh.hovered && !tipTimer.shown
-        onTriggered: tipTimer.shown = true
+        onTriggered: {
+            tipTimer.below = b.tipRoomAbove() < tipBox.height + Theme.s3 + Theme.s2;
+            tipTimer.shown = true;
+        }
     }
     Connections { target: hh; function onHoveredChanged() { if (!hh.hovered) tipTimer.shown = false; } }
 }

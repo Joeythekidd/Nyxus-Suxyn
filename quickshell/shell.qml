@@ -454,6 +454,7 @@ ShellRoot {
                 || (shellRoot.layeredSky && !shellRoot.magmaPlanet))
              ? Quickshell.screens : []
         LiveWall {
+            id: liveWall
             required property var modelData
             screen: modelData
             wallEnabled: true
@@ -471,7 +472,8 @@ ShellRoot {
                 anchors.fill: parent
                 z: 100
                 visible: shellRoot.skyWantsHeadliner
-                active: visible
+                active: visible && !liveWall.coveredByViewport && !PowerState.screenCovered(liveWall.screen)
+                restWhenAway: true
                 twinkling: !Prefs.reducedMotion
                 twinkleDepth: 0.45
                 layer.enabled: visible
@@ -720,11 +722,23 @@ ShellRoot {
             onReleased: WinCtl.shellKey(shellKey.modelData.name, false)
         }
     }
+    // PRP-0293: Snap Assist and the layouts picker hold exclusive keyboard focus while open; yield it before other
+    // shell keys run. Mouse buttons, winpoke and key releases leave them alone; snap-* closes Snap Assist inside
+    // WinCtl.key(); alttab-* calls yieldKeys() inside altStep() so it knows whether the grab had to drop first.
+    readonly property var _keepSnapKeys: ({
+        "lmb": true, "rmb": true, "winpoke": true, "alttab-release": true,
+        "snap-left": true, "snap-right": true, "snap-up": true, "snap-down": true,
+        "snap-tl": true, "snap-tr": true, "snap-bl": true, "snap-br": true,
+        "alttab-next": true, "alttab-prev": true, "alttab-next-app": true,
+        "alttab-prev-app": true, "alttab-sticky": true
+    })
     Connections {
         target: WinCtl
         function onShellKey(name, down) {
             var act = shellRoot.keyActions[name], run = act ? (down ? act.down : act.up) : null;
-            if (run) run();
+            if (!run) return;
+            if (down && !shellRoot._keepSnapKeys[name]) snapLayouts.yieldKeys();
+            run();
         }
     }
     // "the shell takes the keys": its process number, beside this compositor's own socket. The second line of each

@@ -5265,3 +5265,67 @@ Updating rates…	Mise à jour des taux…
 Showing rates from %1	Taux du %1 affichés
 Could not get the rates.	Impossible d'obtenir les taux.
 The rates helper did not answer.	Le service des taux n'a pas répondu.
+Saved “%1” (%2 × %3 px)	Enregistré « %1 » (%2 × %3 px)
+Guardian is not running	Le gardien n'est pas en cours d'exécution
+Guardian not running · %1	Gardien arrêté · %1
+Guardian not running · %1 open	Gardien arrêté · %1 ouvertes
+Guardian · %1	Gardien · %1
+Guardian · Nothing new	Gardien · Rien de nouveau
+Guardian · %1 open	Gardien · %1 ouvertes
+Open Security settings	Ouvrir les paramètres de sécurité
+The guardian is not running	Le gardien n'est pas en cours d'exécution
+Being read…	Lecture en cours…
+No open alerts	Aucune alerte ouverte
+1 open alert	1 alerte ouverte
+%1 open alerts	%1 alertes ouvertes
+The guardian did not answer or is not installed. Live watching is not active.	Le gardien n'a pas répondu ou n'est pas installé. La surveillance en direct n'est pas active.
+Asking nyxus-shieldd for live status and open alerts	Interrogation de nyxus-shieldd pour l'état en direct et les alertes ouvertes
+Live watching is stopped · %1 from an earlier look	La surveillance en direct est arrêtée · %1 d'une vérification précédente
+Live watching is stopped. Start nyxus-shieldd to watch for new listeners, startup changes, USB devices and downloads.	La surveillance en direct est arrêtée. Démarrez nyxus-shieldd pour surveiller les nouveaux ports en écoute, les changements au démarrage, les périphériques USB et les téléchargements.
+No open alerts · watching listeners, startup files, USB devices and downloads	Aucune alerte ouverte · surveillance des ports en écoute, fichiers de démarrage, périphériques USB et téléchargements
+1 open alert waiting for your decision	1 alerte ouverte en attente de votre décision
+%1 open alerts waiting for your decision	%1 alertes ouvertes en attente de votre décision
+Startup files	Fichiers de démarrage
+USB devices	Périphériques USB
+Downloads	Téléchargements
+Guardian	Gardien
+%1 · disabled	%1 · désactivé
+%1 · could not check (%2)	%1 · vérification impossible (%2)
+%1 · could not check	%1 · vérification impossible
+%1 · %2 checked	%1 · %2 vérifiés
+%1 · ClamAV %2	%1 · ClamAV %2
+%1 · %2 known	%1 · %2 connus
+Critical	Critique
+Notice	Avis
+Info	Info
+seen %1 times	vue %1 fois
+while locked	écran verrouillé
+ended	terminée
+Marked as yours. The guardian will not report it again.	Marqué comme vôtre. Le gardien ne le signalera plus.
+Alert closed. Nothing was added to the allow list.	Alerte fermée. Rien n'a été ajouté à la liste autorisée.
+Could not allow this alert: %1	Impossible d'autoriser cette alerte : %1
+Could not close this alert: %1	Impossible de fermer cette alerte : %1
+The guardian did not answer in time.	Le gardien n'a pas répondu à temps.
+1 open · stopped	1 ouverte · arrêté
+%1 open · stopped	%1 ouvertes · arrêté
+1 open	1 ouverte
+%1 open	%1 ouvertes
+Check watchers	Vérifier les sondes
+Watches for new listening programs, startup changes, new USB devices and suspicious downloads. It never deletes, blocks or changes anything by itself.	Surveille les nouveaux programmes en écoute, les changements au démarrage, les nouveaux périphériques USB et les téléchargements suspects. Il ne supprime, ne bloque et ne modifie jamais rien de lui-même.
+This is mine	C'est à moi
+Allowing…	Autorisation…
+Seen	Vu
+Start a new file, open one, or drop files here. The last crash copy failed, so new unsaved text may not be kept safe.	Commencez un nouveau fichier, ouvrez-en un ou déposez des fichiers ici. La dernière copie de secours a échoué : le nouveau texte non enregistré pourrait ne pas être protégé.
+While plugged in, powers the display off after %1 idle · any key or mouse move wakes it	Sur secteur, éteint l'écran après %1 d'inactivité · une touche ou un mouvement de souris le rallume
+Off while plugged in · the display stays powered on	Désactivé sur secteur · l'écran reste allumé
+On battery, powers the display off after %1 idle · any key or mouse move wakes it	Sur batterie, éteint l'écran après %1 d'inactivité · une touche ou un mouvement de souris le rallume
+Off on battery · the display stays powered on	Désactivé sur batterie · l'écran reste allumé
+While plugged in, locks the screen and sleeps after %1 idle	Sur secteur, verrouille l'écran et met en veille après %1 d'inactivité
+Off while plugged in · stays awake until you close the lid or choose Sleep	Désactivé sur secteur · reste éveillé jusqu'à la fermeture du capot ou le choix Mettre en veille
+On battery, locks the screen and sleeps after %1 idle	Sur batterie, verrouille l'écran et met en veille après %1 d'inactivité
+Off on battery · stays awake until you close the lid or choose Sleep	Désactivé sur batterie · reste éveillé jusqu'à la fermeture du capot ou le choix Mettre en veille
+Screen off (on battery)	Éteindre l'écran (sur batterie)
+Sleep when idle (on battery)	Mettre en veille si inactif (sur batterie)
+Two ways back, both shown before anything changes. Putting the earlier versions back reinstalls exactly the packages that changed, from copies already on this computer. The restore point puts back the system files that update changed, while keeping your passwords, accounts, saved networks and program data. Work you did since is kept either way, and each one can itself be undone.	Deux façons de revenir en arrière, toutes deux affichées avant toute modification. Rétablir les versions précédentes réinstalle exactement les paquets modifiés, à partir des copies déjà présentes sur cet ordinateur. Le point de restauration rétablit les fichiers système modifiés par cette mise à jour, tout en conservant vos mots de passe, comptes, réseaux enregistrés et données des programmes. Votre travail depuis lors est conservé dans les deux cas, et chaque action peut elle-même être annulée.
+System files changed by this update go back to #%1, added packages included	Les fichiers système modifiés par cette mise à jour reviennent à #%1, paquets ajoutés inclus
+passwords, accounts, saved networks and program data stay	mots de passe, comptes, réseaux enregistrés et données des programmes conservés

@@ -81,7 +81,10 @@ Scope {
         idle.stop();
         if (slot.built || ld.loading || slot._ending) return;
         if (!slot._pend) slot._t0 = Date.now();
-        if (!slot.prepare(false)) { slot._pend = true; return; }
+        if (!slot.prepare(false)) {
+            slot._pend = slot._comp !== null && slot._comp.status === Component.Loading;
+            return;
+        }
         slot._pend = false;
         ld.loading = true;
     }
@@ -99,20 +102,25 @@ Scope {
         if (sync) {
             const c = Qt.createComponent(slot.src, Component.PreferSynchronous, slot);
             if (c.status === Component.Ready) { slot._comp = c; return true; }
-            if (c.status === Component.Error) { console.warn("[AppSlot] " + slot.target + ": " + c.errorString()); return false; }
+            if (c.status === Component.Error) { slot._pend = false; console.warn("[AppSlot] " + slot.target + ": " + c.errorString()); return false; }
             if (slot._comp === null) { slot._comp = c; c.statusChanged.connect(slot._compiled); }
             return false;
         }
         if (slot._comp === null) {
             const c = Qt.createComponent(slot.src, Component.Asynchronous, slot);
             slot._comp = c;
+            if (c.status === Component.Ready) return true;
             if (c.status === Component.Loading) c.statusChanged.connect(slot._compiled); else slot._compiled();
         }
         return false;
     }
     function _compiled() {
         if (slot._comp === null || slot._comp.status === Component.Loading) return;
-        if (slot._comp.status === Component.Error) { console.warn("[AppSlot] " + slot.target + ": " + slot._comp.errorString()); return; }
+        if (slot._comp.status !== Component.Ready) {
+            slot._pend = false;
+            if (slot._comp.status === Component.Error) console.warn("[AppSlot] " + slot.target + ": " + slot._comp.errorString());
+            return;
+        }
         if (slot._pend) Qt.callLater(slot.build);     // after the loader below has been handed the component
     }
     Timer { interval: slot.prepMs; running: slot.src !== "" && slot._comp === null && !Bus.loginSkyWait; onTriggered: slot.prepare(false) }

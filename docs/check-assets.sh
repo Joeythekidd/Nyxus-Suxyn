@@ -23,14 +23,20 @@ declare -a MISSING_LIST
 declare -a EXTERNAL_LIST
 
 for html in "${FILES[@]}"; do
-  if [[ ! -f "$ROOT/$html" ]]; then
+  if [[ "$html" == /* ]]; then
+    html_path="$html"
+  else
+    html_path="$ROOT/$html"
+  fi
+  if [[ ! -f "$html_path" ]]; then
     printf 'FATAL: no such file: %s\n' "$html" >&2
     exit 2
   fi
-  base_dir="$(dirname "$ROOT/$html")"
+  base_dir="$(dirname "$html_path")"
 
-  # Pull every attribute value we care about. srcset is split on commas and
-  # the trailing descriptor (2x, 800w) is stripped.
+  # Pull every attribute value we care about (both double- and single-quoted).
+  # Only srcset is split on commas (with trailing 2x / 800w descriptors stripped);
+  # src, href and poster are kept intact so data: URIs containing commas stay whole.
   while IFS= read -r ref; do
     [[ -z "$ref" ]] && continue
     checked=$((checked + 1))
@@ -41,7 +47,7 @@ for html in "${FILES[@]}"; do
         anchors=$((anchors + 1))
         id="${ref#\#}"
         if [[ "$id" == "main" || -n "$id" ]] && \
-           grep -qE "id=\"${id}\"|id='${id}'" "$ROOT/$html"; then
+           grep -qE "id=\"${id}\"|id='${id}'" "$html_path"; then
           ok=$((ok + 1))
         else
           missing=$((missing + 1))
@@ -69,14 +75,31 @@ for html in "${FILES[@]}"; do
       ok=$((ok + 1))
     else
       missing=$((missing + 1))
-      MISSING_LIST+=("$html -> $ref  (resolved: ${target#$ROOT/})")
+      MISSING_LIST+=("$html -> $ref  (resolved: ${target#"$ROOT"/})")
     fi
   done < <(
-    grep -oE '(src|href|poster|srcset)="[^"]*"' "$ROOT/$html" \
-      | sed -E 's/^(src|href|poster|srcset)="//; s/"$//' \
-      | tr ',' '\n' \
-      | sed -E 's/[[:space:]]+[0-9.]+[wx]$//' \
-      | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//'
+    grep -oE '(^|[[:space:]])(src|href|poster|srcset)=("[^"]*"|'\''[^'\'']*'\'')' "$html_path" \
+      | awk '
+        {
+          sub(/^[[:space:]]+/, "")
+          eq = index($0, "=")
+          attr = substr($0, 1, eq - 1)
+          val = substr($0, eq + 2, length($0) - eq - 2)
+          if (attr == "srcset") {
+            n = split(val, parts, ",")
+            for (i = 1; i <= n; i++) {
+              p = parts[i]
+              gsub(/^[[:space:]]+|[[:space:]]+$/, "", p)
+              sub(/[[:space:]]+[0-9.]+[wx]$/, "", p)
+              gsub(/^[[:space:]]+|[[:space:]]+$/, "", p)
+              if (p != "") print p
+            }
+          } else {
+            gsub(/^[[:space:]]+|[[:space:]]+$/, "", val)
+            if (val != "") print val
+          }
+        }
+      '
   )
 done
 

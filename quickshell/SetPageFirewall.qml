@@ -325,11 +325,12 @@ SetPage {
     Reading {
         id: apply
         running: false
-        command: ["env", page.rootPath,   // TRK-3435
+        command: ["env", page.rootPath, "timeout", "-k", "5", "60",   // TRK-3435
                   "/usr/bin/pkexec", "nyxus-secure", "apply", page.applySpec]
         onAnswered: function (code) {
             page.lastOk = code === 0;
             page.lastNote = code === 0 ? qsTr("Firewall updated.")
+                : code === 124 || code === 137 ? qsTr("No answer to the password prompt within a minute, so nothing was changed.")
                 : code === 126 || code === 127 ? qsTr("Could not change the firewall · it was cancelled or a tool is missing.")
                                                : qsTr("Could not change the firewall · the tool stopped with exit %1.").arg(code);
             page.reload();

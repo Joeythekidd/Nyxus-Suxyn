@@ -371,6 +371,26 @@ else
     die "repo/libexec is missing — the greeter could not authenticate and the Store could not install"
 fi
 
+# ══ THE GUARD AGAINST A CUT-OFF KERNEL UPDATE ══════════════════════════
+#
+# nyxus-kernel-guard is one of the helpers above. What calls it is in the nyxus-tools package, which the image does not
+# install, so a fresh system had no guard until its first Nyxus update, and that update itself was not covered (T-0350,
+# PRP-0567). The same files go to the same places here. The first update takes them over: every path is in ADOPT_GLOBS
+# of bin/nyxus-update and of libexec/nyxus-updater-helper. The boot menu part is in /etc/grub.d as well, where the
+# package only has the guard put it: the installer's own grub-mkconfig then writes it into the first menu.
+_guard="${REPO_ROOT}/packaging/nyxus-tools"
+_root="${STAGE}/airootfs"
+[[ -x "${_root}/usr/local/libexec/nyxus-kernel-guard" ]] || die "nyxus-kernel-guard is not staged — its hooks would call nothing"
+for _f in 59-nyxus-kernel-busy.hook 99-nyxus-kernel-whole.hook; do
+    install -Dm644 "${_guard}/${_f}" "${_root}/usr/share/libalpm/hooks/${_f}"
+done
+install -Dm755 "${_guard}/42_nyxus_kernel_guard" "${_root}/usr/lib/nyxus/42_nyxus_kernel_guard"
+install -Dm755 "${_guard}/42_nyxus_kernel_guard" "${_root}/etc/grub.d/42_nyxus_kernel_guard"
+install -Dm644 "${_guard}/nyxus-kernel-repair.service" "${_root}/usr/lib/systemd/system/nyxus-kernel-repair.service"
+install -d "${_root}/usr/lib/systemd/system/multi-user.target.wants"
+ln -sfn ../nyxus-kernel-repair.service "${_root}/usr/lib/systemd/system/multi-user.target.wants/nyxus-kernel-repair.service"
+log "staged the guard against a cut-off kernel update (hooks, boot menu part, repair at start)"
+
 # ══ THE APPLICATION SUITE ═══════════════════════════════════════════════
 #
 # Same finding a third time, this time under /opt. Thirty-one bin/ entries

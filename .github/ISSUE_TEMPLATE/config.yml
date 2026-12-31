@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: GitHub Discussions
+    url: https://github.com/Joeythekidd/Nyxus-Suxyn/discussions
+    about: Ask questions, get day-to-day help, and show off your setup.
+  - name: Security Policy
+    url: https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/SECURITY.md
+    about: Report a security vulnerability privately — please do not open a public issue.
+  - name: Support & Quick Answers
+    url: https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/SUPPORT.md
+    about: Day-1 answers for updates, dual-boot GRUB, LUKS encryption, GPUs, Wi-Fi, and rollbacks.

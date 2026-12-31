@@ -497,11 +497,19 @@ SetPage {
     // the system files have one owner at a time: an undo and an update never run side by side
     readonly property bool sysBusy: page.undoJob.busy || UpdateWatch.updateJob.busy
 
+    // snapper's CSV dates are local time (unless --utc is given); honour an explicit Z or offset if present.
+    function snapTime(raw) {
+        var s = String(raw || "").trim();
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+        var d = m
+            ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0))
+            : new Date(s.replace(" ", "T").replace(/z$/, "Z").replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
+        return isNaN(d.getTime()) ? String(raw) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
+    }
+
     function planLine(p) {
-        var d = new Date(String(p.when).replace(" ", "T") + "Z");
-        var when = isNaN(d.getTime()) ? String(p.when) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
         return qsTr("%1 · snapshots #%2 → #%3 · %4 · %5 would change back")
-            .arg(when).arg(p.pre).arg(p.post)
+            .arg(page.snapTime(p.when)).arg(p.pre).arg(p.post)
             .arg(page.plural(p.package_count, qsTr("1 package"), qsTr("%1 packages")))
             .arg(page.plural(p.files, qsTr("1 file"), qsTr("%1 files")));
     }

@@ -89,6 +89,7 @@ Work directory is `/tmp/suxyn-iso`; the ISO lands in `iso-builder/out/`.
 | `check-picture.py` | Is a picture whole? Asked before the bake stages one the system opens by name |
 | `profile/airootfs/usr/local/bin/nyxus-snapshots-private` | Restore points: administrators only, `nosuid,nodev` |
 | `profile/airootfs/usr/local/bin/nyxus-hibernate-hold` | No hibernating between a kernel update and the restart (its hooks: `usr/share/libalpm/hooks/`). This and the one above are in the `nyxus-tools` package too, from these files |
+| `../packaging/nyxus-tools/` (`*kernel*`) | The guard against a cut-off kernel update: `build-iso.sh` stages the package's own files, so a fresh system has it before its first update |
 | `profile/airootfs/usr/local/bin/nyxus-baseline-notice` | Says it at sign-in when the firewall or AppArmor could not be switched on |
 | `profile/airootfs/etc/hostname` | `suxyn` (never the baker's hostname) |
 

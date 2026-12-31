@@ -958,9 +958,13 @@ SetPage {
     readonly property string undoRoute: String(page.undoJob.meta.route || "rollback")    // "downgrade" | "rollback" (the one that ran last)
     readonly property string txLine: page.undoJob.lastLine      // the last line the engine printed while it works
 
-    // snapper's dates are UTC; say them in local time like everything else.
+    // snapper's CSV dates are local time (unless --utc is given); honour an explicit Z or offset if present.
     function snapTime(raw) {
-        var d = new Date(String(raw).replace(" ", "T") + "Z");
+        var s = String(raw || "").trim();
+        var m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+        var d = m
+            ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0))
+            : new Date(s.replace(" ", "T").replace(/z$/, "Z").replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
         return isNaN(d.getTime()) ? String(raw) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
     }
     function luRows() {
@@ -1182,7 +1186,7 @@ SetPage {
     SetCard {
         heading: qsTr("Undo the last update")
         tone: page.tone
-        note: qsTr("Two ways back, both shown before anything changes. Putting the earlier versions back reinstalls exactly the packages that changed, from copies already on this computer. The restore point puts back every system file that update changed. Work you did since is kept either way, and each one can itself be undone.")
+        note: qsTr("Two ways back, both shown before anything changes. Putting the earlier versions back reinstalls exactly the packages that changed, from copies already on this computer. The restore point puts back the system files that update changed, while keeping your passwords, accounts, saved networks and program data. Work you did since is kept either way, and each one can itself be undone.")
 
         SetRow {
             icon: "history"
@@ -1265,7 +1269,8 @@ SetPage {
             icon: "refresh"
             title: qsTr("Undo with the restore point")
             sub: page.lu.undo === "ok"
-                 ? [qsTr("Every system file goes back to #%1, added packages included").arg(page.lu.pre),
+                 ? [qsTr("System files changed by this update go back to #%1, added packages included").arg(page.lu.pre),
+                    qsTr("passwords, accounts, saved networks and program data stay"),
                     qsTr("safety restore point first"),
                     page.lu.kernel ? qsTr("start-up image rebuilt") : "",
                     qsTr("restart after")].filter(function (x) { return x !== ""; }).join(" · ")

@@ -5265,3 +5265,67 @@ Updating rates…	Actualizando los tipos de cambio…
 Showing rates from %1	Se muestran los del %1
 Could not get the rates.	No se pudieron obtener los tipos de cambio.
 The rates helper did not answer.	El servicio de tipos de cambio no respondió.
+Saved “%1” (%2 × %3 px)	Guardado «%1» (%2 × %3 px)
+Guardian is not running	El guardián no está en ejecución
+Guardian not running · %1	Guardián detenido · %1
+Guardian not running · %1 open	Guardián detenido · %1 abiertas
+Guardian · %1	Guardián · %1
+Guardian · Nothing new	Guardián · Sin novedades
+Guardian · %1 open	Guardián · %1 abiertas
+Open Security settings	Abrir ajustes de Seguridad
+The guardian is not running	El guardián no está en ejecución
+Being read…	Leyendo…
+No open alerts	Sin alertas abiertas
+1 open alert	1 alerta abierta
+%1 open alerts	%1 alertas abiertas
+The guardian did not answer or is not installed. Live watching is not active.	El guardián no respondió o no está instalado. La vigilancia en vivo no está activa.
+Asking nyxus-shieldd for live status and open alerts	Consultando a nyxus-shieldd el estado en vivo y las alertas abiertas
+Live watching is stopped · %1 from an earlier look	La vigilancia en vivo está detenida · %1 de una revisión anterior
+Live watching is stopped. Start nyxus-shieldd to watch for new listeners, startup changes, USB devices and downloads.	La vigilancia en vivo está detenida. Inicia nyxus-shieldd para vigilar nuevos servicios en escucha, cambios de inicio, dispositivos USB y descargas.
+No open alerts · watching listeners, startup files, USB devices and downloads	Sin alertas abiertas · vigilando servicios en escucha, archivos de inicio, dispositivos USB y descargas
+1 open alert waiting for your decision	1 alerta abierta esperando tu decisión
+%1 open alerts waiting for your decision	%1 alertas abiertas esperando tu decisión
+Startup files	Archivos de inicio
+USB devices	Dispositivos USB
+Downloads	Descargas
+Guardian	Guardián
+%1 · disabled	%1 · desactivado
+%1 · could not check (%2)	%1 · no se pudo comprobar (%2)
+%1 · could not check	%1 · no se pudo comprobar
+%1 · %2 checked	%1 · %2 comprobados
+%1 · ClamAV %2	%1 · ClamAV %2
+%1 · %2 known	%1 · %2 conocidos
+Critical	Crítica
+Notice	Aviso
+Info	Información
+seen %1 times	vista %1 veces
+while locked	con pantalla bloqueada
+ended	finalizada
+Marked as yours. The guardian will not report it again.	Marcado como tuyo. El guardián no volverá a informarlo.
+Alert closed. Nothing was added to the allow list.	Alerta cerrada. No se añadió nada a la lista de permitidos.
+Could not allow this alert: %1	No se pudo permitir esta alerta: %1
+Could not close this alert: %1	No se pudo cerrar esta alerta: %1
+The guardian did not answer in time.	El guardián no respondió a tiempo.
+1 open · stopped	1 abierta · detenido
+%1 open · stopped	%1 abiertas · detenido
+1 open	1 abierta
+%1 open	%1 abiertas
+Check watchers	Revisar vigilantes
+Watches for new listening programs, startup changes, new USB devices and suspicious downloads. It never deletes, blocks or changes anything by itself.	Vigila nuevos programas en escucha, cambios de inicio, nuevos dispositivos USB y descargas sospechosas. Nunca borra, bloquea ni cambia nada por sí solo.
+This is mine	Es mío
+Allowing…	Permitiendo…
+Seen	Visto
+Start a new file, open one, or drop files here. The last crash copy failed, so new unsaved text may not be kept safe.	Inicia un archivo nuevo, abre uno o arrastra archivos aquí. La última copia de seguridad falló, así que el texto nuevo sin guardar podría no quedar a salvo.
+While plugged in, powers the display off after %1 idle · any key or mouse move wakes it	Con el cargador, apaga la pantalla tras %1 de inactividad · cualquier tecla o movimiento del ratón la enciende
+Off while plugged in · the display stays powered on	Desactivado con el cargador · la pantalla permanece encendida
+On battery, powers the display off after %1 idle · any key or mouse move wakes it	Con batería, apaga la pantalla tras %1 de inactividad · cualquier tecla o movimiento del ratón la enciende
+Off on battery · the display stays powered on	Desactivado con batería · la pantalla permanece encendida
+While plugged in, locks the screen and sleeps after %1 idle	Con el cargador, bloquea la pantalla y se suspende tras %1 de inactividad
+Off while plugged in · stays awake until you close the lid or choose Sleep	Desactivado con el cargador · permanece despierto hasta que cierres la tapa o elijas Suspender
+On battery, locks the screen and sleeps after %1 idle	Con batería, bloquea la pantalla y se suspende tras %1 de inactividad
+Off on battery · stays awake until you close the lid or choose Sleep	Desactivado con batería · permanece despierto hasta que cierres la tapa o elijas Suspender
+Screen off (on battery)	Apagar pantalla (con batería)
+Sleep when idle (on battery)	Suspender por inactividad (con batería)
+Two ways back, both shown before anything changes. Putting the earlier versions back reinstalls exactly the packages that changed, from copies already on this computer. The restore point puts back the system files that update changed, while keeping your passwords, accounts, saved networks and program data. Work you did since is kept either way, and each one can itself be undone.	Dos formas de volver atrás, ambas mostradas antes de cambiar nada. Volver a las versiones anteriores reinstala exactamente los paquetes que cambiaron, desde copias que ya están en este equipo. El punto de restauración devuelve los archivos del sistema que esa actualización cambió, manteniendo tus contraseñas, cuentas, redes guardadas y datos de programas. El trabajo hecho desde entonces se conserva de cualquier forma, y cada opción también se puede deshacer.
+System files changed by this update go back to #%1, added packages included	Los archivos del sistema cambiados por esta actualización vuelven a #%1, incluidos los paquetes añadidos
+passwords, accounts, saved networks and program data stay	las contraseñas, cuentas, redes guardadas y datos de programas se conservan

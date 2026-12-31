@@ -17,6 +17,9 @@ command:suxyn-plum-cryo      bin/nyxus-gen-wall: a wallpaper SLUG (theme id), no
 command:nyxus-galaxy         bin/nyxus-kde-look: a qt6ct colour-scheme file stem, not a program
 command:nyxus-tools          bin/nyxus-update: a pacman PACKAGE name, not a program
 command:nyxus-apps           libexec/nyxus-updater-helper ADOPTABLE: a pacman PACKAGE name, not a program (M-13)
+command:nyxus-wallpapers     bin/nyxus-update / libexec/nyxus-updater-helper ADOPTABLE: a pacman PACKAGE name, not a program (PRP-0364)
+command:nyxus-look           bin/nyxus-update / libexec/nyxus-updater-helper ADOPTABLE: a pacman PACKAGE name, not a program (PRP-0364)
+command:nyxus-desktop-defaults bin/nyxus-update / libexec/nyxus-updater-helper ADOPTABLE: a pacman PACKAGE name, not a program (PRP-0364)
 command:nyxus-vm             bin/nyxus-vm-keys: a runtime directory name ($XDG_RUNTIME_DIR/nyxus-vm/qmp.sock), not a program
 command:nyxus-brain          nyxus_sentry.py: guarded by brain_available(); Brain is in the owner's personal/ overlay, not v1.0 (T-0041)
 command:nyxus-usb-watch      nyxus_usb_watch.py: a logger label; the service runs /opt/nyxus/nyxus_usb_watch.py directly

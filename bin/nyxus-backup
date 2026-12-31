@@ -847,7 +847,9 @@ def set_rules(setname: str, cfg: dict) -> list:
             rules += ["--exclude", ex]
         return rules
     if setname == "settings":
-        rules = []
+        # Exclude before includes: rsync applies the first matching rule, so
+        # `/.nyxus/*.py` must precede `/.nyxus/***` to keep shipped Python out.
+        rules = ["--exclude", "/.nyxus/*.py"]
         for inc in SETTINGS_PATHS:
             # include every parent dir so the leaf can be reached, then the leaf
             parts = Path(inc.rstrip("/")).parts
@@ -857,7 +859,7 @@ def set_rules(setname: str, cfg: dict) -> list:
                 rules += ["--include", "/" + inc.rstrip("/") + "/***"]
             else:
                 rules += ["--include", "/" + inc]
-        rules += ["--exclude", ".nyxus/*.py", "--exclude", "*"]
+        rules += ["--exclude", "*"]
         return rules
     return []
 

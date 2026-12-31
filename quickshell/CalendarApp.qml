@@ -953,7 +953,7 @@ AppWindow {
             if (j && j.ok) {
                 win.offerUndo(qsTr("Added: %1").arg(j.summary || j.title), { agenda: j.undo });
                 win.quickText = ""; win.quickPreview = ""; win.quickOk = false;
-                draftField.text = ""; quickField.text = "";
+                draftField.text = "";
                 win.quickOpen = false;
                 if (j.due) win.pickIso(String(j.due).substring(0, 10));
                 win.refresh();
@@ -2693,6 +2693,7 @@ AppWindow {
                 }
                 CalMiniMonth {
                     id: mini
+                    host: win
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s2
                     Layout.rightMargin: Theme.s2
@@ -2719,6 +2720,7 @@ AppWindow {
                 // T-0265: a tall window has the room for the month after it too
                 CalMiniMonth {
                     id: miniNext
+                    host: win; hostRank: 3
                     visible: Theme.mxBleed && win.height >= 1020
                     Layout.fillWidth: true
                     Layout.leftMargin: Theme.s2
@@ -2863,15 +2865,30 @@ AppWindow {
                             // one line of a day's name (a holiday, a day of note), measured once for the whole month
                             FontMetrics { id: noteFm; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                             readonly property int noteLineH: Math.ceil(noteFm.lineSpacing)
+                            QtObject {
+                                id: dayPace
+                                property int up: 0
+                                property bool all: false
+                                readonly property var host: win
+                                readonly property int to: win.monthWeeks * 7
+                                readonly property int rank: 1
+                                Component.onCompleted: AppPolicy.fill(dayPace)
+                            }
+                            // T-0304: a day's place is there from the first frame, the day itself comes in after the window (AppPolicy.fill)
                             Repeater {
                                 model: win.monthWeeks * 7
-                                delegate: Item {
-                                    id: cell
+                                delegate: Loader {
+                                    id: spot
                                     required property int index
+                                    readonly property int seedPass: 1       // MbPool: the day stands where this Loader stands
                                     Layout.fillWidth: true
                                     Layout.fillHeight: true
                                     Layout.preferredWidth: 10
                                     Layout.preferredHeight: 10
+                                    active: dayPace.all || dayPace.up > spot.index
+                                    sourceComponent: Item {
+                                    id: cell
+                                    readonly property int index: spot.index
                                     readonly property int off: win.firstOffset(win.viewYear, win.viewMonth)
                                     readonly property var dt: new Date(win.viewYear, win.viewMonth, 1 - cell.off + cell.index)
                                     readonly property int cy: cell.dt.getFullYear()
@@ -3208,7 +3225,7 @@ AppWindow {
                                     }
                                     TapHandler { acceptedButtons: Qt.RightButton
                                         onTapped: { win.takeKeys(); win.openDayMenu(cell.cy, cell.cm, cell.cd); } }
-                                }
+                                } }
                             }
                         }
                     }
@@ -3332,6 +3349,7 @@ AppWindow {
                             onLoaded: if (ymHost.index === yearGrid.built) yearGrid.built++
                             sourceComponent: CalMiniMonth {
                             id: ym
+                            host: win; hostRank: 1
                             readonly property int index: ymHost.index
                             visible: ym.index < yearGrid.shown
                             viewYear: yearGrid.year
@@ -3383,9 +3401,12 @@ AppWindow {
                         }
                         Ghost { mark: qsTr("Clear"); onTapped: win.clearSearch() }
                     }
-                    CalAgenda {
+                    LateSheet {                     // T-0304: built when it is looked at, or once the window is there
+                        place: 1
+                        want: win.view === "agenda" || win.searching
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        sourceComponent: CalAgenda {
                         events: win.searching ? win.found : win.agendaEvents()
                         todayIso: win.todayIso
                         tomorrowIso: win.tomorrowIso()
@@ -3406,6 +3427,7 @@ AppWindow {
                     chosenKey: win.chosenKey
                         onEventMenu: function (ev) { win.openEventMenu(ev); }
                         onDayTapped: function (iso) { win.searching ? (win.clearSearch(), win.pickIso(iso), win.view = "day") : win.pickIso(iso); }
+                    }
                     }
                 }
             }
@@ -3983,20 +4005,48 @@ AppWindow {
     CalEditor { id: editor; app: win }
     CalZoneSheet { id: zoneSheet; app: win; onClosed: win.restoreKeys() }
 
+    // T-0304: A SHEET IS BUILT AFTER THE WINDOW. The seven below, the agenda and their hundred buttons were built before the month could
+    // be drawn, for people who open none of them. They come in once the days stand there; one that is asked for sooner is built on the
+    // spot. `up` is what a sheet goes by: it turns true only when the sheet is there to see it, so it opens as it always did.
+    QtObject {
+        id: latePace
+        property int up: 0
+        property bool all: false
+        readonly property var host: win
+        readonly property int to: 8
+        readonly property int rank: 9
+        property Loader coming: null                // one sheet at a time: eight at once held the shell still for up to 0.1 s
+        readonly property bool busy: latePace.coming !== null && latePace.coming.status === Loader.Loading
+        Component.onCompleted: AppPolicy.fill(latePace)
+    }
+    component LateSheet: Loader {
+        id: late
+        required property int place
+        required property bool want
+        property bool asked: false                  // looked at once: it stays
+        property bool up: false
+        readonly property int seedPass: 1           // MbPool: the sheet stands where this Loader stands
+        asynchronous: !late.want                    // nobody waits for it: a little per frame; asked for: now
+        active: late.asked || latePace.up >= late.place
+        onStatusChanged: if (late.status === Loader.Loading) latePace.coming = late
+        onLoaded: late.up = late.want
+        onWantChanged: { if (late.want) late.asked = true; late.up = late.want && late.item !== null; }
+        Component.onCompleted: if (late.want) late.asked = true
+    }
     // ══ SHEETS ═══════════════════════════════════════════════════════════
     // CALENDAR: make one, rename it, recolour it, delete it
-    CalSheet {
+    LateSheet { id: calSheetUiLate; place: 2; want: win.calSheet; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: calSheetUi
         foot: calFoot
-        shown: win.calSheet
+        shown: calSheetUiLate.up
         cardW: 440
         title: win.calEditId.length ? qsTr("Edit calendar") : qsTr("New calendar")
         subtitle: win.calEditId.length ? "" : qsTr("Keep work, family and travel apart: each has its own colour and can be shown or hidden.")
         onCancelled: win.calSheet = false
         onClosed: win.restoreKeys()
         Connections {
-            target: win
-            function onCalSheetChanged() {
+            target: calSheetUiLate
+            function onUpChanged() {
                 if (win.calSheet) { calNameField.text = win.calName; Qt.callLater(calNameField.focusField); }
             }
         }
@@ -4089,13 +4139,13 @@ AppWindow {
             Ghost { mark: qsTr("Cancel"); onTapped: win.calSheet = false }
             Ghost { mark: win.calEditId.length ? qsTr("Save") : qsTr("Create"); on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: win.saveCal() }
         }
-    }
+    } }
 
     // SUBSCRIBE: a web calendar kept up to date; read-only here
-    CalSheet {
+    LateSheet { id: subUiLate; place: 3; want: win.subSheet; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: subUi
         foot: subFoot
-        shown: win.subSheet
+        shown: subUiLate.up
         cardW: 520
         // an account's calendar: its address belongs to the account (Settings > Online accounts), not to this sheet
         readonly property bool acct: { var c = win.subEditId.length ? win.calOf(win.subEditId) : null; return !!(c && c.sub && c.sub.account); }
@@ -4104,8 +4154,8 @@ AppWindow {
         onCancelled: win.subSheet = false
         onClosed: win.restoreKeys()
         Connections {
-            target: win
-            function onSubSheetChanged() {
+            target: subUiLate
+            function onUpChanged() {
                 if (win.subSheet) { subUrlField.text = win.subUrl; subNameField.text = win.subName; Qt.callLater(subUrlField.focusField); }
             }
         }
@@ -4195,22 +4245,25 @@ AppWindow {
                 onTapped: win.saveSub()
             }
         }
-    }
+    } }
 
 
     // EXPORT: an event, a calendar, the shown calendars, or everything; all dates, this month, or a range
-    CalSheet {
+    LateSheet { id: exSheetLate; place: 4; want: win.exOpen; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: exSheet
         foot: exFoot
-        shown: win.exOpen
+        shown: exSheetLate.up
         cardW: 540
         title: win.exScope === "event" ? qsTr("Export event") : qsTr("Export as .ics")
         subtitle: qsTr("A standard calendar file. Google Calendar, Apple Calendar, Outlook and Thunderbird all open it.")
         onCancelled: win.exOpen = false
         onClosed: win.restoreKeys()
         Connections {
+            target: exSheetLate
+            function onUpChanged() { if (win.exOpen) exPathField.text = win.exPath; }
+        }
+        Connections {
             target: win
-            function onExOpenChanged() { if (win.exOpen) exPathField.text = win.exPath; }
             function onExPathChanged() { if (win.exOpen && exPathField.text !== win.exPath) exPathField.text = win.exPath; }
         }
         AppCap { label: qsTr("What") }
@@ -4330,21 +4383,21 @@ AppWindow {
                 onTapped: win.doExport(false)
             }
         }
-    }
+    } }
 
     // IMPORT: a file, what is in it, and which calendar it goes into
-    CalSheet {
+    LateSheet { id: imSheetLate; place: 5; want: win.imOpen; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: imSheet
         foot: imFoot
-        shown: win.imOpen
+        shown: imSheetLate.up
         cardW: 540
         title: qsTr("Import a calendar file")
         subtitle: qsTr("Choose an .ics file, or drop one on this window. Events already imported are skipped, so importing twice is safe.")
         onCancelled: win.imOpen = false
         onClosed: win.restoreKeys()
         Connections {
-            target: win
-            function onImOpenChanged() { if (win.imOpen) { imPathField.text = win.imPath; Qt.callLater(imPathField.focusField); } }
+            target: imSheetLate
+            function onUpChanged() { if (win.imOpen) { imPathField.text = win.imPath; Qt.callLater(imPathField.focusField); } }
         }
         AppCap { label: qsTr("File") }
         SetField {
@@ -4445,13 +4498,13 @@ AppWindow {
                 onTapped: win.doImport()
             }
         }
-    }
+    } }
 
     // SETTINGS: how the calendar looks and where the week begins
-    CalSheet {
+    LateSheet { id: prefUiLate; place: 6; want: win.prefSheet; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: prefUi
         foot: prefFoot
-        shown: win.prefSheet
+        shown: prefUiLate.up
         cardW: Theme.mxBleed ? 620 : 520
         title: qsTr("Calendar settings")
         onCancelled: win.prefSheet = false
@@ -4583,21 +4636,25 @@ AppWindow {
             Item { Layout.fillWidth: true }
             Ghost { mark: qsTr("Done"); on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: win.prefSheet = false }
         }
-    }
+    } }
 
     // QUICK ADD: one line of plain words, and what it will make before it is made
-    CalSheet {
+    LateSheet { id: quickSheetLate; place: 7; want: win.quickOpen; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: quickSheet
         foot: quickFoot
-        shown: win.quickOpen
+        shown: quickSheetLate.up
         cardW: 560
         title: qsTr("Quick add")
         subtitle: qsTr("Type it the way you would say it: “Dentist fri 3pm @Main St #health”, “Standup every weekday 9:30”, “Ski trip jan 10-14”.")
         onCancelled: win.quickOpen = false
         onClosed: win.restoreKeys()
         Connections {
+            target: quickSheetLate
+            function onUpChanged() { if (win.quickOpen) { quickField.text = win.quickText; Qt.callLater(quickField.focusField); } }
+        }
+        Connections {
             target: win
-            function onQuickOpenChanged() { if (win.quickOpen) { quickField.text = win.quickText; Qt.callLater(quickField.focusField); } }
+            function onQuickTextChanged() { if (win.quickText === "") quickField.text = ""; }      // added: the line is empty again
         }
         SetField {
             id: quickField
@@ -4631,13 +4688,13 @@ AppWindow {
             Ghost { mark: qsTr("Open in editor"); enabled: win.quickOk; onTapped: win.quickToEditor() }
             Ghost { mark: qsTr("Add"); on: !Theme.mxBleed; primary: Theme.mxBleed; enabled: win.quickOk; onTapped: win.commitQuick() }
         }
-    }
+    } }
 
     // KEYBOARD SHORTCUTS (?)
-    CalSheet {
+    LateSheet { id: keysUiLate; place: 8; want: win.keysSheet; anchors.fill: parent; z: 1000; sourceComponent: CalSheet {
         id: keysUi
         foot: keysFoot
-        shown: win.keysSheet
+        shown: keysUiLate.up
         cardW: Theme.mxBleed ? 740 : 640
         title: qsTr("Keyboard shortcuts")
         onCancelled: win.keysSheet = false
@@ -4682,7 +4739,7 @@ AppWindow {
             Item { Layout.fillWidth: true }
             Ghost { mark: qsTr("Done"); on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: win.keysSheet = false }
         }
-    }
+    } }
 
     property alias askSheet: ask             // the question sheet, for the harness test (CalDeepTest)
     AskSheet { id: ask; anchors.fill: parent; z: 90

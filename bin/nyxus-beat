@@ -89,10 +89,12 @@ stop() {
     kill "${pid}" 2>/dev/null
   fi
 
-  # Then anything the pidfile missed. Without this an orphaned daemon keeps
-  # writing the border forever and no subcommand can reach it.
+  # Then anything the pidfile missed. Skip the pidfile daemon we just
+  # signalled: it is still running its restore trap to hand the border back,
+  # and a second pkill -P would cut off its hyprctl call mid-restore.
   local orphan
   for orphan in $(beatd_pids); do
+    [[ -n "${pid}" && "${orphan}" == "${pid}" ]] && continue
     pkill -P "${orphan}" 2>/dev/null
     kill "${orphan}" 2>/dev/null
   done

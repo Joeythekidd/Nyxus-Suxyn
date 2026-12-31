@@ -112,8 +112,9 @@ Scope {
     function keysBack() {
         var a = root.asker;
         root.asker = null;
+        if (hub.askTrash !== "") return;
         hub.takeKeys();
-        if (a) a.forceActiveFocus(Qt.TabFocusReason);
+        if (a && a.visible && a.enabled && a.activeFocusOnTab) a.forceActiveFocus(Qt.TabFocusReason);
     }
 
     ShotHub {
@@ -123,7 +124,7 @@ Scope {
         onPinRequested: function (path) { root.pin(path); }
         onViewerRequested: function (path) { Quickshell.execDetached(["qs", "ipc", "call", "viewer", "at", path]); }
         onDelayChanged: if (hub.delay > 0) root.lastDelay = hub.delay
-        onAskTrashChanged: if (hub.askTrash === "") Qt.callLater(root.keysBack)
+        onTrashClosed: Qt.callLater(root.keysBack)
         // however a capture was started (a card, a letter, a hotkey), it is the one Enter takes next
         onPendingChanged: {
             if (root.modes.indexOf(hub.pending) < 0) return;

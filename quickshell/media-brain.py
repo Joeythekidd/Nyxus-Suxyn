@@ -342,6 +342,8 @@ def _genre_name(text) -> str:
 
 def _from_folder(path: Path, rec: dict) -> bool:
     """Is the artist only the name of a folder? That is what a file without tags gets."""
+    if rec.get("tagArtist") is True:
+        return False
     return rec.get("title") == path.stem and rec.get("artist") in ("", path.parts[-3] if len(path.parts) > 2 else "")
 
 

@@ -132,6 +132,11 @@ SetPage {
     // ── keyboard state ──────────────────────────────────────────────────
     readonly property string kbLayout: HyprApply.kbLayout
     readonly property var kbList: page.kbLayout.split(",").filter(function (x) { return x !== ""; })
+    readonly property var kbVariants: {
+        var raw = HyprApply.kbVariant;
+        var parts = raw !== "" ? raw.split(",") : [];
+        return page.kbList.map(function (_c, i) { return i < parts.length ? parts[i] : ""; });
+    }
     readonly property int kbMax: 4                     // XKB has four groups
     property var layoutNames: ({})                     // code → "English (US)"
     property var layoutCodes: []
@@ -159,20 +164,41 @@ SetPage {
         }
         return out;
     }
-    function writeLayouts(list) {
-        var clean = list.filter(function (c) { return page.layoutOk(c); });
+    function writeLayouts(list, variants) {
+        var clean = [], cleanVars = [];
+        var pool = {};
+        if (!variants) {
+            for (var p = 0; p < page.kbList.length; ++p) {
+                var code = page.kbList[p];
+                if (!pool[code]) pool[code] = [];
+                pool[code].push(page.kbVariants[p] || "");
+            }
+        }
+        for (var i = 0; i < list.length; ++i) {
+            var c = list[i];
+            if (!page.layoutOk(c))
+                continue;
+            clean.push(c);
+            if (variants)
+                cleanVars.push(i < variants.length ? String(variants[i] || "") : "");
+            else
+                cleanVars.push(pool[c] && pool[c].length > 0 ? pool[c].shift() : "");
+        }
         if (clean.length === 0)
             return;      // never write an empty layout: you could not type
-        SettingsStore.setValue("kb_layout", clean.join(","));
+        var varStr = cleanVars.some(function (v) { return v !== ""; }) ? cleanVars.join(",") : "";
+        SettingsStore.setValues({ kb_layout: clean.join(","), kb_variant: varStr });
         activeProbe.running = true;
     }
     function moveLayout(i, d) {
         var l = page.kbList.slice();
+        var v = page.kbVariants.slice();
         var j = i + d;
         if (j < 0 || j >= l.length)
             return;
         var t = l[i]; l[i] = l[j]; l[j] = t;
-        page.writeLayouts(l);
+        var tv = v[i]; v[i] = v[j]; v[j] = tv;
+        page.writeLayouts(l, v);
     }
 
     // Re-read when the Settings window is shown again, so nothing here is
@@ -704,8 +730,10 @@ SetPage {
                     width: visible ? implicitWidth : 0
                     onClicked: {
                         var l = page.kbList.slice();
+                        var v = page.kbVariants.slice();
                         l.splice(krow.index, 1);
-                        page.writeLayouts(l);
+                        v.splice(krow.index, 1);
+                        page.writeLayouts(l, v);
                     }
                 }
             }
@@ -722,8 +750,12 @@ SetPage {
                 options: page.kbList.map(function (c) { return { value: c, label: page.layoutName(c) }; })
                 value: page.kbList.length > 0 ? page.kbList[0] : ""
                 onChosen: function (v) {
-                    var l = page.kbList.filter(function (c) { return c !== v; });
-                    page.writeLayouts([v].concat(l));
+                    var l = [], vars = [];
+                    for (var i = 0; i < page.kbList.length; ++i) {
+                        if (page.kbList[i] === v) { l.unshift(page.kbList[i]); vars.unshift(page.kbVariants[i]); }
+                        else { l.push(page.kbList[i]); vars.push(page.kbVariants[i]); }
+                    }
+                    page.writeLayouts(l, vars);
                 }
             }
         }
@@ -759,7 +791,7 @@ SetPage {
                 value: page.layoutPick
                 onChosen: function (v) {
                     if (v !== "" && page.kbList.length < page.kbMax && page.kbList.indexOf(v) === -1)
-                        page.writeLayouts(page.kbList.concat([v]));
+                        page.writeLayouts(page.kbList.concat([v]), page.kbVariants.concat([""]));
                     page.layoutPick = "";
                     layoutChoice.value = Qt.binding(function () { return page.layoutPick; });
                 }

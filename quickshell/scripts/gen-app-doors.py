@@ -13,6 +13,12 @@ Every slotted app must declare its handler `enabled: false` and `readonly proper
 import os, re, sys
 
 LATER = {"engage", "at", "newdoc", "compose", "openeml", "page", "library", "compress", "tab", "openFile", "view"}
+# Targeted overrides (PRP-0473): functions queued via slot.later() even when their app handler has
+# multiple return statements or is not in LATER. Value is the immediate QML expression returned while loading.
+LATER_FORCE = {
+    ("store", "at"): "section",
+    ("store", "search"): '"search"',
+}
 
 def block(text, start):
     """text[start] is '{': the matching '}' (strings, regexes are rare in handlers; strings and comments are skipped)."""
@@ -77,7 +83,13 @@ Scope {
             plain = len(rets) == 1 and (re.fullmatch(r'"[^"]*"', rets[0]) or rets[0] in args)
             arr = "[" + ", ".join(args) + "]"
             if name == "ready": call = '"ready"'
-            elif name == "dismiss": call = S + ".shut(%s)" % (rets[-1] if rets and re.fullmatch(r'"[^"]*"', rets[-1]) else '"hidden"')
+            elif name == "dismiss": call = S + ".shut(%s)" % (rets[-1] if rets and rets[-1] and re.fullmatch(r'"[^"]*"', rets[-1]) else '"hidden"')
+            elif (target, name) in LATER_FORCE:
+                ans = LATER_FORCE[(target, name)]
+                if not (re.fullmatch(r'"[^"]*"', ans) or ans in args):
+                    errs.append("%s.qml: LATER_FORCE answer %r is neither a string literal nor an argument of %s(%s)" % (app, ans, name, sig))
+                    continue
+                call = S + '.later("%s", %s, %s)' % (name, arr, ans)
             elif name in LATER and plain: call = S + '.later("%s", %s, %s)' % (name, arr, rets[0])
             else: call = S + '.now("%s", %s)' % (name, arr)
             call = ("return " + (call if ret != "string" or name in ("ready", "dismiss") else "String(%s)" % call)) if ret != "void" else call

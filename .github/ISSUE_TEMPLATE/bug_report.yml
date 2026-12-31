@@ -1,0 +1,92 @@
+name: Bug Report
+description: Report a bug in the Nyxus Suxyn desktop, installer, updates, or hardware support.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Before filing:
+        - Check [SUPPORT.md](https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/SUPPORT.md) for Day-1 quick answers (hidden GRUB menu, updates, LUKS, older NVIDIA, Wi-Fi, rollbacks).
+        - For **security vulnerabilities**, please **do not** open a public issue — follow [SECURITY.md](https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/SECURITY.md) instead.
+
+  - type: dropdown
+    id: install_source
+    attributes:
+      label: Install source
+      description: How was Nyxus Suxyn installed on this machine?
+      options:
+        - v2.1.0 ISO (fresh install)
+        - Upgraded from v2.0.0
+        - Source / developer checkout
+        - Live USB only
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which part of the system is affected?
+      options:
+        - Installer / Boot / Dual-boot
+        - Updates / Pacman
+        - Desktop shell / Bar / Settings
+        - Apps (Files, Media, Notes, etc.)
+        - Graphics / Display / HiDPI
+        - Power / Sleep / Battery
+        - Networking / Bluetooth / Audio
+        - Security / Live Shield / Firewall
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, and what you expected to happen instead.
+      placeholder: |
+        Actual behavior:
+        Expected behavior:
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps to trigger the issue.
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: system_info
+    attributes:
+      label: System info
+      description: |
+        Paste the output of these commands, plus your boot and disk setup:
+        `cat /etc/nyxus-build && uname -r && lspci -nn | grep -iE 'vga|3d|display'`
+      value: |
+        - Build (`cat /etc/nyxus-build`):
+        - Kernel (`uname -r`):
+        - GPU (`lspci -nn | grep -iE 'vga|3d|display'`):
+        - Firmware (UEFI or BIOS/CSM):
+        - Dual-boot? (No / Yes — which OS):
+        - LUKS encryption? (Yes / No):
+    validations:
+      required: true
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic output & logs
+      description: |
+        Attach the privacy-redacted archive created in `~/Downloads` by running `nyxus-diagnostic-bundle --write` (it strips passwords, tokens, MACs, IP addresses, and Wi-Fi SSIDs; run `nyxus-diagnostic-bundle --preview` first to inspect what it collects).
+        Alternatively, paste output from `nyxus-doctor` or `nyxus-selfcheck` (`nyxus-selfcheck --status`), and any relevant lines from `~/.cache/nyxus/shell.log` starting from the **last** `Configuration Loaded` line.
+      placeholder: Paste diagnostic output or drag-and-drop your nyxus-diagnostics-*.tar.gz archive here.
+    validations:
+      required: false

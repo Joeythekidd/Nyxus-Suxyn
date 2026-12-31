@@ -1,18 +1,22 @@
 #!/usr/bin/env python3
 # ════════════════════════════════════════════════════════════════════
-# nyxus-voiced   ·   rev 2026-07-14 r1 (Cosmic Voice Control)
+# nyxus-voiced   ·   rev 2026-12-29 r3 (Hey Nyxus, the listening part)
 #
 # Offline, wake-word voice assistant for the NYXUS Hyprland desktop.
-# Say "Nyxus, <command>" to drive the desktop with your voice.
+# Say "Hey Nyxus, <command>" to drive the desktop with your voice.
 #
-#   "Nyxus, lock down"                 -> loginctl lock-session
-#   "Nyxus, launch terminal"           -> app launch (config app map)
-#   "Nyxus, workspace three"           -> hyprctl dispatch workspace 3
-#   "Nyxus, take a screenshot"         -> nyxus-screenshot
-#   "Nyxus, toggle living wallpaper"   -> nyxus-live-wallpaper toggle
-#   "Nyxus, mute" / "volume up"        -> wpctl set-{mute,volume}
-#   "Nyxus, say hi"                    -> spoken hello + chirp
-#   "Nyxus, go to sleep"               -> daemon self-mutes (push-to-talk)
+#   "Hey Nyxus, lock down"                 -> loginctl lock-session
+#   "Hey Nyxus, launch terminal"           -> app launch (config app map)
+#   "Hey Nyxus, workspace three"           -> hyprctl dispatch workspace 3
+#   "Hey Nyxus, take a screenshot"         -> nyxus-screenshot
+#   "Hey Nyxus, toggle living wallpaper"   -> nyxus-live-wallpaper toggle
+#   "Hey Nyxus, mute" / "volume up"        -> wpctl set-{mute,volume}
+#   "Hey Nyxus, say hi"                    -> spoken hello + chirp
+#   "Hey Nyxus, go to sleep"               -> only "Hey Nyxus, wake up" is heard
+#   "Hey Nyxus, open Reddit"               -> an installed app by its name, or a known site
+#   "Hey Nyxus, set a timer for ten minutes" / "wake me up at seven"
+#   "Hey Nyxus, what's the weather" / "what's on today" / "how's my battery"
+#   "Hey Nyxus, are you healthy" / "any updates"   -> looks and tells, changes nothing
 #
 # DESIGN — offline-first, lightweight, NEVER crashes the session:
 #   * STT backend is Vosk (python-vosk + a small model). Vosk is the
@@ -31,7 +35,8 @@
 #
 # PRIVACY: 100% local. No audio ever leaves the machine; there is no
 # network code path. The mic is only opened while the daemon runs and
-# is NOT muted (see `nyxus-voice mute` / push-to-talk toggle).
+# is NOT muted: `nyxus-voice mute` closes it. What is said is never
+# written down; the log keeps commands only.
 #
 # CONFIG:  ~/.config/nyxus/voice.conf   (auto-created with defaults)
 # LOG:     ~/.cache/nyxus/voice.log
@@ -50,6 +55,8 @@
 # ════════════════════════════════════════════════════════════════════
 from __future__ import annotations
 
+import configparser
+import difflib
 import json
 import os
 import re
@@ -58,10 +65,14 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
+from collections import namedtuple
+from contextlib import contextmanager
+from datetime import datetime, timedelta
 from pathlib import Path
 
-VERSION = "2026-07-14-r1"
+VERSION = "2026-12-29-r3"
 
 HOME = Path(os.path.expanduser("~"))
 CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME / ".config"))
@@ -104,27 +115,8 @@ DEFAULTS = {
     # a target via the config file; here we ship sensible defaults in code).
 }
 
-# Spoken app aliases -> launch command. Overridable via [apps] in voice.conf.
-DEFAULT_APPS = {
-    "terminal": "ghostty",
-    "console": "ghostty",
-    "files": "nyxus-files",
-    "file manager": "nyxus-files",
-    "browser": "xdg-open https://",
-    "web browser": "xdg-open https://",
-    "firefox": "firefox",
-    "chrome": "google-chrome-stable",
-    "chromium": "chromium",
-    "editor": "code",
-    "code": "code",
-    "text editor": "code",
-    "notepad": "nyxus-notepad",
-    "notes": "nyxus-notepad",
-    "settings": "nyxus-settings",
-    "store": "nyxus-store",
-    "launcher": "nyxus-launcher",
-    "music": "nyxus-beat",
-}
+# Names of the person's own go in [apps] in voice.conf. Installed programs need no line there.
+DEFAULT_APPS = {}
 
 # ── logging ──────────────────────────────────────────────────────────
 
@@ -202,8 +194,8 @@ start_muted = {DEFAULTS['start_muted']}
 # "launch/open/start <alias>" -> command. Add your own; format:
 #   app <alias> = <command line>
 # e.g.  app spotify = spotify
-# The defaults (terminal, files, browser, firefox, code, notes, ...) are
-# built in; entries here override or extend them.
+# Every installed program is known by its own name already; a line here is
+# for another name, and it goes first.
 # app spotify = spotify
 """
 
@@ -323,6 +315,254 @@ def _act(name, argv=None, speak="", sound=""):
     return {"name": name, "argv": argv, "speak": speak, "sound": sound}
 
 
+# ── plain jobs: open, time, day, system check ────────────────────────
+# understand(text) -> Job(name, say, run, ask). `run` is a fixed argv, never a shell line and never a program picked by a
+# spoken word. `ask` looks something up and returns the sentence to say. None = not one of these.
+
+Job = namedtuple("Job", "name say run ask", defaults=("", None, None))
+ONES = {w: n for n, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen "
+                                   "fifteen sixteen seventeen eighteen nineteen".split())}
+TENS = dict(twenty=20, thirty=30, forty=40, fourty=40, fifty=50, sixty=60, seventy=70, eighty=80, ninety=90)
+SITES = {"reddit": "reddit.com", "youtube": "youtube.com", "github": "github.com", "gmail": "mail.google.com", "google": "google.com",
+         "netflix": "netflix.com", "twitch": "twitch.tv", "twitter": "x.com", "facebook": "facebook.com", "instagram": "instagram.com",
+         "amazon": "amazon.com", "wikipedia": "wikipedia.org", "spotify": "open.spotify.com", "discord": "discord.com/app"}
+ALIAS = {"file manager": "files", "music": "media", "music player": "media", "pictures": "viewer", "photos": "viewer", "email": "mail",
+         "console": "terminal", "text editor": "editor", "get hub": "github"}
+POWER = r"\b(re ?boot|re ?start|shut ?down|power ?off|turn off (the |my )?(computer|laptop|pc)|log ?(out|off)|hibernate|suspend)\b"
+
+
+def numbers(t):
+    """'twenty five' -> 25, 'seven thirty' -> 7 30, 'seven oh five' -> 7 05."""
+    out = []
+    for w in re.findall(r"[a-z']+|\d+|:", t.lower().replace("-", " ")):
+        if w in TENS:
+            out.append(str(TENS[w]))
+        elif w in ONES:
+            if ONES[w] in range(1, 10) and out and out[-1] in map(str, TENS.values()):
+                out[-1] = str(int(out[-1]) + ONES[w])
+            elif out and out[-1] == "oh":
+                out[-1] = "0%d" % ONES[w]
+            else:
+                out.append(str(ONES[w]))
+        elif w != ":":
+            out.append(w)
+    return " ".join(out)
+
+
+def seconds(text):
+    t = " " + numbers(text) + " "
+    t = re.sub(r" (a )?quarter (of )?an hour ", " 15 minutes ", re.sub(r" half an? (hour|minute) ", lambda m: " 30 minutes " if m[1] == "hour" else " 30 seconds ", t))
+    unit = {"h": 3600, "m": 60, "s": 1}
+    total = 0
+    for n, half1, u, half2 in re.findall(r"\b(\d+|an?)( and a half)? (hour|minute|min|second|sec)s?\b( and a half)?", t):
+        total += ((1 if n.startswith("a") else int(n)) + (0.5 if half1 or half2 else 0)) * unit[u[0]]
+    return int(total)
+
+
+def clock_time(text, now, morning=False):
+    """The next moment that reads like the time in the sentence, or None."""
+    t = " " + re.sub(r"\b([ap]) ?\.? ?m\b\.?", r"\1m", numbers(text)) + " "
+    t = t.replace(" o'clock", "").replace(" noon ", " 12 pm ").replace(" midnight ", " 12 am ")
+    m = re.search(r" (half|quarter|\d+)( minutes?)? (past|after|to) (\d{1,2})( [ap]m)? ", t)
+    if m:
+        n = {"half": 30, "quarter": 15}.get(m[1]) or int(m[1])
+        h, mi, ap = int(m[4]), n, (m[5] or "").strip()
+        if m[3] == "to":
+            h, mi = h - 1 or 12, 60 - n
+    else:
+        m = re.search(r" (?:at|for|by) (\d{1,2})(?: (\d{2}))?( [ap]m)? ", t) or re.search(r" (\d{1,2})(?: (\d{2}))?( [ap]m) ", t)
+        if not m:
+            return None
+        h, mi, ap = int(m[1]), int(m[2] or 0), (m[3] or "").strip()
+    if not 0 <= h <= 23 or not 0 <= mi <= 59 or (ap and not 1 <= h <= 12):
+        return None
+    if not ap and re.search(r" (tonight|evening|afternoon) ", t) and h < 12:
+        h += 12
+    elif not ap and (morning or " morning " in t) and h == 12:
+        h = 12
+    hours = [h % 12 + (12 if ap == "pm" else 0)] if ap else [h] if h > 12 or h == 0 or morning or re.search(r" (tonight|evening|afternoon|morning) ", t) else [h % 12, h % 12 + 12]
+    day = now.replace(second=0, microsecond=0) + timedelta(days=1 if " tomorrow " in t else 0)
+    if " tomorrow " in t and len(hours) == 2:
+        hours = hours[:1]
+    found = [day.replace(hour=x, minute=mi) for x in hours]
+    return min(x if x > now else x + timedelta(days=1) for x in found)
+
+
+def say_time(d):
+    return d.strftime("%-I:%M %p") if d.minute else d.strftime("%-I %p")
+
+
+def apps():
+    """{spoken name: desktop id}, read fresh each time, so a new program works at once."""
+    dirs = [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"),
+            os.path.expanduser("~/.local/share/flatpak/exports/share"), "/var/lib/flatpak/exports/share"]
+    got, seen = {}, set()
+    for d in dirs:
+        for f in sorted(Path(d, "applications").glob("*.desktop")):
+            if f.name in seen:
+                continue
+            seen.add(f.name)
+            c = configparser.RawConfigParser(strict=False, interpolation=None)
+            try:
+                c.read(f, encoding="utf-8")
+                e = c["Desktop Entry"]
+            except (configparser.Error, KeyError, UnicodeError, OSError):
+                continue
+            if e.get("type") == "Application" and "true" not in (e.get("nodisplay", "").lower(), e.get("hidden", "").lower()) and e.get("name"):
+                ours = "nyxus" in f.name.lower()
+                name = re.sub(r"^nyxus (?=.)", "", " ".join(re.findall(r"[a-z0-9+]+", e["name"].lower())))
+                if name and (name not in got or ours):
+                    got[name] = f.name[:-8]
+    return got
+
+
+def pick(wanted, have):
+    """The names that fit what was heard: one = that one, two = ask, none = we do not have it."""
+    w = wanted if wanted in have else ALIAS.get(wanted, wanted)
+    names = {**{s: s for s in SITES}, **{n: n for n in have}}
+    if w in names:
+        return [w]
+    whole = [n for n in names if re.search(r"\b%s\b" % re.escape(w), n)]
+    if whole:
+        return sorted(whole, key=len)[:2]
+    tight = w.replace(" ", "")
+    s = sorted(((difflib.SequenceMatcher(None, tight, n.replace(" ", "")).ratio(), n) for n in names), reverse=True)[:2]
+    s = [x for x in s if x[0] >= 0.8]
+    return [n for r, n in s if r > s[0][0] - 0.05] if s else []
+
+
+def out(*argv, wait=45):
+    try:
+        return subprocess.run(argv, capture_output=True, text=True, timeout=wait).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def shell_file(name):
+    return out("nyxus-shell-path", name).strip() or name
+
+
+def plural(n, one):
+    return "%d %s%s" % (n, one, "" if n == 1 else "s")
+
+
+def stop_ringing():
+    said = out("qs", "ipc", "call", "reminders", "dismiss").strip()
+    return "Okay." if re.fullmatch(r"dismissed [1-9]\d*", said) else "Nothing is ringing." if said == "dismissed 0" else "I could not reach the clock."
+
+
+def health():
+    try:
+        rows = json.loads(out("nyxus", "doctor", "--fast", "--json"))["checks"]
+    except (ValueError, KeyError):
+        return "I could not run the check."
+    bad = [r["name"].replace("-", " ") for r in rows if r["level"] not in ("ok", "info", "skip")]
+    if not bad:
+        return "Everything looks good. I checked %s." % plural(len(rows), "thing")
+    return "%s: %s." % ("One thing needs a look" if len(bad) == 1 else "%d things need a look" % len(bad), ", ".join(bad[:3]))
+
+
+def updates():
+    try:
+        n = int(json.loads(out("nyxus", "update", "--check", "--json", wait=90))["count"])
+    except (ValueError, KeyError, TypeError):
+        return "I could not check for updates."
+    return "You are up to date." if n == 0 else "%s waiting. You can install them in Settings." % plural(n, "update")
+
+
+def battery(root="/sys/class/power_supply"):
+    for b in sorted(Path(root).glob("BAT*")):
+        try:
+            return "The battery is at %s percent%s." % ((b / "capacity").read_text().strip(), ", and charging" if (b / "status").read_text().strip() == "Charging" else "")
+        except OSError:
+            continue
+    return "This computer has no battery."
+
+
+def weather(now=None):
+    """What the Weather app stored for the place in use: `weather-io.py deepshow` reads cache first, and only fetches if a place is configured with no cache yet."""
+    try:
+        j = json.loads(out("python3", shell_file("weather-io.py"), "deepshow"))
+        n = j["now"]
+        old = (now or datetime.now()) - datetime.fromisoformat(j["at"]) > timedelta(hours=3)
+        return "%s %d degrees. %s." % ("Last time I checked it was" if old else "It is", round(n["temp"]), n["text"])
+    except (ValueError, KeyError, TypeError):
+        return "I have no weather yet. Open Weather once to set your place."
+
+
+def agenda(day, word):
+    try:
+        rows = json.loads(out("python3", shell_file("calendar-io.py"), "range", day.isoformat(), day.isoformat(), "visible"))["events"]
+    except (ValueError, KeyError):
+        return "I could not read your calendar."
+    if not rows:
+        return "Nothing on your calendar %s." % word
+    return "%s %s. %s." % (plural(len(rows), "thing"), word, ", ".join(str(r.get("title") or "untitled") for r in rows[:3]))
+
+
+def understand(text, now=None, have=None):
+    now = now or datetime.now()
+    c = " ".join(re.findall(r"[a-z0-9':]+", text.lower()))
+    c = re.sub(r"^(please|can you|could you|would you|will you) ", "", re.sub(r" (please|for me|thanks|thank you)$", "", c))
+    has = lambda p: re.search(p, c)
+    if has(r"\bunlock\b"):
+        return Job("refuse", "I never unlock by voice.")
+    if has(r"\btimer\b|\btime me\b|\bcount ?down\b"):
+        if has(r"\b(stop|cancel|end|delete)\b"):
+            return Job("ring-stop", "", None, stop_ringing) if has(r"\bstop\b") else Job("show", "Here are your timers.", ["nyxus-clock"])
+        s = seconds(c)
+        if not 0 < s <= 86400:
+            return Job("again", "For how long?")
+        parts = [(s // 3600, "hour"), (s % 3600 // 60, "minute"), (s % 60, "second")]
+        return Job("timer", "Timer set for %s." % " and ".join(plural(n, u) for n, u in parts if n), ["qs", "ipc", "call", "reminders", "timer", str(s)])
+    if has(r"\balarm\b|\bwake me\b"):
+        if has(r"\b(stop|dismiss|turn off)\b"):
+            return Job("ring-stop", "", None, stop_ringing)
+        d = clock_time(c, now, morning=bool(has(r"\bwake me\b")))
+        if not d:
+            return Job("again", "For what time?")
+        return Job("alarm", "Alarm set for %s%s." % (say_time(d), "" if d.date() == now.date() else " tomorrow"), ["qs", "ipc", "call", "reminders", "alarm", str(int(d.timestamp()))])
+    if has(r"\bwhat('s| is)?( the)? time\b|\btime is it\b"):
+        return Job("time", "It is %s." % say_time(now))
+    if has(r"\bwhat('s| is)?( the| today's)? (day|date)\b|\bwhat day is it\b"):
+        return Job("date", now.strftime("It is %A, %B %-d."))
+    if has(r"\b(are you|is (everything|my (system|computer|laptop))) (healthy|ok|okay|alright|all right|good)\b|\bdoctor\b|\bcheck (my |the )?(system|health|computer|laptop)\b|\bhealth check\b"):
+        return Job("health", "", None, health)
+    if has(r"\bupdates?\b"):
+        return Job("updates", "", None, updates)
+    if has(r"\bbattery\b|\bcharged?\b"):
+        return Job("battery", "", None, battery)
+    m = re.match(r"(?:launch|open|start|run|go to|pull up|bring up)(?: up)? (?:the |my )?(.+?)(?: up)?(?: app| application| website)?$", c)
+    if m and not re.match(r"(work ?space|desktop) ", m[1]):
+        if re.search(POWER, m[1]):
+            return Job("refuse", "I don't do that by voice.")
+        have = apps() if have is None else have
+        fit = pick(m[1], have)
+        if len(fit) == 2:
+            return Job("again", "Do you mean %s or %s?" % tuple(fit))
+        if not fit:
+            return Job("unknown-app", "I can't find %s." % m[1])
+        n = fit[0]
+        return Job("open", "Opening %s." % n, ["gtk-launch", have[n]] if n in have else ["xdg-open", "https://" + SITES[n]])
+    if has(r"\bweather\b|\b(is it|will it) (rain|snow|cold|hot|warm)|\bhow (cold|hot|warm)\b"):
+        return Job("weather", "", None, weather)
+    if has(r"\bcalendar\b|\bwhat('s| is| do i have)?( on)?( my)?( schedule)?( for)? (today|tomorrow)\b|\bmy (day|schedule)\b"):
+        w = "tomorrow" if " tomorrow" in c else "today"
+        return Job("agenda", "", None, lambda: agenda(now.date() + timedelta(days=w == "tomorrow"), w))
+    if has(POWER):
+        return Job("refuse", "I don't do that by voice.")
+    if has(r"\bunmute\b"):
+        return Job("unmute", "Sound on.", ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"])
+    if has(r"\bmute\b"):
+        return Job("mute", "", ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1"])
+    return None        # volume, screenshot, lock and workspaces: the rules nyxus-voiced already has
+
+
+def _sure(job):
+    """Say that a timer or an alarm is set only when the shell answered that it is."""
+    return lambda: job.say if out(*job.run).strip().startswith("ok") else "I could not set that."
+
+
 def build_action(command: str, cfg: dict):
     """Map a (wake-word-stripped) command string to an Action, or None.
 
@@ -337,6 +577,18 @@ def build_action(command: str, cfg: dict):
         return _act("sleep", None, "going to sleep", "logout"), True
     if re.search(r"\b(wake up|start listening|are you there|you awake)\b", c):
         return _act("wake", None, "i'm listening", "login"), True
+
+    # ── the person's own names, then the plain jobs ───────────────────
+    m = re.search(r"\b(launch|open|start|run)\b\s+(?:the |my )?(.+)$", c.strip())
+    if m and m.group(2) in apps:
+        return _act("open", _split_cmd(apps[m.group(2)]), f"Opening {m.group(2)}.", "app-open"), True
+    job = understand(command, have=cfg.get("_have"))
+    if job:
+        action = _act(job.name, job.run, job.say, "app-open" if job.name == "open" else "")
+        action["ask"] = job.ask
+        if job.name in ("timer", "alarm"):
+            action.update(argv=None, speak="", ask=_sure(job))
+        return action, job.name not in ("again", "unknown-app")
 
     # ── lock ──────────────────────────────────────────────────────────
     if re.search(r"\block ?down\b|\block (the )?(screen|desktop|session)\b|\block it\b|\block me out\b|(^|\s)lock(\s|$)", c):
@@ -359,9 +611,6 @@ def build_action(command: str, cfg: dict):
         return _act("hello", None, "hey there", "laugh"), True
 
     # ── mute / volume ─────────────────────────────────────────────────
-    if re.search(r"\b(un)?mute\b|\b(mute|silence) (the )?(audio|sound|volume|speakers?)\b", c):
-        return _act("mute", ["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"],
-                    "toggling mute", "notification"), True
     if re.search(r"\b(max(imum)? volume|volume (max|full)|full volume|blast it)\b", c):
         return _act("volume-max", ["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "1.0"],
                     "max volume", "notification"), True
@@ -388,44 +637,14 @@ def build_action(command: str, cfg: dict):
             return _act("workspace", ["hyprctl", "dispatch", "workspace", str(n)],
                         f"workspace {n}", "success"), True
 
-    # ── app launch ────────────────────────────────────────────────────
-    m = re.search(r"\b(launch|open|start|run|fire up)\b\s+(.+)$", command.lower().strip())
-    if m:
-        target = m.group(2).strip()
-        target = re.sub(r"\b(the|app|application|program|please|for me)\b", " ", target).strip()
-        target = re.sub(r"\s+", " ", target)
-        cmdline = _resolve_app(target, apps)
-        if cmdline:
-            return _act("launch", cmdline, f"launching {target}", "app-open"), True
-        return _act("launch-unknown", None,
-                    f"i don't know how to launch {target}", "error"), False
-
     # ── help ──────────────────────────────────────────────────────────
     if re.search(r"\b(help|what can you do|commands|list commands)\b", c):
         return _act("help", None,
-                    "try lock down, launch terminal, workspace three, "
-                    "take a screenshot, toggle living wallpaper, mute, "
-                    "volume up, or say hi", "chatter"), True
+                    "try open files, set a timer for ten minutes, "
+                    "what's the weather, are you healthy, "
+                    "take a screenshot, or volume up", "chatter"), True
 
     return None, False
-
-
-def _resolve_app(target: str, apps: dict):
-    """Resolve a spoken app name to an exec command (list) or None."""
-    if not target:
-        return None
-    # exact alias
-    if target in apps:
-        return _split_cmd(apps[target])
-    # alias contained in the spoken phrase (longest alias first)
-    for alias in sorted(apps, key=len, reverse=True):
-        if re.search(r"\b" + re.escape(alias) + r"\b", target):
-            return _split_cmd(apps[alias])
-    # single bare word that is a real executable -> just run it
-    word = target.split()[0] if target.split() else ""
-    if word and shutil.which(word):
-        return [word]
-    return None
 
 
 def _split_cmd(cmdline: str):
@@ -466,12 +685,12 @@ def speak(cfg: dict, text: str):
             if rate:
                 args += ["-s", rate]
             args.append(text)
-            _spawn(args)
+            _spawn(args, SPEAKING)
         elif eng == "piper":
             # piper reads text on stdin and writes raw audio; pipe to a player.
             _spawn_shell(
                 "echo " + shlex.quote(text) +
-                " | piper --output-raw 2>/dev/null | pw-play --rate 22050 --format s16 --channels 1 - 2>/dev/null"
+                " | piper --output-raw 2>/dev/null | pw-play --rate 22050 --format s16 --channels 1 - 2>/dev/null", SPEAKING
             )
 
 
@@ -485,24 +704,34 @@ def play_sound(cfg: dict, event: str):
 
 # ── process spawning (detached, non-blocking, fail-silent) ────────────
 
-def _spawn(argv):
+SPEAKING = []         # our own voice, while it plays: the ear stays shut so it never answers itself
+SPEAKING_LOCK = threading.Lock()
+
+
+def _spawn(argv, keep=None):
     try:
-        subprocess.Popen(
+        p = subprocess.Popen(
             argv, stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
+        if keep is not None:
+            with SPEAKING_LOCK:
+                keep.append(p)
     except Exception as e:
         _log(f"spawn failed {argv!r}: {e}")
 
 
-def _spawn_shell(cmd: str):
+def _spawn_shell(cmd: str, keep=None):
     try:
-        subprocess.Popen(
+        p = subprocess.Popen(
             ["sh", "-c", cmd], stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
+        if keep is not None:
+            with SPEAKING_LOCK:
+                keep.append(p)
     except Exception as e:
         _log(f"spawn-shell failed: {e}")
 
@@ -519,6 +748,8 @@ def run_action(action: dict, cfg: dict, execute: bool):
     if not execute:
         _log(f"[dry-run] action={name} argv={argv!r}")
         return
+    if action.get("ask"):          # a look-up may take a second: the ear stays open meanwhile
+        threading.Thread(target=lambda: speak(cfg, action["ask"]())).start()
     if argv is None:
         return  # feedback-only (help / sleep / wake handled by caller)
     _log(f"exec action={name} argv={argv!r}")
@@ -590,8 +821,12 @@ def backend_status(cfg: dict) -> dict:
     return st
 
 
-def _muted() -> bool:
-    return MUTE_FLAG.exists()
+def _muted() -> str:
+    """"" = listening, "asleep" = told so by voice: only "wake up" is heard, "off" = microphone closed (nyxus-voice mute)."""
+    try:
+        return "asleep" if MUTE_FLAG.read_text().strip() == "asleep" else "off"
+    except OSError:
+        return ""
 
 
 def run_daemon(cfg: dict):
@@ -625,7 +860,7 @@ def run_daemon(cfg: dict):
         return
 
     play_sound(cfg, "success")
-    _log("listening. Say: \"" + cfg.get("wake_word", "nyxus") + ", <command>\"")
+    _log("listening. Say: \"hey " + cfg.get("wake_word", "nyxus") + ", <command>\"")
     try:
         _vosk_loop(cfg, st)
     except Exception as e:
@@ -669,7 +904,8 @@ def _dispatch_transcript(text: str, cfg: dict, last: dict):
     # sleep/wake toggle the push-to-talk mute flag directly.
     if name == "sleep":
         try:
-            MUTE_FLAG.touch()
+            MUTE_FLAG.parent.mkdir(parents=True, exist_ok=True)
+            MUTE_FLAG.write_text("asleep")
         except Exception:
             pass
         run_action(action, cfg, execute=True)
@@ -688,14 +924,188 @@ def _dispatch_transcript(text: str, cfg: dict, last: dict):
     return name
 
 
+# ── the ear: what it can hear, and when it answers ───────────────────
+#
+# The small model has no word "nyxus", and free dictation turns it into anything. So the model gets a list: the ways it
+# spells the name, the sentences below, and the names of the programs on this computer. Everything else is "[unk]".
+
+HEARD = ("nexus", "nixes", "nix us", "nix is")
+# Talk that sounds like the name. The model may choose these instead, and then nothing happens.
+NOT_US = "hey nick|hey nick is|hey nick is that|hey next|hey next time|hey mix|hey mix us|hey mick|hey next is|next is|next|hey it's|hey that's|hey there|hey this is|hey listen|hey look|hey lexus|lexus|hey alexa|alexa|hey siri|hey google|okay google|hey nicholas|nicholas|hey nicole|hey neighbor|hey guys|hey max|hey alex".split("|")
+SAYINGS = """what time is it|what's the time|what day is it|what's the date|how's my battery|how is my battery|what's my battery|battery|are you healthy|is everything okay
+check my system|check my computer|any updates|are there any updates|what's the weather|how's the weather|is it cold outside|will it rain|what's on my calendar|what's on today|what's on tomorrow
+what's on my calendar today|what's on my calendar tomorrow|volume up|volume down|turn it up|turn it down|louder|quieter|max volume|mute|un mute|take a screenshot|take a screen shot|lock the screen|lock it|go to sleep
+stop listening|wake up|start listening|stop the timer|cancel the timer|stop the alarm|turn off the alarm|set a timer|set an alarm|set a timer for an hour|set a timer for half an hour|set a timer for an hour and a half|toggle the wallpaper
+what can you do|say hello|un lock the screen|restart the computer|shut down|log out|tomorrow at seven|for tomorrow|seven in the morning|eight in the evening|please""".replace("\n", "|").split("|")
+LETTERS = re.compile(r"[b-df-hj-np-tv-z]{2,4}$")        # vlc, kde: said one letter at a time
+
+
+def number_words(n):
+    ones, tens = {v: k for k, v in ONES.items()}, {v: k for k, v in TENS.items() if k != "fourty"}
+    return ones[n] if n < 20 else tens[n // 10 * 10] + (" " + ones[n % 10] if n % 10 else "")
+
+
+def spoken(name, known):
+    """A program's name in words the model has ("github" -> "git hub"), or None when it cannot be heard."""
+    out = []
+    for w in name.split():
+        if known(w):
+            out.append(w)
+            continue
+        cut = [w[:i] + " " + w[i:] for i in range(3, len(w) - 2) if known(w[:i]) and known(w[i:])]
+        if not cut and not LETTERS.match(w):
+            return None
+        out.append(cut[0] if cut else " ".join(w))
+    return " ".join(out)
+
+
+def phrases(names, known):
+    """Everything the ear listens for. Names it cannot hear come back apart, for the log."""
+    say, deaf = list(SAYINGS), []
+    for n in range(1, 61):
+        w = number_words(n)
+        say += ["set a timer for %s minutes" % w, "%s minutes" % w, "%s percent" % w, "%s seconds" % w]
+        if n <= 12:
+            say += [x % w for x in ("set an alarm for %s", "wake me up at %s", "set a timer for %s hours", "half past %s", "quarter to %s", "quarter past %s", "%s a m", "%s p m", "%s thirty", "%s fifteen", "%s forty five",
+                                    "%s oh five", "set an alarm for %s a m", "set an alarm for %s p m", "set an alarm for %s thirty a m", "set an alarm for %s thirty p m", "wake me up at %s thirty", "at %s", "for %s", "workspace %s")]
+    say += ["volume %s percent" % number_words(n) for n in range(10, 100, 5)] + ["volume one hundred percent", "set a timer for one hour", "set a timer for one minute", "thirty a m", "thirty p m", "fifteen a m", "five a m"]
+    for n in names:
+        w = spoken(n, known)
+        if w is None:
+            deaf.append(n)
+        else:
+            say += ["open " + w, "launch " + w]
+    say = [s for s in dict.fromkeys(say)]
+    return ["hey " + w for w in HEARD] + ["hey %s %s" % (HEARD[0], s) for s in say] + say + NOT_US + ["[unk]"], deaf
+
+
+def place_stamp():
+    """Changes when a program is installed or removed."""
+    got = []
+    for d in [os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"),
+              os.path.expanduser("~/.local/share/flatpak/exports/share"), "/var/lib/flatpak/exports/share"]:
+        try:
+            got.append(os.stat(os.path.join(d, "applications")).st_mtime_ns)
+        except OSError:
+            got.append(0)
+    return got
+
+
+class Ear:
+    """Sound in, sentences out. `answer(sentence)` gets a command without the name and returns the action's name or None."""
+    OPEN = 7.0            # seconds it goes on listening after "Hey Nyxus" alone, or after a question of its own
+
+    def __init__(self, cfg, recognizer, known, answer, clock=time.monotonic):
+        self.cfg, self.make, self.known, self.answer, self.clock = cfg, recognizer, known, answer, clock
+        self.wake = cfg.get("wake_word", "nyxus").strip().lower() or "nyxus"
+        self.until, self.half, self.stamp, self.looked, self.shut = 0.0, "", None, 0.0, False
+        self.learn()
+
+    def learn(self):
+        """Take in the programs there are now. Cheap when nothing changed."""
+        self.looked, stamp = self.clock(), place_stamp()
+        if stamp == self.stamp:
+            return
+        self.stamp = stamp
+        say, deaf = phrases([*self.cfg.get("_apps", {}), *apps(), *SITES, *ALIAS], self.known)
+        if self.wake != "nyxus":
+            say += [self.wake, "hey " + self.wake]
+        if deaf:
+            _log("names I cannot hear (give them another one with `app <name> = <command>` in voice.conf): " + ", ".join(sorted(deaf)))
+        self.rec, self.listed = self.make(json.dumps(say)), set(say) - set(NOT_US)
+
+    def feed(self, data):
+        with SPEAKING_LOCK:
+            SPEAKING[:] = [p for p in SPEAKING if p.poll() is None]
+            talking = bool(SPEAKING)
+        if talking or _muted() == "off":
+            if not self.shut:
+                self.rec.Reset()
+            self.shut = True
+            return
+        if self.shut:                          # the question has been asked: now the time to answer it starts
+            self.shut = False
+            self.until = self.until and self.clock() + self.OPEN
+        if self.rec.AcceptWaveform(data):
+            self.hear(json.loads(self.rec.Result() or "{}"))
+            if self.clock() - self.looked > 5:
+                self.learn()
+
+    def command(self, text):
+        """The command in what was heard: "" = only the name, None = not for us."""
+        names = [self.wake] if self.wake != "nyxus" else HEARD
+        m = re.match(r"(?:(?:\[unk\]|a) )?hey (?:%s)\b ?(.*)" % "|".join(map(re.escape, names)), text)
+        return m[1].strip() if m else None
+
+    def sentence(self, cmd):
+        """The command made tidy, or None when it only has a known word somewhere in it. Talk is full of those."""
+        cmd = re.sub(r"^(please|can you|could you) | please$", "", cmd)
+        if cmd in ("a mute", "an mute", "on mute", "un mute"):
+            return "unmute"
+        cmd = re.sub(r"\bun lock\b", "unlock", cmd)
+        if re.match(r"(set|start) an? (timer|alarm)\b|wake me( up)?( at| tomorrow|$| (%s)\b)" % "|".join(ONES), cmd):
+            cmd = re.sub(r" (?:are|an|eight) m$| an$", " a m", re.sub(r"^(wake me up|set an alarm) (?=%s)" % "|".join([*ONES, "half", "quarter"]), r"\1 at ", cmd))
+            return cmd if not re.search(r"(?<!\b[ap]) m\b", cmd) else "set an alarm"        # a.m. or p.m.? Ask, never guess.
+        if re.fullmatch(r"(\w+ ){0,2}battery", cmd):         # "how's my" is short and often lost; telling it harms nobody
+            return "battery"
+        return cmd if cmd in self.listed or cmd.startswith("unlock ") or re.match(r"(open|launch) .|(volume|workspace) [a-z]+( [a-z]+)*$", cmd) else None
+
+    def hear(self, result):
+        text = result.get("text", "").strip()
+        if not text or text == "[unk]":
+            return None
+        cmd = self.command(text)
+        named, waiting = cmd is not None, self.clock() < self.until
+        if not named:
+            if not waiting:
+                return None
+            cmd = text
+        if _muted() and cmd not in ("wake up", "start listening"):
+            return None
+        if not cmd:
+            self.until, self.half = self.clock() + self.OPEN, ""
+            play_sound(self.cfg, "notification")
+            return ""
+        whole = cmd if self.half and not named else self.sentence(cmd)
+        if "[unk]" in cmd or not whole:        # part of it was no command: do nothing rather than guess
+            _log("heard the name, but not a command")
+            return None
+        cmd = whole
+        if self.half and not named:            # "set a timer" - "for how long?" - "ten minutes"
+            cmd = self.half + " " + ("" if cmd.startswith(("for ", "at ")) or self.half == "open" else "for ") + cmd
+        got = self.answer(cmd)
+        self.until, self.half = (self.clock() + self.OPEN, "open" if re.match(r"(open|launch)\b", cmd) else cmd) if got == "again" else (0.0, "")
+        return got
+
+
+@contextmanager
+def _mic(cfg: dict, st: dict, samplerate: int):
+    """An open microphone: read() gives 0.1 to 0.3 seconds of sound. Closed on the way out."""
+    if st["sounddevice"]:
+        import sounddevice as sd
+        device = cfg.get("device", "").strip() or None
+        if device and device.isdigit():
+            device = int(device)
+        with sd.RawInputStream(samplerate=samplerate, blocksize=4000, dtype="int16", channels=1, device=device) as stream:
+            yield lambda: bytes(stream.read(4000)[0])
+        return
+    proc = subprocess.Popen(["pw-record", "--raw", "--rate", str(samplerate), "--channels", "1", "--format", "s16", "-"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    try:
+        yield lambda: proc.stdout.read(4000)
+    finally:
+        proc.terminate()
+        proc.wait()
+
+
 def _vosk_loop(cfg: dict, st: dict):
     import vosk
     vosk.SetLogLevel(-1)
     samplerate = _cfg_int(cfg, "samplerate") or 16000
     model = vosk.Model(st["model"])
-    rec = vosk.KaldiRecognizer(model, samplerate)
-    rec.SetWords(False)
     last = {"name": None, "t": 0.0}
+    ear = Ear(cfg, lambda words: vosk.KaldiRecognizer(model, samplerate, words), lambda w: model.vosk_model_find_word(w) >= 0,
+              lambda cmd: _dispatch_transcript(cfg.get("wake_word", "nyxus") + " " + cmd, cfg, last))
 
     stop = {"v": False}
 
@@ -709,58 +1119,35 @@ def _vosk_loop(cfg: dict, st: dict):
     except Exception:
         pass
 
-    def handle_chunk(data: bytes):
-        if _muted():
-            return
-        if rec.AcceptWaveform(data):
-            res = json.loads(rec.Result() or "{}")
-            text = res.get("text", "").strip()
-            if text:
-                _log(f"heard: {text}")
-                _dispatch_transcript(text, cfg, last)
-
-    if st["sounddevice"]:
-        import sounddevice as sd
-        blocksize = 4000
-        device = cfg.get("device", "").strip() or None
-        if device is not None:
-            try:
-                device = int(device)
-            except ValueError:
-                pass
-        with sd.RawInputStream(samplerate=samplerate, blocksize=blocksize,
-                               dtype="int16", channels=1, device=device) as stream:
-            while not stop["v"]:
-                data, _ = stream.read(blocksize)
-                handle_chunk(bytes(data))
-    else:
-        # pw-record fallback: raw s16 mono at samplerate on stdout.
-        proc = subprocess.Popen(
-            ["pw-record", "--rate", str(samplerate), "--channels", "1",
-             "--format", "s16", "-"],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        )
+    while not stop["v"]:                       # muted: the microphone is really closed, not only ignored
+        if _muted() == "off":
+            time.sleep(0.3)
+            continue
         try:
-            while not stop["v"]:
-                data = proc.stdout.read(4000)
-                if not data:
-                    break
-                handle_chunk(data)
-        finally:
-            proc.terminate()
+            with _mic(cfg, st, samplerate) as read:
+                while not stop["v"] and _muted() != "off":
+                    data = read()
+                    if not data:
+                        break
+                    ear.feed(data)
+        except Exception as e:                 # unplugged, or taken by another program: try again
+            _log(f"microphone: {e}")
+        if not stop["v"] and _muted() != "off":
+            time.sleep(2)
     _log("nyxus-voiced stopped")
 
 
 # ── self-test (no mic, no backend needed) ─────────────────────────────
 
+SELFTEST_HAVE = {"files": "nyxus-files", "terminal": "ghostty", "firefox": "firefox"}
 SELFTEST_CASES = [
     # (transcript, expected action name or None)
     ("nyxus lock down", "lock"),
     ("nyxus lock the screen", "lock"),
     ("hey nyxus lock it", "lock"),
-    ("nyxus launch terminal", "launch"),
-    ("nyxus open the file manager", "launch"),
-    ("nyxus start firefox", "launch"),
+    ("nyxus launch terminal", "open"),
+    ("nyxus open the file manager", "open"),
+    ("nyxus start firefox", "open"),
     ("nyxus workspace three", "workspace"),
     ("nyxus go to workspace 5", "workspace"),
     ("nyxus go to workspace three", "workspace"),
@@ -770,7 +1157,7 @@ SELFTEST_CASES = [
     ("nyxus toggle living wallpaper", "wallpaper"),
     ("nyxus toggle the wallpaper", "wallpaper"),
     ("nyxus mute", "mute"),
-    ("nyxus unmute", "mute"),
+    ("nyxus unmute", "unmute"),
     ("nyxus volume up", "volume-up"),
     ("nyxus louder", "volume-up"),
     ("nyxus volume down", "volume-down"),
@@ -784,12 +1171,17 @@ SELFTEST_CASES = [
     # wake-word gating: no wake word -> ignored
     ("lock down", None),
     ("just talking about my day", None),
-    # unknown app -> launch-unknown (matched False)
-    ("nyxus launch flibbertigibbet", "launch-unknown"),
+    # unknown app -> unknown-app (matched False)
+    ("nyxus launch flibbertigibbet", "unknown-app"),
+    # a program is never picked by a spoken word alone
+    ("nyxus open reboot", "refuse"),
+    ("nyxus open bash", "unknown-app"),
+    ("nyxus unlock the screen", "refuse"),
 ]
 
 
 def selftest(cfg: dict) -> int:
+    cfg = {**cfg, "_have": SELFTEST_HAVE, "_apps": {}}
     passed = 0
     failed = 0
     print(f"nyxus-voiced {VERSION} — dispatcher self-test\n")
@@ -904,7 +1296,8 @@ def main(argv):
         print(f"sound      : {action.get('sound')!r}")
         print(f"mode       : {'EXECUTE' if execute else 'DRY-RUN'}")
         if action["name"] == "sleep" and execute:
-            MUTE_FLAG.touch()
+            MUTE_FLAG.parent.mkdir(parents=True, exist_ok=True)
+            MUTE_FLAG.write_text("asleep")
         elif action["name"] == "wake" and execute:
             MUTE_FLAG.unlink(missing_ok=True)
         else:

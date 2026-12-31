@@ -115,11 +115,17 @@ def _plain_err(e: OSError, path: str, verb: str) -> str:
 
 # ── decoding ────────────────────────────────────────────────────────────────────────────────────
 def decode(raw: bytes) -> tuple[str, str, bool]:
-    """-> (text, encoding, bom). UTF-8 (with or without BOM), UTF-16 with a BOM, else Latin-1."""
+    """-> (text, encoding, bom). UTF-8 (with or without BOM), UTF-16 with a BOM, else Latin-1.
+    Never silently replaces damaged bytes with U+FFFD (PRP-0502): damaged UTF-8 with BOM falls back
+    to lossless Latin-1 (preserving every byte including the BOM), and damaged UTF-16 raises
+    UnicodeDecodeError so cmd_open refuses to open and corrupt it."""
     if raw.startswith(codecs.BOM_UTF8):
-        return raw[3:].decode("utf-8", errors="replace"), "utf-8", True
-    if raw.startswith(codecs.BOM_UTF16_LE) or raw.startswith(codecs.BOM_UTF16_BE):
-        return raw.decode("utf-16", errors="replace"), "utf-16", True
+        try:
+            return raw[3:].decode("utf-8"), "utf-8", True
+        except UnicodeDecodeError:
+            return raw.decode("latin-1"), "latin-1", False
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return raw.decode("utf-16"), "utf-16", True
     try:
         return raw.decode("utf-8"), "utf-8", False
     except UnicodeDecodeError:
@@ -209,7 +215,11 @@ def cmd_open(path: str) -> None:
         out({"ok": False, "gone": isinstance(e, FileNotFoundError), "error": _plain_err(e, str(p), "open")}); return
     if looks_binary(raw):
         out({"ok": False, "binary": True, "error": "“%s” isn't a text file — it holds binary data the Text Editor can't show." % p.name}); return
-    text, enc, bom = decode(raw)
+    try:
+        text, enc, bom = decode(raw)
+    except UnicodeDecodeError:
+        out({"ok": False, "damaged": True,
+             "error": "“%s” holds damaged UTF-16 bytes and can't be opened safely without losing data." % p.name}); return
     eol = eol_of(text)
     text = normalise(text)
     out({"ok": True, "path": str(p), "name": p.name, "text": text, "encoding": enc, "bom": bom, "eol": "lf" if eol == "mixed" else eol,

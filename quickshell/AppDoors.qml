@@ -141,9 +141,9 @@ Scope {
         target: "store"
         function ready(): string { return "ready"; }
         function engage(): string { return String(doors.slots.store.later("engage", [], "store")); }
-        function at(section: string): string { return String(doors.slots.store.now("at", [section])); }
+        function at(section: string): string { return String(doors.slots.store.later("at", [section], section)); }
         function dismiss(): string { return doors.slots.store.shut("hidden"); }
-        function search(q: string): string { return String(doors.slots.store.now("search", [q])); }
+        function search(q: string): string { return String(doors.slots.store.later("search", [q], "search")); }
         function openFile(path: string): string { return String(doors.slots.store.later("openFile", [path], "file")); }
         function checkUpdates(): string { return String(doors.slots.store.now("checkUpdates", [])); }
         function askUpdateAll(): string { return String(doors.slots.store.now("askUpdateAll", [])); }

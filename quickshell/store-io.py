@@ -1520,6 +1520,9 @@ def _decorate(app: dict, inst: dict[str, str], fp_inst: dict[str, str] | None = 
                         ver = inst[p]
                         break
     app["version"] = ver
+    if src in ("flatpak", "flathub") and "verified" not in app:
+        pkg0 = (app.get("pkgs") or [""])[0] or ""
+        app["verified"] = bool(_flathub_verified(pkg0) or (art_pkg and _flathub_verified(art_pkg)))
     return app
 
 
@@ -1640,8 +1643,11 @@ def _apps_from_catalog(
                     continue
                 apk = list(al.get("pkgs") or [])
                 ainst = bool(apk) and all(p in (fp_inst if asrc == "flatpak" else inst) for p in apk)
-                alts.append({"source": asrc, "pkgs": apk, "installed": ainst,
-                             "version": (fp_inst if asrc == "flatpak" else inst).get(apk[0], "") if apk else ""})
+                alt_row = {"source": asrc, "pkgs": apk, "installed": ainst,
+                           "version": (fp_inst if asrc == "flatpak" else inst).get(apk[0], "") if apk else ""}
+                if asrc in ("flatpak", "flathub"):
+                    alt_row["verified"] = bool(apk and _flathub_verified(apk[0]))
+                alts.append(alt_row)
             via = ""
             if not installed:
                 for al in alts:
@@ -1881,6 +1887,9 @@ def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
         return
     if MOCK:
         rows = [dict(r) for r in (_fix().get("updates") or []) if r.get("id") not in (_overlay().get("upd") or [])]
+        for r in rows:
+            if (r.get("source") or "").lower() in ("flatpak", "flathub") and "verified" not in r:
+                r["verified"] = _flathub_verified(r.get("id") or "")
         _set_state(checked=int(_time.time()))
         json.dump({"updates": rows, "checked": int(_time.time()), "totalDownload": sum(r.get("dlSize", 0) for r in rows)}, sys.stdout)
         return
@@ -1951,6 +1960,7 @@ def cmd_updates(include_aur: bool, include_flatpak: bool) -> None:
             row["label"] = c[1].strip() if len(c) > 1 else ""
             row["dlSize"] = _bytes(c[3]) if len(c) > 3 else 0
             row["instSize"] = _bytes(c[4]) if len(c) > 4 else 0
+            row["verified"] = _flathub_verified(row["id"])
             rows.append(row)
     now = int(_time.time())
     if not errors:               # a check that failed is not a check: do not stamp "last checked"
@@ -1991,16 +2001,76 @@ def _is_protected(name: str) -> bool:
     return name in PROTECTED or name.startswith(PROTECTED_PREFIX) or _re.sub(r"-(git|bin)$", "", name) in PROTECTED
 
 
+_HOLDPKG_NAMED_RE = _re.compile(r"(?m)^(?:::\s*|warning:\s*)?(\S+)\s+is designated as a HoldPkg")
+
+
+def _pacman_conf_without_holdpkg(conf: str = "") -> str:
+    """Temporary copy of pacman.conf with only `HoldPkg` lines stripped, solely for read-only
+    `pacman -Rsp --print-format` dependency dry-runs (PRP-0308). Never used for real removal."""
+    src = conf or os.environ.get("NYXUS_PACMAN_CONF") or "/etc/pacman.conf"
+    try:
+        raw_lines = Path(src).read_text(errors="replace").splitlines()
+    except OSError:
+        raw_lines = ["[options]", "Architecture = auto"]
+    filtered = [ln for ln in raw_lines if not _re.match(r"^\s*HoldPkg\b", ln)]
+    fd, path = tempfile.mkstemp(prefix="nyxus-store-pac-", suffix=".conf")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(filtered) + "\n")
+    except OSError:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        raise
+    return path
+
+
 def _removal_set(pkgs: list[str]) -> tuple[list[str], str]:
     """(every package `pacman -Rs` would take, why pacman would refuse). Asks pacman and changes nothing."""
     out, why = "", ""
+    env = dict(os.environ, LC_ALL="C", LANG="C")
+    conf = os.environ.get("NYXUS_PACMAN_CONF", "")
+    cmd = ["pacman", *(("--config", conf) if conf else ()), "-Rsp", "--print-format", "%n|%v", *pkgs]
     try:
-        r = subprocess.run(["pacman", "-Rsp", "--print-format", "%n|%v", *pkgs], capture_output=True, text=True, timeout=25,
-                           env=dict(os.environ, LC_ALL="C", LANG="C"), errors="replace")
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=25,
+                           stdin=subprocess.DEVNULL, env=env, errors="replace")
         out = r.stdout or ""
         if r.returncode != 0:
-            said = [ln for ln in (out + (r.stderr or "")).splitlines() if ln.strip()]
+            combined = out + "\n" + (r.stderr or "")
+            said = [ln for ln in combined.splitlines() if ln.strip()]
             breaks = [ln for ln in said if "breaks dependency" in ln]
+            if not breaks and _re.search(r"HoldPkg|designated as a HoldPkg", combined):
+                # PRP-0308: pacman -Rsp exits 1 with "HoldPkg was found in target list" (and no
+                # package list) when a HoldPkg package is pulled in. Re-run the READ-ONLY -Rsp
+                # query without HoldPkg so we learn the exact pulled-along set and give an honest
+                # refusal before pkexec ever asks for a password. Actual removal still uses the
+                # real /etc/pacman.conf with HoldPkg intact.
+                names: list[str] = []
+                tmp_conf = ""
+                try:
+                    tmp_conf = _pacman_conf_without_holdpkg(conf)
+                    r2 = subprocess.run(["pacman", "--config", tmp_conf, "-Rsp", "--print-format", "%n|%v", *pkgs],
+                                        capture_output=True, text=True, timeout=25,
+                                        stdin=subprocess.DEVNULL, env=env, errors="replace")
+                    if r2.returncode == 0:
+                        names = [ln.split("|")[0] for ln in (r2.stdout or "").splitlines() if "|" in ln]
+                except (OSError, subprocess.TimeoutExpired):
+                    names = []
+                finally:
+                    if tmp_conf:
+                        try:
+                            os.unlink(tmp_conf)
+                        except OSError:
+                            pass
+                if not names:
+                    held_named = _HOLDPKG_NAMED_RE.findall(combined)
+                    if held_named:
+                        names = list(dict.fromkeys([*pkgs, *held_named]))
+                if names and any(_is_protected(n) for n in names):
+                    return names, ""
+                why = _explain("remove", said, r.returncode)["error"] if said else "It cannot be uninstalled."
+                return names, why
             why = _explain("remove", breaks[:1] or said, r.returncode)["error"] if said else "It cannot be uninstalled."
             return [], why
     except subprocess.TimeoutExpired:
@@ -2016,9 +2086,12 @@ def _refuse_protected(pkgs: list[str]) -> None:
     if hit:
         raise RuntimeError(_protected_words(hit, []))
     if not MOCK:        # the stand-in package managers of the tests cannot be asked without changing something
-        also = [n for n in _removal_set(pkgs)[0] if _is_protected(n)]
+        names, why = _removal_set(pkgs)
+        also = [n for n in names if _is_protected(n)]
         if also:
             raise RuntimeError(_protected_words(also, pkgs))
+        if why and "HoldPkg" in why:
+            raise RuntimeError(why)
 
 
 def _protected_words(hit: list[str], pkgs: list[str]) -> str:
@@ -2346,6 +2419,8 @@ _EXPLAIN = (
     (r"exists in filesystem", "A file this package brings is already on the computer and belongs to something else. Nothing was installed.", ""),
     (r"are in conflict|conflicting dependencies", "It conflicts with a program that is already installed. Nothing was changed.", ""),
     (r"removing (\S+) breaks dependency .*required by (\S+)", "{1} needs {0}, so it cannot be uninstalled on its own. Nothing was removed.", ""),
+    (r"(\S+) is designated as a HoldPkg", "{0} is protected as a HoldPkg in pacman.conf, so it cannot be uninstalled here. Nothing was changed.", ""),
+    (r"HoldPkg was found in target list", "Uninstalling this would remove a protected HoldPkg package listed in pacman.conf, so it was refused. Nothing was changed.", ""),
     (r"could not satisfy dependencies|unable to satisfy dependency", "Something it needs (or something that needs it) cannot be satisfied. Nothing was changed.", "upgrade"),
     # disk full (Q-021 D4): pacman's own pre-check stops before anything is
     # touched; "No space left on device" can come partway through unpacking,
@@ -2740,6 +2815,8 @@ def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, st
         for r in rows:
             r["installed"] = r["id"] in fp_inst
             r["installedVersion"] = fp_inst.get(r["id"], "")
+            if "verified" not in r:
+                r["verified"] = _flathub_verified(r["id"])
         return rows, ""
     if not HAS_FLATPAK:
         return [], "Flatpak is not installed"
@@ -2753,11 +2830,14 @@ def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, st
         if len(cols) < 2 or "." not in cols[0]:
             continue
         app = cols[0].strip()
-        rows.append({"source": "flatpak", "repo": (cols[4].strip() if len(cols) > 4 else "flathub"),
+        repo = cols[4].strip() if len(cols) > 4 else "flathub"
+        is_flathub = "flathub" in [x.strip().lower() for x in repo.split(",")]
+        rows.append({"source": "flatpak", "repo": repo,
                      "id": app, "name": cols[1].strip() or app, "pkgs": [app],
                      "summary": cols[2].strip() if len(cols) > 2 else "",
                      "version": cols[3].strip() if len(cols) > 3 else "",
-                     "installed": app in fp_inst, "installedVersion": fp_inst.get(app, "")})
+                     "installed": app in fp_inst, "installedVersion": fp_inst.get(app, ""),
+                     "verified": is_flathub and _flathub_verified(app)})
     if not rows and not _flathub_catalog():
         # `flatpak search` reads the remote's AppStream data, which flatpak
         # only downloads on an update; a fresh machine has none and finds
@@ -2775,7 +2855,8 @@ def _flatpak_search(words: list[str], fp_inst: dict[str, str]) -> tuple[list, st
                 app = cols[0].strip()
                 rows.append({"source": "flatpak", "repo": remote, "id": app, "name": cols[1].strip() or app, "pkgs": [app],
                              "summary": cols[2].strip() if len(cols) > 2 else "", "version": cols[3].strip() if len(cols) > 3 else "",
-                             "installed": app in fp_inst, "installedVersion": fp_inst.get(app, ""), "namesOnly": True})
+                             "installed": app in fp_inst, "installedVersion": fp_inst.get(app, ""), "namesOnly": True,
+                             "verified": remote.lower() == "flathub" and _flathub_verified(app)})
     return rows, ""
 
 
@@ -2783,8 +2864,7 @@ def _flathub_catalog() -> bool:
     """Is Flathub's AppStream catalog on disk (search, names, descriptions)?"""
     if MOCK:
         return bool(_fix().get("flathubCatalog", True))
-    return any(os.path.exists(p) for p in ("/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz",
-                                           os.path.expanduser("~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz")))
+    return any(os.path.exists(p) for p in _FLATHUB_AS_FILES)
 
 
 def _rank(row: dict, q: str) -> int:
@@ -2976,10 +3056,106 @@ def _norm_info(b: dict, source: str) -> dict:
 
 # AppStream (archlinux-appstream-data / flathub): the long description,
 # screenshots and homepage the package databases do not carry.
+_FLATHUB_AS_FILES = [
+    "/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz",
+    os.path.expanduser("~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz"),
+]
 _AS_FILES = ["/usr/share/swcatalog/xml/extra.xml.gz", "/usr/share/swcatalog/xml/core.xml.gz",
              "/usr/share/swcatalog/xml/multilib.xml.gz", "/usr/share/swcatalog/xml/archlinux-extra.xml.gz",
-             "/var/lib/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz",
-             os.path.expanduser("~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz")]
+             *_FLATHUB_AS_FILES]
+_FLATHUB_VERIFIED_RE = _re.compile(
+    r"""<value\b[^>]*\bkey=['"]flathub::verification::verified['"][^>]*>\s*true\s*</value>"""
+)
+_FLATHUB_ID_RE = _re.compile(r"<id>([^<]+)</id>")
+_FLATHUB_BUNDLE_RE = _re.compile(r"""<bundle\b[^>]*\btype=['"]flatpak['"][^>]*>\s*app/([^/<\s]+)/""")
+_FLATHUB_VERIFIED_MEM: tuple[str, frozenset[str]] | None = None
+
+
+def _flathub_verified_set() -> frozenset[str]:
+    """App IDs Flathub marks verified in its cached AppStream catalog (PRP-0181).
+    Cached in memory and on disk keyed by each catalog file's (path, mtime, size); read-only, no network."""
+    global _FLATHUB_VERIFIED_MEM
+    sig_parts: list[str] = []
+    present: list[str] = []
+    for p in _FLATHUB_AS_FILES:
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        present.append(p)
+        sig_parts.append(f"{p}:{st.st_mtime_ns}:{st.st_size}")
+    if not present:
+        return frozenset()
+    key = "|".join(sig_parts)
+    if _FLATHUB_VERIFIED_MEM is not None and _FLATHUB_VERIFIED_MEM[0] == key:
+        return _FLATHUB_VERIFIED_MEM[1]
+    cache = STATE_DIR / "store-flathub-verified.json"
+    try:
+        c = json.loads(cache.read_text(encoding="utf-8"))
+        if isinstance(c, dict) and c.get("key") == key and isinstance(c.get("ids"), list):
+            got = frozenset(str(x) for x in c["ids"] if isinstance(x, str))
+            _FLATHUB_VERIFIED_MEM = (key, got)
+            return got
+    except (OSError, ValueError):
+        pass
+    import gzip
+    import zlib
+    found: set[str] = set()
+    for p in present:
+        try:
+            with gzip.open(p, "rt", encoding="utf-8", errors="replace") as fh:
+                text = fh.read()
+        except (OSError, EOFError, zlib.error):
+            continue
+        for m in _FLATHUB_VERIFIED_RE.finditer(text):
+            s = text.rfind("<component", 0, m.start())
+            if s < 0 or "</component>" in text[s:m.start()]:
+                continue
+            e = text.find("</component>", m.end())
+            comp = text[s:e] if e > s else text[s:m.end()]
+            mi = _FLATHUB_ID_RE.search(comp)
+            if mi:
+                cid = mi.group(1).strip()
+                if cid:
+                    found.add(cid)
+            for mb in _FLATHUB_BUNDLE_RE.finditer(comp):
+                bid = mb.group(1).strip()
+                if bid:
+                    found.add(bid)
+    got = frozenset(found)
+    _FLATHUB_VERIFIED_MEM = (key, got)
+    tmp = ""
+    try:
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(prefix=".store-flathub-verified.", dir=str(STATE_DIR))
+        try:
+            fh = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with fh:
+            json.dump({"key": key, "ids": sorted(got)}, fh)
+        os.replace(tmp, cache)
+        tmp = ""
+    except OSError:
+        pass
+    finally:
+        if tmp:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+    return got
+
+
+def _flathub_verified(app_id: str) -> bool:
+    """True when Flathub's AppStream data marks `app_id` as verified (PRP-0181)."""
+    if not app_id:
+        return False
+    if MOCK:
+        as_doc = (_fix().get("appstream") or {}).get(app_id) or {}
+        return bool((as_doc.get("ratings") or {}).get("verified") is True)
+    return app_id in _flathub_verified_set()
 
 
 def _as_component(key: str, by: str = "pkgname") -> str:
@@ -3267,6 +3443,8 @@ def cmd_info(source: str, pkg: str) -> None:
     if not out.get("version") and (a.get("releases") or []):
         out["version"] = a["releases"][0].get("version", "")
     out["appstream"] = a
+    if src in ("flatpak", "flathub"):
+        out["verified"] = bool(((a.get("ratings") or {}).get("verified") is True) or _flathub_verified(pkg))
     out["ok"] = True
     out["source"] = src
     out["pkg"] = pkg
@@ -3722,7 +3900,7 @@ def cmd_installed(include_aur: bool, include_flatpak: bool) -> None:
         for r in fx.get("installed_rows") or []:
             if r.get("source") == "flatpak":
                 if r["id"] in _flatpak_installed():
-                    rows.append(r)
+                    rows.append(dict(r, verified=bool(r["verified"]) if "verified" in r else _flathub_verified(r["id"])))
             elif r["id"] in inst:
                 rows.append(dict(r, version=inst[r["id"]]))
         ov = _overlay()
@@ -3781,11 +3959,14 @@ def cmd_installed(include_aur: bool, include_flatpak: bool) -> None:
             c = line.split("\t")
             if len(c) < 2:
                 continue
-            rows.append({"id": c[0].strip(), "name": c[1].strip() or c[0], "pkgs": [c[0].strip()], "source": "flatpak",
-                         "repo": (c[4].strip() if len(c) > 4 else "flathub"), "version": c[2].strip() if len(c) > 2 else "",
+            app_id = c[0].strip()
+            origin = c[4].strip() if len(c) > 4 else "flathub"
+            rows.append({"id": app_id, "name": c[1].strip() or app_id, "pkgs": [app_id], "source": "flatpak",
+                         "repo": origin, "version": c[2].strip() if len(c) > 2 else "",
                          "size": _bytes(c[3]) if len(c) > 3 else 0, "date": 0, "reason": "explicit", "isApp": True,
-                         "summary": c[6].strip() if len(c) > 6 else "", "desktop": c[0].strip() + ".desktop",
-                         "icon": _theme_icon(c[0].strip().split(".")[-1].lower()), "orphan": False})
+                         "summary": c[6].strip() if len(c) > 6 else "", "desktop": app_id + ".desktop",
+                         "icon": _theme_icon(app_id.split(".")[-1].lower()), "orphan": False,
+                         "verified": origin.lower() == "flathub" and _flathub_verified(app_id)})
     json.dump({"ok": True, "installed": rows, "orphans": orphans, "orphansError": orph_err, "flatpakError": fp_warn}, sys.stdout)
 
 

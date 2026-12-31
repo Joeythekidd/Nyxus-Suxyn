@@ -11,10 +11,10 @@
 // the side flyout keeps every control and Start keeps every launch.
 //
 // The open/close machinery is the proven one (PullDown's, fog-bar work): a 2 px
-// edge strip across the middle third with a lit grip, hold-to-open, move-away-
-// to-close, Escape, a focus grab, and the full-screen guard. The sheet stays
-// open while a field has the caret, a script runs, or the owner pinned it
-// (DropGlance.keepOpen / .pinned), so a move of the pointer never costs work.
+// edge strip centred on the lit grip, hold-to-open, move-away-to-close, Escape,
+// a focus grab, and the full-screen guard. The sheet stays open while a field has
+// the caret, a script runs, or the owner pinned it (DropGlance.keepOpen / .pinned),
+// so a move of the pointer never costs work.
 //
 // OPENS:  pointer held on the top edge · a click on the grip · `qs ipc call
 //         nyxus pulldown` (Super+N). CLOSES: Escape · a click outside (unless
@@ -61,6 +61,9 @@ Scope {
     readonly property int holdMs: 200
     readonly property int awayMs: 600
     readonly property int gripW: 64
+    readonly property int stripW: Math.max(pd.gripW + 32, 96)
+    readonly property alias edgeWindow: edge
+    readonly property alias sheetWindow: win
 
     property bool _built: false
     onOpenChanged: {
@@ -89,7 +92,7 @@ Scope {
     //    singletons and refreshed only while the sheet is open ══
     DropHost { id: glanceHost; open: pd.open }
 
-    // ══ the edge: a 2 px strip across the middle third, and the grip ══════
+    // ══ the edge: a 2 px strip tightly centred over the grip ═════════════
     PanelWindow {
         id: edge
         screen: pd.screen
@@ -100,16 +103,17 @@ Scope {
         WlrLayershell.layer: WlrLayer.Top
         WlrLayershell.namespace: "nyxus-pulldown-edge"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-        mask: Region { item: strip }
+        mask: Region { item: (edge.visible && pd.armed && !pd.open) ? strip : null }
         // Q-010f: mapped again after an unplug closes it (see SurfaceKeeper.qml)
         SurfaceKeeper { id: edgeKeep; window: edge }
         visible: edgeKeep.gen >= 0 && pd.armed && !pd.open && pd.t < 0.001
-        implicitWidth: pd.screen ? Math.round(pd.screen.width / 3) : 640
+        implicitWidth: pd.stripW
         implicitHeight: 8
 
         Item {
             id: strip
-            width: parent.width
+            x: Math.round((parent.width - width) / 2)
+            width: pd.stripW
             height: 2
             HoverHandler { id: edgeHover }
             TapHandler { id: edgeTap; onTapped: Bus.togglePullDown() }
@@ -137,7 +141,7 @@ Scope {
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.namespace: "nyxus-pulldown"
         WlrLayershell.keyboardFocus: pd.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
-        mask: Region { item: catcher }
+        mask: Region { item: pd.open ? catcher : null }
         // Phase 10: the grab steps aside while a right-click menu is up (the menu is its own surface, so a click
         // on one of its rows used to clear the grab and fold the sheet away before Pin / Delete could be seen).
         HyprlandFocusGrab { windows: [win]; active: pd.open && !Menu.open
