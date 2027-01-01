@@ -212,7 +212,7 @@ taken on.
 ## How it is made
 
 Almost nothing you see moving is a film. It is worked out while you look, and the notes on how, with the attempts that
-failed, are in the source. The size of it: 17 apps, 58 Settings pages, 7 desktop widgets, 80 shader files and more than
+failed, are in the source. The size of it: 17 apps, 58 Settings pages, 7 desktop widgets, 86 shader files and more than
 370 tests.
 
 **What you see**

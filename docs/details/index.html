@@ -1304,8 +1304,9 @@
     </ul>
     <p class="sub">
       Two more things guard the disk and the start of the machine. The installer
-      can encrypt the whole system: tick <b>Encrypt system</b>, and the disk is
-      locked with a passphrase (LUKS2). After the install,
+      encrypts the whole system by default: <b>Encrypt system</b> is ticked from
+      the start and locks the disk with a passphrase (LUKS2), unless you untick
+      it. After the install,
       <code>nyxus-secureboot</code> sets up Secure Boot with keys of your own,
       and you switch it on in the firmware.
       What Secure Boot checks, and what it does not, is in
@@ -1333,7 +1334,7 @@
     <h3>By the numbers</h3>
     <ul class="nums" aria-label="By the numbers">
       <li class="wide"><b>575k+</b> lines, with tests and comments <small>287k QML &middot; 226k Python &middot; 22k shell &middot; 15.9k GLSL shaders</small></li>
-      <li><b>80</b> GLSL shader files <small>55 of them loaded by the shell</small></li>
+      <li><b>86</b> GLSL shader files <small>59 of them loaded by the shell</small></li>
       <li><b>17</b> apps</li>
       <li><b>58</b> Settings pages</li>
       <li><b>370+</b> tests</li>
@@ -1460,7 +1461,7 @@
       <li><b>New in 2.0.</b> Twelve 4K wallpapers, a new clock screensaver, the <code>nyxus-4k</code> icons, snapped windows that come back together, a PIN or a fingerprint for the lock screen, and four everyday controls that need no password. <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/V2-HIGHLIGHTS.md">The whole list</a>.</li>
       <li><b>Updates.</b> Settings &rarr; Updates brings new versions of Nyxus and of Arch. On a system installed from the image, a restore point is made before each one. Nothing installs by itself. In 1.0 the Nyxus updates were off: <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/UPGRADING.md">how to get from 1.0 to 2.0</a>.</li>
       <li><b>Secure Boot must be off to install.</b> The USB image is not signed for it. Once the system is installed you can set it up with keys of your own and switch it on: <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/docs/SECURE-BOOT.md">SECURE-BOOT.md</a> has the steps.</li>
-      <li><b>Disk encryption.</b> The installer's automatic partitioning offers <b>Encrypt system</b>, which locks the disk with LUKS2. It is off unless you tick it.</li>
+      <li><b>Disk encryption.</b> The installer's automatic partitioning has <b>Encrypt system</b> ticked from the start, which locks the disk with LUKS2 unless you untick it. There is no way into the disk without its passphrase.</li>
       <li><b>Graphics.</b> NVIDIA cards older than the GTX 16xx and RTX 20xx series run on the open <code>nouveau</code> driver.</li>
       <li><b>Languages.</b> English, with more languages to come. Right-to-left languages are not supported yet.</li>
       <li><b>The boot animation.</b> The image carries it, and the installed system starts with it. It has its own install step too, for a desktop laid over Arch.</li>

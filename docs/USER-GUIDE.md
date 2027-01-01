@@ -16,9 +16,10 @@ Contents: [Before you start](#before-you-start) · [Install](#install) · [First
 - You need an x86-64 PC with UEFI, 4 GB of RAM or more, an 8 GB USB stick and 25 GB of disk
   (40 GB is comfortable). BIOS/CSM boot is built but not regularly tested (`docs/ISO.md`).
 - **Secure Boot must be turned off** in the firmware: the image is not signed for it.
-- **Disk encryption is a tick box, and it is off unless you tick it.** The installer's automatic
-  partitioning offers **Encrypt system**, which locks the disk with a passphrase (LUKS2). It cannot be added
-  later without installing again.
+- **Disk encryption is on unless you untick it.** The installer's automatic partitioning starts with
+  **Encrypt system** ticked, which locks the disk with a passphrase (LUKS2). Untick it only if you do not
+  want encryption; it cannot be added later without installing again. Write your passphrase down: there is no
+  way into the disk without it.
 
 ## Install
 

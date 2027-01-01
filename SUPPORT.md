@@ -1,6 +1,6 @@
 # Support & Quick Answers
 
-Welcome to Nyxus Suxyn. This page covers the quickest way to gather diagnostics and answers the most common Day-1 questions on v2.1.0. For the full manual, press **F1** inside the desktop to open the **Help** app or read [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
+Welcome to Nyxus Suxyn. This page covers the quickest way to gather diagnostics and answers the most common Day-1 questions on v2.1.1. For the full manual, press **F1** inside the desktop to open the **Help** app or read [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md).
 
 ## Quick diagnostic commands
 
@@ -21,7 +21,7 @@ Use **Settings → Updates** or `nyxus-update` in a terminal instead of bare `su
 
 ### Dual-booting Windows (where is my boot menu?)
 
-On fresh v2.1.0 installs, GRUB is hidden with a 1-second timeout (`GRUB_TIMEOUT_STYLE="hidden"`, `GRUB_TIMEOUT=1`) so the machine boots straight into Nyxus.
+On fresh v2.1.1 installs, GRUB is hidden with a 1-second timeout (`GRUB_TIMEOUT_STYLE="hidden"`, `GRUB_TIMEOUT=1`) so the machine boots straight into Nyxus.
 
 - **One-time menu:** Tap **Esc** (or hold **Shift**) right after the firmware logo — or right after entering your LUKS passphrase if your disk is encrypted — to reveal the GRUB boot menu.
 - **Show the menu every boot:** Edit `/etc/default/grub` and set:
@@ -39,11 +39,10 @@ On fresh v2.1.0 installs, GRUB is hidden with a 1-second timeout (`GRUB_TIMEOUT_
 
 ### Disk encryption (LUKS2)
 
-**Encrypt system** is enabled by default in the v2.1.0 installer and locks the system partition with LUKS2.
+**Encrypt system** is enabled by default in the v2.1.1 installer and locks the system partition with LUKS2.
 
 - The boot-time unlock prompt always uses a **US keyboard layout**. Keep that in mind if you type a different layout in the desktop, and write your passphrase down — there is no way to recover a forgotten passphrase.
 - To install without disk encryption, untick **Encrypt system** on the Partitions page during installation.
-- *Known cosmetic quirk in the v2.1.0 live installer:* the two passphrase input boxes clip slightly along their bottom border at 1920×1080. Typing, passphrase confirmation (the green checkmark), and LUKS2 encryption work normally; the stylesheet clipping is fixed for the next image.
 
 ### Warm laptop or high idle GPU on older or integrated GPUs
 
@@ -53,7 +52,7 @@ Open **Settings → Accessibility** and toggle **Reduce motion** on. That switch
 
 Pick **Basic Graphics (nomodeset)** from the USB boot menu.
 
-The v2.1.0 image ships the open NVIDIA kernel driver (`nvidia-open-dkms`), which supports Turing (GTX 16xx / RTX 20xx) and newer. Older NVIDIA cards (Pascal / GTX 10xx, Maxwell / GTX 9xx, and earlier) fall back to the open `nouveau` driver.
+The v2.1.1 image ships the open NVIDIA kernel driver (`nvidia-open-dkms`), which supports Turing (GTX 16xx / RTX 20xx) and newer. Older NVIDIA cards (Pascal / GTX 10xx, Maxwell / GTX 9xx, and earlier) fall back to the open `nouveau` driver.
 
 ### Broadcom or older USB Wi-Fi on the live USB
 
