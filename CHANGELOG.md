@@ -7,6 +7,10 @@ Newest first. How a release is made: [`docs/RELEASING.md`](docs/RELEASING.md).
 An update for everyone on 2.1.0. It comes through the signed update channel (Settings > Updates), so there is nothing to install
 again. For new installations there is a 2.1.1 image.
 
+### Update (2027-01-01)
+
+- **Files:** A copy or move now runs in its own session and keeps going if the shell restarts, instead of stopping after the first few items. Files finds the transfer again when it returns, shows how it ended, and Cancel still stops it cleanly. Delivered through Settings > Updates (`nyxus-shell 1201.20270101-1`).
+
 ### Faster
 
 - Calendar opens more than twice as fast: 0.95 s instead of 2.60 s until the month is complete, and 1.97 s instead of 3.74 s on a
